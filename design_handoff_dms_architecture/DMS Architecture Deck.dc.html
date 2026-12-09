@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500&family=Kalam:wght@400;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#1d2430;font-family:'IBM Plex Sans',sans-serif;color:#1d2430}
+a{color:#2b59c3}a:hover{color:#1d2430}
+</style>
+</helmet>
+<x-import component-from-global-scope="deck-stage" from="./deck-stage.js" width="1920" height="1080" hint-size="100%,100%">
+
+<section data-label="Title" data-screen-label="01 Title" style="background-color:#f8f7f3;background-image:radial-gradient(#d6d3cb 1.5px,transparent 1.5px);background-size:32px 32px;padding:120px 140px;box-sizing:border-box;display:flex;flex-direction:column;justify-content:center;gap:36px;font-family:'IBM Plex Sans',sans-serif;color:#1d2430">
+  <div style="font-family:'IBM Plex Mono',monospace;font-size:26px;letter-spacing:.12em;text-transform:uppercase;color:#2b59c3">Architecture whiteboard</div>
+  <div style="font-size:120px;font-weight:700;line-height:1;letter-spacing:-.025em;max-width:1400px">Document Management System</div>
+  <div style="font-size:34px;line-height:1.45;max-width:1380px;color:#3a4352;text-wrap:pretty">A central repository that captures paper and electronic documents, indexes them with metadata and full-text search, routes them through automated business processes, and enforces security and retention policies from creation to disposal.</div>
+</section>
+
+<section data-label="Overview" data-screen-label="02 Overview" style="background-color:#f8f7f3;background-image:radial-gradient(#d6d3cb 1.5px,transparent 1.5px);background-size:32px 32px;padding:96px 120px;box-sizing:border-box;display:flex;flex-direction:column;gap:64px;font-family:'IBM Plex Sans',sans-serif;color:#1d2430">
+  <div style="display:flex;flex-direction:column;gap:16px">
+    <div style="font-family:'IBM Plex Mono',monospace;font-size:24px;letter-spacing:.12em;text-transform:uppercase;color:#3a4352">Overview</div>
+    <div style="font-size:64px;font-weight:700;letter-spacing:-.02em">How documents move through the system</div>
+  </div>
+  <div style="display:grid;grid-template-columns:minmax(0,1fr) 56px minmax(0,1fr) 56px minmax(0,1.3fr) 56px minmax(0,1fr);align-items:stretch">
+    <div style="border:3px dashed #2b59c3;border-radius:18px;background:rgba(43,89,195,.05);padding:28px 24px;display:flex;flex-direction:column;gap:12px"><div style="font-family:'IBM Plex Mono',monospace;font-size:24px;color:#2b59c3">01</div><div style="font-size:36px;font-weight:700">Capture</div><div style="font-size:24px;color:#3a4352;line-height:1.4">Scanners, email, forms, mobile, API</div></div>
+    <div style="display:flex;align-items:center;justify-content:center;font-size:44px;font-weight:700">→</div>
+    <div style="border:3px dashed #6b4fbb;border-radius:18px;background:rgba(107,79,187,.05);padding:28px 24px;display:flex;flex-direction:column;gap:12px"><div style="font-family:'IBM Plex Mono',monospace;font-size:24px;color:#6b4fbb">02</div><div style="font-size:36px;font-weight:700">Processing</div><div style="font-size:24px;color:#3a4352;line-height:1.4">OCR, classification, data extraction</div></div>
+    <div style="display:flex;align-items:center;justify-content:center;font-size:44px;font-weight:700">→</div>
+    <div style="display:flex;flex-direction:column;gap:20px">
+      <div style="border:3px solid #1d2430;border-radius:18px;background:#fff;box-shadow:6px 6px 0 #1d2430;padding:28px 24px;display:flex;flex-direction:column;gap:12px"><div style="font-family:'IBM Plex Mono',monospace;font-size:24px;color:#1d2430">03</div><div style="font-size:36px;font-weight:700">Core platform</div><div style="font-size:24px;color:#3a4352;line-height:1.4">Repository, metadata, search, workflow, records, security</div></div>
+      <div style="border:3px dashed #8a6a2f;border-radius:18px;background:rgba(138,106,47,.06);padding:22px 24px;display:flex;flex-direction:column;gap:8px"><div style="font-family:'IBM Plex Mono',monospace;font-size:24px;color:#8a6a2f">04 · Storage</div><div style="font-size:24px;color:#3a4352">SQL, volumes, search index</div></div>
+    </div>
+    <div style="display:flex;align-items:center;justify-content:center;font-size:44px;font-weight:700">↔</div>
+    <div style="border:3px dashed #2f8a5b;border-radius:18px;background:rgba(47,138,91,.05);padding:28px 24px;display:flex;flex-direction:column;gap:12px"><div style="font-family:'IBM Plex Mono',monospace;font-size:24px;color:#2f8a5b">05</div><div style="font-size:36px;font-weight:700">Access</div><div style="font-size:24px;color:#3a4352;line-height:1.4">Web, desktop, mobile, portal, API</div></div>
+  </div>
+  <div style="border:3px dashed #d9822b;border-radius:18px;background:rgba(217,130,43,.06);padding:24px 28px;display:flex;align-items:center;gap:28px"><div style="font-family:'IBM Plex Mono',monospace;font-size:24px;color:#a35f17;white-space:nowrap">06 · Integrations</div><div style="font-size:26px;color:#3a4352">Identity / SSO · ERP · CRM · Office suite · E-signature · Line-of-business databases</div></div>
+</section>
+
+<section data-label="Capture & processing" data-screen-label="03 Capture & processing" style="background-color:#f8f7f3;background-image:radial-gradient(#d6d3cb 1.5px,transparent 1.5px);background-size:32px 32px;padding:96px 120px;box-sizing:border-box;display:flex;flex-direction:column;gap:56px;font-family:'IBM Plex Sans',sans-serif;color:#1d2430">
+  <div style="display:flex;flex-direction:column;gap:16px">
+    <div style="font-family:'IBM Plex Mono',monospace;font-size:24px;letter-spacing:.12em;text-transform:uppercase;color:#3a4352">01 – 02</div>
+    <div style="font-size:64px;font-weight:700;letter-spacing:-.02em">Capture &amp; processing</div>
+  </div>
+  <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:48px;flex:1">
+    <div style="border:3px dashed #2b59c3;border-radius:18px;background:rgba(43,89,195,.05);padding:36px 26px 26px;position:relative;display:grid;grid-template-columns:1fr 1fr;gap:18px;align-content:start">
+      <div style="position:absolute;top:-22px;left:24px;background:#2b59c3;color:#fff;font-family:'IBM Plex Mono',monospace;font-size:24px;padding:6px 14px;border-radius:8px">CAPTURE</div>
+      <div style="background:#fff;border:3px solid #1d2430;border-radius:14px;box-shadow:5px 5px 0 #1d2430;padding:18px 22px"><div style="font-size:28px;font-weight:600">Scanners &amp; MFPs</div><div style="font-size:24px;color:#596274;margin-top:4px">Batch paper scanning</div></div>
+      <div style="background:#fff;border:3px solid #1d2430;border-radius:14px;box-shadow:5px 5px 0 #1d2430;padding:18px 22px"><div style="font-size:28px;font-weight:600">Email import</div><div style="font-size:24px;color:#596274;margin-top:4px">Messages + attachments</div></div>
+      <div style="background:#fff;border:3px solid #1d2430;border-radius:14px;box-shadow:5px 5px 0 #1d2430;padding:18px 22px"><div style="font-size:28px;font-weight:600">Electronic forms</div><div style="font-size:24px;color:#596274;margin-top:4px">Web submissions</div></div>
+      <div style="background:#fff;border:3px solid #1d2430;border-radius:14px;box-shadow:5px 5px 0 #1d2430;padding:18px 22px"><div style="font-size:28px;font-weight:600">Office add-ins</div><div style="font-size:24px;color:#596274;margin-top:4px">Save from Word, Outlook</div></div>
+      <div style="background:#fff;border:3px solid #1d2430;border-radius:14px;box-shadow:5px 5px 0 #1d2430;padding:18px 22px"><div style="font-size:28px;font-weight:600">Mobile capture</div><div style="font-size:24px;color:#596274;margin-top:4px">Photo to document</div></div>
+      <div style="background:#fff;border:3px solid #1d2430;border-radius:14px;box-shadow:5px 5px 0 #1d2430;padding:18px 22px"><div style="font-size:28px;font-weight:600">Bulk import / API</div><div style="font-size:24px;color:#596274;margin-top:4px">Migrations, file drops</div></div>
+    </div>
+    <div style="border:3px dashed #6b4fbb;border-radius:18px;background:rgba(107,79,187,.05);padding:36px 26px 26px;position:relative;display:grid;grid-template-columns:1fr 1fr;gap:18px;align-content:start">
+      <div style="position:absolute;top:-22px;left:24px;background:#6b4fbb;color:#fff;font-family:'IBM Plex Mono',monospace;font-size:24px;padding:6px 14px;border-radius:8px">PROCESSING</div>
+      <div style="background:#fff;border:3px solid #1d2430;border-radius:14px;box-shadow:5px 5px 0 #1d2430;padding:18px 22px"><div style="font-size:28px;font-weight:600">Image cleanup</div><div style="font-size:24px;color:#596274;margin-top:4px">Deskew, despeckle</div></div>
+      <div style="background:#fff;border:3px solid #1d2430;border-radius:14px;box-shadow:5px 5px 0 #1d2430;padding:18px 22px"><div style="font-size:28px;font-weight:600">OCR</div><div style="font-size:24px;color:#596274;margin-top:4px">Images become searchable text</div></div>
+      <div style="background:#fff;border:3px solid #1d2430;border-radius:14px;box-shadow:5px 5px 0 #1d2430;padding:18px 22px"><div style="font-size:28px;font-weight:600">Classification</div><div style="font-size:24px;color:#596274;margin-top:4px">Detect document type</div></div>
+      <div style="background:#fff;border:3px solid #1d2430;border-radius:14px;box-shadow:5px 5px 0 #1d2430;padding:18px 22px"><div style="font-size:28px;font-weight:600">Data extraction</div><div style="font-size:24px;color:#596274;margin-top:4px">Zones, barcodes → fields</div></div>
+      <div style="background:#fff;border:3px solid #1d2430;border-radius:14px;box-shadow:5px 5px 0 #1d2430;padding:18px 22px"><div style="font-size:28px;font-weight:600">Validation &amp; QC</div><div style="font-size:24px;color:#596274;margin-top:4px">Lookups, review queue</div></div>
+      <div style="font-family:Kalam,cursive;font-size:28px;color:#6b4fbb;line-height:1.25;padding:10px 6px;align-self:center">goal: every doc arrives filed &amp; indexed, no manual typing</div>
+    </div>
+  </div>
+</section>
+
+<section data-label="Core platform" data-screen-label="04 Core platform" style="background-color:#f8f7f3;background-image:radial-gradient(#d6d3cb 1.5px,transparent 1.5px);background-size:32px 32px;padding:96px 120px;box-sizing:border-box;display:flex;flex-direction:column;gap:56px;font-family:'IBM Plex Sans',sans-serif;color:#1d2430">
+  <div style="display:flex;flex-direction:column;gap:16px">
+    <div style="font-family:'IBM Plex Mono',monospace;font-size:24px;letter-spacing:.12em;text-transform:uppercase;color:#3a4352">03 · Core platform</div>
+    <div style="font-size:64px;font-weight:700;letter-spacing:-.02em">Repository server: the single source of truth</div>
+  </div>
+  <div style="border:4px solid #1d2430;border-radius:22px;background:#fff;box-shadow:8px 8px 0 #1d2430;padding:36px;display:flex;flex-direction:column;gap:22px">
+    <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px">
+      <div style="border:3px solid #1d2430;border-radius:14px;padding:22px 26px;background:#f3f5fb"><div style="font-size:30px;font-weight:600">Folders &amp; documents</div><div style="font-size:24px;color:#596274;margin-top:6px;line-height:1.4">Folder tree, pages, electronic files, versions, check-in / check-out</div></div>
+      <div style="border:3px solid #1d2430;border-radius:14px;padding:22px 26px;background:#f3f5fb"><div style="font-size:30px;font-weight:600">Metadata &amp; templates</div><div style="font-size:24px;color:#596274;margin-top:6px;line-height:1.4">Fields per document type, tags, links between documents</div></div>
+      <div style="border:3px solid #1d2430;border-radius:14px;padding:22px 26px;background:#f3f5fb"><div style="font-size:30px;font-weight:600">Search</div><div style="font-size:24px;color:#596274;margin-top:6px;line-height:1.4">Full-text, field and fuzzy search; saved searches</div></div>
+      <div style="border:3px solid #1d2430;border-radius:14px;padding:22px 26px;background:#f3f5fb"><div style="font-size:30px;font-weight:600">Annotations</div><div style="font-size:24px;color:#596274;margin-top:6px;line-height:1.4">Highlights, stamps, sticky notes, redaction</div></div>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px">
+      <div style="border:3px solid #1d2430;border-radius:14px;padding:22px 26px;background:#fff8ec"><div style="font-size:30px;font-weight:600">Workflow engine</div><div style="font-size:24px;color:#596274;margin-top:6px;line-height:1.4">Routing, approvals, tasks, rules, SLAs</div></div>
+      <div style="border:3px solid #1d2430;border-radius:14px;padding:22px 26px;background:#fff8ec"><div style="font-size:30px;font-weight:600">Records management</div><div style="font-size:24px;color:#596274;margin-top:6px;line-height:1.4">Retention schedules, legal holds, disposition</div></div>
+      <div style="border:3px solid #1d2430;border-radius:14px;padding:22px 26px;background:#fff8ec"><div style="font-size:30px;font-weight:600">Security &amp; audit</div><div style="font-size:24px;color:#596274;margin-top:6px;line-height:1.4">Role-based access, audit trail, encryption</div></div>
+    </div>
+  </div>
+</section>
+
+<section data-label="Storage & access" data-screen-label="05 Storage & access" style="background-color:#f8f7f3;background-image:radial-gradient(#d6d3cb 1.5px,transparent 1.5px);background-size:32px 32px;padding:96px 120px;box-sizing:border-box;display:flex;flex-direction:column;gap:56px;font-family:'IBM Plex Sans',sans-serif;color:#1d2430">
+  <div style="display:flex;flex-direction:column;gap:16px">
+    <div style="font-family:'IBM Plex Mono',monospace;font-size:24px;letter-spacing:.12em;text-transform:uppercase;color:#3a4352">04 – 05</div>
+    <div style="font-size:64px;font-weight:700;letter-spacing:-.02em">Storage &amp; access</div>
+  </div>
+  <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:48px">
+    <div style="border:3px dashed #8a6a2f;border-radius:18px;background:rgba(138,106,47,.06);padding:36px 26px 26px;position:relative;display:flex;flex-direction:column;gap:18px">
+      <div style="position:absolute;top:-22px;left:24px;background:#8a6a2f;color:#fff;font-family:'IBM Plex Mono',monospace;font-size:24px;padding:6px 14px;border-radius:8px">STORAGE</div>
+      <div style="background:#fff;border:3px solid #1d2430;border-radius:14px;box-shadow:5px 5px 0 #1d2430;padding:18px 22px"><div style="font-size:28px;font-weight:600">SQL database</div><div style="font-size:24px;color:#596274;margin-top:4px">Metadata, structure, permissions, audit log</div></div>
+      <div style="background:#fff;border:3px solid #1d2430;border-radius:14px;box-shadow:5px 5px 0 #1d2430;padding:18px 22px"><div style="font-size:28px;font-weight:600">Volumes</div><div style="font-size:24px;color:#596274;margin-top:4px">Images, text, files on disk or cloud</div></div>
+      <div style="background:#fff;border:3px solid #1d2430;border-radius:14px;box-shadow:5px 5px 0 #1d2430;padding:18px 22px"><div style="font-size:28px;font-weight:600">Search index</div><div style="font-size:24px;color:#596274;margin-top:4px">Full-text index, rebuilt on change</div></div>
+    </div>
+    <div style="border:3px dashed #2f8a5b;border-radius:18px;background:rgba(47,138,91,.05);padding:36px 26px 26px;position:relative;display:grid;grid-template-columns:1fr 1fr;gap:18px;align-content:start">
+      <div style="position:absolute;top:-22px;left:24px;background:#2f8a5b;color:#fff;font-family:'IBM Plex Mono',monospace;font-size:24px;padding:6px 14px;border-radius:8px">ACCESS</div>
+      <div style="background:#fff;border:3px solid #1d2430;border-radius:14px;box-shadow:5px 5px 0 #1d2430;padding:18px 22px"><div style="font-size:28px;font-weight:600">Web client</div><div style="font-size:24px;color:#596274;margin-top:4px">Browse, search, review</div></div>
+      <div style="background:#fff;border:3px solid #1d2430;border-radius:14px;box-shadow:5px 5px 0 #1d2430;padding:18px 22px"><div style="font-size:28px;font-weight:600">Desktop client</div><div style="font-size:24px;color:#596274;margin-top:4px">Power users, admins</div></div>
+      <div style="background:#fff;border:3px solid #1d2430;border-radius:14px;box-shadow:5px 5px 0 #1d2430;padding:18px 22px"><div style="font-size:28px;font-weight:600">Mobile app</div><div style="font-size:24px;color:#596274;margin-top:4px">Approve tasks on the go</div></div>
+      <div style="background:#fff;border:3px solid #1d2430;border-radius:14px;box-shadow:5px 5px 0 #1d2430;padding:18px 22px"><div style="font-size:28px;font-weight:600">Public portal</div><div style="font-size:24px;color:#596274;margin-top:4px">Read-only public records</div></div>
+      <div style="background:#fff;border:3px solid #1d2430;border-radius:14px;box-shadow:5px 5px 0 #1d2430;padding:18px 22px"><div style="font-size:28px;font-weight:600">Admin console</div><div style="font-size:24px;color:#596274;margin-top:4px">Users, templates, volumes</div></div>
+      <div style="background:#fff;border:3px solid #1d2430;border-radius:14px;box-shadow:5px 5px 0 #1d2430;padding:18px 22px"><div style="font-size:28px;font-weight:600">REST API / SDK</div><div style="font-size:24px;color:#596274;margin-top:4px">Custom apps, automation</div></div>
+    </div>
+  </div>
+</section>
+
+<section data-label="Integrations" data-screen-label="06 Integrations" style="background-color:#f8f7f3;background-image:radial-gradient(#d6d3cb 1.5px,transparent 1.5px);background-size:32px 32px;padding:96px 120px;box-sizing:border-box;display:flex;flex-direction:column;gap:56px;font-family:'IBM Plex Sans',sans-serif;color:#1d2430">
+  <div style="display:flex;flex-direction:column;gap:16px">
+    <div style="font-family:'IBM Plex Mono',monospace;font-size:24px;letter-spacing:.12em;text-transform:uppercase;color:#3a4352">06 · Integrations</div>
+    <div style="font-size:64px;font-weight:700;letter-spacing:-.02em">Connected systems</div>
+  </div>
+  <div style="border:3px dashed #d9822b;border-radius:18px;background:rgba(217,130,43,.06);padding:36px;display:flex;flex-direction:column;gap:28px">
+    <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px">
+      <div style="background:#fff;border:3px solid #1d2430;border-radius:14px;box-shadow:5px 5px 0 #1d2430;padding:22px 26px"><div style="font-size:30px;font-weight:600">Identity / SSO</div><div style="font-size:24px;color:#596274;margin-top:6px">Active Directory, SAML, OIDC</div></div>
+      <div style="background:#fff;border:3px solid #1d2430;border-radius:14px;box-shadow:5px 5px 0 #1d2430;padding:22px 26px"><div style="font-size:30px;font-weight:600">ERP</div><div style="font-size:24px;color:#596274;margin-top:6px">Invoices, POs, vendor data</div></div>
+      <div style="background:#fff;border:3px solid #1d2430;border-radius:14px;box-shadow:5px 5px 0 #1d2430;padding:22px 26px"><div style="font-size:30px;font-weight:600">CRM</div><div style="font-size:24px;color:#596274;margin-top:6px">Customer files, contracts</div></div>
+      <div style="background:#fff;border:3px solid #1d2430;border-radius:14px;box-shadow:5px 5px 0 #1d2430;padding:22px 26px"><div style="font-size:30px;font-weight:600">Office suite</div><div style="font-size:24px;color:#596274;margin-top:6px">Email, chat, co-authoring</div></div>
+      <div style="background:#fff;border:3px solid #1d2430;border-radius:14px;box-shadow:5px 5px 0 #1d2430;padding:22px 26px"><div style="font-size:30px;font-weight:600">E-signature</div><div style="font-size:24px;color:#596274;margin-top:6px">Signing inside workflows</div></div>
+      <div style="background:#fff;border:3px solid #1d2430;border-radius:14px;box-shadow:5px 5px 0 #1d2430;padding:22px 26px"><div style="font-size:30px;font-weight:600">Line-of-business DBs</div><div style="font-size:24px;color:#596274;margin-top:6px">Lookups to fill metadata</div></div>
+    </div>
+    <div style="font-family:Kalam,cursive;font-size:30px;color:#a35f17">connected through the API + workflow connectors, both directions</div>
+  </div>
+</section>
+
+<section data-label="Lifecycle" data-screen-label="07 Lifecycle" style="background-color:#f8f7f3;background-image:radial-gradient(#d6d3cb 1.5px,transparent 1.5px);background-size:32px 32px;padding:96px 120px;box-sizing:border-box;display:flex;flex-direction:column;justify-content:center;gap:64px;font-family:'IBM Plex Sans',sans-serif;color:#1d2430">
+  <div style="display:flex;flex-direction:column;gap:16px">
+    <div style="font-family:'IBM Plex Mono',monospace;font-size:24px;letter-spacing:.12em;text-transform:uppercase;color:#3a4352">Document lifecycle</div>
+    <div style="font-size:64px;font-weight:700;letter-spacing:-.02em">From capture to disposal</div>
+  </div>
+  <div style="display:grid;grid-template-columns:repeat(6,minmax(0,1fr));align-items:stretch">
+    <div style="display:flex;flex-direction:column;gap:12px;padding:30px 26px;border:3px solid #1d2430;border-right:none;border-radius:16px 0 0 16px;background:#fff"><div style="font-family:'IBM Plex Mono',monospace;font-size:24px;color:#2b59c3">01</div><div style="font-weight:700;font-size:34px">Capture</div><div style="font-size:24px;color:#596274">Scan, import, submit</div></div>
+    <div style="display:flex;flex-direction:column;gap:12px;padding:30px 26px;border:3px solid #1d2430;border-right:none;background:#fff"><div style="font-family:'IBM Plex Mono',monospace;font-size:24px;color:#6b4fbb">02</div><div style="font-weight:700;font-size:34px">Index</div><div style="font-size:24px;color:#596274">OCR, classify, extract</div></div>
+    <div style="display:flex;flex-direction:column;gap:12px;padding:30px 26px;border:3px solid #1d2430;border-right:none;background:#fff"><div style="font-family:'IBM Plex Mono',monospace;font-size:24px;color:#1d2430">03</div><div style="font-weight:700;font-size:34px">Store</div><div style="font-size:24px;color:#596274">File, version, secure</div></div>
+    <div style="display:flex;flex-direction:column;gap:12px;padding:30px 26px;border:3px solid #1d2430;border-right:none;background:#fff"><div style="font-family:'IBM Plex Mono',monospace;font-size:24px;color:#d9822b">04</div><div style="font-weight:700;font-size:34px">Route</div><div style="font-size:24px;color:#596274">Review, approve, sign</div></div>
+    <div style="display:flex;flex-direction:column;gap:12px;padding:30px 26px;border:3px solid #1d2430;border-right:none;background:#fff"><div style="font-family:'IBM Plex Mono',monospace;font-size:24px;color:#2f8a5b">05</div><div style="font-weight:700;font-size:34px">Retrieve</div><div style="font-size:24px;color:#596274">Search, share, report</div></div>
+    <div style="display:flex;flex-direction:column;gap:12px;padding:30px 26px;border:3px solid #1d2430;border-radius:0 16px 16px 0;background:#1d2430;color:#fff"><div style="font-family:'IBM Plex Mono',monospace;font-size:24px;color:#c9cfdb">06</div><div style="font-weight:700;font-size:34px">Retain → Dispose</div><div style="font-size:24px;color:#c9cfdb">Per retention schedule</div></div>
+  </div>
+</section>
+
+<section data-label="Main features" data-screen-label="08 Main features" style="background-color:#f8f7f3;background-image:radial-gradient(#d6d3cb 1.5px,transparent 1.5px);background-size:32px 32px;padding:96px 120px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;font-family:'IBM Plex Sans',sans-serif;color:#1d2430">
+  <div style="background:#ffe98a;padding:56px 64px 60px;width:1400px;box-sizing:border-box;box-shadow:0 14px 26px rgba(29,36,48,.16),0 2px 4px rgba(29,36,48,.12);transform:rotate(-1deg);display:flex;flex-direction:column;gap:28px;font-family:Kalam,cursive;color:#2a2410">
+    <div style="font-size:64px;font-weight:700;line-height:1.1">Main features</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px 48px;font-size:36px;line-height:1.3">
+      <div>• Central, secure repository</div>
+      <div>• Version control &amp; check-in/out</div>
+      <div>• Capture from paper, email, forms</div>
+      <div>• Workflow &amp; approvals</div>
+      <div>• OCR + full-text search</div>
+      <div>• Records retention &amp; legal hold</div>
+      <div>• Metadata templates &amp; auto-indexing</div>
+      <div>• Role-based security, audit trail</div>
+      <div>• Web, desktop, mobile, portal access</div>
+      <div>• API &amp; integrations</div>
+    </div>
+  </div>
+</section>
+
+</x-import>
+</x-dc>
+</body>
+</html>
