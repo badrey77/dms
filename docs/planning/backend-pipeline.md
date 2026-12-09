@@ -1,6 +1,6 @@
 # Backend Plan: Capture, Processing, Storage, Integrations
 
-> **Superseded where it conflicts with [MASTER_PLAN.md](MASTER_PLAN.md) decision log (D-03, D-04, D-05, D-06, D-07, D-09, D-13, D-14, D-15, D-16, D-17, D-20, D-26, D-27).** Read MASTER_PLAN.md first; its §3.5 endpoint list and §3.4 event catalogue are canonical.
+> **Superseded where it conflicts with [MASTER_PLAN.md](MASTER_PLAN.md) decision log (D-03, D-04, D-05, D-06, D-07, D-09, D-13, D-14, D-15, D-16, D-17, D-20, D-26, D-27, D-31).** Read MASTER_PLAN.md first; delivery sequencing follows its Phase overview and §4; its §3.5 endpoint list and §3.4 event catalogue are canonical.
 
 Owner: Backend agent #2. Scope: README modules **01 Capture**, **02 Processing**, **04 Storage** (volumes, content-addressed blobs, renditions), **06 Integrations**; backend for build phases **3** and **6**, plus the **storage prerequisites of phase 1** that agent #1 depends on.
 Status: planning draft, to be merged by the chief agent. Domain names and API conventions defer to the conception agent; where this plan names a table or endpoint, treat it as a proposal.

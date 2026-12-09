@@ -1,6 +1,6 @@
 # Backend Core Platform Plan (Agent #1)
 
-> **Superseded where it conflicts with [MASTER_PLAN.md](MASTER_PLAN.md) decision log (D-01, D-02, D-03, D-05, D-06, D-07, D-08, D-09, D-10, D-11, D-13, D-14, D-15, D-16, D-17, D-18, D-21, D-22, D-24, D-25, D-27, D-29).** Read MASTER_PLAN.md first; its §3.5 endpoint list and §3.4 event catalogue are canonical.
+> **Superseded where it conflicts with [MASTER_PLAN.md](MASTER_PLAN.md) decision log (D-01, D-02, D-03, D-05, D-06, D-07, D-08, D-09, D-10, D-11, D-13, D-14, D-15, D-16, D-17, D-18, D-21, D-22, D-24, D-25, D-27, D-29, D-31).** Read MASTER_PLAN.md first; delivery sequencing follows its Phase overview and §4; its §3.5 endpoint list and §3.4 event catalogue are canonical.
 
 Status: draft for the chief agent to merge · Scope: README module 03 (core platform) plus backend work for build phases 1, 2, 4 and 5.
 Source of truth: `design_handoff_dms_architecture/README.md`. The repo has no code yet; every path below is proposed.

@@ -1,6 +1,6 @@
 # DMS — Conception (Solution Architecture & Domain Design)
 
-> **Superseded where it conflicts with [MASTER_PLAN.md](MASTER_PLAN.md) decision log (D-02, D-03, D-04, D-05, D-06, D-09, D-10, D-11, D-12, D-13, D-15, D-17, D-18, D-19, D-20, D-24, D-25, D-28).** Read MASTER_PLAN.md first; its §3.5 endpoint list and §3.4 event catalogue are canonical.
+> **Superseded where it conflicts with [MASTER_PLAN.md](MASTER_PLAN.md) decision log (D-02, D-03, D-04, D-05, D-06, D-09, D-10, D-11, D-12, D-13, D-15, D-17, D-18, D-19, D-20, D-24, D-25, D-28, D-31).** Read MASTER_PLAN.md first; delivery sequencing follows its Phase overview and §4; its §3.5 endpoint list and §3.4 event catalogue are canonical.
 
 Status: draft for merge by chief agent · Date: 2026-12-09 · Source of scope: `design_handoff_dms_architecture/README.md`
 
