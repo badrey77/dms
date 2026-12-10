@@ -33,6 +33,12 @@ export const ERROR_CODES = {
   LEGAL_HOLD_ACTIVE: { status: 409, title: 'A legal hold is active' },
   NAME_CONFLICT: { status: 409, title: 'An item with this name already exists' },
   REDACTION_PENDING: { status: 409, title: 'Redaction pending' },
+  // content and capture (PIPE, Phase 1+)
+  UPLOAD_EXPIRED: { status: 410, title: 'The upload expired' },
+  UPLOAD_NOT_COMPLETE: { status: 409, title: 'The upload is not complete' },
+  UPLOAD_SIZE_MISMATCH: { status: 422, title: 'The uploaded size differs from the declared size' },
+  UPLOAD_ALREADY_CONSUMED: { status: 409, title: 'The upload was already used' },
+  FILE_TOO_LARGE: { status: 413, title: 'File too large' },
 } as const satisfies Record<string, { status: number; title: string }>;
 
 export type ErrorCode = keyof typeof ERROR_CODES;
@@ -61,7 +67,10 @@ export const ProblemSchema = z
   .meta({ id: 'Problem' });
 export type Problem = z.infer<typeof ProblemSchema>;
 
-export function problem(code: ErrorCode, extra: Partial<Omit<Problem, 'code' | 'type' | 'status'>> = {}): Problem {
+export function problem(
+  code: ErrorCode,
+  extra: Partial<Omit<Problem, 'code' | 'type' | 'status'>> = {},
+): Problem {
   const def = ERROR_CODES[code];
   return { type: problemType(code), title: def.title, status: def.status, code, ...extra };
 }

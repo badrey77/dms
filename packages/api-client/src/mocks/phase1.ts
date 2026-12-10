@@ -1,6 +1,14 @@
 import { http, HttpResponse, type HttpHandler } from 'msw';
-import type { ActivityPage, CreateFolder, DocumentVersionsPage, UpdateDocument, UpdateFolder } from '../generated/model';
-import type { CreateIngestRequest, CreateUploadRequest, CreateUploadResponse } from '../phase1/types';
+import type {
+  ActivityPage,
+  CreateFolder,
+  CreateIngestRequest,
+  CreateUploadRequest,
+  CreateUploadResponse,
+  DocumentVersionsPage,
+  UpdateDocument,
+  UpdateFolder,
+} from '../generated/model';
 import { authed, problem, storage, worldOf } from './common';
 import { OWNER_RIGHTS, type MockFolderNode, type MockTenant } from './data';
 import {

@@ -1,0 +1,100 @@
+/**
+ * Imaging sidecar wire contract (D-26, T1.27): `services/imaging`, called by the worker (`normalize`) and the API
+ * (on-demand page renditions). The sidecar is tenant-agnostic: it receives object keys under `tenants/<uuid>/`,
+ * reads the source from S3 and writes its outputs content-addressed under `output.keyPrefix`:
+ * `<keyPrefix>/sha256/ab/cd/<sha256>` (the same layout as `@dms/storage` `TenantKeys.blob`).
+ *
+ * The committed JSON Schemas in `services/imaging/src/dms_imaging/schemas/` are the contract; the Pydantic
+ * models are checked against them (schema drift), and `imaging.test.ts` checks these Zod shapes against them.
+ */
+import { z } from 'zod';
+
+const OBJECT_KEY_RE = /^([a-z0-9][a-z0-9._/-]*\/)?tenants\/[0-9a-f-]{36}\/[^\s]+$/;
+const TENANT_PREFIX_RE = /^([a-z0-9][a-z0-9._/-]*\/)?tenants\/[0-9a-f-]{36}$/;
+const BUCKET_RE = /^[a-z0-9][a-z0-9.-]+[a-z0-9]$/;
+
+export const ImagingObjectRef = z.object({
+  bucket: z.string().min(3).max(63).regex(BUCKET_RE),
+  key: z.string().min(1).max(1024).regex(OBJECT_KEY_RE),
+});
+export type ImagingObjectRef = z.infer<typeof ImagingObjectRef>;
+
+/** Where outputs go: a bucket and a tenant root (`[<volume prefix>/]tenants/<tenantId>`). */
+export const ImagingOutput = z.object({
+  bucket: z.string().min(3).max(63).regex(BUCKET_RE),
+  keyPrefix: z.string().min(1).max(1024).regex(TENANT_PREFIX_RE),
+});
+export type ImagingOutput = z.infer<typeof ImagingOutput>;
+
+export const ImagingEngine = z.object({ name: z.string(), version: z.string() });
+export type ImagingEngine = z.infer<typeof ImagingEngine>;
+
+export const ImagingFormat = z.enum(['pdf', 'tiff', 'jpeg', 'png']);
+export type ImagingFormat = z.infer<typeof ImagingFormat>;
+
+export const InspectRequest = z.object({ source: ImagingObjectRef });
+export type InspectRequest = z.infer<typeof InspectRequest>;
+
+export const InspectedPage = z.object({
+  pageNo: z.number().int().min(1),
+  widthPt: z.number().positive(),
+  heightPt: z.number().positive(),
+});
+
+export const InspectResponse = z.object({
+  format: ImagingFormat,
+  pageCount: z.number().int().min(0),
+  pages: z.array(InspectedPage),
+  engine: ImagingEngine,
+});
+export type InspectResponse = z.infer<typeof InspectResponse>;
+
+export const RenderRequest = z.object({
+  source: ImagingObjectRef,
+  /** 1-based page numbers; omitted = all pages (bounded by the sidecar's caps). */
+  pages: z.array(z.number().int().min(1)).max(5000).nullable().optional(),
+  preset: z.enum(['thumb', 'view', 'zoom']),
+  format: z.literal('webp').default('webp'),
+  output: ImagingOutput,
+});
+export type RenderRequest = z.input<typeof RenderRequest>;
+
+export const RenderedPage = z.object({
+  pageNo: z.number().int().min(1),
+  key: z.string().regex(OBJECT_KEY_RE),
+  widthPx: z.number().int().min(1),
+  heightPx: z.number().int().min(1),
+  bytes: z.number().int().min(0),
+  sha256: z.string().regex(/^[0-9a-f]{64}$/),
+});
+export type RenderedPage = z.infer<typeof RenderedPage>;
+
+export const RenderResponse = z.object({
+  pageCount: z.number().int().min(0),
+  pages: z.array(RenderedPage),
+  engine: ImagingEngine,
+});
+export type RenderResponse = z.infer<typeof RenderResponse>;
+
+/** Images (JPEG, PNG, multi-page TIFF) to one PDF; JPEG is embedded without re-encoding. */
+export const ToPdfRequest = z.object({ source: ImagingObjectRef, output: ImagingOutput });
+export type ToPdfRequest = z.infer<typeof ToPdfRequest>;
+
+export const ToPdfResponse = z.object({
+  key: z.string().regex(OBJECT_KEY_RE),
+  sha256: z.string().regex(/^[0-9a-f]{64}$/),
+  bytes: z.number().int().min(0),
+  pageCount: z.number().int().min(1),
+  engine: ImagingEngine,
+});
+export type ToPdfResponse = z.infer<typeof ToPdfResponse>;
+
+/** Contract models by committed schema file stem (`<stem>.schema.json`). */
+export const IMAGING_CONTRACT = {
+  'inspect-request': InspectRequest,
+  'inspect-response': InspectResponse,
+  'render-request': RenderRequest,
+  'render-response': RenderResponse,
+  'to-pdf-request': ToPdfRequest,
+  'to-pdf-response': ToPdfResponse,
+} as const;

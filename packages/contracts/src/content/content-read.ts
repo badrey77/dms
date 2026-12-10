@@ -62,20 +62,24 @@ export const RenditionKind = z.enum([
 export type RenditionKind = z.infer<typeof RenditionKind>;
 
 /** D-15: a rendition row exists only once its blob exists (no status). */
-export const Rendition = z.object({
-  id: z.string().uuid(),
-  versionNo: z.number().int().min(1),
-  kind: RenditionKind,
-  pageNo: z.number().int().min(1).nullable(),
-  contentType: z.string(),
-  size: z.number().int().min(0),
-  createdAt: z.string().datetime(),
-});
+export const Rendition = z
+  .object({
+    id: z.string().uuid(),
+    versionNo: z.number().int().min(1),
+    kind: RenditionKind,
+    pageNo: z.number().int().min(1).nullable(),
+    contentType: z.string(),
+    size: z.number().int().min(0),
+    createdAt: z.string().datetime(),
+  })
+  .meta({ id: 'Rendition' });
 export type Rendition = z.infer<typeof Rendition>;
 
-export const RenditionList = z.object({
-  items: z.array(Rendition),
-});
+export const RenditionList = z
+  .object({
+    items: z.array(Rendition),
+  })
+  .meta({ id: 'RenditionList' });
 export type RenditionList = z.infer<typeof RenditionList>;
 
 /** Word box in page-relative coordinates (0..1) with confidence (MASTER_PLAN §3.5). */
@@ -88,11 +92,13 @@ export const WordBox = z.object({
   c: z.number().min(0).max(1).optional(),
 });
 
-export const PageText = z.object({
-  pageNo: z.number().int().min(1),
-  text: z.string(),
-  words: z.array(WordBox),
-  confidence: z.number().min(0).max(1).nullable(),
-  source: z.enum(['text_layer', 'ocr']),
-});
+export const PageText = z
+  .object({
+    pageNo: z.number().int().min(1),
+    text: z.string(),
+    words: z.array(WordBox),
+    confidence: z.number().min(0).max(1).nullable(),
+    source: z.enum(['text_layer', 'ocr']),
+  })
+  .meta({ id: 'PageText' });
 export type PageText = z.infer<typeof PageText>;

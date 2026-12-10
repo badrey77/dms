@@ -2,11 +2,14 @@ import { Module, type DynamicModule, type MiddlewareConsumer, type NestModule, t
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR, APP_PIPE } from '@nestjs/core';
 import { ZodSerializerInterceptor, ZodValidationPipe } from 'nestjs-zod';
 import type { Env } from '@dms/config';
-import { CoreModule } from '@dms/core';
+import { CoreModule, PipeModule, type PipeModuleOptions } from '@dms/core';
 import { Metrics, createLogger, type Logger } from '@dms/observability';
 import { AuthController } from './auth/auth.controller.js';
 import { AuthGuard } from './auth/auth.guard.js';
 import { AuthService } from './auth/auth.service.js';
+import { ContentController } from './content/content.controller.js';
+import { IngestController } from './content/ingest.controller.js';
+import { UploadsController } from './content/uploads.controller.js';
 import { DocumentsController } from './documents/documents.controller.js';
 import { FoldersController } from './folders/folders.controller.js';
 import { HealthController } from './health/health.controller.js';
@@ -24,13 +27,24 @@ export interface AppModuleOptions {
   metrics?: Metrics;
   /** Extra modules (e.g. a test double for INGEST_SUBMISSION_PORT, provided from a @Global module). */
   imports?: (Type | DynamicModule)[];
+  /** PIPE overrides (tests: memory queue/blob store, fake sidecar and scanner, CORE adapters). */
+  pipe?: Omit<PipeModuleOptions, 'env'>;
 }
 
 /**
- * Every controller of the API. The @Audited reflection test walks this list: register new controllers here
- * (PIPE: uploads, ingest, content).
+ * Every controller of the API. The @Audited reflection test walks this list: register new controllers here.
  */
-export const API_CONTROLLERS = [HealthController, AuthController, MeController, FoldersController, DocumentsController, MetricsController];
+export const API_CONTROLLERS = [
+  HealthController,
+  AuthController,
+  MeController,
+  FoldersController,
+  DocumentsController,
+  ContentController,
+  UploadsController,
+  IngestController,
+  MetricsController,
+];
 
 @Module({})
 export class AppModule implements NestModule {
@@ -39,7 +53,7 @@ export class AppModule implements NestModule {
     const metrics = opts.metrics ?? new Metrics({ service: opts.env.SERVICE_NAME, defaultMetrics: opts.env.METRICS_ENABLED });
     return {
       module: AppModule,
-      imports: [CoreModule.forRoot({ env: opts.env, mode: 'http' }), ...(opts.imports ?? [])],
+      imports: [CoreModule.forRoot({ env: opts.env, mode: 'http' }), PipeModule.forRoot({ env: opts.env, ...opts.pipe }), ...(opts.imports ?? [])],
       controllers: API_CONTROLLERS,
       providers: [
         { provide: ROOT_LOGGER, useValue: logger },

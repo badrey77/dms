@@ -1,20 +1,21 @@
 /**
- * Hand-written client for Phase 1 endpoints that are not in the OpenAPI contract yet, plus ETag-aware reads of
- * contract endpoints (the generated fetchers return bodies only). Every assumption here is listed in
+ * Hand-written client for the upload/ingest flow (Idempotency-Key headers, XHR progress on presigned PUTs,
+ * multipart) and content URLs, plus ETag-aware reads (the generated fetchers return bodies only). Bodies use the
+ * generated model. Every assumption here is listed in
  * docs/planning/phase1-interfaces.md under "UI assumptions".
  */
-import type { Document, FolderWithAncestors } from '../generated/model';
-import { apiFetch, apiFetchWithHeaders } from '../http/fetcher';
 import type {
   CompleteUploadRequest,
   CreateIngestRequest,
   CreateUploadRequest,
   CreateUploadResponse,
+  Document,
+  FolderWithAncestors,
   IngestJob,
-  PagePreset,
-  PresignedRequest,
   Upload,
-} from './types';
+} from '../generated/model';
+import { apiFetch, apiFetchWithHeaders } from '../http/fetcher';
+import type { PagePreset, PresignedRequest } from './types';
 
 /** A fresh Idempotency-Key (UUID). `crypto.randomUUID` needs a secure context; *.localhost is one. */
 export function newIdempotencyKey(): string {

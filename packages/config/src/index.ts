@@ -21,14 +21,21 @@ export const envSchema = z.object({
 
   /** Connection strings per DB role (D-33). The API never connects as owner or superuser. */
   DATABASE_URL: z.string().url().default('postgres://dms_api:dms_api@localhost:5432/dms'),
-  DATABASE_URL_PLATFORM: z.string().url().default('postgres://dms_platform:dms_platform@localhost:5432/dms'),
+  DATABASE_URL_PLATFORM: z
+    .string()
+    .url()
+    .default('postgres://dms_platform:dms_platform@localhost:5432/dms'),
   DATABASE_URL_OWNER: z.string().url().default('postgres://dms_owner:dms_owner@localhost:5432/dms'),
   DATABASE_POOL_MAX: z.coerce.number().int().positive().default(10),
 
   /** Tenancy (D-35). Tenant hosts are `<slug>.<BASE_DOMAIN>`; operators use `platform.<BASE_DOMAIN>`. */
   BASE_DOMAIN: z.string().default('localhost'),
   /** Browser origins of a tenant, `{slug}` is substituted. Used for redirect URIs in the tenant realm. */
-  TENANT_ORIGINS: csv.default(['http://{slug}.localhost:8080', 'http://{slug}.localhost:5173', 'http://{slug}.localhost:3000']),
+  TENANT_ORIGINS: csv.default([
+    'http://{slug}.localhost:8080',
+    'http://{slug}.localhost:5173',
+    'http://{slug}.localhost:3000',
+  ]),
   TENANT_CACHE_TTL_SECONDS: z.coerce.number().int().nonnegative().default(60),
   TRUST_PROXY: bool.default(true),
 
@@ -60,6 +67,21 @@ export const envSchema = z.object({
   S3_SECRET_KEY: z.string().default('dms-app-secret'),
   S3_BUCKET_PRIMARY: z.string().default('dms-primary'),
 
+  /** Content and capture (PIPE). Buckets come from the `volume` table; these are runtime knobs. */
+  /** Presigned PUT/part URL lifetime for uploads (D-13). */
+  UPLOAD_URL_TTL_SECONDS: z.coerce.number().int().positive().default(3600),
+  /** Uploads not used by an ingest job within this time expire (`upload.expire`). */
+  UPLOAD_EXPIRY_HOURS: z.coerce.number().int().positive().default(24),
+  /** Presigned GET lifetime of `GET /documents/{id}/content` (MASTER_PLAN §3.5: 60 s). */
+  CONTENT_URL_TTL_SECONDS: z.coerce.number().int().positive().default(60),
+  /** ClamAV clamd (INSTREAM) used by the `scan` stage. */
+  CLAMAV_HOST: z.string().default('localhost'),
+  CLAMAV_PORT: z.coerce.number().int().positive().default(3310),
+  CLAMAV_TIMEOUT_MS: z.coerce.number().int().positive().default(120_000),
+  /** Imaging sidecar (D-26). */
+  IMAGING_URL: z.string().url().default('http://localhost:8090'),
+  IMAGING_TIMEOUT_MS: z.coerce.number().int().positive().default(120_000),
+
   /** Observability (D-30). */
   OTEL_EXPORTER_OTLP_ENDPOINT: z.string().url().optional(),
   METRICS_ENABLED: bool.default(true),
@@ -79,16 +101,22 @@ export class ConfigError extends Error {
  * In production the dev defaults for secrets are rejected.
  */
 export function loadConfig(source: Record<string, string | undefined> = process.env): Env {
-  const cleaned = Object.fromEntries(Object.entries(source).filter(([, v]) => v !== undefined && v !== ''));
+  const cleaned = Object.fromEntries(
+    Object.entries(source).filter(([, v]) => v !== undefined && v !== ''),
+  );
   const parsed = envSchema.safeParse(cleaned);
   if (!parsed.success) {
-    throw new ConfigError(parsed.error.issues.map((i) => ({ path: i.path.join('.'), message: i.message })));
+    throw new ConfigError(
+      parsed.error.issues.map((i) => ({ path: i.path.join('.'), message: i.message })),
+    );
   }
   const env = parsed.data;
   if (env.NODE_ENV === 'production') {
     const problems: { path: string; message: string }[] = [];
-    if (!source.SECRETS_KEY) problems.push({ path: 'SECRETS_KEY', message: 'must be set in production' });
-    if (!env.COOKIE_SECURE) problems.push({ path: 'COOKIE_SECURE', message: 'must be true in production' });
+    if (!source.SECRETS_KEY)
+      problems.push({ path: 'SECRETS_KEY', message: 'must be set in production' });
+    if (!env.COOKIE_SECURE)
+      problems.push({ path: 'COOKIE_SECURE', message: 'must be true in production' });
     if (problems.length) throw new ConfigError(problems);
   }
   env.KEYCLOAK_SSL_REQUIRED ??= env.NODE_ENV === 'production' ? 'external' : 'none';

@@ -1,0 +1,368 @@
+{
+  "invoice-3p.pdf": {
+    "format": "pdf",
+    "pageCount": 3,
+    "pages": [
+      {
+        "heightPt": 842.0,
+        "renders": {
+          "thumb": {
+            "centerRgb": [
+              220,
+              41,
+              40
+            ],
+            "height": 256,
+            "width": 181
+          },
+          "view": {
+            "centerRgb": [
+              220,
+              41,
+              40
+            ],
+            "height": 1755,
+            "width": 1240
+          },
+          "zoom": {
+            "centerRgb": [
+              220,
+              41,
+              40
+            ],
+            "height": 3509,
+            "width": 2480
+          }
+        },
+        "widthPt": 595.0
+      },
+      {
+        "heightPt": 842.0,
+        "renders": {
+          "thumb": {
+            "centerRgb": [
+              40,
+              161,
+              60
+            ],
+            "height": 256,
+            "width": 181
+          },
+          "view": {
+            "centerRgb": [
+              40,
+              161,
+              60
+            ],
+            "height": 1755,
+            "width": 1240
+          },
+          "zoom": {
+            "centerRgb": [
+              40,
+              161,
+              60
+            ],
+            "height": 3509,
+            "width": 2480
+          }
+        },
+        "widthPt": 595.0
+      },
+      {
+        "heightPt": 842.0,
+        "renders": {
+          "thumb": {
+            "centerRgb": [
+              39,
+              70,
+              201
+            ],
+            "height": 256,
+            "width": 181
+          },
+          "view": {
+            "centerRgb": [
+              39,
+              70,
+              201
+            ],
+            "height": 1755,
+            "width": 1240
+          },
+          "zoom": {
+            "centerRgb": [
+              39,
+              70,
+              201
+            ],
+            "height": 3509,
+            "width": 2480
+          }
+        },
+        "widthPt": 595.0
+      }
+    ]
+  },
+  "multipage.tif": {
+    "format": "tiff",
+    "pageCount": 3,
+    "pages": [
+      {
+        "heightPt": 288.0,
+        "renders": {
+          "thumb": {
+            "centerRgb": [
+              220,
+              41,
+              40
+            ],
+            "height": 256,
+            "width": 192
+          },
+          "view": {
+            "centerRgb": [
+              220,
+              41,
+              40
+            ],
+            "height": 600,
+            "width": 450
+          },
+          "zoom": {
+            "centerRgb": [
+              220,
+              41,
+              40
+            ],
+            "height": 800,
+            "width": 600
+          }
+        },
+        "widthPt": 216.0
+      },
+      {
+        "heightPt": 288.0,
+        "renders": {
+          "thumb": {
+            "centerRgb": [
+              40,
+              161,
+              60
+            ],
+            "height": 256,
+            "width": 192
+          },
+          "view": {
+            "centerRgb": [
+              40,
+              161,
+              60
+            ],
+            "height": 600,
+            "width": 450
+          },
+          "zoom": {
+            "centerRgb": [
+              40,
+              161,
+              60
+            ],
+            "height": 800,
+            "width": 600
+          }
+        },
+        "widthPt": 216.0
+      },
+      {
+        "heightPt": 288.0,
+        "renders": {
+          "thumb": {
+            "centerRgb": [
+              39,
+              70,
+              201
+            ],
+            "height": 256,
+            "width": 192
+          },
+          "view": {
+            "centerRgb": [
+              39,
+              70,
+              201
+            ],
+            "height": 600,
+            "width": 450
+          },
+          "zoom": {
+            "centerRgb": [
+              39,
+              70,
+              201
+            ],
+            "height": 800,
+            "width": 600
+          }
+        },
+        "widthPt": 216.0
+      }
+    ]
+  },
+  "photo.jpg": {
+    "format": "jpeg",
+    "pageCount": 1,
+    "pages": [
+      {
+        "heightPt": 324.0,
+        "renders": {
+          "thumb": {
+            "centerRgb": [
+              181,
+              120,
+              61
+            ],
+            "height": 192,
+            "width": 256
+          },
+          "view": {
+            "centerRgb": [
+              181,
+              120,
+              61
+            ],
+            "height": 675,
+            "width": 900
+          },
+          "zoom": {
+            "centerRgb": [
+              181,
+              120,
+              61
+            ],
+            "height": 900,
+            "width": 1200
+          }
+        },
+        "widthPt": 432.0
+      }
+    ]
+  },
+  "poster.pdf": {
+    "format": "pdf",
+    "pageCount": 1,
+    "pages": [
+      {
+        "heightPt": 14400.0,
+        "renders": {
+          "thumb": {
+            "centerRgb": [
+              90,
+              90,
+              90
+            ],
+            "height": 256,
+            "width": 256
+          },
+          "view": {
+            "centerRgb": [
+              90,
+              90,
+              90
+            ],
+            "height": 6325,
+            "width": 6325
+          },
+          "zoom": {
+            "centerRgb": [
+              90,
+              90,
+              90
+            ],
+            "height": 6325,
+            "width": 6325
+          }
+        },
+        "widthPt": 14400.0
+      }
+    ]
+  },
+  "rotated.pdf": {
+    "format": "pdf",
+    "pageCount": 1,
+    "pages": [
+      {
+        "heightPt": 842.0,
+        "renders": {
+          "thumb": {
+            "centerRgb": [
+              199,
+              200,
+              40
+            ],
+            "height": 256,
+            "width": 181
+          },
+          "view": {
+            "centerRgb": [
+              199,
+              200,
+              40
+            ],
+            "height": 1755,
+            "width": 1240
+          },
+          "zoom": {
+            "centerRgb": [
+              199,
+              200,
+              40
+            ],
+            "height": 3509,
+            "width": 2480
+          }
+        },
+        "widthPt": 595.0
+      }
+    ]
+  },
+  "scan.png": {
+    "format": "png",
+    "pageCount": 1,
+    "pages": [
+      {
+        "heightPt": 1100.0,
+        "renders": {
+          "thumb": {
+            "centerRgb": [
+              30,
+              120,
+              181
+            ],
+            "height": 256,
+            "width": 198
+          },
+          "view": {
+            "centerRgb": [
+              30,
+              120,
+              181
+            ],
+            "height": 1100,
+            "width": 850
+          },
+          "zoom": {
+            "centerRgb": [
+              30,
+              120,
+              181
+            ],
+            "height": 1100,
+            "width": 850
+          }
+        },
+        "widthPt": 850.0
+      }
+    ]
+  }
+}

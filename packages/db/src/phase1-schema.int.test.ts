@@ -31,6 +31,11 @@ beforeAll(async () => {
     await trx.insertInto('user').values({ tenant_id: T, id: U, oidc_issuer: 'i', oidc_subject: 's', display_name: 'U' }).execute();
     await trx.insertInto('acl').values({ tenant_id: T, id: U, name: null }).execute();
     await trx.insertInto('folder').values({ tenant_id: T, id: U, parent_id: null, name: 'Root', path: U.replaceAll('-', ''), acl_id: U }).execute();
+    // document_version.original_blob_sha256 references file_blob (PIPE's 0012 FK).
+    await trx
+      .insertInto('file_blob')
+      .values({ tenant_id: T, sha256: SHA, volume_id: '00000000-0000-7000-8000-00000000f002', storage_key: `tenants/${T}/sha256/aa/aa/${SHA}`, size_bytes: 1, mime: 'application/pdf', scan_status: 'clean' })
+      .execute();
   });
 }, 180_000);
 

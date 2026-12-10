@@ -4,12 +4,12 @@
  * (T1.07), Idempotency-Key (T1.08), versions and checkout / check-in (T1.09).
  * PIPE's pipeline is simulated by calling CORE_INGEST_PORT in a tenant transaction, as the stages do.
  */
-import { Global, Module, type INestApplication } from '@nestjs/common';
+import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { loadConfig } from '@dms/config';
 import { newId } from '@dms/contracts';
-import { CORE_INGEST_PORT, INGEST_SUBMISSION_PORT, type CoreIngestPort, type IngestSubmissionPort, type SubmitCheckinInput } from '@dms/core';
+import { CORE_INGEST_PORT, type CoreIngestPort, type IngestSubmissionPort, type SubmitCheckinInput } from '@dms/core';
 import { createLogger } from '@dms/observability';
 import { TestIssuer, createTestDatabase, createTestTenant, stopTestDatabases, type TestDatabase, type TestTenant } from '@dms/testing';
 import { createApp } from './bootstrap.js';
@@ -25,9 +25,6 @@ const fakeIngest: IngestSubmissionPort = {
     return { ingestJobId: newId() };
   },
 };
-@Global()
-@Module({ providers: [{ provide: INGEST_SUBMISSION_PORT, useValue: fakeIngest }], exports: [INGEST_SUBMISSION_PORT] })
-class FakeIngestModule {}
 
 let db: TestDatabase;
 let issuer: TestIssuer;
@@ -54,6 +51,23 @@ beforeAll(async () => {
     createTestTenant({ platformUrl: db.url('dms_platform'), apiUrl: db.url('dms_api'), slug, issuer: issuer.issuerFor(`t-${slug}`), secretsKey: SECRETS_KEY });
   acme = await mk('acme');
   globex = await mk('globex');
+  // The originals registered below (document_version.original_blob_sha256 → file_blob, PIPE's FK).
+  await acme.withTenant((trx) =>
+    trx
+      .insertInto('file_blob')
+      .values(
+        [SHA1, SHA2].map((sha) => ({
+          tenant_id: acme.id,
+          sha256: sha,
+          volume_id: '00000000-0000-7000-8000-00000000f002',
+          storage_key: `tenants/${acme.id}/sha256/${sha.slice(0, 2)}/${sha.slice(2, 4)}/${sha}`,
+          size_bytes: 1234,
+          mime: 'application/pdf',
+          scan_status: 'clean',
+        })),
+      )
+      .execute(),
+  );
   const env = loadConfig({
     NODE_ENV: 'test',
     LOG_LEVEL: 'silent',
@@ -65,7 +79,7 @@ beforeAll(async () => {
     KEYCLOAK_INTERNAL_URL: issuer.baseUrl,
     SECRETS_KEY,
   });
-  app = await createApp({ env, logger: createLogger({ service: 'test', level: 'silent' }), imports: [FakeIngestModule] });
+  app = await createApp({ env, logger: createLogger({ service: 'test', level: 'silent' }), pipe: { ingestSubmission: fakeIngest } });
   await app.init();
   port = app.get(CORE_INGEST_PORT);
   for (const [who, name, t] of [

@@ -1,0 +1,62 @@
+{
+  "$defs": {
+    "EngineInfo": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "version": {
+          "title": "Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "version"
+      ],
+      "title": "EngineInfo",
+      "type": "object"
+    }
+  },
+  "$id": "https://dms.local/schemas/imaging/to-pdf-response.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "bytes": {
+      "minimum": 0,
+      "title": "Bytes",
+      "type": "integer"
+    },
+    "engine": {
+      "$ref": "#/$defs/EngineInfo"
+    },
+    "key": {
+      "maxLength": 1024,
+      "minLength": 1,
+      "pattern": "^([a-z0-9][a-z0-9._/-]*/)?tenants/[0-9a-f-]{36}/[^\\s]+$",
+      "title": "Key",
+      "type": "string"
+    },
+    "pageCount": {
+      "minimum": 1,
+      "title": "Pagecount",
+      "type": "integer"
+    },
+    "sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Sha256",
+      "type": "string"
+    }
+  },
+  "required": [
+    "key",
+    "sha256",
+    "bytes",
+    "pageCount",
+    "engine"
+  ],
+  "title": "ToPdfResponse",
+  "type": "object"
+}

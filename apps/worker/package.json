@@ -17,7 +17,9 @@
   },
   "dependencies": {
     "@dms/config": "workspace:^",
+    "@dms/contracts": "workspace:^",
     "@dms/core": "workspace:^",
+    "@dms/db": "workspace:^",
     "@dms/queue": "workspace:*",
     "@nestjs/common": "^11",
     "@nestjs/core": "^11",

@@ -31,8 +31,17 @@ export {
   type ProvisionResult,
   type BrokeredOidcIdp,
 } from './tenancy/provisioning.service.js';
-export { renderRealmTemplate, loadRealmTemplate, type RealmTemplateVars } from './tenancy/realm-template.js';
-export { RESERVED_SLUGS, validateSlug, type ResolvedTenant, type TenantStatus } from './tenancy/types.js';
+export {
+  renderRealmTemplate,
+  loadRealmTemplate,
+  type RealmTemplateVars,
+} from './tenancy/realm-template.js';
+export {
+  RESERVED_SLUGS,
+  validateSlug,
+  type ResolvedTenant,
+  type TenantStatus,
+} from './tenancy/types.js';
 export type { KcUser } from './tenancy/keycloak-admin.js';
 
 // iam
@@ -76,3 +85,68 @@ export {
   type RequestTransitionInput,
   type RecordPageCountInput,
 } from './repository/core-ingest.port.js';
+
+// PIPE contexts: content, capture, pipeline (T1.20-T1.28)
+export {
+  PipeModule,
+  SendOnlyJobQueue,
+  createBlobStore,
+  PIPE_QUEUES,
+  type PipeModuleOptions,
+} from './pipe.module.js';
+export {
+  PIPE_ACCESS_PORT,
+  PIPE_AUDIT_PORT,
+  PIPE_EVENTS_PORT,
+  UnwiredPipeAccessPort,
+  UnwiredPipeAuditPort,
+  UnwiredPipeEventsPort,
+  type PipeAccessPort,
+  type PipeAuditPort,
+  type PipeAuditEntry,
+  type PipeEventsPort,
+  type ContentVersionRef,
+  type ContentRight,
+} from './content/ports.js';
+export { CorePipeAccessAdapter, CorePipeAuditAdapter, CorePipeEventsAdapter } from './pipe-core.adapters.js';
+export { BLOB_STORE, PIPE_JOB_QUEUE, MALWARE_SCANNER } from './content/tokens.js';
+export { VolumeRegistry, type VolumeInfo, type VolumeRole } from './content/volume-registry.js';
+export {
+  ContentService,
+  type BlobRecord,
+  type PageRecord,
+  type RenditionRecord,
+} from './content/content.service.js';
+export { RenditionService, type StoredBlobRef } from './content/rendition.service.js';
+export {
+  ContentReadService,
+  contentDisposition,
+  type StreamedContent,
+} from './content/content-read.service.js';
+export { UploadsService } from './content/uploads.service.js';
+export { UploadExpiry } from './content/upload-expiry.js';
+export {
+  IMAGING_PORT,
+  ImagingClient,
+  ImagingError,
+  type ImagingPort,
+} from './content/imaging.client.js';
+export { IngestService, type CreateIngestJobInput } from './capture/ingest.service.js';
+export { IngestSubmissionAdapter } from './capture/ingest-submission.adapter.js';
+export {
+  PipelineOrchestrator,
+  MAX_JOB_ATTEMPTS,
+  nextStage,
+  type StageDelivery,
+  type DeliveryResult,
+} from './pipeline/orchestrator.js';
+export { INGEST_DLQ, STAGE_QUEUES, UPLOAD_EXPIRE, StageJobPayload } from './pipeline/queues.js';
+export {
+  ClamAvScanner,
+  parseReply,
+  type MalwareScanner,
+  type ScanVerdict,
+} from './pipeline/clamav.js';
+export { sniff, PHASE1_ALLOWLIST, type SniffResult } from './pipeline/sniff.js';
+export { StageError, classifyError } from './pipeline/errors.js';
+export type { StageHandler, StageContext, StageOutcome } from './pipeline/stage.js';

@@ -1,21 +1,12 @@
 /**
- * Hand-written types for Phase 1 endpoints that are NOT in `packages/contracts/openapi.json` yet (PIPE's uploads,
- * ingest and content read API, T1.21/T1.22/T1.28). They mirror the Zod DTOs in `packages/contracts/src/content`
- * and `packages/contracts/src/ingest`. When those routes land in the OpenAPI document, regenerate the client and
- * replace these with the generated model (see docs/planning/phase1-interfaces.md, "UI assumptions").
+ * Hand-written helper types for PIPE's uploads, ingest and content routes (T1.21/T1.22/T1.28). The request and
+ * response bodies (`CreateUploadRequest`, `CreateUploadResponse`, `Upload`, `CompleteUploadRequest`,
+ * `CreateIngestRequest`, `IngestJob`, ...) come from the generated model; what stays here are names the generated
+ * model only has as anonymous unions (presigned targets, stage runs, error codes) and the D-16 list helpers.
  */
 import type { Document, FolderChild } from '../generated/model';
 
 /* ------------------------------------------------------------------ uploads (T1.21) */
-
-export type UploadStatus = 'pending' | 'uploaded' | 'consumed' | 'expired';
-
-export interface CreateUploadRequest {
-  filename: string;
-  size: number;
-  contentType: string;
-  sha256?: string;
-}
 
 export interface PresignedRequest {
   method: 'PUT';
@@ -33,28 +24,9 @@ export type UploadTarget =
   | { kind: 'single'; request: PresignedRequest }
   | { kind: 'multipart'; partSize: number; parts: PresignedPart[] };
 
-export interface Upload {
-  id: string;
-  status: UploadStatus;
-  filename: string;
-  size: number;
-  contentType: string;
-  createdAt: string;
-  expiresAt: string;
-}
-
-export interface CreateUploadResponse extends Upload {
-  target: UploadTarget;
-}
-
-export interface CompleteUploadRequest {
-  parts?: Array<{ partNumber: number; etag: string }>;
-}
-
 /* ------------------------------------------------------------------ ingest (T1.22) */
 
 export type StageName = 'scan' | 'register' | 'normalize' | 'cleanup' | 'ocr' | 'classify' | 'extract' | 'validate' | 'file';
-export type IngestJobStatus = 'queued' | 'running' | 'review' | 'completed' | 'failed' | 'cancelled';
 export type IngestProfile = 'minimal' | 'full' | 'new_version' | 'eform';
 export type IngestErrorCode =
   | 'MALWARE'
@@ -71,14 +43,6 @@ export type IngestErrorCode =
   | 'STAGE_TIMEOUT'
   | 'MAX_ATTEMPTS'
   | 'INTERNAL';
-
-export interface CreateIngestRequest {
-  uploadIds: string[];
-  targetFolderId?: string;
-  targetDocumentId?: string;
-  comment?: string;
-  profile?: IngestProfile;
-}
 
 export interface IngestError {
   stage: StageName | null;
@@ -105,26 +69,6 @@ export interface IngestItem {
   filename: string;
   sha256: string | null;
   mimeType: string | null;
-}
-
-export interface IngestJob {
-  id: string;
-  status: IngestJobStatus;
-  profile: IngestProfile;
-  source: 'upload' | 'checkin' | 'scan' | 'email' | 'form' | 'bulk' | 'api' | 'mobile';
-  stage: StageName | null;
-  stages: StageName[];
-  targetFolderId: string | null;
-  targetDocumentId: string | null;
-  documentId: string | null;
-  versionNo: number | null;
-  submittedBy: string;
-  items: IngestItem[];
-  runs: StageRun[];
-  errors: IngestError[];
-  result: { duplicateOf?: string } | null;
-  createdAt: string;
-  updatedAt: string;
 }
 
 /* ------------------------------------------------------------------ content read (T1.28) */

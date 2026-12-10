@@ -27,12 +27,28 @@ export type UploadStatus = z.infer<typeof UploadStatus>;
 
 export const CreateUploadRequest = z
   .object({
-    filename: z.string().min(1).max(255).describe('Original file name, used for display and MIME hints only'),
-    size: z.number().int().min(1).max(MAX_UPLOAD_BYTES).describe('Exact size in bytes; verified at complete and in scan'),
-    contentType: z.string().min(1).max(255).describe('Client-declared MIME type; the scan stage sniffs the real type'),
-    sha256: Sha256Hex.optional().describe('Optional client hash; a hint, always recomputed server-side'),
+    filename: z
+      .string()
+      .min(1)
+      .max(255)
+      .describe('Original file name, used for display and MIME hints only'),
+    size: z
+      .number()
+      .int()
+      .min(1)
+      .max(MAX_UPLOAD_BYTES)
+      .describe('Exact size in bytes; verified at complete and in scan'),
+    contentType: z
+      .string()
+      .min(1)
+      .max(255)
+      .describe('Client-declared MIME type; the scan stage sniffs the real type'),
+    sha256: Sha256Hex.optional().describe(
+      'Optional client hash; a hint, always recomputed server-side',
+    ),
   })
-  .strict();
+  .strict()
+  .meta({ id: 'CreateUploadRequest' });
 export type CreateUploadRequest = z.infer<typeof CreateUploadRequest>;
 
 export const PresignedRequest = z.object({
@@ -59,20 +75,22 @@ export const UploadTarget = z.discriminatedUnion('kind', [
 ]);
 export type UploadTarget = z.infer<typeof UploadTarget>;
 
-export const Upload = z.object({
-  id: z.string().uuid(),
-  status: UploadStatus,
-  filename: z.string(),
-  size: z.number().int(),
-  contentType: z.string(),
-  createdAt: z.string().datetime(),
-  expiresAt: z.string().datetime(),
-});
+export const Upload = z
+  .object({
+    id: z.string().uuid(),
+    status: UploadStatus,
+    filename: z.string(),
+    size: z.number().int(),
+    contentType: z.string(),
+    createdAt: z.string().datetime(),
+    expiresAt: z.string().datetime(),
+  })
+  .meta({ id: 'Upload' });
 export type Upload = z.infer<typeof Upload>;
 
 export const CreateUploadResponse = Upload.extend({
   target: UploadTarget,
-});
+}).meta({ id: 'CreateUploadResponse' });
 export type CreateUploadResponse = z.infer<typeof CreateUploadResponse>;
 
 export const CompletedPart = z.object({
@@ -85,7 +103,8 @@ export const CompleteUploadRequest = z
   .object({
     parts: z.array(CompletedPart).min(1).max(10_000).optional(),
   })
-  .strict();
+  .strict()
+  .meta({ id: 'CompleteUploadRequest' });
 export type CompleteUploadRequest = z.infer<typeof CompleteUploadRequest>;
 
 /** Problem `code`s specific to uploads (problem+json, CONC §4). */

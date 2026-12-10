@@ -11,7 +11,8 @@ export function parseETag(etag: string | undefined | null): number | null {
   return m ? Number(m[1]) : null;
 }
 
-export type IfMatchResult = { kind: 'missing' } | { kind: 'any' } | { kind: 'versions'; versions: number[] };
+export type IfMatchResult =
+  { kind: 'missing' } | { kind: 'any' } | { kind: 'versions'; versions: number[] };
 
 /** Parse an `If-Match` header: missing (→ 428), `*`, or a list of our ETags. */
 export function parseIfMatch(header: string | undefined | null): IfMatchResult {
@@ -25,7 +26,10 @@ export function parseIfMatch(header: string | undefined | null): IfMatchResult {
 }
 
 /** True when `If-Match` allows writing over `rowVersion`. */
-export function ifMatchSatisfied(header: string | undefined | null, rowVersion: number): boolean | 'missing' {
+export function ifMatchSatisfied(
+  header: string | undefined | null,
+  rowVersion: number,
+): boolean | 'missing' {
   const r = parseIfMatch(header);
   if (r.kind === 'missing') return 'missing';
   return r.kind === 'any' || r.versions.includes(rowVersion);

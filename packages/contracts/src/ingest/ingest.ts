@@ -37,16 +37,42 @@ export type IngestProfile = z.infer<typeof IngestProfile>;
 
 export const PROFILE_STAGES: Record<IngestProfile, readonly StageName[]> = {
   minimal: ['scan', 'register', 'normalize', 'file'],
-  full: ['scan', 'register', 'normalize', 'cleanup', 'ocr', 'classify', 'extract', 'validate', 'file'],
+  full: [
+    'scan',
+    'register',
+    'normalize',
+    'cleanup',
+    'ocr',
+    'classify',
+    'extract',
+    'validate',
+    'file',
+  ],
   new_version: ['scan', 'register', 'normalize', 'cleanup', 'ocr', 'file'],
   eform: ['scan', 'register', 'normalize', 'extract', 'validate', 'file'],
 };
 
 /** D-06 job status. */
-export const IngestJobStatus = z.enum(['queued', 'running', 'review', 'completed', 'failed', 'cancelled']);
+export const IngestJobStatus = z.enum([
+  'queued',
+  'running',
+  'review',
+  'completed',
+  'failed',
+  'cancelled',
+]);
 export type IngestJobStatus = z.infer<typeof IngestJobStatus>;
 
-export const IngestSource = z.enum(['upload', 'checkin', 'scan', 'email', 'form', 'bulk', 'api', 'mobile']);
+export const IngestSource = z.enum([
+  'upload',
+  'checkin',
+  'scan',
+  'email',
+  'form',
+  'bulk',
+  'api',
+  'mobile',
+]);
 export type IngestSource = z.infer<typeof IngestSource>;
 
 export const StageRunStatus = z.enum(['pending', 'running', 'done', 'skipped', 'failed']);
@@ -93,7 +119,8 @@ export const CreateIngestRequest = z
   .refine((r) => (r.targetFolderId === undefined) !== (r.targetDocumentId === undefined), {
     message: 'exactly one of targetFolderId or targetDocumentId is required',
     path: ['targetFolderId'],
-  });
+  })
+  .meta({ id: 'CreateIngestRequest' });
 export type CreateIngestRequest = z.infer<typeof CreateIngestRequest>;
 
 /** Text fields of the multipart/form-data variant (the file part is named `file`). */
@@ -131,37 +158,42 @@ export const IngestItem = z.object({
   orderNo: z.number().int().min(0),
   filename: z.string(),
   /** Set by `scan`. */
-  sha256: z.string().regex(/^[0-9a-f]{64}$/).nullable(),
+  sha256: z
+    .string()
+    .regex(/^[0-9a-f]{64}$/)
+    .nullable(),
   mimeType: z.string().nullable(),
 });
 export type IngestItem = z.infer<typeof IngestItem>;
 
-export const IngestJob = z.object({
-  id: Uuid,
-  status: IngestJobStatus,
-  profile: IngestProfile,
-  source: IngestSource,
-  /** Current (or last) stage; null before the first stage starts. */
-  stage: StageName.nullable(),
-  /** Stages of the profile, in order: drives the UI progress timeline. */
-  stages: z.array(StageName),
-  targetFolderId: Uuid.nullable(),
-  targetDocumentId: Uuid.nullable(),
-  /** Set by `register`. */
-  documentId: Uuid.nullable(),
-  versionNo: z.number().int().min(1).nullable(),
-  submittedBy: Uuid,
-  items: z.array(IngestItem),
-  runs: z.array(StageRun),
-  errors: z.array(IngestError),
-  result: z
-    .object({
-      duplicateOf: Uuid.optional(),
-    })
-    .nullable(),
-  createdAt: z.string().datetime(),
-  updatedAt: z.string().datetime(),
-});
+export const IngestJob = z
+  .object({
+    id: Uuid,
+    status: IngestJobStatus,
+    profile: IngestProfile,
+    source: IngestSource,
+    /** Current (or last) stage; null before the first stage starts. */
+    stage: StageName.nullable(),
+    /** Stages of the profile, in order: drives the UI progress timeline. */
+    stages: z.array(StageName),
+    targetFolderId: Uuid.nullable(),
+    targetDocumentId: Uuid.nullable(),
+    /** Set by `register`. */
+    documentId: Uuid.nullable(),
+    versionNo: z.number().int().min(1).nullable(),
+    submittedBy: Uuid,
+    items: z.array(IngestItem),
+    runs: z.array(StageRun),
+    errors: z.array(IngestError),
+    result: z
+      .object({
+        duplicateOf: Uuid.optional(),
+      })
+      .nullable(),
+    createdAt: z.string().datetime(),
+    updatedAt: z.string().datetime(),
+  })
+  .meta({ id: 'IngestJob' });
 export type IngestJob = z.infer<typeof IngestJob>;
 
 export const IngestJobIdParam = z.object({ id: Uuid });
@@ -177,10 +209,12 @@ export const ListIngestQuery = z.object({
 export type ListIngestQuery = z.infer<typeof ListIngestQuery>;
 
 /** Cursor page (CONC §4). Replace with the shared pagination helper from T0.07 when wiring. */
-export const IngestJobPage = z.object({
-  items: z.array(IngestJob),
-  nextCursor: z.string().nullable(),
-});
+export const IngestJobPage = z
+  .object({
+    items: z.array(IngestJob),
+    nextCursor: z.string().nullable(),
+  })
+  .meta({ id: 'IngestJobPage' });
 export type IngestJobPage = z.infer<typeof IngestJobPage>;
 
 export const RetryIngestQuery = z.object({

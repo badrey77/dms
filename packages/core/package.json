@@ -31,6 +31,8 @@
     "@dms/domain": "workspace:^",
     "@dms/events": "workspace:^",
     "@dms/observability": "workspace:^",
+    "@dms/queue": "workspace:^",
+    "@dms/storage": "workspace:^",
     "@nestjs/common": "^11",
     "@nestjs/core": "^11",
     "@nestjs/platform-express": "^11",

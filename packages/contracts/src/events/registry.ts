@@ -3,6 +3,7 @@ import { newId } from '../ids.js';
 import { defineEvent, type EventDefinition } from './define.js';
 import { eventEnvelopeSchema, type EventActor, type EventEnvelope, type TraceContext } from './envelope.js';
 import { REPOSITORY_EVENTS } from './repository.js';
+import { PIPE_EVENTS } from './pipeline.js';
 
 export { defineEvent, type EventDefinition } from './define.js';
 
@@ -24,12 +25,14 @@ export const UserProvisioned = defineEvent({
 
 /**
  * Every known event. Each context keeps its definitions in its own file and is spread here
- * (CORE: repository.ts; PIPE: add e.g. content.ts / ingest.ts and one spread).
+ * (CORE: repository.ts; PIPE: pipeline.ts).
  */
-export const EVENTS = [TenantProvisioned, UserProvisioned, ...REPOSITORY_EVENTS] as const;
+export const EVENTS = [TenantProvisioned, UserProvisioned, ...REPOSITORY_EVENTS, ...PIPE_EVENTS] as const;
 export type KnownEvent = (typeof EVENTS)[number];
 export type KnownEventType = KnownEvent['type'];
-export type PayloadOf<T extends KnownEventType> = z.infer<Extract<KnownEvent, { type: T }>['payload']>;
+export type PayloadOf<T extends KnownEventType> = z.infer<
+  Extract<KnownEvent, { type: T }>['payload']
+>;
 
 /** Typed registry: lookup by type, validation of whole envelopes. */
 export class EventRegistry {
@@ -58,8 +61,10 @@ export class EventRegistry {
     const def = typeof type === 'string' ? this.#defs.get(type) : undefined;
     if (!def) throw new Error(`Unknown event type ${String(type)}`);
     const env = eventEnvelopeSchema(def.payload).parse(raw) as EventEnvelope;
-    if (env.version !== def.version) throw new Error(`Event ${def.type} v${env.version} is not supported (v${def.version})`);
-    if (!def.platform && env.tenantId === null) throw new Error(`Event ${def.type} requires a tenantId (D-34)`);
+    if (env.version !== def.version)
+      throw new Error(`Event ${def.type} v${env.version} is not supported (v${def.version})`);
+    if (!def.platform && env.tenantId === null)
+      throw new Error(`Event ${def.type} requires a tenantId (D-34)`);
     return env;
   }
 }
@@ -75,8 +80,12 @@ export interface CreateEventInput<P> {
 }
 
 /** Build a validated envelope for a known event. */
-export function createEvent<D extends EventDefinition>(def: D, input: CreateEventInput<z.infer<D['payload']>>): EventEnvelope<z.infer<D['payload']>> {
-  if (!def.platform && !input.tenantId) throw new Error(`Event ${def.type} requires a tenantId (D-34)`);
+export function createEvent<D extends EventDefinition>(
+  def: D,
+  input: CreateEventInput<z.infer<D['payload']>>,
+): EventEnvelope<z.infer<D['payload']>> {
+  if (!def.platform && !input.tenantId)
+    throw new Error(`Event ${def.type} requires a tenantId (D-34)`);
   const env: EventEnvelope<z.infer<D['payload']>> = {
     eventId: newId(),
     type: def.type,

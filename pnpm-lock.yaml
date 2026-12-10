@@ -93,6 +93,9 @@ importers:
         specifier: ^4
         version: 4.6.7
     devDependencies:
+      '@dms/queue':
+        specifier: workspace:^
+        version: link:../../packages/queue
       '@dms/testing':
         specifier: workspace:^
         version: link:../../packages/testing
@@ -260,9 +263,15 @@ importers:
       '@dms/config':
         specifier: workspace:^
         version: link:../../packages/config
+      '@dms/contracts':
+        specifier: workspace:^
+        version: link:../../packages/contracts
       '@dms/core':
         specifier: workspace:^
         version: link:../../packages/core
+      '@dms/db':
+        specifier: workspace:^
+        version: link:../../packages/db
       '@dms/queue':
         specifier: workspace:*
         version: link:../../packages/queue
@@ -394,6 +403,12 @@ importers:
       '@dms/observability':
         specifier: workspace:^
         version: link:../observability
+      '@dms/queue':
+        specifier: workspace:^
+        version: link:../queue
+      '@dms/storage':
+        specifier: workspace:^
+        version: link:../storage
       '@nestjs/common':
         specifier: ^11
         version: 11.2.12(reflect-metadata@0.2.2)(rxjs@7.8.2)

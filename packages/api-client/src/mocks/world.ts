@@ -1,5 +1,5 @@
-import type { ActivityEntry, Document, DocumentVersion, UserSummary } from '../generated/model';
-import type { FolderChildItem, IngestErrorCode, IngestJob, StageName, Upload } from '../phase1/types';
+import type { ActivityEntry, Document, DocumentVersion, IngestJob, Upload, UserSummary } from '../generated/model';
+import type { FolderChildItem, IngestErrorCode, StageName } from '../phase1/types';
 import type { MockFolderNode, MockTenant } from './data';
 
 /**
