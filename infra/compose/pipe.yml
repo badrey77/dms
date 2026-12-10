@@ -1,2 +1,105 @@
-# Owned by the pipe stream. Filled in Phase 0.
-services: {}
+# Owned by the PIPE stream (T0.20): object storage, malware scanning, imaging sidecar.
+# Paths are relative to this file (compose `include`).
+#
+# Object storage: MinIO upstream no longer publishes community images, so the default is
+# PGSTY Silo, a maintained MinIO fork (same S3 API, env vars and data format). Override with
+# DMS_MINIO_IMAGE. Application code only uses the S3 API (AGPL: no MinIO SDK or admin API in app code).
+#
+# Endpoints (host):  S3 http://localhost:9000 · console http://localhost:9001
+#                    clamd tcp://localhost:3310 · imaging http://localhost:8090
+# App credentials:   ${DMS_S3_ACCESS_KEY:-dms-app} / ${DMS_S3_SECRET_KEY:-dms-app-secret} (no ListBucket)
+
+x-minio-image: &minio-image ${DMS_MINIO_IMAGE:-pgsty/silo:RELEASE.2026-12-07T07-00-00Z}
+
+services:
+  minio:
+    image: *minio-image
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minioadmin-dev-only}
+      # Single-key KMS enabling SSE-S3 in dev (D-36). DEV ONLY: the `kms` profile (KES, per-tenant
+      # keys) replaces it in staging/production.
+      MINIO_KMS_SECRET_KEY: ${DMS_MINIO_KMS_SECRET_KEY:-dms-dev-key:smVAvriXDqAz6aA+mgwMZQxzV1ejIFsjHGMY558Uy5s=}
+      # Presigned PUT/GET straight from the browser on tenant subdomains.
+      MINIO_API_CORS_ALLOW_ORIGIN: ${DMS_S3_CORS_ORIGINS:-http://*.localhost:8080,http://*.localhost:5173}
+      MINIO_BROWSER_REDIRECT_URL: http://localhost:9001
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - minio-data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:9000/minio/health/ready"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 10s
+    restart: unless-stopped
+
+  minio-bootstrap:
+    image: *minio-image
+    depends_on:
+      minio:
+        condition: service_healthy
+    entrypoint: ["/bin/sh", "/bootstrap/bootstrap.sh"]
+    environment:
+      S3_ENDPOINT: http://minio:9000
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minioadmin-dev-only}
+      DMS_S3_ACCESS_KEY: ${DMS_S3_ACCESS_KEY:-dms-app}
+      DMS_S3_SECRET_KEY: ${DMS_S3_SECRET_KEY:-dms-app-secret}
+    volumes:
+      - ../minio:/bootstrap:ro
+    restart: "no"
+
+  clamav:
+    # Non-"_base" tags ship the signature database, so clamd is ready without a first freshclam run.
+    image: ${DMS_CLAMAV_IMAGE:-clamav/clamav:1.5}
+    environment:
+      CLAMAV_NO_MILTERD: "true"
+    ports:
+      - "127.0.0.1:3310:3310"
+    volumes:
+      - clamav-db:/var/lib/clamav
+    healthcheck:
+      test: ["CMD", "clamdcheck.sh"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 150s
+    restart: unless-stopped
+
+  imaging:
+    build:
+      context: ../../services/imaging
+    image: dms/imaging:dev
+    environment:
+      WEB_CONCURRENCY: ${DMS_IMAGING_WORKERS:-2}
+      IMAGING_MAX_PAGES_PER_REQUEST: "50"
+    ports:
+      - "127.0.0.1:8090:8090"
+    # Parses untrusted files (PIPE §1.2): non-root (image USER 10001), read-only root, no privileges.
+    read_only: true
+    tmpfs:
+      - /tmp:size=512m,mode=1777
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 2g
+    pids_limit: 256
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import sys, urllib.request; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8090/healthz', timeout=2).status == 200 else 1)"
+      interval: 10s
+      timeout: 3s
+      retries: 6
+      start_period: 15s
+    restart: unless-stopped
+
+volumes:
+  minio-data:
+  clamav-db:
