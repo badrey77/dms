@@ -1,0 +1,17 @@
+{
+  "name": "@dms/worker",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "NestJS standalone worker: jobs, outbox relay, schedulers",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "lint": "eslint src",
+    "test": "vitest run --passWithNoTests",
+    "start": "node dist/main.js"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.0"
+  }
+}

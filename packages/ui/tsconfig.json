@@ -1,0 +1,6 @@
+{
+  "extends": "@dms/tsconfig/react.json",
+  "include": [
+    "src"
+  ]
+}

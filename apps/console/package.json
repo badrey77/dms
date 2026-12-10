@@ -1,0 +1,13 @@
+{
+  "name": "@dms/console",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "console (UI stream; scaffolded in T0.40)",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json",
+    "lint": "eslint src",
+    "test": "vitest run --passWithNoTests"
+  }
+}
