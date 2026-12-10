@@ -73,7 +73,9 @@ function docCtx(request: Request, id: unknown): DocCtx | Response {
   return { ...c, md };
 }
 
-const docResponse = (md: MockDoc, status = 200) => HttpResponse.json(md.doc, { status, headers: { ETag: etagOf(md.rowVersion) } });
+/** `Document` as CORE serves it (phase1-interfaces §2): + `rowVersion`, `failureReason`. */
+const docBody = (md: MockDoc) => ({ ...md.doc, rowVersion: md.rowVersion, failureReason: md.failureReason ?? null });
+const docResponse = (md: MockDoc, status = 200) => HttpResponse.json(docBody(md), { status, headers: { ETag: etagOf(md.rowVersion) } });
 
 function folderPlain(node: MockFolderNode) {
   const { children: _c, ...folder } = node;

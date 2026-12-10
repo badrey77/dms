@@ -4,7 +4,7 @@
  * and `packages/contracts/src/ingest`. When those routes land in the OpenAPI document, regenerate the client and
  * replace these with the generated model (see docs/planning/phase1-interfaces.md, "UI assumptions").
  */
-import type { DocumentLock, FolderChild } from '../generated/model';
+import type { Document, DocumentLock, FolderChild } from '../generated/model';
 
 /* ------------------------------------------------------------------ uploads (T1.21) */
 
@@ -147,20 +147,30 @@ export type DocumentStatusName =
   | 'trashed';
 
 /**
- * A row of `GET /folders/{id}/children` with the D-16 list fields. The current contract only has
- * `{kind, id, name, updatedAt}`; MASTER_PLAN §3.5 / D-16 add `rights`, `lock`, `status`, `processingStage` and
- * `legalHold`, and the UI assumes an `etag` (`W/"<row_version>"`) so F2 rename can send If-Match. All optional
- * here so the UI degrades when the API does not send them yet.
+ * A row of `GET /folders/{id}/children` with the D-16 list fields, as CORE ships them (phase1-interfaces §2):
+ * every row has `rights` and `rowVersion`; document rows add `status, processingStage, failureReason, lock,
+ * legalHold, currentVersionNo, mime, pageCount, sizeBytes`. Optional here so the UI also works against the
+ * pre-Phase-1 contract (the generated `FolderChild` is `{kind, id, name, updatedAt}` until it is regenerated).
  */
 export interface FolderChildItem extends FolderChild {
   rights?: string[];
+  /** Optimistic-concurrency counter; the resource's ETag is `W/"<rowVersion>"` (see `etagOf`). */
+  rowVersion?: number;
   lock?: DocumentLock | null;
   status?: DocumentStatusName;
   processingStage?: string | null;
+  failureReason?: string | null;
   legalHold?: boolean;
-  etag?: string;
-  /** Size in bytes of the current version (documents). */
-  size?: number | null;
+  currentVersionNo?: number | null;
   /** MIME type of the current version (documents). */
   mime?: string | null;
+  pageCount?: number | null;
+  /** Size in bytes of the current version (documents). */
+  sizeBytes?: number | null;
 }
+
+/** `Document` with CORE's Phase 1 additions (until the generated model is regenerated from the new contract). */
+export type Phase1Document = Document & { rowVersion?: number; failureReason?: string | null };
+
+/** The weak ETag the API sends for a resource at `rowVersion` (`W/"<rowVersion>"`). */
+export const etagOf = (rowVersion: number): string => `W/"${rowVersion}"`;

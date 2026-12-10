@@ -97,7 +97,8 @@
     "rename": "Rename",
     "chooseColumns": "Choose columns",
     "selectedCount_one": "{{count}} selected",
-    "selectedCount_other": "{{count}} selected"
+    "selectedCount_other": "{{count}} selected",
+    "failureReason": "Failure reason"
   },
   "items": {
     "cancel": "Cancel",
@@ -255,13 +256,13 @@
     "pageAlt": "Page {{page}} of {{count}}, {{name}}",
     "loadingVersions": "Loading versions",
     "versionList": "Versions",
-    "viewVersion": "View version {{n}}",
     "current": "Current",
     "viewing": "Viewing",
     "noComment": "No comment",
     "pageCount_one": "{{count}} page",
     "pageCount_other": "{{count}} pages",
-    "downloadVersion": "Download v{{n}}"
+    "downloadVersion": "Download v{{n}}",
+    "viewVersionSuffix": ", view this version"
   },
   "activity": {
     "loading": "Loading activity",

@@ -35,6 +35,10 @@ export interface MockDoc {
   activity: ActivityEntry[];
   /** `actor:version` → last view time, for the view dedupe (D-11). */
   lastViewed: Map<string, number>;
+  /** Why processing failed (list field `failureReason`; on `Document` once the contract is regenerated). */
+  failureReason?: string | null;
+  /** Size in bytes of the current version's original, when known. */
+  sizeBytes?: number | null;
 }
 
 export interface MockUpload {
@@ -72,7 +76,7 @@ export function newId(world: MockWorld): string {
   return `0190f2a0-0000-7000-8000-${(0xd0c000000000 + world.seq).toString(16).padStart(12, '0')}`;
 }
 
-export const etagOf = (rowVersion: number) => `W/"${rowVersion}"`;
+export { etagOf } from '../phase1/types';
 
 /** Mock page count: PDFs have 3 pages, TIFFs 2, other images 1. */
 export function pageCountFor(contentType: string, filename: string): number {
@@ -179,9 +183,12 @@ export function toChildItem(md: MockDoc): FolderChildItem {
     status: md.doc.status,
     processingStage: md.doc.processingStage,
     legalHold: md.doc.legalHold,
-    etag: etagOf(md.rowVersion),
+    failureReason: md.failureReason ?? null,
+    rowVersion: md.rowVersion,
+    currentVersionNo: md.doc.currentVersion?.versionNo ?? null,
     mime: md.doc.currentVersion?.mime ?? null,
-    size: null,
+    pageCount: md.doc.currentVersion?.pageCount ?? null,
+    sizeBytes: md.sizeBytes ?? null,
   };
 }
 
@@ -192,7 +199,7 @@ export function childrenOf(world: MockWorld, folderId: string): FolderChildItem[
   const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
   const folders: FolderChildItem[] = node.children
     .filter((c) => c.kind === 'folder')
-    .map((c) => ({ ...c, rights: [...ALL_RIGHTS], etag: etagOf(world.folderVersions.get(c.id) ?? 1) }))
+    .map((c) => ({ ...c, rights: [...ALL_RIGHTS], rowVersion: world.folderVersions.get(c.id) ?? 1 }))
     .sort(byName);
   const docs = [...world.documents.values()]
     .filter((md) => md.doc.folderId === folderId && md.doc.status !== 'trashed')
@@ -379,6 +386,7 @@ export function createWorld(tenant: MockTenant, folders: Map<string, MockFolderN
       status: 'failed',
     });
     failed.doc.currentVersion = { ...failed.versions[0]!, pageCount: null };
+    failed.failureReason = 'Unsupported or corrupt file';
   }
   return world;
 }

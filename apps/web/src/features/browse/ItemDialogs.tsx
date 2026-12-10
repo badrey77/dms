@@ -1,5 +1,6 @@
 import {
   createFolder,
+  etagOf,
   getDocumentWithEtag,
   getFolderWithEtag,
   renameDocument,
@@ -98,7 +99,8 @@ export function NewFolderDialog({ parentId, onClose, onCreated }: NewFolderDialo
 }
 
 export interface RenameDialogProps {
-  item: Pick<FolderChildItem, 'id' | 'kind' | 'name' | 'etag'>;
+  /** `etag` (an ETag already read, e.g. by the viewer) wins over `rowVersion` (from a list row). */
+  item: Pick<FolderChildItem, 'id' | 'kind' | 'name' | 'rowVersion'> & { etag?: string | null };
   /** Folder whose children list shows the item (refreshed after the rename). */
   parentId: string;
   onClose: () => void;
@@ -106,8 +108,8 @@ export interface RenameDialogProps {
 }
 
 /**
- * Rename (F2) with optimistic concurrency: sends `If-Match` with the ETag the user saw (the list row's `etag`,
- * else the one read when the dialog opened). A 412 means someone else changed the item: "This item changed,
+ * Rename (F2) with optimistic concurrency: sends `If-Match` with the ETag the user saw (`W/"<rowVersion>"` from the list row
+ * or the viewer's ETag, else the one read when the dialog opened). A 412 means someone else changed the item: "This item changed,
  * reload?".
  */
 export function RenameDialog({ item, parentId, onClose, onRenamed }: RenameDialogProps) {
@@ -117,8 +119,8 @@ export function RenameDialog({ item, parentId, onClose, onRenamed }: RenameDialo
   const [conflict, setConflict] = useState(false);
   // The ETag as of opening the dialog, when the list did not carry one.
   const [openedEtag] = useState(() =>
-    item.etag
-      ? Promise.resolve(item.etag)
+    item.etag || item.rowVersion != null
+      ? Promise.resolve(item.etag || etagOf(item.rowVersion!))
       : (item.kind === 'folder' ? getFolderWithEtag(item.id) : getDocumentWithEtag(item.id)).then((r) => r.etag).catch(() => null),
   );
 

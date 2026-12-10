@@ -7,6 +7,7 @@ import {
   useGetRootFolder,
   type FolderChildItem,
   type FolderChildrenPage,
+  type Phase1Document,
 } from '@dms/api-client';
 import {
   Breadcrumbs,
@@ -108,6 +109,7 @@ function DetailsPanel({ item, folderName, folderPath, onOpen }: { item: FolderCh
   }
   const d = doc.data?.data;
   const status = d ?? item;
+  const failureReason = (d as Phase1Document | undefined)?.failureReason ?? item.failureReason;
   return (
     <div className="flex flex-col gap-3">
       {item.kind === 'document' && (item.status === undefined || item.status === 'active') && (
@@ -129,6 +131,7 @@ function DetailsPanel({ item, folderName, folderPath, onOpen }: { item: FolderCh
                 ...(d.currentVersion.pageCount ? [{ key: 'pages', label: t('viewer.pages'), value: String(d.currentVersion.pageCount) }] : []),
               ]
             : []),
+          ...(failureReason ? [{ key: 'failure', label: t('browse.failureReason'), value: failureReason }] : []),
           ...(d ? [{ key: 'createdBy', label: t('viewer.createdBy'), value: d.createdBy.displayName }] : []),
           { key: 'modified', label: t('browse.columnModified'), value: date.format(new Date(item.updatedAt)) },
         ]}

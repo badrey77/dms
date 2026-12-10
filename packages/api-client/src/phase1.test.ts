@@ -7,6 +7,7 @@ import {
   checkoutDocument,
   createFolder,
   createIngest,
+  etagOf,
   getDocumentWithEtag,
   getIngestJob,
   getRootFolder,
@@ -53,11 +54,12 @@ describe('Phase 1 mocks: upload → ingest → document', () => {
     const children = await listFolderChildren(finance.id);
     const row = children.items[0] as FolderChildItem;
     expect(row).toMatchObject({ kind: 'document', name: 'invoice-acme.pdf', status: 'active', lock: null });
-    expect(row.etag).toMatch(/^W\/"\d+"$/);
+    expect(row.rowVersion).toBeTypeOf('number');
+    expect(row).toMatchObject({ currentVersionNo: 1, mime: 'application/pdf', pageCount: 3, failureReason: null });
 
     const { data: doc, etag } = await getDocumentWithEtag(row.id);
     expect(doc.currentVersion?.pageCount).toBe(3);
-    expect(etag).toBe(row.etag);
+    expect(etag).toBe(etagOf(row.rowVersion!));
     expect(pageImageUrl(doc.id, 2, { size: 'thumb', version: 1 })).toBe(`/api/v1/documents/${doc.id}/pages/2?size=thumb&version=1`);
   });
 

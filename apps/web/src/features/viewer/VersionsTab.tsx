@@ -34,10 +34,11 @@ export function VersionsTab({ documentId, currentVersionNo, viewingVersionNo }: 
             <div className="flex items-center gap-2">
               <Link
                 href={documentHref(documentId, { version: isCurrent ? null : v.versionNo, tab: 'versions' })}
-                aria-label={t('viewer.viewVersion', { n: v.versionNo })}
                 className="font-semibold"
               >
                 v{v.versionNo}
+                {/* Accessible name starts with the visible text (SC 2.5.3): "v1, view this version". */}
+                <span className="sr-only">{t('viewer.viewVersionSuffix')}</span>
               </Link>
               {isCurrent && <StatusPill tone="success">{t('viewer.current')}</StatusPill>}
               {isViewing && !isCurrent && <StatusPill>{t('viewer.viewing')}</StatusPill>}

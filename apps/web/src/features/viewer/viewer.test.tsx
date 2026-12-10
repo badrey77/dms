@@ -102,7 +102,7 @@ describe('checkout / check-in / versions / activity (T1.44–T1.46)', () => {
     expect(rows[0]).toHaveTextContent('“corrected total”');
     expect(rows[1]).toHaveTextContent('v1');
 
-    await user.click(screen.getByRole('link', { name: 'View version 1' }));
+    await user.click(screen.getByRole('link', { name: /^v1 ?, view this version$/ }));
     expect(await screen.findByText('Viewing v1, not current')).toBeInTheDocument();
     expect(router.state.location.search).toContain('v=1');
     const pages = screen.getByRole('region', { name: 'Pages of INV-4471.pdf' });

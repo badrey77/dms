@@ -97,7 +97,8 @@
     "rename": "Renommer",
     "chooseColumns": "Choisir les colonnes",
     "selectedCount_one": "{{count}} sélectionné",
-    "selectedCount_other": "{{count}} sélectionnés"
+    "selectedCount_other": "{{count}} sélectionnés",
+    "failureReason": "Motif de l’échec"
   },
   "items": {
     "cancel": "Annuler",
@@ -255,13 +256,13 @@
     "pageAlt": "Page {{page}} sur {{count}}, {{name}}",
     "loadingVersions": "Chargement des versions",
     "versionList": "Versions",
-    "viewVersion": "Voir la version {{n}}",
     "current": "Courante",
     "viewing": "Affichée",
     "noComment": "Sans commentaire",
     "pageCount_one": "{{count}} page",
     "pageCount_other": "{{count}} pages",
-    "downloadVersion": "Télécharger la v{{n}}"
+    "downloadVersion": "Télécharger la v{{n}}",
+    "viewVersionSuffix": ", afficher cette version"
   },
   "activity": {
     "loading": "Chargement de l’activité",
