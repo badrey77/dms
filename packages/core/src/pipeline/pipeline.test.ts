@@ -137,7 +137,7 @@ describe('error classification', () => {
     [new ImagingError(422, 'CORRUPT_FILE', 'x'), 'CORRUPT_FILE', false],
     [new AppError('DOCUMENT_LOCKED'), 'DOCUMENT_LOCKED', false],
     [new AppError('ACL_DENIED'), 'TARGET_NOT_FOUND', false],
-    [new BlobNotFoundError('gone'), 'UPLOAD_NOT_FOUND', false],
+    [new BlobNotFoundError({ bucket: 'b', key: 'k' }), 'UPLOAD_NOT_FOUND', false],
     [new Error('ECONNRESET'), 'INTERNAL', true],
   ])('%s → %s (retryable %s)', (e, code, retryable) => {
     expect(classifyError(e)).toMatchObject({ code, retryable });
