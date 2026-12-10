@@ -44,6 +44,12 @@ export interface PgBossConnectionOptions {
   supervise?: boolean;
   /** Install/migrate the pgboss schema on start. Default true; false when migrations own it. */
   migrate?: boolean;
+  /**
+   * Issue `CREATE SCHEMA IF NOT EXISTS` on install. Default true. Set false when the schema already exists
+   * (infra/postgres/init/03-pgboss.sql): the app roles have no CREATE on the database, and Postgres checks
+   * that privilege even when the schema exists.
+   */
+  createSchema?: boolean;
 }
 
 /** `JobQueue` on pg-boss (D-07). */
@@ -73,6 +79,7 @@ export class PgBossJobQueue implements JobQueue {
       supervise: conn.supervise ?? true,
       schedule: conn.supervise ?? true,
       migrate: conn.migrate ?? true,
+      createSchema: conn.createSchema ?? true,
     });
     return new PgBossJobQueue({ ...options, boss });
   }

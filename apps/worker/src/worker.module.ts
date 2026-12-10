@@ -50,7 +50,13 @@ export class WorkerModule {
           useFactory: (): JobQueue => {
             if (!config.databaseUrl) throw new Error('DATABASE_URL (or WORKER_DATABASE_URL) is required');
             return PgBossJobQueue.fromConnection(
-              { connectionString: config.databaseUrl, schema: config.pgBossSchema, applicationName: 'dms-worker' },
+              {
+                connectionString: config.databaseUrl,
+                schema: config.pgBossSchema,
+                applicationName: 'dms-worker',
+                // The schema is created by infra/postgres/init/03-pgboss.sql; dms_worker cannot CREATE SCHEMA.
+                createSchema: false,
+              },
               { observer: metrics },
             );
           },
