@@ -4,7 +4,7 @@
  * and `packages/contracts/src/ingest`. When those routes land in the OpenAPI document, regenerate the client and
  * replace these with the generated model (see docs/planning/phase1-interfaces.md, "UI assumptions").
  */
-import type { Document, DocumentLock, FolderChild } from '../generated/model';
+import type { Document, FolderChild } from '../generated/model';
 
 /* ------------------------------------------------------------------ uploads (T1.21) */
 
@@ -147,26 +147,13 @@ export type DocumentStatusName =
   | 'trashed';
 
 /**
- * A row of `GET /folders/{id}/children` with the D-16 list fields, as CORE ships them (phase1-interfaces §2):
- * every row has `rights` and `rowVersion`; document rows add `status, processingStage, failureReason, lock,
- * legalHold, currentVersionNo, mime, pageCount, sizeBytes`. Optional here so the UI also works against the
- * pre-Phase-1 contract (the generated `FolderChild` is `{kind, id, name, updatedAt}` until it is regenerated).
+ * A row of `GET /folders/{id}/children` with the D-16 list fields. The generated `FolderChild` carries CORE's
+ * Phase 1 fields (rights, status, lock, ...); `rowVersion` is added here for If-Match (`W/"<rowVersion>"`, see
+ * `etagOf`).
  */
 export interface FolderChildItem extends FolderChild {
-  rights?: string[];
   /** Optimistic-concurrency counter; the resource's ETag is `W/"<rowVersion>"` (see `etagOf`). */
   rowVersion?: number;
-  lock?: DocumentLock | null;
-  status?: DocumentStatusName;
-  processingStage?: string | null;
-  failureReason?: string | null;
-  legalHold?: boolean;
-  currentVersionNo?: number | null;
-  /** MIME type of the current version (documents). */
-  mime?: string | null;
-  pageCount?: number | null;
-  /** Size in bytes of the current version (documents). */
-  sizeBytes?: number | null;
 }
 
 /** `Document` with CORE's Phase 1 additions (until the generated model is regenerated from the new contract). */

@@ -96,6 +96,7 @@ describe('Phase 1 mocks: upload → ingest → document', () => {
       { uploadId, comment: 'corrected total' },
       { headers: { 'If-Match': etag!, 'Idempotency-Key': 'k-1' } },
     );
+    if (!('ingestJobId' in accepted)) throw new Error('expected 202 check-in with an ingest job');
     const job = await getIngestJob(accepted.ingestJobId);
     expect(job).toMatchObject({ status: 'completed', profile: 'new_version', versionNo: 2 });
 

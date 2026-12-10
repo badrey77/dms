@@ -67,6 +67,12 @@ export function CheckinDialog({ document: doc, etag, onClose, onDone }: CheckinD
       setStep({ kind: 'uploading', loaded: 0 });
       const uploadId = await uploadFile(file, (p) => setStep({ kind: 'uploading', loaded: p.loaded }), controller.signal);
       const accepted = await checkinDocument(doc.id, { uploadId, ...(comment ? { comment } : {}) }, { headers, signal: controller.signal });
+      // With a file the API answers 202 with the ingest job; a 200 Document would mean no new version was queued.
+      if (!('ingestJobId' in accepted)) {
+        await invalidateDocument(qc, doc.id);
+        onDone(null);
+        return;
+      }
       setStep({ kind: 'processing', jobId: accepted.ingestJobId });
     } catch (err) {
       if (controller.signal.aborted) return;

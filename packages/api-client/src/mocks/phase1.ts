@@ -2,7 +2,7 @@ import { http, HttpResponse, type HttpHandler } from 'msw';
 import type { ActivityPage, CreateFolder, DocumentVersionsPage, UpdateDocument, UpdateFolder } from '../generated/model';
 import type { CreateIngestRequest, CreateUploadRequest, CreateUploadResponse } from '../phase1/types';
 import { authed, problem, storage, worldOf } from './common';
-import type { MockFolderNode, MockTenant } from './data';
+import { OWNER_RIGHTS, type MockFolderNode, type MockTenant } from './data';
 import {
   addActivity,
   bumpDoc,
@@ -118,11 +118,13 @@ export const phase1Handlers: HttpHandler[] = [
       parentId: parent.id,
       path: `${parent.path === '/' ? '' : parent.path}/${name}`,
       createdAt: now,
+      rights: OWNER_RIGHTS,
+      rowVersion: 1,
       children: [],
     };
     c.world.folders.set(node.id, node);
     c.world.folderVersions.set(node.id, 1);
-    parent.children.push({ kind: 'folder', id: node.id, name, updatedAt: now });
+    parent.children.push({ kind: 'folder', id: node.id, name, updatedAt: now, rights: OWNER_RIGHTS });
     return HttpResponse.json(folderPlain(node), { status: 201, headers: { ETag: etagOf(1), Location: `/api/v1/folders/${node.id}` } });
   }),
 
