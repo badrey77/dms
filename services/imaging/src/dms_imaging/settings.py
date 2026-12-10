@@ -1,0 +1,41 @@
+"""Runtime limits (PIPE §1.2: caps on size, pages, pixels and time). Read from the environment."""
+
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass
+
+
+def _int(env: dict[str, str], name: str, default: int) -> int:
+    raw = env.get(name)
+    if raw is None or raw == "":
+        return default
+    value = int(raw)
+    if value <= 0:
+        raise ValueError(f"{name} must be positive, got {value}")
+    return value
+
+
+@dataclass(frozen=True)
+class Settings:
+    #: Max HTTP request body; requests carry object keys, never file bytes.
+    max_body_bytes: int = 64 * 1024
+    #: Max pages a single /render call may ask for.
+    max_pages_per_request: int = 50
+    #: Max pages of a source document.
+    max_document_pages: int = 5000
+    #: Decompression-bomb guard (also applied to PIL.Image.MAX_IMAGE_PIXELS once Pillow is used).
+    max_image_pixels: int = 178_956_970
+    #: Per-request processing budget.
+    request_timeout_seconds: int = 60
+
+    @classmethod
+    def from_env(cls, env: dict[str, str] | None = None) -> "Settings":
+        e = dict(os.environ if env is None else env)
+        return cls(
+            max_body_bytes=_int(e, "IMAGING_MAX_BODY_BYTES", cls.max_body_bytes),
+            max_pages_per_request=_int(e, "IMAGING_MAX_PAGES_PER_REQUEST", cls.max_pages_per_request),
+            max_document_pages=_int(e, "IMAGING_MAX_DOCUMENT_PAGES", cls.max_document_pages),
+            max_image_pixels=_int(e, "IMAGING_MAX_IMAGE_PIXELS", cls.max_image_pixels),
+            request_timeout_seconds=_int(e, "IMAGING_REQUEST_TIMEOUT_SECONDS", cls.request_timeout_seconds),
+        )
