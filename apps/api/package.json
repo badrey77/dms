@@ -15,6 +15,7 @@
     "tenant:create": "node dist/cli/tenant-create.js"
   },
   "devDependencies": {
+    "@dms/testing": "workspace:^",
     "@nestjs/testing": "^11",
     "@swc/core": "^1.16.30",
     "@types/cookie-parser": "^1.4.10",

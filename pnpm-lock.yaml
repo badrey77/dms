@@ -87,6 +87,9 @@ importers:
         specifier: ^4
         version: 4.6.7
     devDependencies:
+      '@dms/testing':
+        specifier: workspace:^
+        version: link:../../packages/testing
       '@nestjs/testing':
         specifier: ^11
         version: 11.2.12(@nestjs/common@11.2.12(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@11.2.12)(@nestjs/platform-express@11.2.12)
@@ -311,10 +314,41 @@ importers:
         version: 22.20.7
 
   packages/testing:
+    dependencies:
+      '@dms/auth':
+        specifier: workspace:^
+        version: link:../auth
+      '@dms/contracts':
+        specifier: workspace:^
+        version: link:../contracts
+      '@dms/db':
+        specifier: workspace:^
+        version: link:../db
+      '@testcontainers/minio':
+        specifier: ^11
+        version: 11.14.0(bare-buffer@3.7.4)
+      '@testcontainers/postgresql':
+        specifier: ^11
+        version: 11.14.0(bare-buffer@3.7.4)
+      jose:
+        specifier: ^6
+        version: 6.3.1
+      kysely:
+        specifier: ^0.28
+        version: 0.28.20
+      pg:
+        specifier: ^8
+        version: 8.23.1
+      testcontainers:
+        specifier: ^11
+        version: 11.14.0(bare-buffer@3.7.4)
     devDependencies:
       '@types/node':
         specifier: ^22.13.0
         version: 22.20.7
+      '@types/pg':
+        specifier: ^8.23.1
+        version: 8.23.1
 
   packages/ui: {}
 
@@ -1140,6 +1174,9 @@ packages:
 
   '@swc/types@0.1.28':
     resolution: {integrity: sha512-V6Mnml8v09QALx6K0elJ7o9K/MkVDtW3t6L+7Ou/JcWtb3xwId2AH4FeOceySd2JaO87IMw4+6vSZxLm34LPbw==}
+
+  '@testcontainers/minio@11.14.0':
+    resolution: {integrity: sha512-IhoKiUTEHncJMwVHxy1vGK8XDp/wy4uodU1D45zNCBGvTURGp3mgXsDhVaBiVniEEfofyuqKp1HFauDxqDdzBQ==}
 
   '@testcontainers/postgresql@11.14.0':
     resolution: {integrity: sha512-wYbJn8GRTj8qfqzfVubxioYWlHJU/ImIjuzPwyy9C5Qfo6g3GLduPZAj+BifvqTZjgT3gd4gFVLCPhBji7dc1w==}
@@ -3890,6 +3927,15 @@ snapshots:
     dependencies:
       '@swc/counter': 0.1.3
 
+  '@testcontainers/minio@11.14.0(bare-buffer@3.7.4)':
+    dependencies:
+      testcontainers: 11.14.0(bare-buffer@3.7.4)
+    transitivePeerDependencies:
+      - bare-abort-controller
+      - bare-buffer
+      - react-native-b4a
+      - supports-color
+
   '@testcontainers/postgresql@11.14.0(bare-buffer@3.7.4)':
     dependencies:
       testcontainers: 11.14.0(bare-buffer@3.7.4)
@@ -3990,7 +4036,7 @@ snapshots:
 
   '@types/pg-pool@2.0.7':
     dependencies:
-      '@types/pg': 8.15.6
+      '@types/pg': 8.23.1
 
   '@types/pg@8.15.6':
     dependencies:

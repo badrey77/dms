@@ -1,0 +1,20 @@
+import { login, request } from './login-flow.mjs';
+const A = 'http://acme.localhost:3000';
+const G = 'http://globex.localhost:3000';
+const s = await login('acme.localhost:3000', 'alice', 'demo');
+const get = async (url, cookie, extra = {}) => {
+  const r = await request(url, { cookies: false, headers: { Cookie: cookie, ...extra } });
+  return `${r.status} ${r.body.slice(0, 160)}`;
+};
+console.log('acme root      ', await get(`${A}/api/v1/folders/root`, s.cookie));
+const root = JSON.parse((await request(`${A}/api/v1/folders/root`, { cookies: false, headers: { Cookie: s.cookie } })).body);
+console.log('acme folder    ', await get(`${A}/api/v1/folders/${root.id}`, s.cookie));
+console.log('acme children  ', await get(`${A}/api/v1/folders/${root.id}/children`, s.cookie));
+console.log('acme cookie@gx ', await get(`${G}/api/v1/me`, s.cookie));
+console.log('acme folder@gx ', await get(`${G}/api/v1/folders/${root.id}`, s.cookie));
+console.log('stub 501       ', await get(`${A}/api/v1/documents/${root.id}`, s.cookie));
+const nocsrf = await request(`${A}/auth/logout`, { method: 'POST', cookies: false, headers: { Cookie: s.cookie } });
+console.log('logout no csrf ', nocsrf.status, nocsrf.body.slice(0, 120));
+const out = await request(`${A}/auth/logout`, { method: 'POST', cookies: false, headers: { Cookie: s.cookie, 'X-CSRF-Token': s.csrf } });
+console.log('logout         ', out.status, out.body.slice(0, 200));
+console.log('after logout   ', await get(`${A}/api/v1/me`, s.cookie));

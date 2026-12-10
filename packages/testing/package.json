@@ -19,6 +19,18 @@
     "test": "vitest run --passWithNoTests"
   },
   "devDependencies": {
-    "@types/node": "^22.13.0"
+    "@types/node": "^22.13.0",
+    "@types/pg": "^8.23.1"
+  },
+  "dependencies": {
+    "@dms/auth": "workspace:^",
+    "@dms/contracts": "workspace:^",
+    "@dms/db": "workspace:^",
+    "@testcontainers/minio": "^11",
+    "@testcontainers/postgresql": "^11",
+    "jose": "^6",
+    "kysely": "^0.28",
+    "pg": "^8",
+    "testcontainers": "^11"
   }
 }
