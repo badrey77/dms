@@ -8,17 +8,45 @@
   "types": "./dist/index.d.ts",
   "exports": {
     ".": {
+      "@dms/source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./platform": {
+      "@dms/source": "./src/platform/index.ts",
+      "types": "./dist/platform/index.d.ts",
+      "default": "./dist/platform/index.js"
+    },
+    "./testing": {
+      "@dms/source": "./src/testing/pg-server.ts",
+      "types": "./dist/testing/pg-server.d.ts",
+      "default": "./dist/testing/pg-server.js"
     }
+  },
+  "bin": {
+    "dms-migrate": "./dist/cli/migrate.js"
   },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "lint": "eslint src",
-    "test": "vitest run --passWithNoTests"
+    "test": "vitest run --passWithNoTests --exclude \"**/*.int.test.ts\"",
+    "test:int": "vitest run --passWithNoTests .int.test.ts",
+    "db:migrate": "tsx src/cli/migrate.ts",
+    "db:types": "tsx src/cli/types.ts",
+    "db:types:check": "tsx src/cli/types.ts --check"
+  },
+  "dependencies": {
+    "@dms/config": "workspace:*",
+    "kysely": "^0.28",
+    "pg": "^8"
   },
   "devDependencies": {
-    "@types/node": "^22.13.0"
+    "@testcontainers/postgresql": "^11",
+    "@types/node": "^22.13.0",
+    "@types/pg": "^8.23.1",
+    "kysely-codegen": "^0.20.0",
+    "testcontainers": "^11",
+    "tsx": "^4.23.15"
   }
 }

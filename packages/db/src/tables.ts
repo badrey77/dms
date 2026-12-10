@@ -1,0 +1,14 @@
+/**
+ * Tables in schema `public` that are NOT tenant-owned (D-32): no tenant_id, no RLS, reachable only through
+ * core/tenancy and the dms_platform role. Every other table must pass the RLS coverage test.
+ * Adding a table here needs an architecture review.
+ */
+export const PLATFORM_TABLES: readonly string[] = [
+  'schema_migrations',
+  'tenant',
+  'tenant_domain',
+  'tenant_idp',
+  'tenant_quota',
+  'platform_audit_event',
+  // Phase 1+ (PIPE): 'volume'. Phase 7: 'tenant_usage_daily', 'platform_user', 'support_grant'.
+];

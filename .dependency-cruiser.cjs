@@ -26,14 +26,27 @@ module.exports = {
       name: 'platform-tx-only-from-tenancy',
       comment: 'Db.platformTx bypasses RLS: only packages/core/src/tenancy may import it (D-33)',
       severity: 'error',
-      from: { path: '^packages/core/src/(?!tenancy/)' },
-      to: { path: '^packages/db/src/platform' },
+      from: { path: '^(apps|packages)/', pathNot: '^packages/(core/src/tenancy|db)/' },
+      to: { path: '^packages/db/(src|dist)/platform' },
+    },
+    {
+      name: 'no-raw-pg-connections',
+      comment: 'Queries run only inside Db.tx / Db.platformTx (D-33); apps and core never open pg connections',
+      severity: 'error',
+      from: { path: '^(apps/(api|worker)|packages/(core|auth))/' },
+      to: { path: '(^|/)node_modules/pg/' },
     },
   ],
   options: {
     doNotFollow: { path: 'node_modules' },
-    exclude: { path: '(dist|node_modules)/' },
+    exclude: { path: '(^|/)dist/' },
     tsPreCompilationDeps: true,
     combinedDependencies: true,
+    // Resolve workspace packages to their sources (the "@dms/source" export condition), so rules see src paths.
+    enhancedResolveOptions: {
+      exportsFields: ['exports'],
+      conditionNames: ['@dms/source', 'import', 'require', 'node', 'default'],
+      extensions: ['.ts', '.js', '.mjs', '.cjs', '.json'],
+    },
   },
 };
