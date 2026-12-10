@@ -75,6 +75,8 @@ jobs:
         run: pnpm openapi:gen && git diff --exit-code packages/contracts/openapi.json
       - name: api-client drift (Orval output from openapi.json)
         run: pnpm --filter @dms/api-client api:check && test -z "$(git status --porcelain -- packages/api-client/src/generated)"
+      - name: OpenAPI lint (Spectral, fails on errors)
+        run: pnpm openapi:lint
       - name: Kysely types drift (migrated Testcontainers DB)
         run: pnpm db:types:check
       - name: Breaking changes (oasdiff)
@@ -85,10 +87,22 @@ jobs:
           revision: packages/contracts/openapi.json
           fail-on: ERR
 
-  # Placeholder: Playwright e2e on the compose stack (T1.47, nightly demo:verify).
-  e2e:
-    name: e2e (placeholder)
+  # Imaging sidecar (Python): unit tests and JSON-schema drift against the Pydantic models.
+  imaging:
+    name: imaging (pytest, schema drift)
     runs-on: ubuntu-latest
-    if: ${{ false }}
+    defaults:
+      run:
+        working-directory: services/imaging
     steps:
-      - run: echo "e2e lands with T1.47"
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: services/imaging/pyproject.toml
+      - run: python -m pip install -e ".[dev]"
+      - run: python -m pytest
+      - run: python -m dms_imaging.schema_drift
+
+  # The browser demo runs nightly on the full compose stack: see demo-nightly.yml.

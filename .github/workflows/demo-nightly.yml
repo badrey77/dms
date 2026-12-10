@@ -1,0 +1,52 @@
+name: Demo (nightly)
+
+# Builds the full compose stack from scratch and runs the phase demo as a test:
+# `pnpm demo:phaseN` then `pnpm demo:verify N` (cross-tenant probe + Playwright).
+on:
+  schedule:
+    - cron: '0 3 * * *'
+  workflow_dispatch:
+    inputs:
+      phase:
+        description: Demo phase to verify
+        default: '0'
+
+permissions:
+  contents: read
+
+jobs:
+  demo:
+    name: demo:verify ${{ inputs.phase || '0' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      PHASE: ${{ inputs.phase || '0' }}
+      TURBO_TELEMETRY_DISABLED: 1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Resolve the demo hosts to localhost
+        run: echo "127.0.0.1 acme.localhost globex.localhost nope.localhost platform.localhost auth.localhost" | sudo tee -a /etc/hosts
+      - run: pnpm --filter @dms/web exec playwright install --with-deps chromium
+      - run: pnpm demo:phase${{ env.PHASE }}
+      - run: pnpm demo:verify ${{ env.PHASE }}
+      - name: Stack logs on failure
+        if: failure()
+        run: docker compose -f infra/docker-compose.yml --profile app logs --tail 200
+      - name: Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            apps/web/playwright-report-demo
+            apps/web/test-results-demo
+          if-no-files-found: ignore
+      - name: Stop the stack
+        if: always()
+        run: pnpm demo:down

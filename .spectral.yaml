@@ -1,0 +1,10 @@
+# OpenAPI lint for packages/contracts/openapi.json (T0.11). Run: pnpm openapi:lint
+# CI fails on errors; warnings are reported but do not block.
+extends: ['spectral:oas']
+rules:
+  # The contract is generated from Zod; per-operation prose lives in docs/, not in the schema.
+  operation-description: off
+  # Tags group operations in generated docs; a global tag list adds nothing for now.
+  operation-tag-defined: off
+  # Every tenant has its own host (acme.localhost, ...): there is no single server URL to declare.
+  oas3-api-servers: off
