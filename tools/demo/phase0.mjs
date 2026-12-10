@@ -5,6 +5,7 @@
  *
  *   pnpm demo:phase0               reset DB + buckets, build, start, provision
  *   pnpm demo:phase0 --no-reset    keep existing data (provisioning is idempotent)
+ *   DMS_DEMO_SKIP_CHECKLIST=1      do not print the Phase 0 checklist (used by demo:phase1+)
  *
  * Env: DMS_EDGE_PORT (default 8080) moves the edge proxy when :8080 is taken.
  * Only needs Docker and Node; everything else runs in containers.
@@ -141,6 +142,8 @@ try {
   const ready = await request(`http://acme.localhost:${PORT}/health/ready`, { cookies: false });
 
   const u = (s) => `http://${s}.localhost:${PORT}`;
+  // demo:phase1 (and later phases) reuse this script for the stack and print their own checklist.
+  if (process.env.DMS_DEMO_SKIP_CHECKLIST === '1') process.exit(0);
   console.log(`
 \x1b[1;32mPhase 0 stack is up.\x1b[0m  /health/ready: ${ready.status} ${ready.body}
 
