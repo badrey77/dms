@@ -1,0 +1,9 @@
+# DMS local stack. Each stream owns one included file:
+#   compose/core.yml  CORE: postgres, keycloak, mailpit
+#   compose/pipe.yml  PIPE: minio (+bootstrap), clamav, imaging
+#   compose/app.yml   app profile: api, worker, web, console, nginx (T0.90)
+name: dms
+include:
+  - compose/core.yml
+  - compose/pipe.yml
+  - compose/app.yml
