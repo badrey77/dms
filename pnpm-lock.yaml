@@ -260,9 +260,15 @@ importers:
       '@dms/config':
         specifier: workspace:^
         version: link:../../packages/config
+      '@dms/contracts':
+        specifier: workspace:^
+        version: link:../../packages/contracts
       '@dms/core':
         specifier: workspace:^
         version: link:../../packages/core
+      '@dms/db':
+        specifier: workspace:^
+        version: link:../../packages/db
       '@dms/queue':
         specifier: workspace:*
         version: link:../../packages/queue

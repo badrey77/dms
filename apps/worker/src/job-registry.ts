@@ -1,5 +1,6 @@
 import { Inject, Injectable, Logger, type OnApplicationBootstrap, type OnApplicationShutdown } from '@nestjs/common';
 import {
+  PermanentJobError,
   defineQueue,
   registerPlatformWorker,
   registerTenantCron,
@@ -8,6 +9,7 @@ import {
   type JobHandler,
   type JobQueue,
   type QueueDefinition,
+  type ReceivedJob,
   type TenantCronOptions,
   type TenantJobHandler,
   type TenantTxRunner,
@@ -41,6 +43,30 @@ export class JobRegistry implements OnApplicationBootstrap, OnApplicationShutdow
     return this.add(def.name, async () => {
       await this.ensureQueue(def);
       await registerTenantWorker(this.queue, this.runner, def, handler, options);
+    });
+  }
+
+  /**
+   * Tenant queue whose handler manages its own transactions (no wrapping `runner.tx`): for long jobs that
+   * must not hold a transaction during I/O, e.g. the ingest pipeline stages (T1.23). The tenant id is still
+   * required on every job.
+   */
+  tenantManaged<P extends object>(
+    def: QueueDefinition<P>,
+    handler: (job: ReceivedJob<P> & { tenantId: string }) => Promise<void>,
+    options?: WorkOptions,
+  ): Promise<void> {
+    if (def.platform) throw new Error(`queue ${def.name} is a platform queue`);
+    return this.add(def.name, async () => {
+      await this.ensureQueue(def);
+      await this.queue.work(
+        def,
+        async (job) => {
+          if (!job.tenantId) throw new PermanentJobError(`job ${job.id} on ${def.name} has no tenantId`);
+          await handler({ ...job, tenantId: job.tenantId });
+        },
+        options,
+      );
     });
   }
 

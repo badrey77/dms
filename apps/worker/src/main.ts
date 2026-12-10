@@ -2,8 +2,11 @@ import 'reflect-metadata';
 import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { loadConfig } from '@dms/config';
-import { CoreModule, DatabaseService, TenantDirectory } from '@dms/core';
-import { WorkerModule } from './worker.module.js';
+import { CoreModule, DatabaseService, PipeModule, TenantDirectory } from '@dms/core';
+import { loadWorkerConfig } from './config.js';
+import { PipelineJobs } from './jobs/pipeline.job.js';
+import { WorkerMetrics } from './ops/metrics.js';
+import { WorkerModule, createWorkerQueue } from './worker.module.js';
 
 /**
  * NestJS standalone worker (PIPE §1.1): no HTTP API, only `/healthz` + `/metrics` on
@@ -14,9 +17,17 @@ import { WorkerModule } from './worker.module.js';
  */
 async function bootstrap(): Promise<void> {
   const env = loadConfig({ SERVICE_NAME: 'dms-worker', ...process.env });
+  const config = loadWorkerConfig();
+  const metrics = new WorkerMetrics();
+  // One pg-boss instance: the worker consumes, the pipeline also sends (next stage, in the stage's tx).
+  const queue = createWorkerQueue(config, metrics);
   const app = await NestFactory.createApplicationContext(
     WorkerModule.forRoot({
-      imports: [CoreModule.forRoot({ env, mode: 'standalone' })],
+      config,
+      metrics,
+      queue,
+      imports: [CoreModule.forRoot({ env, mode: 'standalone' }), PipeModule.forRoot({ env, queue })],
+      providers: [PipelineJobs],
       runnerProvider: { useFactory: (database: DatabaseService) => database.db, inject: [DatabaseService] },
       tenantsProvider: { useExisting: TenantDirectory },
     }),

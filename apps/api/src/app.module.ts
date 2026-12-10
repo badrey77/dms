@@ -2,11 +2,14 @@ import { Module, type DynamicModule, type MiddlewareConsumer, type NestModule } 
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR, APP_PIPE } from '@nestjs/core';
 import { ZodSerializerInterceptor, ZodValidationPipe } from 'nestjs-zod';
 import type { Env } from '@dms/config';
-import { CoreModule } from '@dms/core';
+import { CoreModule, PipeModule, type PipeModuleOptions } from '@dms/core';
 import { Metrics, createLogger, type Logger } from '@dms/observability';
 import { AuthController } from './auth/auth.controller.js';
 import { AuthGuard } from './auth/auth.guard.js';
 import { AuthService } from './auth/auth.service.js';
+import { ContentController } from './content/content.controller.js';
+import { IngestController } from './content/ingest.controller.js';
+import { UploadsController } from './content/uploads.controller.js';
 import { DocumentsController } from './documents/documents.controller.js';
 import { FoldersController } from './folders/folders.controller.js';
 import { HealthController } from './health/health.controller.js';
@@ -21,6 +24,8 @@ export interface AppModuleOptions {
   env: Env;
   logger?: Logger;
   metrics?: Metrics;
+  /** PIPE overrides (tests: memory queue/blob store, fake sidecar and scanner, CORE adapters). */
+  pipe?: Omit<PipeModuleOptions, 'env'>;
 }
 
 @Module({})
@@ -30,8 +35,8 @@ export class AppModule implements NestModule {
     const metrics = opts.metrics ?? new Metrics({ service: opts.env.SERVICE_NAME, defaultMetrics: opts.env.METRICS_ENABLED });
     return {
       module: AppModule,
-      imports: [CoreModule.forRoot({ env: opts.env, mode: 'http' })],
-      controllers: [HealthController, AuthController, MeController, FoldersController, DocumentsController, MetricsController],
+      imports: [CoreModule.forRoot({ env: opts.env, mode: 'http' }), PipeModule.forRoot({ env: opts.env, ...opts.pipe })],
+      controllers: [HealthController, AuthController, MeController, FoldersController, DocumentsController, ContentController, UploadsController, IngestController, MetricsController],
       providers: [
         { provide: ROOT_LOGGER, useValue: logger },
         { provide: METRICS, useValue: metrics },

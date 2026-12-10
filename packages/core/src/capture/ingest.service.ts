@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import {
   PROFILE_STAGES,
@@ -22,7 +23,7 @@ import {
   type PipeAccessPort,
   type PipeAuditPort,
 } from '../content/ports.js';
-import { requestHash } from '../content/uploads.service.js';
+import { UploadsService, requestHash } from '../content/uploads.service.js';
 import { PIPE_JOB_QUEUE } from '../content/tokens.js';
 import { TenantDb } from '../platform/database.js';
 import { AppError } from '../platform/errors.js';
@@ -61,7 +62,49 @@ export class IngestService {
     @Inject(PIPE_ACCESS_PORT) private readonly access: PipeAccessPort,
     @Inject(PIPE_AUDIT_PORT) private readonly audit: PipeAuditPort,
     @Inject(PIPE_JOB_QUEUE) private readonly queue: JobQueue,
+    private readonly uploads: UploadsService,
   ) {}
+
+  /**
+   * `POST /ingest` as multipart/form-data (one small file, < DIRECT_INGEST_MAX_BYTES): stores the file as a
+   * `direct` upload and creates the job in one transaction. Replays return the first job without storing again.
+   */
+  async createDirect(
+    file: { filename: string; contentType: string; data: Uint8Array },
+    fields: { targetFolderId: string; comment?: string | undefined },
+    idempotencyKey: string,
+    opts: { traceparent?: string } = {},
+  ): Promise<{ job: IngestJob; created: boolean }> {
+    const userId = this.ctx.requirePrincipal().userId;
+    const hash = requestHash({
+      ...fields,
+      filename: file.filename,
+      sha256: createHash('sha256').update(file.data).digest('hex'),
+    });
+    return this.db.tx(async (trx) => {
+      const existing = await jobQuery(trx)
+        .select('request_hash')
+        .where('created_by', '=', userId)
+        .where('idempotency_key', '=', idempotencyKey)
+        .executeTakeFirst();
+      if (existing) {
+        if (existing.request_hash !== hash) throw new AppError('IDEMPOTENCY_KEY_REUSED');
+        return { job: await this.dto(trx, existing.id), created: false };
+      }
+      await this.access.assertCanCreateInFolder(trx, userId, fields.targetFolderId);
+      const uploadId = await this.uploads.createDirect(trx, file);
+      return this.createJob(trx, {
+        userId,
+        source: 'upload',
+        uploadIds: [uploadId],
+        target: { kind: 'folder', folderId: fields.targetFolderId },
+        ...(fields.comment !== undefined && { comment: fields.comment }),
+        idempotencyKey,
+        requestHash: hash,
+        ...(opts.traceparent && { traceparent: opts.traceparent }),
+      });
+    });
+  }
 
   /** `POST /ingest` (JSON body). Replays of the Idempotency-Key return the same job. */
   async create(

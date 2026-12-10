@@ -38,6 +38,24 @@ export interface WorkerModuleOptions {
   providers?: Provider[];
 }
 
+/**
+ * The worker's pg-boss queue. Exposed so `main.ts` can hand the same instance to feature modules that also
+ * send jobs (PipeModule), instead of opening a second pool.
+ */
+export function createWorkerQueue(config: WorkerConfig, metrics: WorkerMetrics): JobQueue {
+  if (!config.databaseUrl) throw new Error('DATABASE_URL (or WORKER_DATABASE_URL) is required');
+  return PgBossJobQueue.fromConnection(
+    {
+      connectionString: config.databaseUrl,
+      schema: config.pgBossSchema,
+      applicationName: 'dms-worker',
+      // The schema is created by infra/postgres/init/03-pgboss.sql; dms_worker cannot CREATE SCHEMA.
+      createSchema: false,
+    },
+    { observer: metrics },
+  );
+}
+
 @Module({})
 export class WorkerModule {
   static forRoot(options: WorkerModuleOptions = {}): DynamicModule {
@@ -45,22 +63,7 @@ export class WorkerModule {
     const metrics = options.metrics ?? new WorkerMetrics();
     const queueProvider: Provider = options.queue
       ? { provide: JOB_QUEUE, useValue: options.queue }
-      : {
-          provide: JOB_QUEUE,
-          useFactory: (): JobQueue => {
-            if (!config.databaseUrl) throw new Error('DATABASE_URL (or WORKER_DATABASE_URL) is required');
-            return PgBossJobQueue.fromConnection(
-              {
-                connectionString: config.databaseUrl,
-                schema: config.pgBossSchema,
-                applicationName: 'dms-worker',
-                // The schema is created by infra/postgres/init/03-pgboss.sql; dms_worker cannot CREATE SCHEMA.
-                createSchema: false,
-              },
-              { observer: metrics },
-            );
-          },
-        };
+      : { provide: JOB_QUEUE, useFactory: (): JobQueue => createWorkerQueue(config, metrics) };
     return {
       module: WorkerModule,
       imports: options.imports ?? [],
