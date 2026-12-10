@@ -4,6 +4,9 @@ import { ENV } from '../platform/tokens.js';
 import { PlatformDbService } from './platform-db.js';
 import type { ResolvedTenant, TenantStatus } from './types.js';
 
+/** How long an unknown host stays cached (still bounds DB lookups for random hosts). */
+const NEGATIVE_TTL_MS = 5_000;
+
 export type HostResolution =
   | { kind: 'platform' }
   | { kind: 'tenant'; tenant: ResolvedTenant }
@@ -11,7 +14,7 @@ export type HostResolution =
 
 /**
  * Host → tenant lookup through `tenant_domain` (D-35), cached for TENANT_CACHE_TTL_SECONDS (60 s).
- * Negative results are cached too, so random hosts cannot hammer the database.
+ * Negative results are cached too (5 s), so random hosts cannot hammer the database.
  */
 @Injectable()
 export class TenantDirectory {
@@ -56,7 +59,9 @@ export class TenantDirectory {
         .executeTakeFirst(),
     );
     const value = row ? toResolved(row) : null;
-    if (this.#ttlMs > 0) this.#cache.set(domain, { until: Date.now() + this.#ttlMs, value });
+    // Misses are cached briefly only: a tenant provisioned by another process (the CLI) shows up within seconds.
+    const ttl = value ? this.#ttlMs : Math.min(this.#ttlMs, NEGATIVE_TTL_MS);
+    if (ttl > 0) this.#cache.set(domain, { until: Date.now() + ttl, value });
     return value;
   }
 
