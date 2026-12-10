@@ -19,7 +19,8 @@ export class HashingStream extends Transform {
     cb();
   }
 
-  get size(): number {
+  // Not named `size`: @aws-sdk/lib-storage reads `Body.size` as the total length.
+  get byteCount(): number {
     return this.bytes;
   }
 

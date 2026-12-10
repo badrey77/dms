@@ -170,11 +170,11 @@ export class S3BlobStore implements BlobStore {
       await feeding.catch(() => undefined);
       throw err;
     }
-    if (options.contentLength !== undefined && options.contentLength !== hasher.size) {
+    if (options.contentLength !== undefined && options.contentLength !== hasher.byteCount) {
       await this.delete(loc);
-      throw new Error(`content length mismatch: declared ${options.contentLength}, got ${hasher.size}`);
+      throw new Error(`content length mismatch: declared ${options.contentLength}, got ${hasher.byteCount}`);
     }
-    return { sha256: hasher.sha256, size: hasher.size, etag: result.ETag ?? '' };
+    return { sha256: hasher.sha256, size: hasher.byteCount, etag: result.ETag ?? '' };
   }
 
   async get(loc: BlobLocation, options: GetOptions = {}): Promise<GetResult> {
