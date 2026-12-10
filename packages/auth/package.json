@@ -20,5 +20,9 @@
   },
   "devDependencies": {
     "@types/node": "^22.13.0"
+  },
+  "dependencies": {
+    "jose": "^6",
+    "openid-client": "^6"
   }
 }
