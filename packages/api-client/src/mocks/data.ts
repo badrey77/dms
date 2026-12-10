@@ -50,6 +50,23 @@ export function resolveMockTenant(hostname: string): MockTenant | null {
 
 const CREATED = '2026-12-01T09:00:00.000Z';
 
+/** Phase 1 seeds "everyone: Owner on Root" (D-31): every right, in bit order (D-16). */
+export const OWNER_RIGHTS: Folder['rights'] = [
+  'readMeta',
+  'readContent',
+  'download',
+  'annotate',
+  'editMeta',
+  'editContent',
+  'create',
+  'delete',
+  'manageAcl',
+  'viewUnredacted',
+  'redact',
+  'startWorkflow',
+  'manageRecords',
+];
+
 export interface MockFolderNode extends Folder {
   children: FolderChild[];
 }
@@ -57,7 +74,7 @@ export interface MockFolderNode extends Folder {
 /** Builds the folder store for a tenant. Phase 0 seed: an empty root named after the tenant. */
 export function buildFolderStore(tenant: MockTenant, sample = false): Map<string, MockFolderNode> {
   const store = new Map<string, MockFolderNode>();
-  const root: MockFolderNode = { id: tenant.rootId, name: tenant.name, parentId: null, path: '/', createdAt: CREATED, children: [] };
+  const root: MockFolderNode = { id: tenant.rootId, name: tenant.name, parentId: null, path: '/', createdAt: CREATED, rights: OWNER_RIGHTS, rowVersion: 0, children: [] };
   store.set(root.id, root);
   if (!sample) return store;
 
@@ -72,10 +89,12 @@ export function buildFolderStore(tenant: MockTenant, sample = false): Map<string
       parentId: parent.id,
       path: `${parent.path === '/' ? '' : parent.path}/${name}`,
       createdAt: CREATED,
+      rights: OWNER_RIGHTS,
+      rowVersion: 0,
       children: [],
     };
     store.set(id, node);
-    parent.children.push({ kind: 'folder', id, name, updatedAt: CREATED });
+    parent.children.push({ kind: 'folder', id, name, updatedAt: CREATED, rights: OWNER_RIGHTS });
     return node;
   };
   const finance = add(root, 'Finance');

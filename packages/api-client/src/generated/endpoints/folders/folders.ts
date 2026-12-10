@@ -47,7 +47,7 @@ type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 
 /**
- * @summary Create a folder (Phase 1, T1.05)
+ * @summary Create a folder (CREATE on the parent); 409 NAME_CONFLICT
  */
 export const createFolder = (
     createFolder: BodyType<CreateFolder>,
@@ -95,7 +95,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type CreateFolderMutationError = ErrorType<Problem>
 
     /**
- * @summary Create a folder (Phase 1, T1.05)
+ * @summary Create a folder (CREATE on the parent); 409 NAME_CONFLICT
  */
 export const useCreateFolder = <TError = ErrorType<Problem>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createFolder>>, TError,{data: BodyType<CreateFolder>}, TContext>, request?: SecondParameter<typeof apiFetch>}
@@ -203,7 +203,7 @@ export function useGetRootFolder<TData = Awaited<ReturnType<typeof getRootFolder
 
 
 /**
- * @summary A folder with its ancestors (root first)
+ * @summary A folder with its ancestors (root first); ETag = its row version
  */
 export const getFolder = (
     id: string,
@@ -274,7 +274,7 @@ export function useGetFolder<TData = Awaited<ReturnType<typeof getFolder>>, TErr
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * @summary A folder with its ancestors (root first)
+ * @summary A folder with its ancestors (root first); ETag = its row version
  */
 
 export function useGetFolder<TData = Awaited<ReturnType<typeof getFolder>>, TError = ErrorType<Problem>>(
@@ -295,7 +295,7 @@ export function useGetFolder<TData = Awaited<ReturnType<typeof getFolder>>, TErr
 
 
 /**
- * @summary Rename a folder (Phase 1, T1.05; If-Match required)
+ * @summary Rename a folder (EDIT_META; If-Match required; 409 NAME_CONFLICT)
  */
 export const renameFolder = (
     id: string,
@@ -343,7 +343,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type RenameFolderMutationError = ErrorType<Problem>
 
     /**
- * @summary Rename a folder (Phase 1, T1.05; If-Match required)
+ * @summary Rename a folder (EDIT_META; If-Match required; 409 NAME_CONFLICT)
  */
 export const useRenameFolder = <TError = ErrorType<Problem>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof renameFolder>>, TError,{id: string;data: BodyType<UpdateFolder>}, TContext>, request?: SecondParameter<typeof apiFetch>}
@@ -359,7 +359,7 @@ export const useRenameFolder = <TError = ErrorType<Problem>,
       return useMutation(mutationOptions, queryClient);
     }
     /**
- * @summary Folders then documents in a folder, by name; cursor paginated
+ * @summary Folders then documents in a folder, by name; cursor paginated; each row carries rights (documents: status, lock…)
  */
 export const listFolderChildren = (
     id: string,
@@ -437,7 +437,7 @@ export function useListFolderChildren<TData = Awaited<ReturnType<typeof listFold
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * @summary Folders then documents in a folder, by name; cursor paginated
+ * @summary Folders then documents in a folder, by name; cursor paginated; each row carries rights (documents: status, lock…)
  */
 
 export function useListFolderChildren<TData = Awaited<ReturnType<typeof listFolderChildren>>, TError = ErrorType<Problem>>(

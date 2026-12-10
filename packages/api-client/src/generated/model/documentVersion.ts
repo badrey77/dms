@@ -11,6 +11,7 @@ import type { DocumentVersionLabel } from './documentVersionLabel';
 import type { DocumentVersionMime } from './documentVersionMime';
 import type { DocumentVersionOriginalFilename } from './documentVersionOriginalFilename';
 import type { DocumentVersionPageCount } from './documentVersionPageCount';
+import type { DocumentVersionSizeBytes } from './documentVersionSizeBytes';
 import type { DocumentVersionSource } from './documentVersionSource';
 
 export interface DocumentVersion {
@@ -24,6 +25,7 @@ export interface DocumentVersion {
   mime: DocumentVersionMime;
   originalFilename: DocumentVersionOriginalFilename;
   pageCount: DocumentVersionPageCount;
+  sizeBytes: DocumentVersionSizeBytes;
   source: DocumentVersionSource;
   /**
    * @maximum 9007199254740991
