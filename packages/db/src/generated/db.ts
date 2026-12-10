@@ -45,6 +45,20 @@ export interface AclEntry {
   tenant_id: string;
 }
 
+export interface FileBlob {
+  created_at: Generated<Timestamp>;
+  id: Generated<string>;
+  mime: string;
+  scan_engine_version: string | null;
+  scan_status: string;
+  scanned_at: Timestamp | null;
+  sha256: string;
+  size_bytes: Int8;
+  storage_key: string;
+  tenant_id: string;
+  volume_id: string;
+}
+
 export interface Folder {
   acl_id: string;
   acl_inherited: Generated<boolean>;
@@ -60,6 +74,82 @@ export interface Folder {
   updated_at: Generated<Timestamp>;
 }
 
+export interface IngestBatch {
+  counts: Generated<Json>;
+  created_at: Generated<Timestamp>;
+  created_by: string;
+  id: string;
+  source: string;
+  status: Generated<string>;
+  tenant_id: string;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface IngestItem {
+  filename: string;
+  id: string;
+  job_id: string;
+  mime: string | null;
+  order_no: Generated<number>;
+  role: Generated<string>;
+  sha256: string | null;
+  size_bytes: Int8 | null;
+  tenant_id: string;
+  upload_id: string;
+}
+
+export interface IngestJob {
+  attempts: Generated<number>;
+  batch_id: string | null;
+  comment: string | null;
+  completed_at: Timestamp | null;
+  created_at: Generated<Timestamp>;
+  created_by: string;
+  document_id: string | null;
+  duplicate_policy: Generated<string>;
+  errors: Generated<Json>;
+  id: string;
+  idempotency_key: string | null;
+  profile: string;
+  request_hash: string | null;
+  result: Json | null;
+  source: string;
+  stage: string | null;
+  status: Generated<string>;
+  target_document_id: string | null;
+  target_folder_id: string | null;
+  tenant_id: string;
+  traceparent: string | null;
+  updated_at: Generated<Timestamp>;
+  version_id: string | null;
+  version_no: number | null;
+}
+
+export interface IngestStageRun {
+  attempt: number;
+  error: Json | null;
+  finished_at: Timestamp | null;
+  id: string;
+  job_id: string;
+  output: Json | null;
+  stage: string;
+  started_at: Timestamp | null;
+  status: string;
+  tenant_id: string;
+}
+
+export interface Page {
+  created_at: Generated<Timestamp>;
+  height_pt: number;
+  id: Generated<string>;
+  image_blob_sha256: string | null;
+  page_no: number;
+  tenant_id: string;
+  text_blob_sha256: string | null;
+  version_id: string;
+  width_pt: number;
+}
+
 export interface PlatformAuditEvent {
   action: string;
   actor_id: string | null;
@@ -71,6 +161,23 @@ export interface PlatformAuditEvent {
   target_id: string | null;
   target_type: string | null;
   tenant_id: string | null;
+}
+
+export interface Rendition {
+  blob_sha256: string;
+  content_type: string;
+  created_at: Generated<Timestamp>;
+  height_px: number | null;
+  id: string;
+  kind: string;
+  page_no: number | null;
+  params_hash: string;
+  produced_by: string;
+  produced_by_version: string;
+  size_bytes: Int8;
+  tenant_id: string;
+  version_id: string;
+  width_px: number | null;
 }
 
 export interface Tenant {
@@ -124,6 +231,42 @@ export interface TenantQuota {
   users: number | null;
 }
 
+export interface TenantUploadLimits {
+  files_per_batch: number | null;
+  max_file_bytes: Int8 | null;
+}
+
+export interface TenantVolume {
+  created_at: Generated<Timestamp>;
+  id: string;
+  role: string;
+  tenant_id: string;
+  volume_id: string;
+}
+
+export interface Upload {
+  client_sha256: string | null;
+  consumed_at: Timestamp | null;
+  content_type: string;
+  created_at: Generated<Timestamp>;
+  created_by: string;
+  expires_at: Timestamp;
+  filename: string;
+  id: string;
+  idempotency_key: string | null;
+  kind: string;
+  multipart_upload_id: string | null;
+  part_size: number | null;
+  request_hash: string | null;
+  size_bytes: Int8;
+  staging_key: string;
+  staging_volume_id: string;
+  status: Generated<string>;
+  tenant_id: string;
+  updated_at: Generated<Timestamp>;
+  uploaded_at: Timestamp | null;
+}
+
 export interface User {
   created_at: Generated<Timestamp>;
   display_name: string;
@@ -135,6 +278,28 @@ export interface User {
   status: Generated<string>;
   tenant_id: string;
   updated_at: Generated<Timestamp>;
+}
+
+export interface Volume {
+  bucket: string;
+  created_at: Generated<Timestamp>;
+  id: string;
+  is_default: Generated<boolean>;
+  kind: Generated<string>;
+  name: string;
+  prefix: Generated<string>;
+  role: string;
+  status: Generated<string>;
+}
+
+export interface VolumeInfo {
+  bucket: string | null;
+  id: string | null;
+  is_default: boolean | null;
+  name: string | null;
+  prefix: string | null;
+  role: string | null;
+  status: string | null;
 }
 
 export interface WebSession {
@@ -157,12 +322,24 @@ export interface WebSession {
 export interface DB {
   acl: Acl;
   acl_entry: AclEntry;
+  file_blob: FileBlob;
   folder: Folder;
+  ingest_batch: IngestBatch;
+  ingest_item: IngestItem;
+  ingest_job: IngestJob;
+  ingest_stage_run: IngestStageRun;
+  page: Page;
   platform_audit_event: PlatformAuditEvent;
+  rendition: Rendition;
   tenant: Tenant;
   tenant_domain: TenantDomain;
   tenant_idp: TenantIdp;
   tenant_quota: TenantQuota;
+  tenant_upload_limits: TenantUploadLimits;
+  tenant_volume: TenantVolume;
+  upload: Upload;
   user: User;
+  volume: Volume;
+  volume_info: VolumeInfo;
   web_session: WebSession;
 }
