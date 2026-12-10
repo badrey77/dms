@@ -1,0 +1,92 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main, 'phase-*']
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  TURBO_TELEMETRY_DISABLED: 1
+  # Remote cache is optional: set the TURBO_TOKEN secret and TURBO_TEAM variable to enable it.
+  TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
+  TURBO_TEAM: ${{ vars.TURBO_TEAM }}
+
+jobs:
+  checks:
+    name: ${{ matrix.task }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        task: [lint, typecheck, test, build, depcruise]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Turbo local cache
+        uses: actions/cache@v4
+        with:
+          path: .turbo/cache
+          key: turbo-${{ matrix.task }}-${{ runner.os }}-${{ github.sha }}
+          restore-keys: turbo-${{ matrix.task }}-${{ runner.os }}-
+      - run: pnpm ${{ matrix.task }}
+
+  # Integration tests: Testcontainers (Postgres 16, MinIO) on the runner's Docker.
+  test-int:
+    name: test:int
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test:int
+
+  # Contract drift: the committed openapi.json and Kysely types must match the code.
+  contracts:
+    name: contracts
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - name: OpenAPI drift
+        run: pnpm openapi:gen && git diff --exit-code packages/contracts/openapi.json
+      - name: Kysely types drift (migrated Testcontainers DB)
+        run: pnpm db:types:check
+      - name: Breaking changes (oasdiff)
+        if: github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'breaking-change')
+        uses: oasdiff/oasdiff-action/breaking@main
+        with:
+          base: 'origin/${{ github.base_ref }}:packages/contracts/openapi.json'
+          revision: packages/contracts/openapi.json
+          fail-on: ERR
+
+  # Placeholder: Playwright e2e on the compose stack (T1.47, nightly demo:verify).
+  e2e:
+    name: e2e (placeholder)
+    runs-on: ubuntu-latest
+    if: ${{ false }}
+    steps:
+      - run: echo "e2e lands with T1.47"

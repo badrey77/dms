@@ -8,8 +8,16 @@
     "lint": "turbo run lint",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
+    "test:int": "turbo run test:int --concurrency=1",
     "depcruise": "depcruise apps packages --config .dependency-cruiser.cjs",
-    "format": "prettier --write ."
+    "format": "prettier --write .",
+    "dev:up": "docker compose -f infra/docker-compose.yml up -d --wait",
+    "dev:down": "docker compose -f infra/docker-compose.yml down",
+    "db:migrate": "pnpm --filter @dms/db db:migrate",
+    "db:types": "pnpm --filter @dms/db db:types",
+    "db:types:check": "pnpm --filter @dms/db db:types:check",
+    "openapi:gen": "pnpm --filter @dms/api openapi:gen",
+    "tenant:create": "pnpm --filter @dms/api tenant:create"
   },
   "devDependencies": {
     "@dms/eslint-config": "workspace:*",
