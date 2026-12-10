@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { ClsService } from 'nestjs-cls';
+import { CLS_REQ, ClsService } from 'nestjs-cls';
 import type { Principal } from '@dms/auth';
 import type { TenantContext } from '@dms/db';
 import { AppError } from '../platform/errors.js';
@@ -10,6 +10,24 @@ const PRINCIPAL = 'dms.principal';
 const SCOPE = 'dms.scope';
 
 export type HostScope = 'tenant' | 'platform' | 'none';
+
+/** What audit rows record about the HTTP caller. */
+export interface ClientInfo {
+  ip: string | null;
+  userAgent: string | null;
+  traceparent: string | null;
+}
+
+interface ReqLike {
+  ip?: string;
+  socket?: { remoteAddress?: string };
+  headers?: Record<string, string | string[] | undefined>;
+}
+
+const header = (req: ReqLike, name: string): string | null => {
+  const v = req.headers?.[name];
+  return (Array.isArray(v) ? v[0] : v) ?? null;
+};
 
 /**
  * Per-request (or per-job) context held in CLS: the Host tenant (set by tenant resolution, T0.13) and the
@@ -49,6 +67,14 @@ export class RequestContext {
 
   set principal(p: Principal | undefined) {
     this.cls.set(PRINCIPAL, p);
+  }
+
+  /** Caller IP / user agent / traceparent of the current HTTP request (null fields in jobs and CLIs). */
+  get client(): ClientInfo {
+    const req = this.cls.isActive() ? this.cls.get<ReqLike | undefined>(CLS_REQ) : undefined;
+    if (!req) return { ip: null, userAgent: null, traceparent: null };
+    const ip = (req.ip ?? req.socket?.remoteAddress ?? null)?.replace(/^::ffff:/, '') ?? null;
+    return { ip, userAgent: header(req, 'user-agent')?.slice(0, 512) ?? null, traceparent: header(req, 'traceparent') };
   }
 
   requireTenant(): ResolvedTenant {

@@ -8,6 +8,7 @@ export * from './pagination.js';
 export * from './etag.js';
 export * from './health.js';
 export * from './iam.js';
+export * from './rights.js';
 export * from './folders.js';
 export * from './phase1/index.js';
 export type { EventEnvelope, EventActor, TraceContext } from './events/envelope.js';

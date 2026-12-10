@@ -1,5 +1,7 @@
 import { z } from 'zod';
+import { UserSummarySchema } from './iam.js';
 import { PageQuerySchema, cursorPage } from './pagination.js';
+import { RightsSchema } from './rights.js';
 
 /**
  * A folder. `path` is the human-readable path from the root, e.g. `/Acme Corp/Finance` (names joined by `/`;
@@ -12,6 +14,10 @@ export const FolderSchema = z
     parentId: z.uuid().nullable(),
     path: z.string(),
     createdAt: z.iso.datetime({ offset: true }),
+    /** The caller's effective rights (D-16). */
+    rights: RightsSchema,
+    /** Optimistic concurrency: send `If-Match: W/"<rowVersion>"` on rename (also the `ETag` header). */
+    rowVersion: z.number().int(),
   })
   .meta({ id: 'Folder' });
 export type Folder = z.infer<typeof FolderSchema>;
@@ -24,13 +30,36 @@ export type FolderWithAncestors = z.infer<typeof FolderWithAncestorsSchema>;
 
 export const ChildKindSchema = z.enum(['folder', 'document']);
 
-/** One row of `GET /folders/{id}/children`. Folders come first, then documents, each by name. */
+/** Lock summary on a child row (same shape as `DocumentLock`). */
+const ChildLockSchema = z.object({
+  lockedBy: UserSummarySchema,
+  lockedAt: z.iso.datetime({ offset: true }),
+  expiresAt: z.iso.datetime({ offset: true }),
+});
+
+/**
+ * One row of `GET /folders/{id}/children`. Folders come first, then documents, each by name.
+ * Every row carries `rights` (D-16). Document rows also carry `status`, `processingStage`, `lock`,
+ * `legalHold`, `currentVersionNo`, `mime`, `pageCount` (absent on folder rows).
+ */
 export const FolderChildSchema = z
   .object({
     kind: ChildKindSchema,
     id: z.uuid(),
     name: z.string(),
     updatedAt: z.iso.datetime({ offset: true }),
+    rights: RightsSchema,
+    status: z
+      .enum(['captured', 'processing', 'review', 'filed', 'in_workflow', 'active', 'retained', 'disposition_pending', 'disposed', 'failed', 'trashed'])
+      .optional(),
+    processingStage: z.string().nullable().optional(),
+    failureReason: z.string().nullable().optional(),
+    lock: ChildLockSchema.nullable().optional(),
+    legalHold: z.boolean().optional(),
+    currentVersionNo: z.number().int().nullable().optional(),
+    mime: z.string().nullable().optional(),
+    pageCount: z.number().int().nullable().optional(),
+    sizeBytes: z.number().int().nullable().optional(),
   })
   .meta({ id: 'FolderChild' });
 export type FolderChild = z.infer<typeof FolderChildSchema>;

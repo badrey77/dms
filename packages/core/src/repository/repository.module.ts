@@ -1,10 +1,26 @@
 import { Module } from '@nestjs/common';
-import { CORE_INGEST_PORT, NotImplementedCoreIngestPort } from './core-ingest.port.js';
+import { AuditModule } from '../audit/audit.module.js';
+import { IamModule } from '../iam/iam.module.js';
+import { CORE_INGEST_PORT } from './core-ingest.port.js';
+import { CoreIngestService } from './core-ingest.service.js';
+import { DocumentAccessService } from './document-access.service.js';
+import { DocumentsService } from './documents.service.js';
+import { FolderAccess } from './folder-access.js';
 import { FoldersService } from './folders.service.js';
+import { DocumentLifecycleService } from './lifecycle.service.js';
 
-/** Repository context, Phase 0 slice: folder reads + the CoreIngestPort binding. */
+/** Repository context: folders, documents, versions, locks, lifecycle, and the CoreIngestPort binding. */
 @Module({
-  providers: [FoldersService, { provide: CORE_INGEST_PORT, useClass: NotImplementedCoreIngestPort }],
-  exports: [FoldersService, CORE_INGEST_PORT],
+  imports: [IamModule, AuditModule],
+  providers: [
+    FolderAccess,
+    FoldersService,
+    DocumentAccessService,
+    DocumentsService,
+    DocumentLifecycleService,
+    CoreIngestService,
+    { provide: CORE_INGEST_PORT, useExisting: CoreIngestService },
+  ],
+  exports: [FolderAccess, FoldersService, DocumentAccessService, DocumentsService, DocumentLifecycleService, CORE_INGEST_PORT],
 })
 export class RepositoryModule {}

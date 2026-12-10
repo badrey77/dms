@@ -6,25 +6,7 @@
 import { z } from 'zod';
 import { UserSummarySchema } from '../iam.js';
 import { PageQuerySchema, cursorPage } from '../pagination.js';
-
-/** Right names on the wire (D-16), in bit order. */
-export const RIGHT_NAMES = [
-  'readMeta',
-  'readContent',
-  'download',
-  'annotate',
-  'editMeta',
-  'editContent',
-  'create',
-  'delete',
-  'manageAcl',
-  'viewUnredacted',
-  'redact',
-  'startWorkflow',
-  'manageRecords',
-] as const;
-export const RightSchema = z.enum(RIGHT_NAMES);
-export type Right = z.infer<typeof RightSchema>;
+import { RightsSchema } from '../rights.js';
 
 /** Document lifecycle statuses (D-10). */
 export const DOCUMENT_STATUSES = [
@@ -58,6 +40,7 @@ export const DocumentVersionSchema = z
     mime: z.string().nullable(),
     originalFilename: z.string().nullable(),
     pageCount: z.number().int().nullable(),
+    sizeBytes: z.number().int().nullable(),
     comment: z.string().nullable(),
     source: z.enum(['ingest', 'checkin', 'restore']),
     createdAt: dateTime(),
@@ -74,13 +57,17 @@ export const DocumentSchema = z
     status: DocumentStatusSchema,
     /** Current pipeline stage while processing, e.g. `normalize`; null otherwise. */
     processingStage: z.string().nullable(),
+    /** Failure code when `status = failed` (e.g. `UNSUPPORTED_TYPE`); null otherwise. */
+    failureReason: z.string().nullable(),
     currentVersion: DocumentVersionSchema.nullable(),
     lock: DocumentLockSchema.nullable(),
     legalHold: z.boolean(),
-    rights: z.array(RightSchema),
+    rights: RightsSchema,
     createdAt: dateTime(),
     updatedAt: dateTime(),
     createdBy: UserSummarySchema,
+    /** Optimistic concurrency: send `If-Match: W/"<rowVersion>"` (also returned as the `ETag` header). */
+    rowVersion: z.number().int(),
   })
   .meta({ id: 'Document' });
 export type Document = z.infer<typeof DocumentSchema>;
@@ -111,6 +98,18 @@ export const CheckinAcceptedSchema = z
   .meta({ id: 'CheckinAccepted' });
 export type CheckinAccepted = z.infer<typeof CheckinAcceptedSchema>;
 
+/** `POST …/checkin` returns 202 `CheckinAccepted` (with uploadId) or 200 `Document` (lock released, no file). */
+export const CheckinResultSchema = z.union([CheckinAcceptedSchema, DocumentSchema]);
+export type CheckinResult = z.infer<typeof CheckinResultSchema>;
+
+/** `DELETE …/checkout?force=true`: someone other than the holder breaks the lock (needs MANAGE_ACL; audited). */
+export const CancelCheckoutQuerySchema = z.object({
+  force: z
+    .enum(['true', 'false'])
+    .optional()
+    .transform((v) => v === 'true'),
+});
+
 export const DocumentVersionsPageSchema = cursorPage(DocumentVersionSchema).meta({ id: 'DocumentVersionsPage' });
 
 export const ActivityEntrySchema = z
@@ -131,3 +130,4 @@ export const ActivityPageSchema = cursorPage(ActivityEntrySchema).meta({ id: 'Ac
 export const DocumentIdParamSchema = z.object({ id: z.uuid() });
 export const DocumentVersionParamSchema = z.object({ id: z.uuid(), n: z.coerce.number().int().positive() });
 export const ActivityQuerySchema = PageQuerySchema;
+export const VersionsQuerySchema = PageQuerySchema;

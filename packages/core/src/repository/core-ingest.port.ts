@@ -4,7 +4,8 @@ import { AppError } from '../platform/errors.js';
 
 /**
  * CoreIngestPort (T0.11, frozen in Phase 0): the only way the PIPE pipeline creates or changes repository
- * state. Implemented by CORE in T1.06; the `register` and `file` stages (T1.25) call it.
+ * state. Implemented by CORE in T1.06 (`CoreIngestService`); the `register` and `file` stages (T1.25) call it.
+ * Phase 1 adds one optional method (`recordPageCount`), so Phase 0 fakes still type-check.
  *
  * Every method runs inside the pipeline stage's tenant transaction (`trx`, opened by the queue worker
  * wrapper with the job's TenantContext), so repository rows, the stage run and the next-stage enqueue
@@ -22,6 +23,18 @@ export interface CoreIngestPort {
 
   /** Pipeline-driven status changes: `captured → processing` at the first later stage, or `failed`. */
   requestTransition(trx: Tx, input: RequestTransitionInput): Promise<void>;
+
+  /**
+   * Phase 1 addition: `normalize` learns the page count after `register`. Fills `document_version.page_count`
+   * once (no-op when already set). Optional so Phase 0 fakes stay valid; CORE's implementation always has it.
+   */
+  recordPageCount?(trx: Tx, input: RecordPageCountInput): Promise<void>;
+}
+
+export interface RecordPageCountInput {
+  documentId: string;
+  versionId: string;
+  pageCount: number;
 }
 
 export interface IngestOriginal {
@@ -70,7 +83,7 @@ export interface RequestTransitionInput {
 /** DI token for the port. */
 export const CORE_INGEST_PORT = Symbol('CoreIngestPort');
 
-/** Phase 0 placeholder bound to {@link CORE_INGEST_PORT}; replaced by the T1.06 implementation. */
+/** Phase 0 placeholder (no longer bound; `CoreIngestService` is). Kept for tests that need a failing port. */
 @Injectable()
 export class NotImplementedCoreIngestPort implements CoreIngestPort {
   async registerFromIngest(): Promise<RegisterFromIngestResult> {
