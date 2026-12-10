@@ -15,7 +15,7 @@ COPY tooling/eslint-config/package.json tooling/eslint-config/
 COPY packages/ui/package.json packages/ui/
 COPY packages/api-client/package.json packages/api-client/
 COPY apps/web/package.json apps/web/
-RUN --mount=type=cache,id=pnpm,target=/pnpm/store \
+RUN --mount=type=cache,id=pnpm,target=/pnpm/store,sharing=locked \
     pnpm install --frozen-lockfile --filter @dms/web... --ignore-scripts
 
 COPY tooling/tsconfig tooling/tsconfig

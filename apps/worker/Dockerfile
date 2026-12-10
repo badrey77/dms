@@ -11,11 +11,11 @@ RUN corepack enable
 WORKDIR /repo
 COPY . .
 # The workspace root (`dms`) brings the shared toolchain (typescript, turbo).
-RUN --mount=type=cache,id=pnpm,target=/pnpm/store \
+RUN --mount=type=cache,id=pnpm,target=/pnpm/store,sharing=locked \
     pnpm install --frozen-lockfile --filter dms --filter @dms/worker... --ignore-scripts
 RUN pnpm exec turbo run build --filter=@dms/worker... --output-logs=errors-only
 # Keep production dependencies only.
-RUN --mount=type=cache,id=pnpm,target=/pnpm/store \
+RUN --mount=type=cache,id=pnpm,target=/pnpm/store,sharing=locked \
     pnpm install --prod --frozen-lockfile --filter dms --filter @dms/worker... --ignore-scripts --config.confirmModulesPurge=false \
  && rm -rf node_modules/.cache .turbo
 

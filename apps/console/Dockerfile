@@ -12,7 +12,7 @@ COPY tooling/tsconfig/package.json tooling/tsconfig/
 COPY tooling/eslint-config/package.json tooling/eslint-config/
 COPY packages/ui/package.json packages/ui/
 COPY apps/console/package.json apps/console/
-RUN --mount=type=cache,id=pnpm,target=/pnpm/store \
+RUN --mount=type=cache,id=pnpm,target=/pnpm/store,sharing=locked \
     pnpm install --frozen-lockfile --filter @dms/console... --ignore-scripts
 
 COPY tooling/tsconfig tooling/tsconfig
