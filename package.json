@@ -17,7 +17,7 @@
     "db:types": "pnpm --filter @dms/db db:types",
     "db:types:check": "pnpm --filter @dms/db db:types:check",
     "openapi:gen": "pnpm --filter @dms/api openapi:gen",
-    "tenant:create": "pnpm --filter @dms/api tenant:create"
+    "tenant:create": "turbo run build --filter=@dms/api... --output-logs=errors-only && pnpm --filter @dms/api tenant:create"
   },
   "devDependencies": {
     "@dms/eslint-config": "workspace:*",

@@ -71,3 +71,28 @@ describe('migrate', () => {
     }
   });
 });
+
+describe('pgboss schema grants (infra/postgres/init/03-pgboss.sql)', () => {
+  it('lets dms_api and dms_worker use what either of them creates', async () => {
+    const as = async <T>(role: 'dms_api' | 'dms_worker', fn: (c: pg.Client) => Promise<T>) => {
+      const c = new pg.Client({ connectionString: server.url(role, dbName) });
+      await c.connect();
+      try {
+        return await fn(c);
+      } finally {
+        await c.end();
+      }
+    };
+    await as('dms_worker', (c) => c.query('create table pgboss.t_worker (id serial primary key, v text)'));
+    await as('dms_api', (c) => c.query('create table pgboss.t_api (id serial primary key, v text)'));
+    for (const role of ['dms_api', 'dms_worker'] as const) {
+      await as(role, async (c) => {
+        for (const t of ['t_worker', 't_api']) {
+          await c.query(`insert into pgboss.${t} (v) values ('x')`);
+          await c.query(`update pgboss.${t} set v = 'y'`);
+          await c.query(`delete from pgboss.${t}`);
+        }
+      });
+    }
+  });
+});
