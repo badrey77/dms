@@ -4,7 +4,7 @@
  *   - a `tenant_id uuid NOT NULL` column
  *   - ENABLE + FORCE row level security
  *   - the `tenant_isolation` policy (USING and WITH CHECK on app_current_tenant())
- *   - a unique key on exactly (tenant_id, id)
+ *   - a unique key on exactly (tenant_id, id); a partitioned table may append its partition key columns
  *   - composite foreign keys: every FK to another tenant-owned table must lead with tenant_id on both sides
  * It also checks that the tenant roles have no privileges on platform tables.
  */
@@ -21,8 +21,9 @@ export async function checkRlsCoverage(connectionString: string, platformTables:
   await client.connect();
   try {
     const out: RlsViolation[] = [];
-    const { rows: tables } = await client.query<{ oid: number; name: string; rls: boolean; force: boolean }>(`
-      select c.oid::int as oid, c.relname as name, c.relrowsecurity as rls, c.relforcerowsecurity as force
+    const { rows: tables } = await client.query<{ oid: number; name: string; rls: boolean; force: boolean; partitioned: boolean }>(`
+      select c.oid::int as oid, c.relname as name, c.relrowsecurity as rls, c.relforcerowsecurity as force,
+             c.relkind = 'p' as partitioned
         from pg_class c join pg_namespace n on n.oid = c.relnamespace
        where n.nspname = 'public' and c.relkind in ('r', 'p') and not c.relispartition
        order by c.relname`);
@@ -72,10 +73,15 @@ export async function checkRlsCoverage(connectionString: string, platformTables:
       if ((otherPols[0]?.n ?? 0) > 0) v('extra PERMISSIVE policies would widen tenant_isolation');
 
       if (tenantCol && idCol) {
+        // A unique index on a partitioned table must include the partition key: accept (tenant_id, id, <part key>).
         const { rows: uniq } = await client.query<{ n: number }>(
-          `select count(*)::int as n from pg_index where indrelid = $1 and indisunique and indpred is null
-              and string_to_array(indkey::text, ' ')::int[] = array[$2::int, $3::int]`,
-          [t.oid, tenantCol.attnum, idCol.attnum],
+          `select count(*)::int as n from pg_index i
+             left join pg_partitioned_table pt on pt.partrelid = i.indrelid
+            where i.indrelid = $1 and i.indisunique and i.indpred is null
+              and (string_to_array(i.indkey::text, ' ')::int[] = array[$2::int, $3::int]
+                   or ($4 and (string_to_array(i.indkey::text, ' ')::int[])[1:2] = array[$2::int, $3::int]
+                       and (string_to_array(i.indkey::text, ' ')::int[])[3:] <@ string_to_array(pt.partattrs::text, ' ')::int[]))`,
+          [t.oid, tenantCol.attnum, idCol.attnum, t.partitioned],
         );
         if (!uniq[0]?.n) v('missing unique (tenant_id, id)');
       } else if (!idCol) {
