@@ -35,7 +35,9 @@ export const FolderChildSchema = z
   .meta({ id: 'FolderChild' });
 export type FolderChild = z.infer<typeof FolderChildSchema>;
 
-export const FolderChildrenPageSchema = cursorPage(FolderChildSchema).meta({ id: 'FolderChildrenPage' });
+export const FolderChildrenPageSchema = cursorPage(FolderChildSchema).meta({
+  id: 'FolderChildrenPage',
+});
 export type FolderChildrenPage = z.infer<typeof FolderChildrenPageSchema>;
 
 export const FolderChildrenQuerySchema = PageQuerySchema;

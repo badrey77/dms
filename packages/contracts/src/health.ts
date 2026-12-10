@@ -6,7 +6,9 @@ export const HealthStatusSchema = z.enum(['ok', 'error']);
 export const HealthSchema = z
   .object({
     status: HealthStatusSchema,
-    checks: z.record(z.string(), z.object({ status: HealthStatusSchema, detail: z.string().optional() })).optional(),
+    checks: z
+      .record(z.string(), z.object({ status: HealthStatusSchema, detail: z.string().optional() }))
+      .optional(),
   })
   .meta({ id: 'Health' });
 export type Health = z.infer<typeof HealthSchema>;

@@ -93,11 +93,15 @@ export const CreateFolderSchema = z
 export type CreateFolder = z.infer<typeof CreateFolderSchema>;
 
 /** `PATCH /folders/{id}` (If-Match). Move arrives in Phase 2. */
-export const UpdateFolderSchema = z.object({ name: z.string().trim().min(1).max(255) }).meta({ id: 'UpdateFolder' });
+export const UpdateFolderSchema = z
+  .object({ name: z.string().trim().min(1).max(255) })
+  .meta({ id: 'UpdateFolder' });
 export type UpdateFolder = z.infer<typeof UpdateFolderSchema>;
 
 /** `PATCH /documents/{id}` (If-Match). */
-export const UpdateDocumentSchema = z.object({ name: z.string().trim().min(1).max(255) }).meta({ id: 'UpdateDocument' });
+export const UpdateDocumentSchema = z
+  .object({ name: z.string().trim().min(1).max(255) })
+  .meta({ id: 'UpdateDocument' });
 export type UpdateDocument = z.infer<typeof UpdateDocumentSchema>;
 
 /** `POST /documents/{id}/checkin` (Idempotency-Key, If-Match). With uploadId → new_version ingest (202). */
@@ -111,7 +115,9 @@ export const CheckinAcceptedSchema = z
   .meta({ id: 'CheckinAccepted' });
 export type CheckinAccepted = z.infer<typeof CheckinAcceptedSchema>;
 
-export const DocumentVersionsPageSchema = cursorPage(DocumentVersionSchema).meta({ id: 'DocumentVersionsPage' });
+export const DocumentVersionsPageSchema = cursorPage(DocumentVersionSchema).meta({
+  id: 'DocumentVersionsPage',
+});
 
 export const ActivityEntrySchema = z
   .object({
@@ -129,5 +135,8 @@ export type ActivityEntry = z.infer<typeof ActivityEntrySchema>;
 export const ActivityPageSchema = cursorPage(ActivityEntrySchema).meta({ id: 'ActivityPage' });
 
 export const DocumentIdParamSchema = z.object({ id: z.uuid() });
-export const DocumentVersionParamSchema = z.object({ id: z.uuid(), n: z.coerce.number().int().positive() });
+export const DocumentVersionParamSchema = z.object({
+  id: z.uuid(),
+  n: z.coerce.number().int().positive(),
+});
 export const ActivityQuerySchema = PageQuerySchema;
