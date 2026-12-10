@@ -39,7 +39,8 @@ module.exports = {
   ],
   options: {
     doNotFollow: { path: 'node_modules' },
-    exclude: { path: '(^|/)dist/' },
+    // Build output, including the mock build that the Playwright e2e run makes (apps/web/mock-dist).
+    exclude: { path: '(^|/)(mock-)?dist/' },
     tsPreCompilationDeps: true,
     combinedDependencies: true,
     // Resolve workspace packages to their sources (the "@dms/source" export condition), so rules see src paths.
