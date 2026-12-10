@@ -1,2 +1,4 @@
-/** @dms/domain: Pure TS domain logic, no I/O. */
-export const PACKAGE = '@dms/domain';
+/** @dms/domain: pure TS domain logic, no I/O. Subpaths: `/rights`, `/acl`, `/lifecycle`. */
+export * from './rights.js';
+export * from './acl.js';
+export * from './lifecycle.js';

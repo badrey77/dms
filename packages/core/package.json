@@ -28,6 +28,8 @@
     "@dms/config": "workspace:^",
     "@dms/contracts": "workspace:^",
     "@dms/db": "workspace:^",
+    "@dms/domain": "workspace:^",
+    "@dms/events": "workspace:^",
     "@dms/observability": "workspace:^",
     "@nestjs/common": "^11",
     "@nestjs/core": "^11",

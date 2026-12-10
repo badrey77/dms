@@ -4,7 +4,10 @@ import { ClsModule } from 'nestjs-cls';
 import type { Env } from '@dms/config';
 import { RequestContext } from './context/request-context.js';
 import { DatabaseService, TenantDb } from './platform/database.js';
+import { IdempotencyService } from './platform/idempotency.service.js';
+import { OutboxService } from './platform/outbox.service.js';
 import { ENV } from './platform/tokens.js';
+import { AuditModule } from './audit/audit.module.js';
 import { IamModule } from './iam/iam.module.js';
 import { RepositoryModule } from './repository/repository.module.js';
 import { TenancyModule } from './tenancy/tenancy.module.js';
@@ -44,12 +47,13 @@ export class CoreModule {
                 }
               : undefined,
         }),
-        { module: CorePlatformModule, global: true, providers: [{ provide: ENV, useValue: opts.env }, DatabaseService, TenantDb, RequestContext], exports: [ENV, DatabaseService, TenantDb, RequestContext] },
+        { module: CorePlatformModule, global: true, providers: [{ provide: ENV, useValue: opts.env }, DatabaseService, TenantDb, RequestContext, OutboxService, IdempotencyService], exports: [ENV, DatabaseService, TenantDb, RequestContext, OutboxService, IdempotencyService] },
         TenancyModule,
         IamModule,
+        AuditModule,
         RepositoryModule,
       ],
-      exports: [TenancyModule, IamModule, RepositoryModule],
+      exports: [TenancyModule, IamModule, AuditModule, RepositoryModule],
     };
   }
 }

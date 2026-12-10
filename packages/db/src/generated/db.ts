@@ -6,6 +6,8 @@
 
 import type { ColumnType } from "kysely";
 
+export type DocStatus = "active" | "captured" | "disposed" | "disposition_pending" | "failed" | "filed" | "in_workflow" | "processing" | "retained" | "review" | "trashed";
+
 export type Generated<T> = T extends ColumnType<infer S, infer I, infer U>
   ? ColumnType<S, I | undefined, U>
   : ColumnType<T, T | undefined, T>;
@@ -45,6 +47,75 @@ export interface AclEntry {
   tenant_id: string;
 }
 
+export interface AuditEvent {
+  action: string;
+  actor_id: string | null;
+  actor_type: string;
+  details: Generated<Json>;
+  document_id: string | null;
+  id: string;
+  ip: string | null;
+  occurred_at: Generated<Timestamp>;
+  on_behalf_of: string | null;
+  outcome: Generated<string>;
+  request_id: string | null;
+  resource_id: string | null;
+  resource_type: string;
+  tenant_id: string;
+  user_agent: string | null;
+  version_no: number | null;
+}
+
+export interface Document {
+  acl_id: string;
+  acl_inherited: Generated<boolean>;
+  created_at: Generated<Timestamp>;
+  created_by: string | null;
+  current_version_id: string | null;
+  deleted_at: Timestamp | null;
+  failure_reason: string | null;
+  folder_id: string;
+  id: string;
+  ingest_job_id: string | null;
+  is_record: Generated<boolean>;
+  legal_hold: Generated<boolean>;
+  name: string;
+  previous_status: DocStatus | null;
+  processing_stage: string | null;
+  row_version: Generated<number>;
+  status: DocStatus;
+  tenant_id: string;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface DocumentLock {
+  document_id: string;
+  expires_at: Timestamp;
+  id: string;
+  locked_at: Generated<Timestamp>;
+  locked_by: string;
+  reason: string | null;
+  tenant_id: string;
+}
+
+export interface DocumentVersion {
+  comment: string | null;
+  created_at: Generated<Timestamp>;
+  created_by: string | null;
+  document_id: string;
+  id: string;
+  ingest_job_id: string | null;
+  label: string | null;
+  mime: string | null;
+  original_blob_sha256: string;
+  original_filename: string | null;
+  page_count: number | null;
+  size_bytes: Int8 | null;
+  source: string;
+  tenant_id: string;
+  version_no: number;
+}
+
 export interface Folder {
   acl_id: string;
   acl_inherited: Generated<boolean>;
@@ -58,6 +129,38 @@ export interface Folder {
   row_version: Generated<number>;
   tenant_id: string;
   updated_at: Generated<Timestamp>;
+}
+
+export interface IdempotencyKey {
+  created_at: Generated<Timestamp>;
+  expires_at: Generated<Timestamp>;
+  id: string;
+  key: string;
+  method: string;
+  principal_id: string;
+  request_hash: string;
+  response_body: Json | null;
+  response_headers: Generated<Json>;
+  response_status: number | null;
+  route: string;
+  state: Generated<string>;
+  tenant_id: string;
+}
+
+export interface OutboxEvent {
+  aggregate_id: string;
+  aggregate_type: string;
+  attempts: Generated<number>;
+  created_at: Generated<Timestamp>;
+  document_id: string | null;
+  envelope: Json;
+  id: string;
+  occurred_at: Timestamp;
+  published_at: Timestamp | null;
+  seq: Generated<Int8>;
+  tenant_id: string;
+  type: string;
+  version: number;
 }
 
 export interface PlatformAuditEvent {
@@ -157,7 +260,13 @@ export interface WebSession {
 export interface DB {
   acl: Acl;
   acl_entry: AclEntry;
+  audit_event: AuditEvent;
+  document: Document;
+  document_lock: DocumentLock;
+  document_version: DocumentVersion;
   folder: Folder;
+  idempotency_key: IdempotencyKey;
+  outbox_event: OutboxEvent;
   platform_audit_event: PlatformAuditEvent;
   tenant: Tenant;
   tenant_domain: TenantDomain;

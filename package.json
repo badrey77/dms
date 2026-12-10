@@ -22,6 +22,7 @@
     "openapi:lint": "spectral lint packages/contracts/openapi.json --fail-severity=error",
     "tenant:create": "turbo run build --filter=@dms/api... --output-logs=errors-only && pnpm --filter @dms/api tenant:create",
     "demo:phase0": "node tools/demo/phase0.mjs",
+    "demo:phase1": "node tools/demo/phase1.mjs",
     "demo:cross-tenant-probe": "node tools/demo/cross-tenant-probe.mjs",
     "demo:verify": "node tools/demo/verify.mjs",
     "demo:down": "docker compose -f infra/docker-compose.yml --profile app down"

@@ -1,20 +1,10 @@
 import { z } from 'zod';
 import { newId } from '../ids.js';
-import { EVENT_TYPE_RE, eventEnvelopeSchema, type EventActor, type EventEnvelope, type TraceContext } from './envelope.js';
+import { defineEvent, type EventDefinition } from './define.js';
+import { eventEnvelopeSchema, type EventActor, type EventEnvelope, type TraceContext } from './envelope.js';
+import { REPOSITORY_EVENTS } from './repository.js';
 
-export interface EventDefinition<TType extends string = string, P extends z.ZodType = z.ZodType> {
-  type: TType;
-  version: number;
-  aggregateType: string;
-  /** Platform events (no tenant) are the exception (D-34). */
-  platform?: boolean;
-  payload: P;
-}
-
-export function defineEvent<TType extends string, P extends z.ZodType>(def: EventDefinition<TType, P>): EventDefinition<TType, P> {
-  if (!EVENT_TYPE_RE.test(def.type)) throw new Error(`Bad event type "${def.type}" (expected <aggregate>.<event_snake_case>)`);
-  return def;
-}
+export { defineEvent, type EventDefinition } from './define.js';
 
 // ---- Event catalogue (MASTER_PLAN §3.4). Payload schemas freeze when a consumer starts. ----
 
@@ -32,14 +22,11 @@ export const UserProvisioned = defineEvent({
   payload: z.object({ userId: z.uuid(), source: z.enum(['oidc_login', 'bearer', 'invite']) }),
 });
 
-export const FolderCreated = defineEvent({
-  type: 'folder.created',
-  version: 1,
-  aggregateType: 'folder',
-  payload: z.object({ folderId: z.uuid(), parentId: z.uuid().nullable(), name: z.string(), rowVersion: z.number().int() }),
-});
-
-export const EVENTS = [TenantProvisioned, UserProvisioned, FolderCreated] as const;
+/**
+ * Every known event. Each context keeps its definitions in its own file and is spread here
+ * (CORE: repository.ts; PIPE: add e.g. content.ts / ingest.ts and one spread).
+ */
+export const EVENTS = [TenantProvisioned, UserProvisioned, ...REPOSITORY_EVENTS] as const;
 export type KnownEvent = (typeof EVENTS)[number];
 export type KnownEventType = KnownEvent['type'];
 export type PayloadOf<T extends KnownEventType> = z.infer<Extract<KnownEvent, { type: T }>['payload']>;

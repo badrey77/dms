@@ -9,7 +9,7 @@ import * as zod from 'zod';
 
 
 /**
- * @summary Create a folder (Phase 1, T1.05)
+ * @summary Create a folder (CREATE on the parent); 409 NAME_CONFLICT
  */
 export const createFolderBodyNameMax = 255;
 
@@ -27,6 +27,9 @@ export const createFolderBody = zod.object({
 export const getRootFolderResponseCreatedAtRegExp = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$');
 export const getRootFolderResponseIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const getRootFolderResponseParentIdRegExpOne = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const getRootFolderResponseRowVersionMin = -9007199254740991;
+export const getRootFolderResponseRowVersionMax = 9007199254740991;
+
 
 
 export const getRootFolderResponse = zod.object({
@@ -34,11 +37,13 @@ export const getRootFolderResponse = zod.object({
   "id": zod.string().uuid().regex(getRootFolderResponseIdRegExp),
   "name": zod.string(),
   "parentId": zod.union([zod.string().uuid().regex(getRootFolderResponseParentIdRegExpOne),zod.null()]),
-  "path": zod.string()
+  "path": zod.string(),
+  "rights": zod.array(zod.enum(['readMeta', 'readContent', 'download', 'annotate', 'editMeta', 'editContent', 'create', 'delete', 'manageAcl', 'viewUnredacted', 'redact', 'startWorkflow', 'manageRecords'])),
+  "rowVersion": zod.number().min(getRootFolderResponseRowVersionMin).max(getRootFolderResponseRowVersionMax)
 })
 
 /**
- * @summary A folder with its ancestors (root first)
+ * @summary A folder with its ancestors (root first); ETag = its row version
  */
 export const getFolderPathIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 
@@ -50,9 +55,15 @@ export const getFolderParams = zod.object({
 export const getFolderResponseAncestorsItemCreatedAtRegExp = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$');
 export const getFolderResponseAncestorsItemIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const getFolderResponseAncestorsItemParentIdRegExpOne = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const getFolderResponseAncestorsItemRowVersionMin = -9007199254740991;
+export const getFolderResponseAncestorsItemRowVersionMax = 9007199254740991;
+
 export const getFolderResponseCreatedAtRegExp = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$');
 export const getFolderResponseIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const getFolderResponseParentIdRegExpOne = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const getFolderResponseRowVersionMin = -9007199254740991;
+export const getFolderResponseRowVersionMax = 9007199254740991;
+
 
 
 export const getFolderResponse = zod.object({
@@ -61,17 +72,21 @@ export const getFolderResponse = zod.object({
   "id": zod.string().uuid().regex(getFolderResponseAncestorsItemIdRegExp),
   "name": zod.string(),
   "parentId": zod.union([zod.string().uuid().regex(getFolderResponseAncestorsItemParentIdRegExpOne),zod.null()]),
-  "path": zod.string()
+  "path": zod.string(),
+  "rights": zod.array(zod.enum(['readMeta', 'readContent', 'download', 'annotate', 'editMeta', 'editContent', 'create', 'delete', 'manageAcl', 'viewUnredacted', 'redact', 'startWorkflow', 'manageRecords'])),
+  "rowVersion": zod.number().min(getFolderResponseAncestorsItemRowVersionMin).max(getFolderResponseAncestorsItemRowVersionMax)
 })),
   "createdAt": zod.string().datetime({}).regex(getFolderResponseCreatedAtRegExp),
   "id": zod.string().uuid().regex(getFolderResponseIdRegExp),
   "name": zod.string(),
   "parentId": zod.union([zod.string().uuid().regex(getFolderResponseParentIdRegExpOne),zod.null()]),
-  "path": zod.string()
+  "path": zod.string(),
+  "rights": zod.array(zod.enum(['readMeta', 'readContent', 'download', 'annotate', 'editMeta', 'editContent', 'create', 'delete', 'manageAcl', 'viewUnredacted', 'redact', 'startWorkflow', 'manageRecords'])),
+  "rowVersion": zod.number().min(getFolderResponseRowVersionMin).max(getFolderResponseRowVersionMax)
 })
 
 /**
- * @summary Rename a folder (Phase 1, T1.05; If-Match required)
+ * @summary Rename a folder (EDIT_META; If-Match required; 409 NAME_CONFLICT)
  */
 export const renameFolderPathIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 
@@ -95,6 +110,9 @@ export const renameFolderBody = zod.object({
 export const renameFolderResponseCreatedAtRegExp = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$');
 export const renameFolderResponseIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const renameFolderResponseParentIdRegExpOne = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const renameFolderResponseRowVersionMin = -9007199254740991;
+export const renameFolderResponseRowVersionMax = 9007199254740991;
+
 
 
 export const renameFolderResponse = zod.object({
@@ -102,11 +120,13 @@ export const renameFolderResponse = zod.object({
   "id": zod.string().uuid().regex(renameFolderResponseIdRegExp),
   "name": zod.string(),
   "parentId": zod.union([zod.string().uuid().regex(renameFolderResponseParentIdRegExpOne),zod.null()]),
-  "path": zod.string()
+  "path": zod.string(),
+  "rights": zod.array(zod.enum(['readMeta', 'readContent', 'download', 'annotate', 'editMeta', 'editContent', 'create', 'delete', 'manageAcl', 'viewUnredacted', 'redact', 'startWorkflow', 'manageRecords'])),
+  "rowVersion": zod.number().min(renameFolderResponseRowVersionMin).max(renameFolderResponseRowVersionMax)
 })
 
 /**
- * @summary Folders then documents in a folder, by name; cursor paginated
+ * @summary Folders then documents in a folder, by name; cursor paginated; each row carries rights (documents: status, lock…)
  */
 export const listFolderChildrenPathIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 
@@ -127,15 +147,45 @@ export const listFolderChildrenQueryParams = zod.object({
   "limit": zod.number().min(1).max(listFolderChildrenQueryLimitMax).default(listFolderChildrenQueryLimitDefault)
 })
 
+export const listFolderChildrenResponseItemsItemCurrentVersionNoMinOne = -9007199254740991;
+export const listFolderChildrenResponseItemsItemCurrentVersionNoMaxOne = 9007199254740991;
+
 export const listFolderChildrenResponseItemsItemIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const listFolderChildrenResponseItemsItemLockExpiresAtRegExp = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$');
+export const listFolderChildrenResponseItemsItemLockLockedAtRegExp = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$');
+export const listFolderChildrenResponseItemsItemLockLockedByIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const listFolderChildrenResponseItemsItemPageCountMinOne = -9007199254740991;
+export const listFolderChildrenResponseItemsItemPageCountMaxOne = 9007199254740991;
+
+export const listFolderChildrenResponseItemsItemSizeBytesMinOne = -9007199254740991;
+export const listFolderChildrenResponseItemsItemSizeBytesMaxOne = 9007199254740991;
+
 export const listFolderChildrenResponseItemsItemUpdatedAtRegExp = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$');
 
 
 export const listFolderChildrenResponse = zod.object({
   "items": zod.array(zod.object({
+  "currentVersionNo": zod.union([zod.number().min(listFolderChildrenResponseItemsItemCurrentVersionNoMinOne).max(listFolderChildrenResponseItemsItemCurrentVersionNoMaxOne),zod.null()]).optional(),
+  "failureReason": zod.string().nullish(),
   "id": zod.string().uuid().regex(listFolderChildrenResponseItemsItemIdRegExp),
   "kind": zod.enum(['folder', 'document']),
+  "legalHold": zod.boolean().optional(),
+  "lock": zod.union([zod.object({
+  "expiresAt": zod.string().datetime({}).regex(listFolderChildrenResponseItemsItemLockExpiresAtRegExp),
+  "lockedAt": zod.string().datetime({}).regex(listFolderChildrenResponseItemsItemLockLockedAtRegExp),
+  "lockedBy": zod.object({
+  "displayName": zod.string(),
+  "email": zod.string().nullable(),
+  "id": zod.string().uuid().regex(listFolderChildrenResponseItemsItemLockLockedByIdRegExp)
+})
+}),zod.null()]).optional(),
+  "mime": zod.string().nullish(),
   "name": zod.string(),
+  "pageCount": zod.union([zod.number().min(listFolderChildrenResponseItemsItemPageCountMinOne).max(listFolderChildrenResponseItemsItemPageCountMaxOne),zod.null()]).optional(),
+  "processingStage": zod.string().nullish(),
+  "rights": zod.array(zod.enum(['readMeta', 'readContent', 'download', 'annotate', 'editMeta', 'editContent', 'create', 'delete', 'manageAcl', 'viewUnredacted', 'redact', 'startWorkflow', 'manageRecords'])),
+  "sizeBytes": zod.union([zod.number().min(listFolderChildrenResponseItemsItemSizeBytesMinOne).max(listFolderChildrenResponseItemsItemSizeBytesMaxOne),zod.null()]).optional(),
+  "status": zod.enum(['captured', 'processing', 'review', 'filed', 'in_workflow', 'active', 'retained', 'disposition_pending', 'disposed', 'failed', 'trashed']).optional(),
   "updatedAt": zod.string().datetime({}).regex(listFolderChildrenResponseItemsItemUpdatedAtRegExp)
 })),
   "nextCursor": zod.string().nullable()

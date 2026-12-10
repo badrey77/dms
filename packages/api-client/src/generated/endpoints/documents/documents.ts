@@ -26,6 +26,7 @@ import type {
 
 import type {
   ActivityPage,
+  CancelCheckoutParams,
   Checkin,
   CheckinAccepted,
   Document,
@@ -33,6 +34,7 @@ import type {
   DocumentVersion,
   DocumentVersionsPage,
   ListDocumentActivityParams,
+  ListDocumentVersionsParams,
   Problem,
   UpdateDocument
 } from '../../model';
@@ -50,7 +52,7 @@ type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 
 /**
- * @summary A document with rights, lock, status, processingStage and current version (T1.07)
+ * @summary A document with rights, lock, status, processingStage and current version; ETag = row version
  */
 export const getDocument = (
     id: string,
@@ -121,7 +123,7 @@ export function useGetDocument<TData = Awaited<ReturnType<typeof getDocument>>, 
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * @summary A document with rights, lock, status, processingStage and current version (T1.07)
+ * @summary A document with rights, lock, status, processingStage and current version; ETag = row version
  */
 
 export function useGetDocument<TData = Awaited<ReturnType<typeof getDocument>>, TError = ErrorType<Problem>>(
@@ -142,7 +144,7 @@ export function useGetDocument<TData = Awaited<ReturnType<typeof getDocument>>, 
 
 
 /**
- * @summary Rename a document (If-Match) (T1.07)
+ * @summary Rename a document (EDIT_META; If-Match required → 428 / 412)
  */
 export const renameDocument = (
     id: string,
@@ -190,7 +192,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type RenameDocumentMutationError = ErrorType<Problem>
 
     /**
- * @summary Rename a document (If-Match) (T1.07)
+ * @summary Rename a document (EDIT_META; If-Match required → 428 / 412)
  */
 export const useRenameDocument = <TError = ErrorType<Problem>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof renameDocument>>, TError,{id: string;data: BodyType<UpdateDocument>}, TContext>, request?: SecondParameter<typeof apiFetch>}
@@ -206,7 +208,7 @@ export const useRenameDocument = <TError = ErrorType<Problem>,
       return useMutation(mutationOptions, queryClient);
     }
     /**
- * @summary Audit trail of the document for READ_META holders, newest first (T1.03)
+ * @summary Audit trail of the document for READ_META holders, newest first
  */
 export const listDocumentActivity = (
     id: string,
@@ -284,7 +286,7 @@ export function useListDocumentActivity<TData = Awaited<ReturnType<typeof listDo
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * @summary Audit trail of the document for READ_META holders, newest first (T1.03)
+ * @summary Audit trail of the document for READ_META holders, newest first
  */
 
 export function useListDocumentActivity<TData = Awaited<ReturnType<typeof listDocumentActivity>>, TError = ErrorType<Problem>>(
@@ -306,7 +308,7 @@ export function useListDocumentActivity<TData = Awaited<ReturnType<typeof listDo
 
 
 /**
- * @summary Check in: with uploadId → 202 + Location of the new_version ingest job; without → 200 unlock (T1.09)
+ * @summary Check in (lock holder, If-Match). With uploadId → 202 + Location of the new_version ingest job; without → 200 Document, lock released
  */
 export const checkinDocument = (
     id: string,
@@ -315,7 +317,7 @@ export const checkinDocument = (
 ) => {
       
       
-      return apiFetch<CheckinAccepted>(
+      return apiFetch<Document | CheckinAccepted>(
       {url: `/api/v1/documents/${id}/checkin`, method: 'POST',
       headers: {'Content-Type': 'application/json', },
       data: checkin, signal
@@ -355,7 +357,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type CheckinDocumentMutationError = ErrorType<Problem>
 
     /**
- * @summary Check in: with uploadId → 202 + Location of the new_version ingest job; without → 200 unlock (T1.09)
+ * @summary Check in (lock holder, If-Match). With uploadId → 202 + Location of the new_version ingest job; without → 200 Document, lock released
  */
 export const useCheckinDocument = <TError = ErrorType<Problem>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof checkinDocument>>, TError,{id: string;data: BodyType<Checkin>}, TContext>, request?: SecondParameter<typeof apiFetch>}
@@ -371,15 +373,17 @@ export const useCheckinDocument = <TError = ErrorType<Problem>,
       return useMutation(mutationOptions, queryClient);
     }
     /**
- * @summary Cancel a checkout (T1.09)
+ * @summary Cancel a checkout (holder), or break it with ?force=true (MANAGE_ACL). No lock → 204 as well
  */
 export const cancelCheckout = (
     id: string,
+    params?: CancelCheckoutParams,
  options?: SecondParameter<typeof apiFetch>,) => {
       
       
-      return apiFetch<unknown>(
-      {url: `/api/v1/documents/${id}/checkout`, method: 'DELETE'
+      return apiFetch<void>(
+      {url: `/api/v1/documents/${id}/checkout`, method: 'DELETE',
+        params
     },
       options);
     }
@@ -387,8 +391,8 @@ export const cancelCheckout = (
 
 
 export const getCancelCheckoutMutationOptions = <TError = ErrorType<Problem>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cancelCheckout>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof cancelCheckout>>, TError,{id: string}, TContext> => {
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cancelCheckout>>, TError,{id: string;params?: CancelCheckoutParams}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof cancelCheckout>>, TError,{id: string;params?: CancelCheckoutParams}, TContext> => {
 
 const mutationKey = ['cancelCheckout'];
 const {mutation: mutationOptions, request: requestOptions} = options ?
@@ -400,10 +404,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof cancelCheckout>>, {id: string}> = (props) => {
-          const {id} = props ?? {};
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof cancelCheckout>>, {id: string;params?: CancelCheckoutParams}> = (props) => {
+          const {id,params} = props ?? {};
 
-          return  cancelCheckout(id,requestOptions)
+          return  cancelCheckout(id,params,requestOptions)
         }
 
         
@@ -416,14 +420,14 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type CancelCheckoutMutationError = ErrorType<Problem>
 
     /**
- * @summary Cancel a checkout (T1.09)
+ * @summary Cancel a checkout (holder), or break it with ?force=true (MANAGE_ACL). No lock → 204 as well
  */
 export const useCancelCheckout = <TError = ErrorType<Problem>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cancelCheckout>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cancelCheckout>>, TError,{id: string;params?: CancelCheckoutParams}, TContext>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof cancelCheckout>>,
         TError,
-        {id: string},
+        {id: string;params?: CancelCheckoutParams},
         TContext
       > => {
 
@@ -432,7 +436,7 @@ export const useCancelCheckout = <TError = ErrorType<Problem>,
       return useMutation(mutationOptions, queryClient);
     }
     /**
- * @summary Check out (lock) a document; 409 DOCUMENT_LOCKED with the holder (T1.09)
+ * @summary Check out (lock) a document (EDIT_CONTENT); 409 DOCUMENT_LOCKED with `lock` (the holder)
  */
 export const checkoutDocument = (
     id: string,
@@ -478,7 +482,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type CheckoutDocumentMutationError = ErrorType<Problem>
 
     /**
- * @summary Check out (lock) a document; 409 DOCUMENT_LOCKED with the holder (T1.09)
+ * @summary Check out (lock) a document (EDIT_CONTENT); 409 DOCUMENT_LOCKED with `lock` (the holder)
  */
 export const useCheckoutDocument = <TError = ErrorType<Problem>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof checkoutDocument>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
@@ -494,16 +498,18 @@ export const useCheckoutDocument = <TError = ErrorType<Problem>,
       return useMutation(mutationOptions, queryClient);
     }
     /**
- * @summary Versions, newest first (T1.09)
+ * @summary Versions, newest first; cursor paginated
  */
 export const listDocumentVersions = (
     id: string,
+    params?: ListDocumentVersionsParams,
  options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
 ) => {
       
       
       return apiFetch<DocumentVersionsPage>(
-      {url: `/api/v1/documents/${id}/versions`, method: 'GET', signal
+      {url: `/api/v1/documents/${id}/versions`, method: 'GET',
+        params, signal
     },
       options);
     }
@@ -511,23 +517,25 @@ export const listDocumentVersions = (
 
 
 
-export const getListDocumentVersionsQueryKey = (id?: string,) => {
+export const getListDocumentVersionsQueryKey = (id?: string,
+    params?: ListDocumentVersionsParams,) => {
     return [
-    `/api/v1/documents/${id}/versions`
+    `/api/v1/documents/${id}/versions`, ...(params ? [params]: [])
     ] as const;
     }
 
     
-export const getListDocumentVersionsQueryOptions = <TData = Awaited<ReturnType<typeof listDocumentVersions>>, TError = ErrorType<Problem>>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listDocumentVersions>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+export const getListDocumentVersionsQueryOptions = <TData = Awaited<ReturnType<typeof listDocumentVersions>>, TError = ErrorType<Problem>>(id: string,
+    params?: ListDocumentVersionsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listDocumentVersions>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
 
-  const queryKey =  queryOptions?.queryKey ?? getListDocumentVersionsQueryKey(id);
+  const queryKey =  queryOptions?.queryKey ?? getListDocumentVersionsQueryKey(id,params);
 
   
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof listDocumentVersions>>> = ({ signal }) => listDocumentVersions(id, requestOptions, signal);
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listDocumentVersions>>> = ({ signal }) => listDocumentVersions(id,params, requestOptions, signal);
 
       
 
@@ -541,7 +549,8 @@ export type ListDocumentVersionsQueryError = ErrorType<Problem>
 
 
 export function useListDocumentVersions<TData = Awaited<ReturnType<typeof listDocumentVersions>>, TError = ErrorType<Problem>>(
- id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listDocumentVersions>>, TError, TData>> & Pick<
+ id: string,
+    params: undefined |  ListDocumentVersionsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listDocumentVersions>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof listDocumentVersions>>,
           TError,
@@ -551,7 +560,8 @@ export function useListDocumentVersions<TData = Awaited<ReturnType<typeof listDo
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useListDocumentVersions<TData = Awaited<ReturnType<typeof listDocumentVersions>>, TError = ErrorType<Problem>>(
- id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listDocumentVersions>>, TError, TData>> & Pick<
+ id: string,
+    params?: ListDocumentVersionsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listDocumentVersions>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof listDocumentVersions>>,
           TError,
@@ -561,19 +571,21 @@ export function useListDocumentVersions<TData = Awaited<ReturnType<typeof listDo
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useListDocumentVersions<TData = Awaited<ReturnType<typeof listDocumentVersions>>, TError = ErrorType<Problem>>(
- id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listDocumentVersions>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ id: string,
+    params?: ListDocumentVersionsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listDocumentVersions>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * @summary Versions, newest first (T1.09)
+ * @summary Versions, newest first; cursor paginated
  */
 
 export function useListDocumentVersions<TData = Awaited<ReturnType<typeof listDocumentVersions>>, TError = ErrorType<Problem>>(
- id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listDocumentVersions>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ id: string,
+    params?: ListDocumentVersionsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listDocumentVersions>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient 
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
-  const queryOptions = getListDocumentVersionsQueryOptions(id,options)
+  const queryOptions = getListDocumentVersionsQueryOptions(id,params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
@@ -586,7 +598,7 @@ export function useListDocumentVersions<TData = Awaited<ReturnType<typeof listDo
 
 
 /**
- * @summary One version (T1.09)
+ * @summary One version
  */
 export const getDocumentVersion = (
     id: string,
@@ -663,7 +675,7 @@ export function useGetDocumentVersion<TData = Awaited<ReturnType<typeof getDocum
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * @summary One version (T1.09)
+ * @summary One version
  */
 
 export function useGetDocumentVersion<TData = Awaited<ReturnType<typeof getDocumentVersion>>, TError = ErrorType<Problem>>(

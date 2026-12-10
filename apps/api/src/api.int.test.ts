@@ -137,13 +137,15 @@ describe('auth (T0.08)', () => {
     expect(s.body).toMatchObject({ authenticated: true, user: { displayName: 'Bob Brown' }, tenant: { slug: 'acme' } });
     await http().get('/api/v1/me').set('Host', host(globex)).set('Cookie', cookie).expect(401);
     await http().get('/auth/session').set('Host', host(globex)).set('Cookie', cookie).expect(401);
-    // mutation without CSRF → 403, with CSRF → reaches the (501) stub
+    // mutation without CSRF → 403, with CSRF → reaches the handler (folder created)
     expect((await http().post('/api/v1/folders').set('Host', host(acme)).set('Cookie', cookie).send({ parentId: acme.rootFolderId, name: 'x' }).expect(403)).body.code).toBe('CSRF_TOKEN_INVALID');
-    await http().post('/api/v1/folders').set('Host', host(acme)).set('Cookie', cookie).set('X-CSRF-Token', session.csrfToken).send({ parentId: acme.rootFolderId, name: 'x' }).expect(501);
+    await http().post('/api/v1/folders').set('Host', host(acme)).set('Cookie', cookie).set('X-CSRF-Token', session.csrfToken).send({ parentId: acme.rootFolderId, name: 'x' }).expect(201);
     // logout requires the CSRF header
     await http().post('/auth/logout').set('Host', host(acme)).set('Cookie', cookie).expect(403);
     const out = await http().post('/auth/logout').set('Host', host(acme)).set('Cookie', cookie).set('X-CSRF-Token', session.csrfToken).expect(200);
     expect(out.body.redirectUrl).toContain(`${issuer.issuerFor('t-acme')}/protocol/openid-connect/logout`);
+    const logoutAudit = await acme.withTenant((trx) => trx.selectFrom('audit_event').select('action').where('action', '=', 'auth.logout').execute());
+    expect(logoutAudit).toHaveLength(1);
     await http().get('/auth/session').set('Host', host(acme)).set('Cookie', cookie).expect(401);
   });
 });

@@ -7,6 +7,7 @@
  */
 import type { Folder } from './folder';
 import type { FolderWithAncestorsParentId } from './folderWithAncestorsParentId';
+import type { FolderWithAncestorsRightsItem } from './folderWithAncestorsRightsItem';
 
 export interface FolderWithAncestors {
   ancestors: Folder[];
@@ -17,4 +18,10 @@ export interface FolderWithAncestors {
   name: string;
   parentId: FolderWithAncestorsParentId;
   path: string;
+  rights: FolderWithAncestorsRightsItem[];
+  /**
+   * @minimum -9007199254740991
+   * @maximum 9007199254740991
+   */
+  rowVersion: number;
 }

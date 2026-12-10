@@ -1,10 +1,11 @@
 import { Module } from '@nestjs/common';
+import { AuthorizationService } from './authorization.service.js';
 import { SessionsService } from './sessions.service.js';
 import { UsersService } from './users.service.js';
 
-/** IAM context, Phase 0 slice: users (JIT) and BFF sessions. */
+/** IAM context: users (JIT), BFF sessions, authorization v0 (T1.02). */
 @Module({
-  providers: [UsersService, SessionsService],
-  exports: [UsersService, SessionsService],
+  providers: [UsersService, SessionsService, AuthorizationService],
+  exports: [UsersService, SessionsService, AuthorizationService],
 })
 export class IamModule {}

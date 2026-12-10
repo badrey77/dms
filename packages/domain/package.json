@@ -8,17 +8,35 @@
   "types": "./dist/index.d.ts",
   "exports": {
     ".": {
+      "@dms/source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./rights": {
+      "@dms/source": "./src/rights.ts",
+      "types": "./dist/rights.d.ts",
+      "default": "./dist/rights.js"
+    },
+    "./acl": {
+      "@dms/source": "./src/acl.ts",
+      "types": "./dist/acl.d.ts",
+      "default": "./dist/acl.js"
+    },
+    "./lifecycle": {
+      "@dms/source": "./src/lifecycle.ts",
+      "types": "./dist/lifecycle.d.ts",
+      "default": "./dist/lifecycle.js"
     }
   },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "lint": "eslint src",
-    "test": "vitest run --passWithNoTests"
+    "test": "vitest run --coverage"
   },
   "devDependencies": {
-    "@types/node": "^22.13.0"
+    "@types/node": "^22.13.0",
+    "@vitest/coverage-v8": "3.2.7",
+    "fast-check": "^4"
   }
 }

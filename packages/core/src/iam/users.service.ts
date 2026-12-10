@@ -51,6 +51,17 @@ export class UsersService {
     return row ? toRecord(row) : undefined;
   }
 
+  /** UserSummary per id (unknown ids get a placeholder, e.g. a user removed later). */
+  async summaries(trx: Tx, ids: Iterable<string | null | undefined>): Promise<Map<string, UserSummary>> {
+    const wanted = [...new Set([...ids].filter((x): x is string => !!x))];
+    const out = new Map<string, UserSummary>();
+    if (!wanted.length) return out;
+    const rows = await trx.selectFrom('user').select(['id', 'display_name', 'email']).where('id', 'in', wanted).execute();
+    for (const r of rows) out.set(r.id, { id: r.id, displayName: r.display_name, email: r.email });
+    for (const id of wanted) if (!out.has(id)) out.set(id, { id, displayName: 'Unknown user', email: null });
+    return out;
+  }
+
   static summary(u: Pick<UserRecord, 'id' | 'displayName' | 'email'>): UserSummary {
     return { id: u.id, displayName: u.displayName, email: u.email };
   }
