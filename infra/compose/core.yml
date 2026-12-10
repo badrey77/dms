@@ -45,6 +45,7 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+    restart: unless-stopped
     healthcheck:
       # The image has no curl: speak HTTP to the management port over bash's /dev/tcp.
       test:
