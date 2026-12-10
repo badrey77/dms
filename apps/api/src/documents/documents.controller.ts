@@ -1,10 +1,14 @@
-import { Body, Controller, Delete, Get, Headers, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
-import { ApiHeader, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { ZodResponse, createZodDto } from 'nestjs-zod';
+import { Body, Controller, Delete, Get, Headers, HttpCode, Param, Patch, Post, Query, Res } from '@nestjs/common';
+import { ApiExtraModels, ApiHeader, ApiOperation, ApiResponse, ApiTags, getSchemaPath } from '@nestjs/swagger';
+import type { Response } from 'express';
+import { ZodResponse, ZodSerializerDto, createZodDto } from 'nestjs-zod';
 import {
   ActivityPageSchema,
   ActivityQuerySchema,
+  CancelCheckoutQuerySchema,
   CheckinAcceptedSchema,
+  CheckinResultSchema,
+  type CheckinResult,
   CheckinSchema,
   DocumentIdParamSchema,
   DocumentLockSchema,
@@ -13,8 +17,12 @@ import {
   DocumentVersionSchema,
   DocumentVersionsPageSchema,
   UpdateDocumentSchema,
+  VersionsQuerySchema,
+  toETag,
 } from '@dms/contracts';
-import { AppError } from '@dms/core';
+import { DocumentsService } from '@dms/core';
+import { Audited } from '../http/audited.js';
+import { Idempotent } from '../http/idempotency.js';
 import { API_V1 } from '../http/routes.js';
 import { ApiProblem } from '../http/openapi.decorators.js';
 
@@ -24,84 +32,124 @@ class DocumentVersionDto extends createZodDto(DocumentVersionSchema, { codec: tr
 class DocumentVersionsPageDto extends createZodDto(DocumentVersionsPageSchema, { codec: true }) {}
 class ActivityPageDto extends createZodDto(ActivityPageSchema, { codec: true }) {}
 class ActivityQueryDto extends createZodDto(ActivityQuerySchema) {}
+class VersionsQueryDto extends createZodDto(VersionsQuerySchema) {}
+class CancelCheckoutQueryDto extends createZodDto(CancelCheckoutQuerySchema) {}
 class CheckinDto extends createZodDto(CheckinSchema) {}
 class CheckinAcceptedDto extends createZodDto(CheckinAcceptedSchema, { codec: true }) {}
 class UpdateDocumentDto extends createZodDto(UpdateDocumentSchema) {}
 class DocumentIdParamDto extends createZodDto(DocumentIdParamSchema) {}
 class DocumentVersionParamDto extends createZodDto(DocumentVersionParamSchema) {}
 
-const todo = (what: string, step: string) => new AppError('NOT_IMPLEMENTED', `${what} arrives in Phase 1 (${step})`);
-
-/** Phase 1 CORE document endpoints as 501 stubs (T0.11, D-12) so the UI can build on generated mocks. */
+/** Documents (T1.07, T1.09) and their activity (T1.03). Content reads (pages, content…) are PIPE's (T1.28). */
 @ApiTags('documents')
 @Controller(`${API_V1}/documents`)
 export class DocumentsController {
+  constructor(private readonly docs: DocumentsService) {}
+
   @Get(':id')
-  @ApiOperation({ operationId: 'getDocument', summary: 'A document with rights, lock, status, processingStage and current version (T1.07)' })
+  @ApiOperation({ operationId: 'getDocument', summary: 'A document with rights, lock, status, processingStage and current version; ETag = row version' })
   @ZodResponse({ status: 200, type: DocumentDto })
-  @ApiProblem(401, 404, 501)
-  get(@Param() _p: DocumentIdParamDto): Promise<DocumentDto> {
-    throw todo('GET /documents/{id}', 'T1.07');
+  @ApiProblem(400, 401, 404)
+  async get(@Param() p: DocumentIdParamDto, @Res({ passthrough: true }) res: Response): Promise<DocumentDto> {
+    const r = await this.docs.get(p.id);
+    res.setHeader('ETag', toETag(r.etag));
+    return r.document;
   }
 
   @Patch(':id')
-  @ApiOperation({ operationId: 'renameDocument', summary: 'Rename a document (If-Match) (T1.07)' })
-  @ApiHeader({ name: 'If-Match', required: true })
+  @Audited('document.renamed')
+  @ApiOperation({ operationId: 'renameDocument', summary: 'Rename a document (EDIT_META; If-Match required → 428 / 412)' })
+  @ApiHeader({ name: 'If-Match', required: true, description: 'ETag of the document, W/"<rowVersion>"' })
   @ZodResponse({ status: 200, type: DocumentDto })
-  @ApiProblem(400, 401, 404, 409, 412, 428, 501)
-  update(@Param() _p: DocumentIdParamDto, @Headers('if-match') _ifMatch: string | undefined, @Body() _b: UpdateDocumentDto): Promise<DocumentDto> {
-    throw todo('PATCH /documents/{id}', 'T1.07');
+  @ApiProblem(400, 401, 403, 404, 409, 412, 428)
+  async update(
+    @Param() p: DocumentIdParamDto,
+    @Headers('if-match') ifMatch: string | undefined,
+    @Body() body: UpdateDocumentDto,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<DocumentDto> {
+    const r = await this.docs.rename(p.id, ifMatch, body);
+    res.setHeader('ETag', toETag(r.etag));
+    return r.document;
   }
 
   @Post(':id/checkout')
+  @Audited('document.checked_out')
   @HttpCode(200)
-  @ApiOperation({ operationId: 'checkoutDocument', summary: 'Check out (lock) a document; 409 DOCUMENT_LOCKED with the holder (T1.09)' })
+  @ApiOperation({ operationId: 'checkoutDocument', summary: 'Check out (lock) a document (EDIT_CONTENT); 409 DOCUMENT_LOCKED with `lock` (the holder)' })
   @ZodResponse({ status: 200, type: DocumentLockDto })
-  @ApiProblem(401, 404, 409, 501)
-  checkout(@Param() _p: DocumentIdParamDto): Promise<DocumentLockDto> {
-    throw todo('POST /documents/{id}/checkout', 'T1.09');
+  @ApiProblem(400, 401, 403, 404, 409)
+  async checkout(@Param() p: DocumentIdParamDto, @Res({ passthrough: true }) res: Response): Promise<DocumentLockDto> {
+    const r = await this.docs.checkout(p.id);
+    res.setHeader('ETag', toETag(r.etag));
+    return r.lock;
   }
 
   @Delete(':id/checkout')
+  @Audited('document.checkout_cancelled')
   @HttpCode(204)
-  @ApiOperation({ operationId: 'cancelCheckout', summary: 'Cancel a checkout (T1.09)' })
-  @ApiProblem(401, 404, 409, 501)
-  cancelCheckout(@Param() _p: DocumentIdParamDto): Promise<void> {
-    throw todo('DELETE /documents/{id}/checkout', 'T1.09');
+  @ApiOperation({
+    operationId: 'cancelCheckout',
+    summary: 'Cancel a checkout (holder), or break it with ?force=true (MANAGE_ACL). No lock → 204 as well',
+  })
+  @ApiResponse({ status: 204, description: 'The document is not checked out any more' })
+  @ApiProblem(400, 401, 403, 404, 409)
+  async cancelCheckout(@Param() p: DocumentIdParamDto, @Query() q: CancelCheckoutQueryDto): Promise<void> {
+    await this.docs.cancelCheckout(p.id, q.force);
   }
 
   @Post(':id/checkin')
+  @Audited('document.checked_in')
+  @Idempotent({ required: true })
   @HttpCode(202)
-  @ApiOperation({ operationId: 'checkinDocument', summary: 'Check in: with uploadId → 202 + Location of the new_version ingest job; without → 200 unlock (T1.09)' })
-  @ApiHeader({ name: 'Idempotency-Key', required: true })
-  @ApiHeader({ name: 'If-Match', required: true })
-  @ZodResponse({ status: 202, type: CheckinAcceptedDto })
-  @ApiProblem(400, 401, 404, 409, 412, 428, 501)
-  checkin(@Param() _p: DocumentIdParamDto, @Body() _b: CheckinDto): Promise<CheckinAcceptedDto> {
-    throw todo('POST /documents/{id}/checkin', 'T1.09');
+  @ApiOperation({
+    operationId: 'checkinDocument',
+    summary: 'Check in (lock holder, If-Match). With uploadId → 202 + Location of the new_version ingest job; without → 200 Document, lock released',
+  })
+  @ApiHeader({ name: 'If-Match', required: true, description: 'ETag of the document, W/"<rowVersion>"' })
+  @ApiExtraModels(CheckinAcceptedDto, DocumentDto)
+  @ZodSerializerDto(CheckinResultSchema)
+  @ApiResponse({ status: 202, description: 'New version is being processed', content: { 'application/json': { schema: { $ref: getSchemaPath('CheckinAccepted') } } } })
+  @ApiResponse({ status: 200, description: 'Lock released, no new version', content: { 'application/json': { schema: { $ref: getSchemaPath('Document') } } } })
+  @ApiProblem(400, 401, 403, 404, 409, 412, 422, 428, 501)
+  async checkin(
+    @Param() p: DocumentIdParamDto,
+    @Headers('if-match') ifMatch: string | undefined,
+    @Headers('idempotency-key') key: string | undefined,
+    @Body() body: CheckinDto,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<CheckinResult> {
+    const r = await this.docs.checkin(p.id, ifMatch, body, key ?? null);
+    if (r.kind === 'accepted') {
+      res.setHeader('Location', r.location);
+      return { ingestJobId: r.ingestJobId, location: r.location };
+    }
+    res.status(200);
+    res.setHeader('ETag', toETag(r.result.etag));
+    return r.result.document;
   }
 
   @Get(':id/versions')
-  @ApiOperation({ operationId: 'listDocumentVersions', summary: 'Versions, newest first (T1.09)' })
+  @ApiOperation({ operationId: 'listDocumentVersions', summary: 'Versions, newest first; cursor paginated' })
   @ZodResponse({ status: 200, type: DocumentVersionsPageDto })
-  @ApiProblem(401, 404, 501)
-  versions(@Param() _p: DocumentIdParamDto): Promise<DocumentVersionsPageDto> {
-    throw todo('GET /documents/{id}/versions', 'T1.09');
+  @ApiProblem(400, 401, 404)
+  versions(@Param() p: DocumentIdParamDto, @Query() q: VersionsQueryDto): Promise<DocumentVersionsPageDto> {
+    return this.docs.versions(p.id, q);
   }
 
   @Get(':id/versions/:n')
-  @ApiOperation({ operationId: 'getDocumentVersion', summary: 'One version (T1.09)' })
+  @ApiOperation({ operationId: 'getDocumentVersion', summary: 'One version' })
   @ZodResponse({ status: 200, type: DocumentVersionDto })
-  @ApiProblem(401, 404, 501)
-  version(@Param() _p: DocumentVersionParamDto): Promise<DocumentVersionDto> {
-    throw todo('GET /documents/{id}/versions/{n}', 'T1.09');
+  @ApiProblem(400, 401, 404)
+  version(@Param() p: DocumentVersionParamDto): Promise<DocumentVersionDto> {
+    return this.docs.version(p.id, p.n);
   }
 
   @Get(':id/activity')
-  @ApiOperation({ operationId: 'listDocumentActivity', summary: 'Audit trail of the document for READ_META holders, newest first (T1.03)' })
+  @ApiOperation({ operationId: 'listDocumentActivity', summary: 'Audit trail of the document for READ_META holders, newest first' })
   @ZodResponse({ status: 200, type: ActivityPageDto })
-  @ApiProblem(401, 404, 501)
-  activity(@Param() _p: DocumentIdParamDto, @Query() _q: ActivityQueryDto): Promise<ActivityPageDto> {
-    throw todo('GET /documents/{id}/activity', 'T1.03');
+  @ApiProblem(400, 401, 404)
+  activity(@Param() p: DocumentIdParamDto, @Query() q: ActivityQueryDto): Promise<ActivityPageDto> {
+    return this.docs.activity(p.id, q);
   }
 }

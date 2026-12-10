@@ -145,6 +145,12 @@
               }
             ]
           },
+          "failureReason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "folderId": {
             "format": "uuid",
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
@@ -198,6 +204,11 @@
             },
             "type": "array"
           },
+          "rowVersion": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
           "status": {
             "enum": [
               "captured",
@@ -226,13 +237,15 @@
           "name",
           "status",
           "processingStage",
+          "failureReason",
           "currentVersion",
           "lock",
           "legalHold",
           "rights",
           "createdAt",
           "updatedAt",
-          "createdBy"
+          "createdBy",
+          "rowVersion"
         ],
         "type": "object"
       },
@@ -310,6 +323,18 @@
               }
             ]
           },
+          "sizeBytes": {
+            "anyOf": [
+              {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "source": {
             "enum": [
               "ingest",
@@ -331,6 +356,7 @@
           "mime",
           "originalFilename",
           "pageCount",
+          "sizeBytes",
           "comment",
           "source",
           "createdAt",
@@ -388,6 +414,32 @@
           },
           "path": {
             "type": "string"
+          },
+          "rights": {
+            "items": {
+              "enum": [
+                "readMeta",
+                "readContent",
+                "download",
+                "annotate",
+                "editMeta",
+                "editContent",
+                "create",
+                "delete",
+                "manageAcl",
+                "viewUnredacted",
+                "redact",
+                "startWorkflow",
+                "manageRecords"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "rowVersion": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
           }
         },
         "required": [
@@ -395,12 +447,32 @@
           "name",
           "parentId",
           "path",
-          "createdAt"
+          "createdAt",
+          "rights",
+          "rowVersion"
         ],
         "type": "object"
       },
       "FolderChild": {
         "properties": {
+          "currentVersionNo": {
+            "anyOf": [
+              {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "failureReason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "id": {
             "format": "uuid",
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
@@ -413,7 +485,113 @@
             ],
             "type": "string"
           },
+          "legalHold": {
+            "type": "boolean"
+          },
+          "lock": {
+            "anyOf": [
+              {
+                "properties": {
+                  "expiresAt": {
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                    "type": "string"
+                  },
+                  "lockedAt": {
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                    "type": "string"
+                  },
+                  "lockedBy": {
+                    "$ref": "#/components/schemas/UserSummary"
+                  }
+                },
+                "required": [
+                  "lockedBy",
+                  "lockedAt",
+                  "expiresAt"
+                ],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "mime": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "name": {
+            "type": "string"
+          },
+          "pageCount": {
+            "anyOf": [
+              {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "processingStage": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "rights": {
+            "items": {
+              "enum": [
+                "readMeta",
+                "readContent",
+                "download",
+                "annotate",
+                "editMeta",
+                "editContent",
+                "create",
+                "delete",
+                "manageAcl",
+                "viewUnredacted",
+                "redact",
+                "startWorkflow",
+                "manageRecords"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "sizeBytes": {
+            "anyOf": [
+              {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "enum": [
+              "captured",
+              "processing",
+              "review",
+              "filed",
+              "in_workflow",
+              "active",
+              "retained",
+              "disposition_pending",
+              "disposed",
+              "failed",
+              "trashed"
+            ],
             "type": "string"
           },
           "updatedAt": {
@@ -426,7 +604,8 @@
           "kind",
           "id",
           "name",
-          "updatedAt"
+          "updatedAt",
+          "rights"
         ],
         "type": "object"
       },
@@ -486,6 +665,32 @@
           },
           "path": {
             "type": "string"
+          },
+          "rights": {
+            "items": {
+              "enum": [
+                "readMeta",
+                "readContent",
+                "download",
+                "annotate",
+                "editMeta",
+                "editContent",
+                "create",
+                "delete",
+                "manageAcl",
+                "viewUnredacted",
+                "redact",
+                "startWorkflow",
+                "manageRecords"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "rowVersion": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
           }
         },
         "required": [
@@ -494,6 +699,8 @@
           "parentId",
           "path",
           "createdAt",
+          "rights",
+          "rowVersion",
           "ancestors"
         ],
         "type": "object"
@@ -759,6 +966,16 @@
             },
             "description": ""
           },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid request (VALIDATION_FAILED)"
+          },
           "401": {
             "content": {
               "application/problem+json": {
@@ -777,20 +994,10 @@
                 }
               }
             },
-            "description": "Not found (NOT_FOUND, TENANT_NOT_FOUND)"
-          },
-          "501": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Not implemented yet (NOT_IMPLEMENTED)"
+            "description": "Not found, or no READ_META right (NOT_FOUND, TENANT_NOT_FOUND)"
           }
         },
-        "summary": "A document with rights, lock, status, processingStage and current version (T1.07)",
+        "summary": "A document with rights, lock, status, processingStage and current version; ETag = row version",
         "tags": [
           "documents"
         ]
@@ -809,6 +1016,7 @@
             }
           },
           {
+            "description": "ETag of the document, W/\"<rowVersion>\"",
             "in": "header",
             "name": "If-Match",
             "required": true,
@@ -858,6 +1066,16 @@
             },
             "description": "Not authenticated (UNAUTHENTICATED)"
           },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden (ACL_DENIED, FORBIDDEN, CSRF_TOKEN_INVALID, TENANT_SUSPENDED)"
+          },
           "404": {
             "content": {
               "application/problem+json": {
@@ -866,7 +1084,7 @@
                 }
               }
             },
-            "description": "Not found (NOT_FOUND, TENANT_NOT_FOUND)"
+            "description": "Not found, or no READ_META right (NOT_FOUND, TENANT_NOT_FOUND)"
           },
           "409": {
             "content": {
@@ -876,7 +1094,7 @@
                 }
               }
             },
-            "description": "Conflict"
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT)"
           },
           "412": {
             "content": {
@@ -897,19 +1115,9 @@
               }
             },
             "description": "If-Match required (PRECONDITION_REQUIRED)"
-          },
-          "501": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Not implemented yet (NOT_IMPLEMENTED)"
           }
         },
-        "summary": "Rename a document (If-Match) (T1.07)",
+        "summary": "Rename a document (EDIT_META; If-Match required → 428 / 412)",
         "tags": [
           "documents"
         ]
@@ -962,6 +1170,16 @@
             },
             "description": ""
           },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid request (VALIDATION_FAILED)"
+          },
           "401": {
             "content": {
               "application/problem+json": {
@@ -980,20 +1198,10 @@
                 }
               }
             },
-            "description": "Not found (NOT_FOUND, TENANT_NOT_FOUND)"
-          },
-          "501": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Not implemented yet (NOT_IMPLEMENTED)"
+            "description": "Not found, or no READ_META right (NOT_FOUND, TENANT_NOT_FOUND)"
           }
         },
-        "summary": "Audit trail of the document for READ_META holders, newest first (T1.03)",
+        "summary": "Audit trail of the document for READ_META holders, newest first",
         "tags": [
           "documents"
         ]
@@ -1014,6 +1222,7 @@
             }
           },
           {
+            "description": "ETag of the document, W/\"<rowVersion>\"",
             "in": "header",
             "name": "If-Match",
             "required": true,
@@ -1022,6 +1231,7 @@
             }
           },
           {
+            "description": "Client-generated key (≤ 255 visible ASCII chars); kept 24 h",
             "in": "header",
             "name": "Idempotency-Key",
             "required": true,
@@ -1041,11 +1251,334 @@
           "required": true
         },
         "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Document"
+                }
+              }
+            },
+            "description": "Lock released, no new version"
+          },
           "202": {
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CheckinAccepted"
+                }
+              }
+            },
+            "description": "New version is being processed"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid request (VALIDATION_FAILED)"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not authenticated (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden (ACL_DENIED, FORBIDDEN, CSRF_TOKEN_INVALID, TENANT_SUSPENDED)"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not found, or no READ_META right (NOT_FOUND, TENANT_NOT_FOUND)"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT)"
+          },
+          "412": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "ETag mismatch (VERSION_CONFLICT)"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Idempotency-Key reused with another request (IDEMPOTENCY_KEY_REUSED)"
+          },
+          "428": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "If-Match required (PRECONDITION_REQUIRED)"
+          },
+          "501": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not implemented yet (NOT_IMPLEMENTED)"
+          }
+        },
+        "summary": "Check in (lock holder, If-Match). With uploadId → 202 + Location of the new_version ingest job; without → 200 Document, lock released",
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/api/v1/documents/{id}/checkout": {
+      "delete": {
+        "operationId": "cancelCheckout",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "force",
+            "required": false,
+            "schema": {
+              "enum": [
+                "true",
+                "false"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The document is not checked out any more"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid request (VALIDATION_FAILED)"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not authenticated (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden (ACL_DENIED, FORBIDDEN, CSRF_TOKEN_INVALID, TENANT_SUSPENDED)"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not found, or no READ_META right (NOT_FOUND, TENANT_NOT_FOUND)"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT)"
+          }
+        },
+        "summary": "Cancel a checkout (holder), or break it with ?force=true (MANAGE_ACL). No lock → 204 as well",
+        "tags": [
+          "documents"
+        ]
+      },
+      "post": {
+        "operationId": "checkoutDocument",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentLock"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid request (VALIDATION_FAILED)"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not authenticated (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden (ACL_DENIED, FORBIDDEN, CSRF_TOKEN_INVALID, TENANT_SUSPENDED)"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not found, or no READ_META right (NOT_FOUND, TENANT_NOT_FOUND)"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT)"
+          }
+        },
+        "summary": "Check out (lock) a document (EDIT_CONTENT); 409 DOCUMENT_LOCKED with `lock` (the holder)",
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/api/v1/documents/{id}/versions": {
+      "get": {
+        "operationId": "listDocumentVersions",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "maxLength": 512,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentVersionsPage"
                 }
               }
             },
@@ -1079,247 +1612,10 @@
                 }
               }
             },
-            "description": "Not found (NOT_FOUND, TENANT_NOT_FOUND)"
-          },
-          "409": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "412": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "ETag mismatch (VERSION_CONFLICT)"
-          },
-          "428": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "If-Match required (PRECONDITION_REQUIRED)"
-          },
-          "501": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Not implemented yet (NOT_IMPLEMENTED)"
+            "description": "Not found, or no READ_META right (NOT_FOUND, TENANT_NOT_FOUND)"
           }
         },
-        "summary": "Check in: with uploadId → 202 + Location of the new_version ingest job; without → 200 unlock (T1.09)",
-        "tags": [
-          "documents"
-        ]
-      }
-    },
-    "/api/v1/documents/{id}/checkout": {
-      "delete": {
-        "operationId": "cancelCheckout",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "401": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Not authenticated (UNAUTHENTICATED)"
-          },
-          "404": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Not found (NOT_FOUND, TENANT_NOT_FOUND)"
-          },
-          "409": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "501": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Not implemented yet (NOT_IMPLEMENTED)"
-          }
-        },
-        "summary": "Cancel a checkout (T1.09)",
-        "tags": [
-          "documents"
-        ]
-      },
-      "post": {
-        "operationId": "checkoutDocument",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DocumentLock"
-                }
-              }
-            },
-            "description": ""
-          },
-          "401": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Not authenticated (UNAUTHENTICATED)"
-          },
-          "404": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Not found (NOT_FOUND, TENANT_NOT_FOUND)"
-          },
-          "409": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "501": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Not implemented yet (NOT_IMPLEMENTED)"
-          }
-        },
-        "summary": "Check out (lock) a document; 409 DOCUMENT_LOCKED with the holder (T1.09)",
-        "tags": [
-          "documents"
-        ]
-      }
-    },
-    "/api/v1/documents/{id}/versions": {
-      "get": {
-        "operationId": "listDocumentVersions",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DocumentVersionsPage"
-                }
-              }
-            },
-            "description": ""
-          },
-          "401": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Not authenticated (UNAUTHENTICATED)"
-          },
-          "404": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Not found (NOT_FOUND, TENANT_NOT_FOUND)"
-          },
-          "501": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Not implemented yet (NOT_IMPLEMENTED)"
-          }
-        },
-        "summary": "Versions, newest first (T1.09)",
+        "summary": "Versions, newest first; cursor paginated",
         "tags": [
           "documents"
         ]
@@ -1361,6 +1657,16 @@
             },
             "description": ""
           },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid request (VALIDATION_FAILED)"
+          },
           "401": {
             "content": {
               "application/problem+json": {
@@ -1379,20 +1685,10 @@
                 }
               }
             },
-            "description": "Not found (NOT_FOUND, TENANT_NOT_FOUND)"
-          },
-          "501": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Not implemented yet (NOT_IMPLEMENTED)"
+            "description": "Not found, or no READ_META right (NOT_FOUND, TENANT_NOT_FOUND)"
           }
         },
-        "summary": "One version (T1.09)",
+        "summary": "One version",
         "tags": [
           "documents"
         ]
@@ -1443,6 +1739,16 @@
             },
             "description": "Not authenticated (UNAUTHENTICATED)"
           },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden (ACL_DENIED, FORBIDDEN, CSRF_TOKEN_INVALID, TENANT_SUSPENDED)"
+          },
           "404": {
             "content": {
               "application/problem+json": {
@@ -1451,7 +1757,7 @@
                 }
               }
             },
-            "description": "Not found (NOT_FOUND, TENANT_NOT_FOUND)"
+            "description": "Not found, or no READ_META right (NOT_FOUND, TENANT_NOT_FOUND)"
           },
           "409": {
             "content": {
@@ -1461,20 +1767,10 @@
                 }
               }
             },
-            "description": "Conflict"
-          },
-          "501": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Not implemented yet (NOT_IMPLEMENTED)"
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT)"
           }
         },
-        "summary": "Create a folder (Phase 1, T1.05)",
+        "summary": "Create a folder (CREATE on the parent); 409 NAME_CONFLICT",
         "tags": [
           "folders"
         ]
@@ -1513,7 +1809,7 @@
                 }
               }
             },
-            "description": "Not found (NOT_FOUND, TENANT_NOT_FOUND)"
+            "description": "Not found, or no READ_META right (NOT_FOUND, TENANT_NOT_FOUND)"
           }
         },
         "summary": "The tenant root folder (named after the tenant)",
@@ -1576,10 +1872,10 @@
                 }
               }
             },
-            "description": "Not found (NOT_FOUND, TENANT_NOT_FOUND)"
+            "description": "Not found, or no READ_META right (NOT_FOUND, TENANT_NOT_FOUND)"
           }
         },
-        "summary": "A folder with its ancestors (root first)",
+        "summary": "A folder with its ancestors (root first); ETag = its row version",
         "tags": [
           "folders"
         ]
@@ -1648,6 +1944,16 @@
             },
             "description": "Not authenticated (UNAUTHENTICATED)"
           },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden (ACL_DENIED, FORBIDDEN, CSRF_TOKEN_INVALID, TENANT_SUSPENDED)"
+          },
           "404": {
             "content": {
               "application/problem+json": {
@@ -1656,7 +1962,7 @@
                 }
               }
             },
-            "description": "Not found (NOT_FOUND, TENANT_NOT_FOUND)"
+            "description": "Not found, or no READ_META right (NOT_FOUND, TENANT_NOT_FOUND)"
           },
           "409": {
             "content": {
@@ -1666,7 +1972,7 @@
                 }
               }
             },
-            "description": "Conflict"
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT)"
           },
           "412": {
             "content": {
@@ -1687,19 +1993,9 @@
               }
             },
             "description": "If-Match required (PRECONDITION_REQUIRED)"
-          },
-          "501": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Not implemented yet (NOT_IMPLEMENTED)"
           }
         },
-        "summary": "Rename a folder (Phase 1, T1.05; If-Match required)",
+        "summary": "Rename a folder (EDIT_META; If-Match required; 409 NAME_CONFLICT)",
         "tags": [
           "folders"
         ]
@@ -1780,10 +2076,10 @@
                 }
               }
             },
-            "description": "Not found (NOT_FOUND, TENANT_NOT_FOUND)"
+            "description": "Not found, or no READ_META right (NOT_FOUND, TENANT_NOT_FOUND)"
           }
         },
-        "summary": "Folders then documents in a folder, by name; cursor paginated",
+        "summary": "Folders then documents in a folder, by name; cursor paginated; each row carries rights (documents: status, lock…)",
         "tags": [
           "folders"
         ]
@@ -1894,7 +2190,7 @@
                 }
               }
             },
-            "description": "Forbidden (FORBIDDEN, CSRF_TOKEN_INVALID, TENANT_SUSPENDED)"
+            "description": "Forbidden (ACL_DENIED, FORBIDDEN, CSRF_TOKEN_INVALID, TENANT_SUSPENDED)"
           }
         },
         "summary": "End the session (requires X-CSRF-Token = dms_csrf cookie); returns the IdP logout URL",

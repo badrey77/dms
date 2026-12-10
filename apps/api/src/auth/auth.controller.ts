@@ -1,3 +1,4 @@
+import { Audited } from '../http/audited.js';
 import { Controller, Get, HttpCode, Post, Query, Req, Res } from '@nestjs/common';
 import { ApiFoundResponse, ApiOperation, ApiTags, ApiUnauthorizedResponse } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
@@ -49,6 +50,7 @@ export class AuthController {
 
   @Public()
   @Post('logout')
+  @Audited('auth.logout', { by: 'interceptor' })
   @HttpCode(200)
   @ApiOperation({ operationId: 'logout', summary: 'End the session (requires X-CSRF-Token = dms_csrf cookie); returns the IdP logout URL' })
   @ZodResponse({ status: 200, type: LogoutResultDto })
