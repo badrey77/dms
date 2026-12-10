@@ -41,6 +41,8 @@ export const envSchema = z.object({
   KEYCLOAK_ADMIN_PASSWORD: z.string().default('admin'),
   KEYCLOAK_SMTP_HOST: z.string().default('mailpit'),
   KEYCLOAK_SMTP_PORT: z.coerce.number().int().default(1025),
+  /** Tenant realm `sslRequired`. Defaults to `none` outside production (http://*.localhost), `external` in production. */
+  KEYCLOAK_SSL_REQUIRED: z.enum(['all', 'external', 'none']).optional(),
 
   /** BFF sessions (D-08). COOKIE_SECURE=false in dev gives `dms_sid`, true gives `__Host-dms_sid`. */
   COOKIE_SECURE: bool.default(false),
@@ -80,6 +82,7 @@ export function loadConfig(source: Record<string, string | undefined> = process.
     if (!env.COOKIE_SECURE) problems.push({ path: 'COOKIE_SECURE', message: 'must be true in production' });
     if (problems.length) throw new ConfigError(problems);
   }
+  env.KEYCLOAK_SSL_REQUIRED ??= env.NODE_ENV === 'production' ? 'external' : 'none';
   return env;
 }
 

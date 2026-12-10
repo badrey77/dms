@@ -28,6 +28,38 @@ export type TenantStatus = "active" | "deleted" | "deleting" | "provisioning" | 
 
 export type Timestamp = ColumnType<Date, Date | string, Date | string>;
 
+export interface Acl {
+  created_at: Generated<Timestamp>;
+  id: string;
+  name: string | null;
+  tenant_id: string;
+}
+
+export interface AclEntry {
+  acl_id: string;
+  allow_mask: Generated<number>;
+  deny_mask: Generated<number>;
+  id: string;
+  principal_id: string | null;
+  principal_type: string;
+  tenant_id: string;
+}
+
+export interface Folder {
+  acl_id: string;
+  acl_inherited: Generated<boolean>;
+  created_at: Generated<Timestamp>;
+  created_by: string | null;
+  deleted_at: Timestamp | null;
+  id: string;
+  name: string;
+  parent_id: string | null;
+  path: string;
+  row_version: Generated<number>;
+  tenant_id: string;
+  updated_at: Generated<Timestamp>;
+}
+
 export interface PlatformAuditEvent {
   action: string;
   actor_id: string | null;
@@ -92,10 +124,45 @@ export interface TenantQuota {
   users: number | null;
 }
 
+export interface User {
+  created_at: Generated<Timestamp>;
+  display_name: string;
+  email: string | null;
+  id: string;
+  last_login_at: Timestamp | null;
+  oidc_issuer: string;
+  oidc_subject: string;
+  status: Generated<string>;
+  tenant_id: string;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface WebSession {
+  absolute_expires_at: Timestamp;
+  access_expires_at: Timestamp | null;
+  access_token_enc: string | null;
+  created_at: Generated<Timestamp>;
+  csrf_token: string;
+  id: string;
+  id_token_enc: string | null;
+  idle_expires_at: Timestamp;
+  last_seen_at: Generated<Timestamp>;
+  refresh_token_enc: string | null;
+  tenant_id: string;
+  token_hash: Buffer;
+  user_agent: string | null;
+  user_id: string;
+}
+
 export interface DB {
+  acl: Acl;
+  acl_entry: AclEntry;
+  folder: Folder;
   platform_audit_event: PlatformAuditEvent;
   tenant: Tenant;
   tenant_domain: TenantDomain;
   tenant_idp: TenantIdp;
   tenant_quota: TenantQuota;
+  user: User;
+  web_session: WebSession;
 }

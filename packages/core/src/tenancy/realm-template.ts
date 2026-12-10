@@ -1,0 +1,58 @@
+import { readFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+
+/** Default template location in the repo (infra/keycloak, D-35). Override with KEYCLOAK_REALM_TEMPLATE. */
+export const DEFAULT_REALM_TEMPLATE = fileURLToPath(new URL('../../../../infra/keycloak/tenant-realm-template.json', import.meta.url));
+
+export interface RealmTemplateVars {
+  slug: string;
+  tenantName: string;
+  clientSecret: string;
+  smtpHost: string;
+  smtpPort: string;
+  sslRequired: string;
+  /** Browser origins of the tenant, e.g. http://acme.localhost:8080. */
+  origins: string[];
+}
+
+export async function loadRealmTemplate(path = process.env.KEYCLOAK_REALM_TEMPLATE ?? DEFAULT_REALM_TEMPLATE): Promise<unknown> {
+  return JSON.parse(await readFile(path, 'utf8')) as unknown;
+}
+
+/**
+ * Render the tenant realm: `${var}` placeholders are replaced in every string; an array entry containing
+ * `${origin}` is expanded once per origin; a string attribute containing `${origin}` becomes a `##`-joined
+ * list (Keycloak's multi-value attribute syntax, e.g. post.logout.redirect.uris).
+ */
+export function renderRealmTemplate(template: unknown, vars: RealmTemplateVars): Record<string, unknown> {
+  const scalars: Record<string, string> = {
+    slug: vars.slug,
+    tenantName: vars.tenantName,
+    clientSecret: vars.clientSecret,
+    smtpHost: vars.smtpHost,
+    smtpPort: vars.smtpPort,
+    sslRequired: vars.sslRequired,
+  };
+  const sub = (s: string, origin?: string) =>
+    s.replace(/\$\{(\w+)\}/g, (m, k: string) => (k === 'origin' ? (origin ?? m) : (scalars[k] ?? m)));
+
+  const walk = (node: unknown): unknown => {
+    if (typeof node === 'string') {
+      if (node.includes('${origin}')) return vars.origins.map((o) => sub(node, o)).join('##');
+      return sub(node);
+    }
+    if (Array.isArray(node)) {
+      return node.flatMap((item) =>
+        typeof item === 'string' && item.includes('${origin}') ? vars.origins.map((o) => sub(item, o)) : [walk(item)],
+      );
+    }
+    if (node && typeof node === 'object') {
+      return Object.fromEntries(Object.entries(node).map(([k, v]) => [k, walk(v)]));
+    }
+    return node;
+  };
+  const out = walk(template) as Record<string, unknown>;
+  const leftover = JSON.stringify(out).match(/\$\{\w+\}/);
+  if (leftover) throw new Error(`Unresolved realm template placeholder ${leftover[0]}`);
+  return out;
+}

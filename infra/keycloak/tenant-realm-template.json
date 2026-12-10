@@ -3,7 +3,7 @@
   "displayName": "${tenantName}",
   "displayNameHtml": "${tenantName}",
   "enabled": true,
-  "sslRequired": "external",
+  "sslRequired": "${sslRequired}",
   "registrationAllowed": false,
   "loginWithEmailAllowed": true,
   "duplicateEmailsAllowed": false,
