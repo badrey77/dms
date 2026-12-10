@@ -16,6 +16,8 @@
     "vitest": "^3.0.5"
   },
   "dependencies": {
+    "@dms/config": "workspace:^",
+    "@dms/core": "workspace:^",
     "@dms/queue": "workspace:*",
     "@nestjs/common": "^11",
     "@nestjs/core": "^11",

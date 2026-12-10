@@ -51,6 +51,15 @@ export const envSchema = z.object({
   /** 32+ chars. Encrypts tokens at rest, the login-state cookie and `enc:` secret refs. */
   SECRETS_KEY: z.string().min(32).default('dev-only-secrets-key-change-me-0123456789'),
 
+  /** Object storage (D-36). When S3_ENDPOINT is unset the API registers no S3 readiness check. */
+  S3_ENDPOINT: z.string().url().optional(),
+  /** Endpoint used to sign browser-facing URLs (compose: http://localhost:9000 while the API uses http://minio:9000). */
+  S3_PUBLIC_ENDPOINT: z.string().url().optional(),
+  S3_REGION: z.string().default('us-east-1'),
+  S3_ACCESS_KEY: z.string().default('dms-app'),
+  S3_SECRET_KEY: z.string().default('dms-app-secret'),
+  S3_BUCKET_PRIMARY: z.string().default('dms-primary'),
+
   /** Observability (D-30). */
   OTEL_EXPORTER_OTLP_ENDPOINT: z.string().url().optional(),
   METRICS_ENABLED: bool.default(true),

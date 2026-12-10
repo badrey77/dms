@@ -1,4 +1,4 @@
-import { Module, type DynamicModule, type Provider } from '@nestjs/common';
+import { Module, type DynamicModule, type ModuleMetadata, type Provider } from '@nestjs/common';
 import { PgBossJobQueue, type ActiveTenantProvider, type JobQueue, type TenantTxRunner } from '@dms/queue';
 import { loadWorkerConfig, type WorkerConfig } from './config.js';
 import { HeartbeatJob } from './jobs/heartbeat.job.js';
@@ -27,6 +27,12 @@ export interface WorkerModuleOptions {
   queue?: JobQueue;
   runner?: TenantTxRunner;
   tenants?: ActiveTenantProvider;
+  /** Modules to import (the app imports `CoreModule` to bind the runner and tenant provider). */
+  imports?: ModuleMetadata['imports'];
+  /** Provider for TENANT_TX_RUNNER (e.g. a factory on @dms/core's DatabaseService); wins over `runner`. */
+  runnerProvider?: Omit<Provider & object, 'provide'>;
+  /** Provider for ACTIVE_TENANT_PROVIDER (e.g. `useExisting: TenantDirectory`); wins over `tenants`. */
+  tenantsProvider?: Omit<Provider & object, 'provide'>;
   metrics?: WorkerMetrics;
   /** Extra providers (feature job modules). */
   providers?: Provider[];
@@ -51,12 +57,17 @@ export class WorkerModule {
         };
     return {
       module: WorkerModule,
+      imports: options.imports ?? [],
       providers: [
         { provide: WORKER_CONFIG, useValue: config },
         { provide: WorkerMetrics, useValue: metrics },
         queueProvider,
-        { provide: TENANT_TX_RUNNER, useValue: options.runner ?? new UnwiredTenantTxRunner() },
-        { provide: ACTIVE_TENANT_PROVIDER, useValue: options.tenants ?? new UnwiredActiveTenantProvider() },
+        options.runnerProvider
+          ? ({ ...options.runnerProvider, provide: TENANT_TX_RUNNER } as Provider)
+          : { provide: TENANT_TX_RUNNER, useValue: options.runner ?? new UnwiredTenantTxRunner() },
+        options.tenantsProvider
+          ? ({ ...options.tenantsProvider, provide: ACTIVE_TENANT_PROVIDER } as Provider)
+          : { provide: ACTIVE_TENANT_PROVIDER, useValue: options.tenants ?? new UnwiredActiveTenantProvider() },
         JobRegistry,
         OpsHttpService,
         HeartbeatJob,

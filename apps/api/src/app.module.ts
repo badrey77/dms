@@ -10,6 +10,7 @@ import { AuthService } from './auth/auth.service.js';
 import { DocumentsController } from './documents/documents.controller.js';
 import { FoldersController } from './folders/folders.controller.js';
 import { HealthController } from './health/health.controller.js';
+import { healthIndicatorsProvider } from './health/indicators.js';
 import { ROOT_LOGGER, RequestLoggingMiddleware } from './http/logging.js';
 import { HttpMetricsInterceptor, METRICS, MetricsController } from './http/metrics.js';
 import { ProblemFilter } from './http/problem.filter.js';
@@ -35,6 +36,7 @@ export class AppModule implements NestModule {
         { provide: ROOT_LOGGER, useValue: logger },
         { provide: METRICS, useValue: metrics },
         AuthService,
+        healthIndicatorsProvider,
         { provide: APP_FILTER, useClass: ProblemFilter },
         { provide: APP_PIPE, useClass: ZodValidationPipe },
         { provide: APP_INTERCEPTOR, useClass: ZodSerializerInterceptor },

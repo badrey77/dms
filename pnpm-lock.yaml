@@ -53,6 +53,9 @@ importers:
       '@dms/observability':
         specifier: workspace:^
         version: link:../../packages/observability
+      '@dms/storage':
+        specifier: workspace:^
+        version: link:../../packages/storage
       '@nestjs/common':
         specifier: ^11
         version: 11.2.12(reflect-metadata@0.2.2)(rxjs@7.8.2)
@@ -251,6 +254,12 @@ importers:
 
   apps/worker:
     dependencies:
+      '@dms/config':
+        specifier: workspace:^
+        version: link:../../packages/config
+      '@dms/core':
+        specifier: workspace:^
+        version: link:../../packages/core
       '@dms/queue':
         specifier: workspace:*
         version: link:../../packages/queue
