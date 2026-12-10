@@ -25,7 +25,7 @@ const run = (cmd, args, env = {}, shell = false) =>
   spawnSync(cmd, args, { cwd: root, stdio: 'inherit', shell, env: { ...process.env, ...env } }).status ?? 1;
 
 let failed = 0;
-const probes = { 0: 'tools/demo/cross-tenant-probe.mjs' };
+const probes = { 0: 'tools/demo/cross-tenant-probe.mjs', 1: 'tools/demo/cross-tenant-probe.mjs' };
 if (probes[phase]) {
   console.log(`\n== Phase ${phase}: API and database probes`);
   failed += run(process.execPath, [probes[phase]]) === 0 ? 0 : 1;

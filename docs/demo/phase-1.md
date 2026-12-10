@@ -4,7 +4,8 @@ A thin end-to-end slice through the real path: upload, ingest (`minimal` profile
 seeded ACL is permissive (everyone in the tenant is Owner on the root); authorization is nevertheless enforced on
 every request. The demo runs in **acme**.
 
-Automated version: `pnpm demo:verify 1`.
+Automated version: `pnpm demo:verify 1` (the cross-tenant probe, extended to the Phase 1 tables, then steps 2–10 in
+headless Chromium: `apps/web/e2e/demo/phase1.demo.ts`). Run it on a freshly reset stack: the script uses fixed names.
 
 ## Prerequisites
 

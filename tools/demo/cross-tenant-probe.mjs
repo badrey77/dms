@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 /**
- * `pnpm demo:cross-tenant-probe` (Phase 0 demo, step 6): tenant isolation checks against the running
- * compose stack (`pnpm demo:phase0`).
+ * `pnpm demo:cross-tenant-probe` (Phase 0 demo, step 6; also run by `pnpm demo:verify 1`): tenant isolation
+ * checks against the running compose stack (`pnpm demo:phase0` or `pnpm demo:phase1`).
  *
  *  1. alice signs in on acme through the BFF; her session cookie is worthless on globex (401).
  *  2. alice gets an access token from the acme realm (Authorization Code + PKCE against Keycloak, as the
  *     dms-web client). With it, acme answers 200 and globex answers 401.
  *  3. In Postgres, as dms_api with no tenant set, `select count(*) from folder` returns 0 (RLS);
- *     with acme's tenant id set it sees acme's root.
+ *     with acme's tenant id set it sees acme's folders only. The Phase 1 tables return 0 rows without a tenant.
  *
  * Exits non-zero when any check fails.
  */
@@ -126,8 +126,18 @@ try {
   const none = psql('dms_api', 'select count(*) from folder');
   check("psql as dms_api, no tenant: select count(*) from folder -> 0", none === '0', `count = ${none}`);
   const acmeId = psql('dms_platform', "select id from tenant where slug = 'acme'");
-  const scoped = psql('dms_api', `select set_config('app.tenant_id', '${acmeId}', false)`, 'select count(*) from folder');
-  check("psql as dms_api, app.tenant_id = acme: count(*) from folder -> 1 (acme's root only)", scoped === '1', `count = ${scoped}`);
+  const scoped = psql(
+    'dms_api',
+    `select set_config('app.tenant_id', '${acmeId}', false)`,
+    `select count(*) filter (where tenant_id <> '${acmeId}') || ' ' || count(*) from folder`,
+  );
+  const [foreign, total] = (scoped ?? '').split(' ').map(Number);
+  check("psql as dms_api, app.tenant_id = acme: folder sees acme's rows only (root included)", foreign === 0 && total >= 1, `other tenants = ${foreign}, acme = ${total}`);
+  // Phase 1 tables (documents, content, ingest, audit) are tenant-owned with forced RLS too.
+  for (const table of ['document', 'document_version', 'file_blob', 'upload', 'ingest_job', 'audit_event']) {
+    const n = psql('dms_api', `select count(*) from ${table}`);
+    check(`psql as dms_api, no tenant: select count(*) from ${table} -> 0`, n === '0', `count = ${n}`);
+  }
 } catch (e) {
   check('probe ran', false, e instanceof Error ? e.message : String(e));
 }
