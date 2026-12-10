@@ -97,7 +97,16 @@ async function toProblem(res: Response): Promise<ProblemDetails> {
   }
 }
 
-export async function apiFetch<T>(config: RequestConfig, options?: RequestInit): Promise<T> {
+/** Like `apiFetch`, but also returns the response headers (e.g. `ETag` for If-Match, `Location` after a 202). */
+export async function apiFetchWithHeaders<T>(config: RequestConfig, options?: RequestInit): Promise<{ data: T; headers: Headers }> {
+  let headers: Headers = new Headers();
+  const data = await apiFetch<T>(config, options, (res) => {
+    headers = res.headers;
+  });
+  return { data, headers };
+}
+
+export async function apiFetch<T>(config: RequestConfig, options?: RequestInit, onResponse?: (res: Response) => void): Promise<T> {
   const url = resolveUrl(config.url);
   for (const [key, value] of Object.entries(config.params ?? {})) {
     if (value === undefined || value === null) continue;
@@ -140,6 +149,7 @@ export async function apiFetch<T>(config: RequestConfig, options?: RequestInit):
   }
 
   if (!res.ok) throw new ApiError(await toProblem(res));
+  onResponse?.(res);
   if (res.status === 204 || res.headers.get('content-length') === '0') return undefined as T;
   const type = res.headers.get('content-type') ?? '';
   if (type.includes('json')) return (await res.json()) as T;

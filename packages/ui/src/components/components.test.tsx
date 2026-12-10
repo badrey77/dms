@@ -4,6 +4,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { Breadcrumbs } from './Breadcrumbs';
 import { Button, IconButton } from './Button';
 import { EmptyState, ErrorState } from './EmptyState';
+import { Progress } from './Feedback';
+import { TextAreaField } from './Forms';
 import { Icon } from './Icon';
 import { Menu, MenuItem } from './Overlays';
 import { ToastProvider, useToast } from './Toast';
@@ -126,5 +128,32 @@ describe('Toast', () => {
     });
     expect(screen.queryByText('Saved')).toBeNull();
     vi.useRealTimers();
+  });
+});
+
+describe('Progress', () => {
+  it('exposes a named progressbar with its value text', () => {
+    render(<Progress label="invoice-acme.pdf" value={40} />);
+    const bar = screen.getByRole('progressbar', { name: 'invoice-acme.pdf' });
+    expect(bar).toHaveAttribute('aria-valuenow', '40');
+    expect(bar).toHaveAttribute('aria-valuetext', '40%');
+  });
+
+  it('is indeterminate without a value and shows a custom value label', () => {
+    render(<Progress label="scan.png" valueLabel="Processing: scan" />);
+    const bar = screen.getByRole('progressbar', { name: 'scan.png' });
+    expect(bar).not.toHaveAttribute('aria-valuenow');
+    expect(screen.getByText('Processing: scan')).toBeInTheDocument();
+  });
+});
+
+describe('TextAreaField', () => {
+  it('is a labelled multi-line textbox', async () => {
+    const onChange = vi.fn();
+    render(<TextAreaField label="Comment" description="Optional" onChange={onChange} />);
+    const box = screen.getByRole('textbox', { name: 'Comment' });
+    expect(box.tagName).toBe('TEXTAREA');
+    await userEvent.type(box, 'corrected total');
+    expect(onChange).toHaveBeenLastCalledWith('corrected total');
   });
 });

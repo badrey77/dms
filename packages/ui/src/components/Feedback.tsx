@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { ProgressBar } from 'react-aria-components';
+import { Label, ProgressBar } from 'react-aria-components';
 import { cx, initials } from '../utils';
 import { Icon, type IconName } from './Icon';
 
@@ -175,5 +175,45 @@ export function KeyValueList({ items, className }: KeyValueListProps) {
         </div>
       ))}
     </dl>
+  );
+}
+
+export interface ProgressProps {
+  /** Visible label, e.g. the file name. */
+  label: string;
+  /** 0–100; omit for indeterminate. */
+  value?: number;
+  /** Text after the label, e.g. "42%" or "Processing: scan". Defaults to the percentage. */
+  valueLabel?: string;
+  tone?: 'primary' | 'pipeline' | 'success' | 'danger';
+  className?: string;
+}
+
+const barTone = { primary: 'bg-primary', pipeline: 'bg-pipeline', success: 'bg-success-fill', danger: 'bg-danger' } as const;
+
+/** Labelled progress bar (role=progressbar, value announced). Indeterminate when `value` is undefined. */
+export function Progress({ label, value, valueLabel, tone = 'primary', className }: ProgressProps) {
+  return (
+    <ProgressBar
+      value={value}
+      isIndeterminate={value === undefined}
+      valueLabel={valueLabel}
+      className={cx('flex flex-col gap-1 w-full', className)}
+    >
+      {({ percentage, valueText, isIndeterminate }) => (
+        <>
+          <div className="flex justify-between gap-2 text-xs">
+            <Label className="text-ink truncate">{label}</Label>
+            <span className="text-muted whitespace-nowrap">{valueLabel ?? valueText}</span>
+          </div>
+          <div className="h-1.5 rounded-full bg-hover overflow-hidden" aria-hidden="true">
+            <div
+              className={cx('h-full rounded-full transition-[width]', barTone[tone], isIndeterminate && 'w-1/3 animate-pulse')}
+              style={isIndeterminate ? undefined : { width: `${percentage ?? 0}%` }}
+            />
+          </div>
+        </>
+      )}
+    </ProgressBar>
   );
 }

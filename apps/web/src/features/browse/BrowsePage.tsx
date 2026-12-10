@@ -2,21 +2,46 @@ import {
   getListFolderChildrenQueryKey,
   isApiError,
   listFolderChildren,
+  thumbnailUrl,
   useGetFolder,
   useGetRootFolder,
-  type FolderChild,
+  type FolderChildItem,
   type FolderChildrenPage,
+  type Phase1Document,
 } from '@dms/api-client';
-import { Breadcrumbs, Button, EmptyState, ErrorState, Icon, Link, LinkButton, Skeleton, Spinner } from '@dms/ui';
+import {
+  Breadcrumbs,
+  Button,
+  DataTable,
+  EmptyState,
+  ErrorState,
+  Icon,
+  KeyValueList,
+  LinkButton,
+  Skeleton,
+  Spinner,
+  type DataTableColumn,
+  type Selection,
+  type SortDescriptor,
+} from '@dms/ui';
 import { useInfiniteQuery } from '@tanstack/react-query';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useParams } from 'react-router';
+import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { PageHeader } from '../../app/PageHeader';
+import { useSession } from '../auth/session';
+import { POLL_MS, useDocument } from '../documents/queries';
+import { DocumentStatusBadges, isProcessing } from '../documents/status';
 import { ForbiddenPage } from '../errors/ErrorPages';
+import { UploadDialog } from '../upload/UploadDialog';
+import { documentHref } from '../viewer/paths';
 import { FolderTree } from './FolderTree';
+import { NewFolderDialog, RenameDialog } from './ItemDialogs';
 import { browseHref } from './paths';
 
-const PAGE_SIZE = 50;
+const PAGE_SIZE = 200;
+const COLUMNS_KEY = 'dms.browse.columns';
+const SORTABLE = new Set(['name', 'type', 'modified']);
 
 function useChildren(folderId: string | undefined) {
   return useInfiniteQuery({
@@ -26,62 +51,190 @@ function useChildren(folderId: string | undefined) {
     initialPageParam: null as string | null,
     getNextPageParam: (last: FolderChildrenPage) => last.nextCursor,
     enabled: !!folderId,
+    // Rows still in the pipeline turn active by themselves: poll until none is processing (T1.41).
+    refetchInterval: (q) =>
+      q.state.data?.pages.some((p) => p.items.some((i) => isProcessing(i as FolderChildItem))) ? POLL_MS : false,
   });
 }
 
-function ChildrenTable({ folderName, items, rootId }: { folderName: string; items: FolderChild[]; rootId: string }) {
-  const { t, i18n } = useTranslation();
-  const date = new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium', timeStyle: 'short' });
+/** Small first-page thumbnail for active documents; falls back to the type icon. */
+function Thumb({ item }: { item: FolderChildItem }) {
+  const [failed, setFailed] = useState(false);
+  if (item.kind === 'folder') return <Icon name="folder" size={18} className="text-muted shrink-0" />;
+  const ready = item.status === undefined || item.status === 'active';
+  if (!ready || failed) return <Icon name="document" size={18} className="text-muted shrink-0" />;
   return (
-    <table className="w-full border-collapse text-sm bg-surface border border-subtle rounded-card">
-      <caption className="sr-only">{t('browse.contents', { name: folderName })}</caption>
-      <thead>
-        <tr className="text-left">
-          <th scope="col" className="label-mono text-muted font-medium px-3 py-2 border-b border-subtle">
-            {t('browse.columnName')}
-          </th>
-          <th scope="col" className="label-mono text-muted font-medium px-3 py-2 border-b border-subtle">
-            {t('browse.columnType')}
-          </th>
-          <th scope="col" className="label-mono text-muted font-medium px-3 py-2 border-b border-subtle">
-            {t('browse.columnModified')}
-          </th>
-        </tr>
-      </thead>
-      <tbody>
-        {items.map((item) => (
-          <tr key={item.id} className="min-h-row hover:bg-hover">
-            <td className="px-3 py-2 border-b border-subtle">
-              <span className="inline-flex items-center gap-2">
-                <Icon name={item.kind === 'folder' ? 'folder' : 'document'} className="text-muted" />
-                {item.kind === 'folder' ? (
-                  <Link href={browseHref(item.id, rootId)}>{item.name}</Link>
-                ) : (
-                  <span className="text-ink">{item.name}</span>
-                )}
-              </span>
-            </td>
-            <td className="px-3 py-2 border-b border-subtle text-fg">
-              {item.kind === 'folder' ? t('browse.typeFolder') : t('browse.typeDocument')}
-            </td>
-            <td className="px-3 py-2 border-b border-subtle text-fg">
-              <time dateTime={item.updatedAt}>{date.format(new Date(item.updatedAt))}</time>
-            </td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
+    <img
+      key={item.updatedAt}
+      src={thumbnailUrl(item.id)}
+      alt=""
+      loading="lazy"
+      width={22}
+      height={28}
+      onError={() => setFailed(true)}
+      className="w-[22px] h-7 object-cover border border-subtle rounded-sm bg-surface shrink-0"
+      data-testid="row-thumbnail"
+    />
   );
 }
 
-/** Read-only Browse page (T0.46): `/browse/:folderId?`, tree + breadcrumbs + contents + empty state. */
+function canEditMeta(item: Pick<FolderChildItem, 'rights'>) {
+  return !item.rights || item.rights.includes('editMeta');
+}
+
+function readVisibleColumns(): string[] | undefined {
+  try {
+    const v = localStorage.getItem(COLUMNS_KEY);
+    return v ? (JSON.parse(v) as string[]) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Right-hand summary of the selected item (or the current folder). */
+function DetailsPanel({ item, folderName, folderPath, onOpen }: { item: FolderChildItem | null; folderName: string; folderPath: string; onOpen: (item: FolderChildItem) => void }) {
+  const { t, i18n } = useTranslation();
+  const { user } = useSession();
+  const doc = useDocument(item?.kind === 'document' ? item.id : undefined);
+  const date = new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium', timeStyle: 'short' });
+
+  if (!item) {
+    return (
+      <div className="flex flex-col gap-3">
+        <p className="m-0 font-semibold text-ink break-words">{folderName}</p>
+        <KeyValueList items={[{ key: 'path', label: t('browse.path'), value: folderPath }]} />
+        <p className="m-0 text-muted">{t('browse.selectHint')}</p>
+      </div>
+    );
+  }
+  const d = doc.data?.data;
+  const status = d ?? item;
+  const failureReason = (d as Phase1Document | undefined)?.failureReason ?? item.failureReason;
+  return (
+    <div className="flex flex-col gap-3">
+      {item.kind === 'document' && (item.status === undefined || item.status === 'active') && (
+        <img
+          key={item.updatedAt}
+          src={thumbnailUrl(item.id)}
+          alt={t('browse.thumbnailOf', { name: item.name })}
+          className="w-full max-w-48 border border-subtle rounded-control bg-surface"
+        />
+      )}
+      <p className="m-0 font-semibold text-ink break-words">{item.name}</p>
+      {item.kind === 'document' && <DocumentStatusBadges item={status} meId={user.id} showStage />}
+      <KeyValueList
+        items={[
+          { key: 'type', label: t('browse.columnType'), value: item.kind === 'folder' ? t('browse.typeFolder') : (d?.currentVersion?.mime ?? t('browse.typeDocument')) },
+          ...(d?.currentVersion
+            ? [
+                { key: 'version', label: t('viewer.version'), value: `v${d.currentVersion.versionNo}` },
+                ...(d.currentVersion.pageCount ? [{ key: 'pages', label: t('viewer.pages'), value: String(d.currentVersion.pageCount) }] : []),
+              ]
+            : []),
+          ...(failureReason ? [{ key: 'failure', label: t('browse.failureReason'), value: failureReason }] : []),
+          ...(d ? [{ key: 'createdBy', label: t('viewer.createdBy'), value: d.createdBy.displayName }] : []),
+          { key: 'modified', label: t('browse.columnModified'), value: date.format(new Date(item.updatedAt)) },
+        ]}
+      />
+      <div>
+        <Button variant="primary" onPress={() => onOpen(item)}>
+          {t('browse.open')}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+/** Folder browser v1 (T1.41): tree + grid + breadcrumbs + details; new folder, upload, rename (F2); URL state. */
 export function BrowsePage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const { user } = useSession();
+  const navigate = useNavigate();
   const { folderId: paramId } = useParams();
+  const [search, setSearch] = useSearchParams();
   const root = useGetRootFolder({ query: { staleTime: 5 * 60_000 } });
   const folderId = paramId ?? root.data?.id;
   const folder = useGetFolder(folderId ?? '', { query: { enabled: !!folderId } });
   const children = useChildren(folderId);
+
+  const [dialog, setDialog] = useState<null | { kind: 'new-folder' } | { kind: 'upload' } | { kind: 'rename'; item: FolderChildItem }>(null);
+  const [visibleColumns, setVisibleColumns] = useState<string[] | undefined>(readVisibleColumns);
+
+  // URL state: ?sort=<column>&dir=asc|desc&sel=<id> (deep links restore the view; back/forward work).
+  const sortParam = search.get('sort');
+  const sort: SortDescriptor = {
+    column: sortParam && SORTABLE.has(sortParam) ? sortParam : 'name',
+    direction: search.get('dir') === 'desc' ? 'descending' : 'ascending',
+  };
+  const selectedId = search.get('sel');
+  const [selection, setSelection] = useState<Selection>(() => new Set(selectedId ? [selectedId] : []));
+  useEffect(() => setSelection(new Set(selectedId ? [selectedId] : [])), [folderId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const items = useMemo(() => (children.data?.pages.flatMap((p) => p.items) ?? []) as FolderChildItem[], [children.data]);
+  const selectedIds = selection === 'all' ? items.map((i) => i.id) : [...selection].map(String);
+  const single = selectedIds.length === 1 ? (items.find((i) => i.id === selectedIds[0]) ?? null) : null;
+
+  const updateSearch = useCallback(
+    (patch: Record<string, string | null>, replace = false) =>
+      setSearch(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          for (const [k, v] of Object.entries(patch)) {
+            if (v === null) next.delete(k);
+            else next.set(k, v);
+          }
+          return next;
+        },
+        { replace },
+      ),
+    [setSearch],
+  );
+
+  const open = useCallback(
+    (item: Pick<FolderChildItem, 'id' | 'kind'>) =>
+      void navigate(item.kind === 'folder' ? browseHref(item.id, root.data?.id) : documentHref(item.id)),
+    [navigate, root.data?.id],
+  );
+
+  const date = useMemo(() => new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium', timeStyle: 'short' }), [i18n.language]);
+  const columns = useMemo<DataTableColumn<FolderChildItem>[]>(
+    () => [
+      {
+        id: 'name',
+        header: t('browse.columnName'),
+        isRowHeader: true,
+        sortValue: (r) => r.name,
+        cell: (r) => (
+          <span className="inline-flex items-center gap-2 min-w-0">
+            <Thumb item={r} />
+            <span className="truncate">{r.name}</span>
+          </span>
+        ),
+      },
+      {
+        id: 'status',
+        header: t('browse.columnStatus'),
+        cell: (r) => (r.kind === 'document' ? <DocumentStatusBadges item={r} meId={user.id} /> : null),
+      },
+      {
+        id: 'type',
+        header: t('browse.columnType'),
+        sortValue: (r) => (r.kind === 'folder' ? '' : (r.mime ?? 'document')),
+        cell: (r) => <span className="text-fg">{r.kind === 'folder' ? t('browse.typeFolder') : t('browse.typeDocument')}</span>,
+      },
+      {
+        id: 'modified',
+        header: t('browse.columnModified'),
+        sortValue: (r) => r.updatedAt,
+        cell: (r) => (
+          <time dateTime={r.updatedAt} className="text-fg whitespace-nowrap">
+            {date.format(new Date(r.updatedAt))}
+          </time>
+        ),
+      },
+    ],
+    [t, user.id, date],
+  );
 
   const error = root.error ?? folder.error;
   if (isApiError(error) && error.status === 403) return <ForbiddenPage />;
@@ -117,7 +270,27 @@ export function BrowsePage() {
     ...current.ancestors.map((a) => ({ id: a.id, label: a.name, href: browseHref(a.id, rootId) })),
     { id: current.id, label: current.name },
   ];
-  const items = children.data?.pages.flatMap((p) => p.items) ?? [];
+  const renameTarget = single && canEditMeta(single) ? single : null;
+
+  const actions = (
+    <>
+      <Button onPress={() => setDialog({ kind: 'new-folder' })}>
+        <Icon name="plus" />
+        {t('browse.newFolder')}
+      </Button>
+      <Button variant="primary" onPress={() => setDialog({ kind: 'upload' })}>
+        <Icon name="upload" />
+        {t('browse.upload')}
+      </Button>
+      {items.length > 0 && (
+        <Button isDisabled={!renameTarget} onPress={() => renameTarget && setDialog({ kind: 'rename', item: renameTarget })}>
+          <Icon name="pencil" />
+          {t('browse.rename')}
+          <span className="sr-only md:not-sr-only text-muted label-mono">F2</span>
+        </Button>
+      )}
+    </>
+  );
 
   return (
     <div className="flex gap-6 min-h-0">
@@ -126,12 +299,7 @@ export function BrowsePage() {
           {t('browse.folders')}
         </h2>
         <div className="bg-surface border border-subtle rounded-card p-1">
-          <FolderTree
-            rootId={rootId}
-            rootName={root.data.name}
-            currentId={current.id}
-            pathIds={current.ancestors.map((a) => a.id)}
-          />
+          <FolderTree rootId={rootId} rootName={root.data.name} currentId={current.id} pathIds={current.ancestors.map((a) => a.id)} />
         </div>
       </aside>
 
@@ -140,6 +308,7 @@ export function BrowsePage() {
           title={current.name}
           documentTitle={`${t('browse.title')}: ${current.name}`}
           before={<Breadcrumbs aria-label={t('browse.breadcrumbs')} items={crumbs} />}
+          actions={<div className="flex flex-wrap gap-2">{actions}</div>}
         />
         {children.isPending ? (
           <Spinner label={t('browse.loadingFolder')} />
@@ -148,21 +317,80 @@ export function BrowsePage() {
             <EmptyState title={t('browse.emptyTitle')} description={t('browse.emptyBody')} />
           </div>
         ) : (
-          <>
-            <p className="mt-0 text-muted" aria-live="polite">
-              {t('browse.itemCount', { count: items.length })}
-            </p>
-            <ChildrenTable folderName={current.name} items={items} rootId={rootId} />
-            {children.hasNextPage && (
-              <div className="flex justify-center mt-4">
-                <Button onPress={() => void children.fetchNextPage()} isPending={children.isFetchingNextPage}>
-                  {t('browse.loadMore')}
-                </Button>
-              </div>
-            )}
-          </>
+          <div className="flex gap-4 items-start">
+            <div className="flex-1 min-w-0 flex flex-col gap-2">
+              <p className="m-0 text-muted" aria-live="polite">
+                {t('browse.itemCount', { count: items.length })}
+                {selectedIds.length > 1 && ` · ${t('browse.selectedCount', { count: selectedIds.length })}`}
+              </p>
+              <DataTable
+                aria-label={t('browse.contents', { name: current.name })}
+                columns={columns}
+                rows={items}
+                getRowId={(r) => r.id}
+                getRowText={(r) => r.name}
+                sortGroup={(r) => (r.kind === 'folder' ? 0 : 1)}
+                sortDescriptor={sort}
+                onSortChange={(s) => updateSearch({ sort: String(s.column), dir: s.direction === 'descending' ? 'desc' : 'asc' })}
+                selectionMode="multiple"
+                selectedKeys={selection}
+                onSelectionChange={(keys) => {
+                  setSelection(keys);
+                  const ids = keys === 'all' ? [] : [...keys].map(String);
+                  updateSearch({ sel: ids.length === 1 ? ids[0]! : null }, true);
+                }}
+                onRowAction={(id) => {
+                  const item = items.find((i) => i.id === id);
+                  if (item) open(item);
+                }}
+                onRowKeyDown={(e, id) => {
+                  if (e.key !== 'F2') return;
+                  const item = items.find((i) => i.id === id);
+                  if (item && canEditMeta(item)) {
+                    e.preventDefault();
+                    setDialog({ kind: 'rename', item });
+                  }
+                }}
+                visibleColumns={visibleColumns}
+                onVisibleColumnsChange={(ids) => {
+                  setVisibleColumns(ids);
+                  localStorage.setItem(COLUMNS_KEY, JSON.stringify(ids));
+                }}
+                columnChooserLabel={t('browse.chooseColumns')}
+                height="calc(100vh - 17rem)"
+                getRowClassName={(r) => (r.status === 'failed' ? 'text-muted' : undefined)}
+              />
+              {children.hasNextPage && (
+                <div className="flex justify-center">
+                  <Button onPress={() => void children.fetchNextPage()} isPending={children.isFetchingNextPage}>
+                    {t('browse.loadMore')}
+                  </Button>
+                </div>
+              )}
+            </div>
+            <aside aria-labelledby="details-heading" className="hidden xl:block w-72 shrink-0 bg-surface border border-subtle rounded-card p-4">
+              <h2 id="details-heading" className="label-mono text-muted m-0 mb-3">
+                {t('browse.details')}
+              </h2>
+              <DetailsPanel item={single} folderName={current.name} folderPath={current.path} onOpen={open} />
+            </aside>
+          </div>
         )}
       </div>
+
+      {dialog?.kind === 'new-folder' && (
+        <NewFolderDialog
+          parentId={current.id}
+          onClose={() => setDialog(null)}
+          onCreated={(f) => {
+            setDialog(null);
+            setSelection(new Set([f.id]));
+            updateSearch({ sel: f.id }, true);
+          }}
+        />
+      )}
+      {dialog?.kind === 'upload' && <UploadDialog folderId={current.id} folderName={current.name} onClose={() => setDialog(null)} />}
+      {dialog?.kind === 'rename' && <RenameDialog item={dialog.item} parentId={current.id} onClose={() => setDialog(null)} />}
     </div>
   );
 }
