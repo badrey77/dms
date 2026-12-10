@@ -7,6 +7,7 @@ import { PIPE_EVENTS_PORT, type PipeEventsPort } from '../../content/ports.js';
 import { RenditionService } from '../../content/rendition.service.js';
 import { NORMALIZED_PDF_PARAMS_HASH, PDF } from '../../content/renditions.js';
 import { VolumeRegistry } from '../../content/volume-registry.js';
+import { CORE_INGEST_PORT, type CoreIngestPort } from '../../repository/core-ingest.port.js';
 import { StageError } from '../errors.js';
 import type { StageContext, StageHandler, StageOutcome } from '../stage.js';
 
@@ -31,6 +32,7 @@ export class NormalizeStage implements StageHandler {
     private readonly volumes: VolumeRegistry,
     @Inject(IMAGING_PORT) private readonly imaging: ImagingPort,
     @Inject(PIPE_EVENTS_PORT) private readonly events: PipeEventsPort,
+    @Inject(CORE_INGEST_PORT) private readonly core: CoreIngestPort,
   ) {}
 
   async run(ctx: StageContext): Promise<StageOutcome> {
@@ -75,6 +77,14 @@ export class NormalizeStage implements StageHandler {
           versionId,
           info.pages.map((p) => ({ pageNo: p.pageNo, widthPt: p.widthPt, heightPt: p.heightPt })),
         );
+        // One-time fill of document_version.page_count (CORE: the only UPDATE its version guard allows).
+        if (job.documentId && this.core.recordPageCount) {
+          await this.core.recordPageCount(trx, {
+            documentId: job.documentId,
+            versionId,
+            pageCount: info.pageCount,
+          });
+        }
         const createdView = await this.renditions.record(
           trx,
           tenantId,

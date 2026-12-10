@@ -1,11 +1,24 @@
 import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
 import type { StageName } from '@dms/contracts';
-import { INGEST_DLQ, PipelineOrchestrator, STAGE_QUEUES, UPLOAD_EXPIRE, UploadExpiry } from '@dms/core';
+import {
+  INGEST_DLQ,
+  PipelineOrchestrator,
+  STAGE_QUEUES,
+  UPLOAD_EXPIRE,
+  UploadExpiry,
+} from '@dms/core';
 import type { Tx } from '@dms/db';
 import { JobRegistry } from '../job-registry.js';
 
 /** Stages with a handler in Phase 1 (D-04 profiles `minimal` and `new_version`). */
-export const PHASE1_STAGES: readonly StageName[] = ['scan', 'register', 'normalize', 'cleanup', 'ocr', 'file'];
+export const PHASE1_STAGES: readonly StageName[] = [
+  'scan',
+  'register',
+  'normalize',
+  'cleanup',
+  'ocr',
+  'file',
+];
 
 /**
  * Ingest pipeline consumers (T1.23): one worker per stage queue, the dead-letter queue, and the per-tenant
@@ -21,7 +34,9 @@ export class PipelineJobs implements OnModuleInit {
 
   async onModuleInit(): Promise<void> {
     // The dead-letter queue first, so it is created with its own policy.
-    await this.registry.tenantManaged(INGEST_DLQ, (job) => this.orchestrator.deadLetter(job.tenantId, job.payload));
+    await this.registry.tenantManaged(INGEST_DLQ, (job) =>
+      this.orchestrator.deadLetter(job.tenantId, job.payload),
+    );
     for (const stage of PHASE1_STAGES) {
       const def = STAGE_QUEUES[stage];
       await this.registry.tenantManaged(
@@ -36,12 +51,20 @@ export class PipelineJobs implements OnModuleInit {
             signal: job.signal,
           });
         },
-        { localConcurrency: stage === 'normalize' || stage === 'scan' ? 2 : 4, perTenantConcurrency: 4 },
+        {
+          localConcurrency: stage === 'normalize' || stage === 'scan' ? 2 : 4,
+          perTenantConcurrency: 4,
+        },
       );
     }
     await this.registry.tenant(UPLOAD_EXPIRE, async (job, trx) => {
       await this.expiry.expire(trx as Tx, (job.payload as { batch: number }).batch);
     });
-    await this.registry.tenantCron({ name: 'upload-expire', cron: '*/15 * * * *', target: UPLOAD_EXPIRE, payloadFor: () => ({ batch: 200 }) });
+    await this.registry.tenantCron({
+      name: 'upload-expire',
+      cron: '*/15 * * * *',
+      target: UPLOAD_EXPIRE,
+      payloadFor: () => ({ batch: 200 }),
+    });
   }
 }

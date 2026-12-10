@@ -8,11 +8,17 @@ const KEY_RE = /^[\x21-\x7e]{1,255}$/;
  */
 export function requireIdempotencyKey(value: string | undefined): string {
   if (!value) throw new AppError('IDEMPOTENCY_KEY_REQUIRED');
-  if (!KEY_RE.test(value)) throw new AppError('VALIDATION_FAILED', 'Idempotency-Key must be 1-255 visible ASCII characters');
+  if (!KEY_RE.test(value))
+    throw new AppError(
+      'VALIDATION_FAILED',
+      'Idempotency-Key must be 1-255 visible ASCII characters',
+    );
   return value;
 }
 
 /** W3C traceparent, passed to the pipeline so stage spans join the request trace. */
 export function traceparentOf(value: string | undefined): { traceparent?: string } {
-  return value && /^[0-9a-f]{2}-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$/.test(value) ? { traceparent: value } : {};
+  return value && /^[0-9a-f]{2}-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$/.test(value)
+    ? { traceparent: value }
+    : {};
 }

@@ -1,7 +1,13 @@
 import { Body, Controller, Get, Headers, HttpCode, Param, Post } from '@nestjs/common';
 import { ApiHeader, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { ZodResponse, createZodDto } from 'nestjs-zod';
-import { CompleteUploadRequest, CreateUploadRequest, CreateUploadResponse, IngestJobIdParam, Upload } from '@dms/contracts';
+import {
+  CompleteUploadRequest,
+  CreateUploadRequest,
+  CreateUploadResponse,
+  IngestJobIdParam,
+  Upload,
+} from '@dms/contracts';
 import { UploadsService } from '@dms/core';
 import { ApiProblem } from '../http/openapi.decorators.js';
 import { API_V1 } from '../http/routes.js';
@@ -22,18 +28,25 @@ export class UploadsController {
   @Post()
   @ApiOperation({
     operationId: 'createUpload',
-    summary: 'Start an upload: presigned PUT URL (or multipart part URLs above 64 MiB) to the staging volume',
+    summary:
+      'Start an upload: presigned PUT URL (or multipart part URLs above 64 MiB) to the staging volume',
   })
   @ApiHeader({ name: 'Idempotency-Key', required: true })
   @ZodResponse({ status: 201, type: CreateUploadResponseDto })
   @ApiProblem(400, 401, 403, 413, 422)
-  create(@Headers('idempotency-key') key: string | undefined, @Body() body: CreateUploadDto): Promise<CreateUploadResponseDto> {
+  create(
+    @Headers('idempotency-key') key: string | undefined,
+    @Body() body: CreateUploadDto,
+  ): Promise<CreateUploadResponseDto> {
     return this.uploads.create(body, requireIdempotencyKey(key));
   }
 
   @Post(':id/complete')
   @HttpCode(200)
-  @ApiOperation({ operationId: 'completeUpload', summary: 'Mark an upload complete (checks the stored size; completes multipart uploads)' })
+  @ApiOperation({
+    operationId: 'completeUpload',
+    summary: 'Mark an upload complete (checks the stored size; completes multipart uploads)',
+  })
   @ZodResponse({ status: 200, type: UploadDto })
   @ApiProblem(400, 401, 404, 409, 410, 422)
   complete(@Param() p: UploadIdParamDto, @Body() body: CompleteUploadDto): Promise<UploadDto> {

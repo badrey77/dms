@@ -14,7 +14,7 @@ import {
   type IngestSource,
   type ListIngestQuery,
 } from '@dms/contracts';
-import type { Tx } from '@dms/db';
+import { sql, type Tx } from '@dms/db';
 import type { JobQueue } from '@dms/queue';
 import { RequestContext } from '../context/request-context.js';
 import {
@@ -42,6 +42,8 @@ export interface CreateIngestJobInput {
   idempotencyKey?: string;
   requestHash?: string;
   traceparent?: string;
+  /** The caller already checked rights on the target in this transaction (CORE check-in). */
+  rightsChecked?: boolean;
 }
 
 /** Profiles whose stages exist in this phase (D-04: `full`/`eform` need the B3 stages). */
@@ -139,7 +141,8 @@ export class IngestService {
     trx: Tx,
     input: CreateIngestJobInput,
   ): Promise<{ job: IngestJob; created: boolean }> {
-    const tenantId = this.ctx.requireTenant().id;
+    // From the transaction, not the request context: CORE's check-in and workers call this too.
+    const tenantId = await currentTenant(trx);
     if (input.idempotencyKey) {
       const existing = await jobQuery(trx)
         .select('request_hash')
@@ -167,9 +170,11 @@ export class IngestService {
     if (new Set(input.uploadIds).size !== input.uploadIds.length)
       throw new AppError('VALIDATION_FAILED', 'duplicate uploadIds');
 
-    if (input.target.kind === 'folder')
-      await this.access.assertCanCreateInFolder(trx, input.userId, input.target.folderId);
-    else await this.access.assertCanAddVersion(trx, input.userId, input.target.documentId);
+    if (!input.rightsChecked) {
+      if (input.target.kind === 'folder')
+        await this.access.assertCanCreateInFolder(trx, input.userId, input.target.folderId);
+      else await this.access.assertCanAddVersion(trx, input.userId, input.target.documentId);
+    }
 
     const uploads = await trx
       .selectFrom('upload')
@@ -322,4 +327,11 @@ export class IngestService {
     const [items, runs] = await Promise.all([loadItems(trx, id), loadRuns(trx, [id])]);
     return toIngestJobDto(job, items, runs.get(id) ?? []);
   }
+}
+
+async function currentTenant(trx: Tx): Promise<string> {
+  const { rows } = await sql<{ t: string | null }>`select app_current_tenant() as t`.execute(trx);
+  const t = rows[0]?.t;
+  if (!t) throw new AppError('INTERNAL', 'no tenant in the transaction');
+  return t;
 }

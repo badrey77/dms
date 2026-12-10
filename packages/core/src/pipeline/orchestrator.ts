@@ -57,7 +57,7 @@ export function nextStage(
  * Failures: permanent errors fail the job at once; retryable ones are rethrown for the queue to retry, and the
  * last allowed attempt fails the job. Jobs that expire or exhaust retries reach `ingest.dlq`, which fails the
  * job too ({@link deadLetter}). Failing a job records the error, moves a registered document to `failed`
- * (not for check-ins) and emits `ingest.failed`.
+ * (for check-ins CORE keeps the status and audits the failed version) and emits `ingest.failed`.
  */
 export class PipelineOrchestrator {
   private readonly logger = new Logger(PipelineOrchestrator.name);
@@ -378,7 +378,8 @@ export class PipelineOrchestrator {
       })
       .where('id', '=', job.id)
       .execute();
-    if (job.documentId && job.profile !== 'new_version') {
+    // For new_version jobs CORE keeps the document status and audits document.version_processing_failed.
+    if (job.documentId) {
       await this.core.requestTransition(trx, {
         ingestJobId: job.id,
         documentId: job.documentId,

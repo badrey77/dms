@@ -2,7 +2,15 @@ import { Controller, Get, Headers, Param, Query, Res } from '@nestjs/common';
 import { ApiOperation, ApiProduces, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
 import { ZodResponse, createZodDto } from 'nestjs-zod';
-import { DocumentIdParam, GetContentQuery, GetPageQuery, GetThumbnailQuery, PageParams, PageText, RenditionList } from '@dms/contracts';
+import {
+  DocumentIdParam,
+  GetContentQuery,
+  GetPageQuery,
+  GetThumbnailQuery,
+  PageParams,
+  PageText,
+  RenditionList,
+} from '@dms/contracts';
 import { AppError, ContentReadService, type StreamedContent } from '@dms/core';
 import { ApiProblem } from '../http/openapi.decorators.js';
 import { API_V1 } from '../http/routes.js';
@@ -15,7 +23,9 @@ class GetContentQueryDto extends createZodDto(GetContentQuery) {}
 class RenditionListDto extends createZodDto(RenditionList, { codec: true }) {}
 class PageTextDto extends createZodDto(PageText, { codec: true }) {}
 
-const IMAGE = { content: { 'image/webp': { schema: { type: 'string', format: 'binary' } } } } as const;
+const IMAGE = {
+  content: { 'image/webp': { schema: { type: 'string', format: 'binary' } } },
+} as const;
 
 /**
  * Content read API (T1.28): page images and thumbnails are streamed (`private`, strong ETag = sha256);
@@ -27,7 +37,10 @@ export class ContentController {
   constructor(private readonly content: ContentReadService) {}
 
   @Get(':id/pages/:n')
-  @ApiOperation({ operationId: 'getDocumentPage', summary: 'Page image (WebP) at a preset size; rendered on first request past the eager window' })
+  @ApiOperation({
+    operationId: 'getDocumentPage',
+    summary: 'Page image (WebP) at a preset size; rendered on first request past the eager window',
+  })
   @ApiProduces('image/webp')
   @ApiResponse({ status: 200, description: 'WebP page image', ...IMAGE })
   @ApiResponse({ status: 304, description: 'Not modified (If-None-Match)' })
@@ -42,7 +55,10 @@ export class ContentController {
   }
 
   @Get(':id/thumbnail')
-  @ApiOperation({ operationId: 'getDocumentThumbnail', summary: 'Thumbnail of page 1 (WebP, 256 px long edge)' })
+  @ApiOperation({
+    operationId: 'getDocumentThumbnail',
+    summary: 'Thumbnail of page 1 (WebP, 256 px long edge)',
+  })
   @ApiProduces('image/webp')
   @ApiResponse({ status: 200, description: 'WebP thumbnail', ...IMAGE })
   @ApiResponse({ status: 304, description: 'Not modified (If-None-Match)' })
@@ -59,26 +75,44 @@ export class ContentController {
   @Get(':id/content')
   @ApiOperation({
     operationId: 'getDocumentContent',
-    summary: 'Original file: 302 to a 60 s presigned URL (inline needs READ_CONTENT, attachment needs DOWNLOAD)',
+    summary:
+      'Original file: 302 to a 60 s presigned URL (inline needs READ_CONTENT, attachment needs DOWNLOAD)',
   })
-  @ApiResponse({ status: 302, description: 'Redirect to the presigned URL', headers: { Location: { schema: { type: 'string', format: 'uri' } } } })
+  @ApiResponse({
+    status: 302,
+    description: 'Redirect to the presigned URL',
+    headers: { Location: { schema: { type: 'string', format: 'uri' } } },
+  })
   @ApiProblem(400, 401, 403, 404)
-  async original(@Param() p: DocumentIdParamDto, @Query() q: GetContentQueryDto, @Res() res: Response): Promise<void> {
+  async original(
+    @Param() p: DocumentIdParamDto,
+    @Query() q: GetContentQueryDto,
+    @Res() res: Response,
+  ): Promise<void> {
     const url = await this.content.contentUrl(p.id, q.disposition, q.version);
     res.setHeader('Cache-Control', 'no-store');
     res.redirect(302, url);
   }
 
   @Get(':id/renditions')
-  @ApiOperation({ operationId: 'listDocumentRenditions', summary: 'Renditions of a version (page images, thumbnails, normalized PDF)' })
+  @ApiOperation({
+    operationId: 'listDocumentRenditions',
+    summary: 'Renditions of a version (page images, thumbnails, normalized PDF)',
+  })
   @ZodResponse({ status: 200, type: RenditionListDto })
   @ApiProblem(400, 401, 403, 404)
-  renditions(@Param() p: DocumentIdParamDto, @Query() q: GetThumbnailQueryDto): Promise<RenditionListDto> {
+  renditions(
+    @Param() p: DocumentIdParamDto,
+    @Query() q: GetThumbnailQueryDto,
+  ): Promise<RenditionListDto> {
     return this.content.list(p.id, q.version);
   }
 
   @Get(':id/pages/:n/text')
-  @ApiOperation({ operationId: 'getDocumentPageText', summary: 'OCR text and word boxes of a page (Phase B3)' })
+  @ApiOperation({
+    operationId: 'getDocumentPageText',
+    summary: 'OCR text and word boxes of a page (Phase B3)',
+  })
   @ZodResponse({ status: 200, type: PageTextDto })
   @ApiProblem(400, 401, 403, 404, 501)
   text(@Param() _p: PageParamsDto): Promise<PageTextDto> {
@@ -91,7 +125,10 @@ function send(res: Response, content: StreamedContent, ifNoneMatch: string | und
   // Rights can change: browsers may keep the bytes briefly, shared caches never.
   res.setHeader('Cache-Control', 'private, max-age=300');
   res.setHeader('X-Content-Type-Options', 'nosniff');
-  if (ifNoneMatch && ifNoneMatch.split(',').some((t) => t.trim() === content.etag || t.trim() === '*')) {
+  if (
+    ifNoneMatch &&
+    ifNoneMatch.split(',').some((t) => t.trim() === content.etag || t.trim() === '*')
+  ) {
     content.body.destroy();
     res.status(304).end();
     return;

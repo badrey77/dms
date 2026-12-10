@@ -8,7 +8,9 @@ import {
 import type { Env } from '@dms/config';
 import { PgBossJobQueue, type JobQueue, type QueueDefinition, type SendOptions } from '@dms/queue';
 import { S3BlobStore, createS3Client, type BlobStore } from '@dms/storage';
+import { IngestSubmissionAdapter } from './capture/ingest-submission.adapter.js';
 import { IngestService } from './capture/ingest.service.js';
+import { INGEST_SUBMISSION_PORT } from './repository/ingest-submission.port.js';
 import { ContentReadService } from './content/content-read.service.js';
 import { ContentService } from './content/content.service.js';
 import { IMAGING_PORT, ImagingClient, type ImagingPort } from './content/imaging.client.js';
@@ -59,6 +61,8 @@ export interface PipeModuleOptions {
   access?: PortProvider<PipeAccessPort>;
   audit?: PortProvider<PipeAuditPort>;
   events?: PortProvider<PipeEventsPort>;
+  /** Overrides CoreModule's CORE_INGEST_PORT inside PIPE (tests only; production uses CORE's binding). */
+  coreIngest?: CoreIngestPort;
 }
 
 /**
@@ -176,6 +180,7 @@ export class PipeModule {
       port(PIPE_ACCESS_PORT, opts.access, UnwiredPipeAccessPort),
       port(PIPE_AUDIT_PORT, opts.audit, UnwiredPipeAuditPort),
       port(PIPE_EVENTS_PORT, opts.events, UnwiredPipeEventsPort),
+      ...(opts.coreIngest ? [{ provide: CORE_INGEST_PORT, useValue: opts.coreIngest }] : []),
       VolumeRegistry,
       ContentService,
       RenditionService,
@@ -183,6 +188,8 @@ export class PipeModule {
       ContentReadService,
       UploadExpiry,
       IngestService,
+      // CORE's check-in (T1.09) submits through this port; PipeModule is global, so CORE resolves it.
+      { provide: INGEST_SUBMISSION_PORT, useClass: IngestSubmissionAdapter },
       ScanStage,
       RegisterStage,
       NormalizeStage,
@@ -223,9 +230,9 @@ export class PipeModule {
       module: PipeModule,
       global: true,
       providers,
-      exports: providers.map((p) =>
-        typeof p === 'function' ? p : (p as { provide: unknown }).provide,
-      ) as never[],
+      exports: providers
+        .map((p) => (typeof p === 'function' ? p : (p as { provide: unknown }).provide))
+        .filter((t) => t !== CORE_INGEST_PORT) as never[],
     };
   }
 }

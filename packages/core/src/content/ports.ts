@@ -22,6 +22,8 @@ export interface ContentVersionRef {
   blobSha256: string;
   mime: string;
   originalFilename: string | null;
+  /** The adapter's own handle (CORE `DocumentAccess`), handed back to `recordView` / `recordDownload`. */
+  access?: unknown;
 }
 
 export type ContentRight = 'readContent' | 'download';
@@ -48,6 +50,10 @@ export interface PipeAccessPort {
     right: ContentRight,
     versionNo?: number,
   ): Promise<ContentVersionRef>;
+  /** `document.viewed`, deduplicated per user, document and version (CORE `DocumentAccessService.recordView`). */
+  recordView(trx: Tx, ref: ContentVersionRef, details: Record<string, unknown>): Promise<void>;
+  /** `document.downloaded` (CORE `DocumentAccessService.recordDownload`). */
+  recordDownload(trx: Tx, ref: ContentVersionRef, details: Record<string, unknown>): Promise<void>;
 }
 
 export interface PipeAuditEntry {
@@ -89,6 +95,12 @@ export class UnwiredPipeAccessPort implements PipeAccessPort {
   }
   async loadVersion(): Promise<ContentVersionRef> {
     throw unwired('Authorization (DocumentAccessService)');
+  }
+  async recordView(): Promise<void> {
+    throw unwired('DocumentAccessService.recordView');
+  }
+  async recordDownload(): Promise<void> {
+    throw unwired('DocumentAccessService.recordDownload');
   }
 }
 

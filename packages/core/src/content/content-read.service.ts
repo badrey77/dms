@@ -8,13 +8,7 @@ import { TenantDb } from '../platform/database.js';
 import { AppError } from '../platform/errors.js';
 import { ENV } from '../platform/tokens.js';
 import { ContentService } from './content.service.js';
-import {
-  PIPE_ACCESS_PORT,
-  PIPE_AUDIT_PORT,
-  type ContentVersionRef,
-  type PipeAccessPort,
-  type PipeAuditPort,
-} from './ports.js';
+import { PIPE_ACCESS_PORT, type PipeAccessPort } from './ports.js';
 import { RenditionService, type StoredBlobRef } from './rendition.service.js';
 import { BLOB_STORE } from './tokens.js';
 
@@ -30,7 +24,8 @@ export interface StreamedContent {
  * Content read API (T1.28). Every read loads the document through the access port (CORE
  * `DocumentAccessService`: 404 without READ_META, 403 without the right) inside the tenant transaction.
  * Page images are streamed through the API (`Cache-Control: private`); originals are handed out as a 60 s
- * presigned URL. Views and downloads are audited (view dedupe is the audit service's job, D-11).
+ * presigned URL. Views and downloads are audited through the access port (CORE `DocumentAccessService.recordView/recordDownload`;
+ * views are deduplicated there, D-11). Thumbnails are not views.
  */
 @Injectable()
 export class ContentReadService {
@@ -40,7 +35,6 @@ export class ContentReadService {
     private readonly content: ContentService,
     private readonly renditions: RenditionService,
     @Inject(PIPE_ACCESS_PORT) private readonly access: PipeAccessPort,
-    @Inject(PIPE_AUDIT_PORT) private readonly audit: PipeAuditPort,
     @Inject(BLOB_STORE) private readonly store: BlobStore,
     @Inject(ENV) private readonly env: Env,
   ) {}
@@ -62,7 +56,7 @@ export class ContentReadService {
       if (pageNo > count) throw new AppError('NOT_FOUND', `The document has ${count} page(s)`);
       // Thumbnails (rails, grids) are not views of the content.
       if (preset !== 'thumb')
-        await this.recordView(trx, userId, ref, { page: pageNo, size: preset });
+        await this.access.recordView(trx, ref, { page: pageNo, size: preset });
       return { ref, stored: await this.renditions.lookup(trx, ref.versionId, pageNo, preset) };
     });
     const blob =
@@ -121,15 +115,9 @@ export class ContentReadService {
         versionNo,
       );
       const blob = await this.renditions.locate(trx, ref.blobSha256);
-      await this.audit.record(trx, {
-        action: disposition === 'inline' ? 'document.viewed' : 'document.downloaded',
-        actorId: userId,
-        resourceType: 'document',
-        resourceId: ref.documentId,
-        documentId: ref.documentId,
-        versionNo: ref.versionNo,
-        details: { disposition, content: 'original' },
-      });
+      const details = { disposition, content: 'original' };
+      if (disposition === 'inline') await this.access.recordView(trx, ref, details);
+      else await this.access.recordDownload(trx, ref, details);
       const filename = ref.originalFilename ?? ref.documentName;
       const presigned = await this.store.presignGet(
         { bucket: blob.bucket, key: blob.key as TenantKey },
@@ -160,23 +148,6 @@ export class ContentReadService {
           createdAt: r.createdAt.toISOString(),
         })),
       };
-    });
-  }
-
-  private async recordView(
-    trx: Parameters<Parameters<TenantDb['tx']>[0]>[0],
-    userId: string,
-    ref: ContentVersionRef,
-    details: Record<string, unknown>,
-  ): Promise<void> {
-    await this.audit.record(trx, {
-      action: 'document.viewed',
-      actorId: userId,
-      resourceType: 'document',
-      resourceId: ref.documentId,
-      documentId: ref.documentId,
-      versionNo: ref.versionNo,
-      details,
     });
   }
 

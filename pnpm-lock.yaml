@@ -93,6 +93,9 @@ importers:
         specifier: ^4
         version: 4.6.7
     devDependencies:
+      '@dms/queue':
+        specifier: workspace:^
+        version: link:../../packages/queue
       '@dms/testing':
         specifier: workspace:^
         version: link:../../packages/testing

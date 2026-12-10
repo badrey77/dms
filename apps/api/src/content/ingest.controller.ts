@@ -1,4 +1,16 @@
-import { Body, Controller, Get, Headers, HttpCode, Param, Post, Query, Req, Res, UseInterceptors } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Headers,
+  HttpCode,
+  Param,
+  Post,
+  Query,
+  Req,
+  Res,
+  UseInterceptors,
+} from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiExtraModels, ApiHeader, ApiOperation, ApiTags, getSchemaPath } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
@@ -39,10 +51,15 @@ export class IngestController {
 
   @Post()
   @HttpCode(202)
-  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: DIRECT_INGEST_MAX_BYTES, files: 1, fields: 10 } }))
+  @UseInterceptors(
+    FileInterceptor('file', {
+      limits: { fileSize: DIRECT_INGEST_MAX_BYTES, files: 1, fields: 10 },
+    }),
+  )
   @ApiOperation({
     operationId: 'createIngestJob',
-    summary: 'Create an ingest job from a completed upload (JSON), or from one small file (multipart, < 20 MB)',
+    summary:
+      'Create an ingest job from a completed upload (JSON), or from one small file (multipart, < 20 MB)',
     requestBody: {
       required: true,
       content: {
@@ -62,7 +79,11 @@ export class IngestController {
     },
   })
   @ApiHeader({ name: 'Idempotency-Key', required: true })
-  @ZodResponse({ status: 202, type: IngestJobDto, description: 'Accepted; Location points at the job' })
+  @ZodResponse({
+    status: 202,
+    type: IngestJobDto,
+    description: 'Accepted; Location points at the job',
+  })
   @ApiProblem(400, 401, 403, 404, 409, 410, 413, 422)
   async create(
     @Req() req: Request & { file?: MulterFile },
@@ -78,16 +99,28 @@ export class IngestController {
       const file = req.file;
       if (!file) throw new AppError('VALIDATION_FAILED', 'multipart ingest needs a `file` part');
       const fields = CreateIngestFormFields.safeParse(body);
-      if (!fields.success) throw new AppError('VALIDATION_FAILED', fields.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; '));
+      if (!fields.success)
+        throw new AppError(
+          'VALIDATION_FAILED',
+          fields.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; '),
+        );
       ({ job } = await this.ingest.createDirect(
-        { filename: file.originalname, contentType: file.mimetype || 'application/octet-stream', data: file.buffer },
+        {
+          filename: file.originalname,
+          contentType: file.mimetype || 'application/octet-stream',
+          data: file.buffer,
+        },
         fields.data,
         idem,
         opts,
       ));
     } else {
       const parsed = CreateIngestRequest.safeParse(body);
-      if (!parsed.success) throw new AppError('VALIDATION_FAILED', parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; '));
+      if (!parsed.success)
+        throw new AppError(
+          'VALIDATION_FAILED',
+          parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; '),
+        );
       ({ job } = await this.ingest.create(parsed.data, idem, opts));
     }
     res.setHeader('Location', `/${API_V1}/ingest/${job.id}`);
@@ -95,7 +128,10 @@ export class IngestController {
   }
 
   @Get()
-  @ApiOperation({ operationId: 'listIngestJobs', summary: 'The caller’s ingest jobs, newest first; cursor paginated' })
+  @ApiOperation({
+    operationId: 'listIngestJobs',
+    summary: 'The caller’s ingest jobs, newest first; cursor paginated',
+  })
   @ZodResponse({ status: 200, type: IngestJobPageDto })
   @ApiProblem(400, 401, 403)
   list(@Query() q: ListIngestQueryDto): Promise<IngestJobPageDto> {
@@ -103,7 +139,10 @@ export class IngestController {
   }
 
   @Get(':id')
-  @ApiOperation({ operationId: 'getIngestJob', summary: 'An ingest job with its stage runs and errors (submitter only)' })
+  @ApiOperation({
+    operationId: 'getIngestJob',
+    summary: 'An ingest job with its stage runs and errors (submitter only)',
+  })
   @ZodResponse({ status: 200, type: IngestJobDto })
   @ApiProblem(400, 401, 404)
   get(@Param() p: IngestJobIdParamDto): Promise<IngestJobDto> {

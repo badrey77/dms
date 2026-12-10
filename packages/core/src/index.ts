@@ -48,6 +48,7 @@ export {
   type RegisterFromIngestResult,
   type FileFromIngestInput,
   type RequestTransitionInput,
+  type RecordPageCountInput,
 } from './repository/core-ingest.port.js';
 
 // PIPE contexts: content, capture, pipeline (T1.20-T1.28)
@@ -95,6 +96,8 @@ export {
   type ImagingPort,
 } from './content/imaging.client.js';
 export { IngestService, type CreateIngestJobInput } from './capture/ingest.service.js';
+export { IngestSubmissionAdapter } from './capture/ingest-submission.adapter.js';
+export { INGEST_SUBMISSION_PORT, type IngestSubmissionPort, type SubmitCheckinInput } from './repository/ingest-submission.port.js';
 export {
   PipelineOrchestrator,
   MAX_JOB_ATTEMPTS,
