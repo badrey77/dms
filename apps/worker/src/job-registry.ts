@@ -1,0 +1,116 @@
+import { Inject, Injectable, Logger, type OnApplicationBootstrap, type OnApplicationShutdown } from '@nestjs/common';
+import {
+  defineQueue,
+  registerPlatformWorker,
+  registerTenantCron,
+  registerTenantWorker,
+  type ActiveTenantProvider,
+  type JobHandler,
+  type JobQueue,
+  type QueueDefinition,
+  type TenantCronOptions,
+  type TenantJobHandler,
+  type TenantTxRunner,
+  type WorkOptions,
+} from '@dms/queue';
+import type { WorkerConfig } from './config.js';
+import { ACTIVE_TENANT_PROVIDER, JOB_QUEUE, TENANT_TX_RUNNER, WORKER_CONFIG } from './tokens.js';
+
+/**
+ * Where feature modules declare their job handlers (in `onModuleInit`). On bootstrap the registry
+ * starts the queue, creates every queue (dead-letter queues first) and starts the workers.
+ * Tenant handlers always run inside `runner.tx({tenantId, userId})` (D-34). `WORKER_QUEUES`
+ * limits which queues this replica consumes.
+ */
+@Injectable()
+export class JobRegistry implements OnApplicationBootstrap, OnApplicationShutdown {
+  private readonly logger = new Logger(JobRegistry.name);
+  private readonly pending: (() => Promise<void>)[] = [];
+  private readonly created = new Set<string>();
+  private started = false;
+  readonly registered: string[] = [];
+
+  constructor(
+    @Inject(JOB_QUEUE) private readonly queue: JobQueue,
+    @Inject(TENANT_TX_RUNNER) private readonly runner: TenantTxRunner,
+    @Inject(ACTIVE_TENANT_PROVIDER) private readonly tenants: ActiveTenantProvider,
+    @Inject(WORKER_CONFIG) private readonly config: WorkerConfig,
+  ) {}
+
+  tenant<P extends object>(def: QueueDefinition<P>, handler: TenantJobHandler<P>, options?: WorkOptions): Promise<void> {
+    return this.add(def.name, async () => {
+      await this.ensureQueue(def);
+      await registerTenantWorker(this.queue, this.runner, def, handler, options);
+    });
+  }
+
+  platform<P extends object>(def: QueueDefinition<P>, handler: JobHandler<P>, options?: WorkOptions): Promise<void> {
+    return this.add(def.name, async () => {
+      await this.ensureQueue(def);
+      await registerPlatformWorker(this.queue, def, handler, options);
+    });
+  }
+
+  /** Platform-level cron (no tenant), e.g. metering or the heartbeat. */
+  platformCron<P extends object>(
+    def: QueueDefinition<P>,
+    cron: string,
+    payload: P,
+    handler: JobHandler<P>,
+    options?: WorkOptions,
+  ): Promise<void> {
+    return this.add(def.name, async () => {
+      await this.ensureQueue(def);
+      await registerPlatformWorker(this.queue, def, handler, options);
+      await this.queue.schedule(def, cron, payload);
+    });
+  }
+
+  /** Platform cron fanning out one job per active tenant to `options.target`. */
+  tenantCron<P extends object>(options: TenantCronOptions<P>): Promise<void> {
+    return this.add(`cron.${options.name}`, async () => {
+      await this.ensureQueue(options.target);
+      await registerTenantCron(this.queue, this.tenants, options);
+    });
+  }
+
+  private enabled(name: string): boolean {
+    return this.config.queues.length === 0 || this.config.queues.includes(name);
+  }
+
+  private async ensureQueue(def: QueueDefinition): Promise<void> {
+    const dlq = def.options.deadLetter;
+    if (dlq && !this.created.has(dlq)) {
+      await this.queue.createQueue(defineQueue(dlq, { platform: def.platform }));
+      this.created.add(dlq);
+    }
+    if (!this.created.has(def.name)) {
+      await this.queue.createQueue(def);
+      this.created.add(def.name);
+    }
+  }
+
+  private async add(name: string, register: () => Promise<void>): Promise<void> {
+    if (!this.enabled(name)) {
+      this.logger.log(`queue ${name} not consumed by this replica (WORKER_QUEUES)`);
+      return;
+    }
+    const run = async () => {
+      await register();
+      this.registered.push(name);
+      this.logger.log(`consuming ${name}`);
+    };
+    if (this.started) await run();
+    else this.pending.push(run);
+  }
+
+  async onApplicationBootstrap(): Promise<void> {
+    await this.queue.start();
+    this.started = true;
+    for (const run of this.pending.splice(0)) await run();
+  }
+
+  async onApplicationShutdown(): Promise<void> {
+    await this.queue.stop({ graceful: true, timeoutMs: 30_000 });
+  }
+}
