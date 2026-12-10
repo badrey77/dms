@@ -20,7 +20,7 @@ export class AuthController {
 
   @Public()
   @Get('login')
-  @ApiOperation({ summary: "Redirect to the Host tenant's identity provider (realm t-<slug>)" })
+  @ApiOperation({ operationId: 'login', summary: "Redirect to the Host tenant's identity provider (realm t-<slug>)" })
   @ApiFoundResponse({ description: 'Redirect to the authorization endpoint' })
   async login(@Query() q: LoginQueryDto, @Req() req: Request, @Res() res: Response): Promise<void> {
     await this.auth.startLogin(req, res, q.returnTo);
@@ -28,7 +28,7 @@ export class AuthController {
 
   @Public()
   @Get('callback')
-  @ApiOperation({ summary: 'OIDC redirect URI: completes login, sets the session cookie, redirects to returnTo' })
+  @ApiOperation({ operationId: 'authCallback', summary: 'OIDC redirect URI: completes login, sets the session cookie, redirects to returnTo' })
   @ApiFoundResponse({ description: 'Redirect to returnTo' })
   @ApiProblem(401)
   async callback(@Req() req: Request, @Res() res: Response): Promise<void> {
@@ -37,7 +37,7 @@ export class AuthController {
 
   @Public()
   @Get('session')
-  @ApiOperation({ summary: 'Current BFF session (cookie)' })
+  @ApiOperation({ operationId: 'getSession', summary: 'Current BFF session (cookie)' })
   @ZodResponse({ status: 200, type: SessionDto })
   @ApiUnauthorizedResponse({ description: 'Not signed in (problem+json UNAUTHENTICATED)' })
   async session(@Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<SessionDto> {
@@ -50,7 +50,7 @@ export class AuthController {
   @Public()
   @Post('logout')
   @HttpCode(200)
-  @ApiOperation({ summary: 'End the session (requires X-CSRF-Token = dms_csrf cookie); returns the IdP logout URL' })
+  @ApiOperation({ operationId: 'logout', summary: 'End the session (requires X-CSRF-Token = dms_csrf cookie); returns the IdP logout URL' })
   @ZodResponse({ status: 200, type: LogoutResultDto })
   @ApiProblem(403)
   async logout(@Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<LogoutResultDto> {

@@ -18,8 +18,8 @@ export function useSignOut() {
     mutation: {
       onSuccess: (data: LogoutResult | void) => {
         queryClient.clear();
-        if (data && typeof data.logoutUrl === 'string' && data.logoutUrl) {
-          window.location.assign(data.logoutUrl);
+        if (data && typeof data.redirectUrl === 'string' && data.redirectUrl) {
+          window.location.assign(data.redirectUrl);
         } else {
           void navigate('/signed-out', { replace: true });
         }

@@ -567,63 +567,58 @@
         "type": "object"
       },
       "Problem": {
-        "$defs": {
-          "Problem": {
-            "additionalProperties": false,
-            "properties": {
-              "code": {
-                "type": "string"
-              },
-              "detail": {
-                "type": "string"
-              },
-              "errors": {
-                "items": {
-                  "additionalProperties": false,
-                  "properties": {
-                    "code": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "path": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "path",
-                    "message"
-                  ],
-                  "type": "object"
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "errors": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "code": {
+                  "type": "string"
                 },
-                "type": "array"
+                "message": {
+                  "type": "string"
+                },
+                "path": {
+                  "type": "string"
+                }
               },
-              "instance": {
-                "type": "string"
-              },
-              "status": {
-                "maximum": 9007199254740991,
-                "minimum": -9007199254740991,
-                "type": "integer"
-              },
-              "title": {
-                "type": "string"
-              },
-              "type": {
-                "type": "string"
-              }
+              "required": [
+                "path",
+                "message"
+              ],
+              "type": "object"
             },
-            "required": [
-              "type",
-              "title",
-              "status",
-              "code"
-            ],
-            "type": "object"
+            "type": "array"
+          },
+          "instance": {
+            "type": "string"
+          },
+          "status": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "title": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
           }
         },
-        "$ref": "#/$defs/Problem"
+        "required": [
+          "type",
+          "title",
+          "status",
+          "code"
+        ],
+        "type": "object"
       },
       "Session": {
         "properties": {
@@ -740,7 +735,7 @@
   "paths": {
     "/api/v1/documents/{id}": {
       "get": {
-        "operationId": "Documents_get",
+        "operationId": "getDocument",
         "parameters": [
           {
             "in": "path",
@@ -801,7 +796,7 @@
         ]
       },
       "patch": {
-        "operationId": "Documents_update",
+        "operationId": "renameDocument",
         "parameters": [
           {
             "in": "path",
@@ -922,7 +917,7 @@
     },
     "/api/v1/documents/{id}/activity": {
       "get": {
-        "operationId": "Documents_activity",
+        "operationId": "listDocumentActivity",
         "parameters": [
           {
             "in": "path",
@@ -1006,7 +1001,7 @@
     },
     "/api/v1/documents/{id}/checkin": {
       "post": {
-        "operationId": "Documents_checkin",
+        "operationId": "checkinDocument",
         "parameters": [
           {
             "in": "path",
@@ -1135,7 +1130,7 @@
     },
     "/api/v1/documents/{id}/checkout": {
       "delete": {
-        "operationId": "Documents_cancelCheckout",
+        "operationId": "cancelCheckout",
         "parameters": [
           {
             "in": "path",
@@ -1196,7 +1191,7 @@
         ]
       },
       "post": {
-        "operationId": "Documents_checkout",
+        "operationId": "checkoutDocument",
         "parameters": [
           {
             "in": "path",
@@ -1269,7 +1264,7 @@
     },
     "/api/v1/documents/{id}/versions": {
       "get": {
-        "operationId": "Documents_versions",
+        "operationId": "listDocumentVersions",
         "parameters": [
           {
             "in": "path",
@@ -1332,7 +1327,7 @@
     },
     "/api/v1/documents/{id}/versions/{n}": {
       "get": {
-        "operationId": "Documents_version",
+        "operationId": "getDocumentVersion",
         "parameters": [
           {
             "in": "path",
@@ -1405,7 +1400,7 @@
     },
     "/api/v1/folders": {
       "post": {
-        "operationId": "Folders_create",
+        "operationId": "createFolder",
         "parameters": [],
         "requestBody": {
           "content": {
@@ -1487,7 +1482,7 @@
     },
     "/api/v1/folders/root": {
       "get": {
-        "operationId": "Folders_root",
+        "operationId": "getRootFolder",
         "parameters": [],
         "responses": {
           "200": {
@@ -1529,7 +1524,7 @@
     },
     "/api/v1/folders/{id}": {
       "get": {
-        "operationId": "Folders_get",
+        "operationId": "getFolder",
         "parameters": [
           {
             "in": "path",
@@ -1590,7 +1585,7 @@
         ]
       },
       "patch": {
-        "operationId": "Folders_update",
+        "operationId": "renameFolder",
         "parameters": [
           {
             "in": "path",
@@ -1712,7 +1707,7 @@
     },
     "/api/v1/folders/{id}/children": {
       "get": {
-        "operationId": "Folders_children",
+        "operationId": "listFolderChildren",
         "parameters": [
           {
             "in": "path",
@@ -1796,7 +1791,7 @@
     },
     "/api/v1/me": {
       "get": {
-        "operationId": "Me_me",
+        "operationId": "getMe",
         "parameters": [],
         "responses": {
           "200": {
@@ -1828,7 +1823,7 @@
     },
     "/auth/callback": {
       "get": {
-        "operationId": "Auth_callback",
+        "operationId": "authCallback",
         "parameters": [],
         "responses": {
           "302": {
@@ -1853,7 +1848,7 @@
     },
     "/auth/login": {
       "get": {
-        "operationId": "Auth_login",
+        "operationId": "login",
         "parameters": [
           {
             "in": "query",
@@ -1878,7 +1873,7 @@
     },
     "/auth/logout": {
       "post": {
-        "operationId": "Auth_logout",
+        "operationId": "logout",
         "parameters": [],
         "responses": {
           "200": {
@@ -1910,7 +1905,7 @@
     },
     "/auth/session": {
       "get": {
-        "operationId": "Auth_session",
+        "operationId": "getSession",
         "parameters": [],
         "responses": {
           "200": {
@@ -1935,7 +1930,7 @@
     },
     "/health/live": {
       "get": {
-        "operationId": "Health_live",
+        "operationId": "getLiveness",
         "parameters": [],
         "responses": {
           "200": {
@@ -1957,7 +1952,7 @@
     },
     "/health/ready": {
       "get": {
-        "operationId": "Health_ready",
+        "operationId": "getReadiness",
         "parameters": [],
         "responses": {
           "200": {

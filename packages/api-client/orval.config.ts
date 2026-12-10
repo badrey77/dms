@@ -1,11 +1,10 @@
 import { defineConfig } from 'orval';
 
 /**
- * Phase 0: generated from the hand-authored stand-in `openapi.phase0.yaml`.
- * Integration (T0.42 / D-12): repoint INPUT to '../contracts/openapi.json' once CORE commits it,
- * run `pnpm --filter @dms/api-client api:gen`, and delete openapi.phase0.yaml.
+ * Generated from the committed contract `packages/contracts/openapi.json` (D-12), which `pnpm openapi:gen`
+ * emits from the API's Zod DTOs. Regenerate with `pnpm --filter @dms/api-client api:gen`.
  */
-const INPUT = './openapi.phase0.yaml';
+const INPUT = '../contracts/openapi.json';
 
 export default defineConfig({
   dms: {

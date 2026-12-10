@@ -5,7 +5,6 @@ MSW handlers. Everything under `src/generated/` is generated and committed; neve
 
 | Path | What |
 |---|---|
-| `openapi.phase0.yaml` | **Temporary**, hand-authored Phase 0 contract (UI stream) |
 | `orval.config.ts` | Orval config (`INPUT` constant) |
 | `src/generated/endpoints/<tag>/<tag>.ts` | fetchers + `useXxx` query hooks |
 | `src/generated/endpoints/<tag>/<tag>.msw.ts` | Orval random-data MSW handlers (faker) |
@@ -21,15 +20,13 @@ pnpm --filter @dms/api-client api:gen     # regenerate src/generated from the sp
 pnpm --filter @dms/api-client api:check   # regenerate + fail if src/generated drifted (CI)
 ```
 
-## Integration note (T0.42 → T0.06/T0.90)
+## Source contract
 
-The CORE stream emits the real contract to `packages/contracts/openapi.json` (generated from the Zod DTOs).
-Until it exists, Orval reads `openapi.phase0.yaml`, written to match the agreed Phase 0 contract exactly.
-**The integrator repoints Orval to `packages/contracts/openapi.json`**: set `INPUT = '../contracts/openapi.json'`
-in `orval.config.ts`, run `api:gen`, fix any type errors in `apps/web`, delete `openapi.phase0.yaml`, and
-add `api:check` to CI. Operation ids used by the web app: `getSession`, `login`, `logout`, `getMe`,
-`getRootFolder`, `getFolder`, `listFolderChildren`. If CORE picks different operation ids, the generated
-function and hook names change accordingly (`useGetSession`, ...).
+Orval reads `packages/contracts/openapi.json`, the contract the API emits from its Zod DTOs (`pnpm openapi:gen`).
+After an API change: `pnpm openapi:gen && pnpm --filter @dms/api-client api:gen`. CI fails when either drifts.
+Operation ids are set explicitly in the API controllers (`getSession`, `login`, `logout`, `getMe`,
+`getRootFolder`, `getFolder`, `listFolderChildren`, ...), so hook names (`useGetSession`, ...) are stable.
+`POST /auth/logout` answers `200 {redirectUrl}` (IdP end-session URL, or null).
 
 ## Conventions baked into the fetcher
 

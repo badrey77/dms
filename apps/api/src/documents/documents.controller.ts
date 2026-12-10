@@ -37,7 +37,7 @@ const todo = (what: string, step: string) => new AppError('NOT_IMPLEMENTED', `${
 @Controller(`${API_V1}/documents`)
 export class DocumentsController {
   @Get(':id')
-  @ApiOperation({ summary: 'A document with rights, lock, status, processingStage and current version (T1.07)' })
+  @ApiOperation({ operationId: 'getDocument', summary: 'A document with rights, lock, status, processingStage and current version (T1.07)' })
   @ZodResponse({ status: 200, type: DocumentDto })
   @ApiProblem(401, 404, 501)
   get(@Param() _p: DocumentIdParamDto): Promise<DocumentDto> {
@@ -45,7 +45,7 @@ export class DocumentsController {
   }
 
   @Patch(':id')
-  @ApiOperation({ summary: 'Rename a document (If-Match) (T1.07)' })
+  @ApiOperation({ operationId: 'renameDocument', summary: 'Rename a document (If-Match) (T1.07)' })
   @ApiHeader({ name: 'If-Match', required: true })
   @ZodResponse({ status: 200, type: DocumentDto })
   @ApiProblem(400, 401, 404, 409, 412, 428, 501)
@@ -55,7 +55,7 @@ export class DocumentsController {
 
   @Post(':id/checkout')
   @HttpCode(200)
-  @ApiOperation({ summary: 'Check out (lock) a document; 409 DOCUMENT_LOCKED with the holder (T1.09)' })
+  @ApiOperation({ operationId: 'checkoutDocument', summary: 'Check out (lock) a document; 409 DOCUMENT_LOCKED with the holder (T1.09)' })
   @ZodResponse({ status: 200, type: DocumentLockDto })
   @ApiProblem(401, 404, 409, 501)
   checkout(@Param() _p: DocumentIdParamDto): Promise<DocumentLockDto> {
@@ -64,7 +64,7 @@ export class DocumentsController {
 
   @Delete(':id/checkout')
   @HttpCode(204)
-  @ApiOperation({ summary: 'Cancel a checkout (T1.09)' })
+  @ApiOperation({ operationId: 'cancelCheckout', summary: 'Cancel a checkout (T1.09)' })
   @ApiProblem(401, 404, 409, 501)
   cancelCheckout(@Param() _p: DocumentIdParamDto): Promise<void> {
     throw todo('DELETE /documents/{id}/checkout', 'T1.09');
@@ -72,7 +72,7 @@ export class DocumentsController {
 
   @Post(':id/checkin')
   @HttpCode(202)
-  @ApiOperation({ summary: 'Check in: with uploadId → 202 + Location of the new_version ingest job; without → 200 unlock (T1.09)' })
+  @ApiOperation({ operationId: 'checkinDocument', summary: 'Check in: with uploadId → 202 + Location of the new_version ingest job; without → 200 unlock (T1.09)' })
   @ApiHeader({ name: 'Idempotency-Key', required: true })
   @ApiHeader({ name: 'If-Match', required: true })
   @ZodResponse({ status: 202, type: CheckinAcceptedDto })
@@ -82,7 +82,7 @@ export class DocumentsController {
   }
 
   @Get(':id/versions')
-  @ApiOperation({ summary: 'Versions, newest first (T1.09)' })
+  @ApiOperation({ operationId: 'listDocumentVersions', summary: 'Versions, newest first (T1.09)' })
   @ZodResponse({ status: 200, type: DocumentVersionsPageDto })
   @ApiProblem(401, 404, 501)
   versions(@Param() _p: DocumentIdParamDto): Promise<DocumentVersionsPageDto> {
@@ -90,7 +90,7 @@ export class DocumentsController {
   }
 
   @Get(':id/versions/:n')
-  @ApiOperation({ summary: 'One version (T1.09)' })
+  @ApiOperation({ operationId: 'getDocumentVersion', summary: 'One version (T1.09)' })
   @ZodResponse({ status: 200, type: DocumentVersionDto })
   @ApiProblem(401, 404, 501)
   version(@Param() _p: DocumentVersionParamDto): Promise<DocumentVersionDto> {
@@ -98,7 +98,7 @@ export class DocumentsController {
   }
 
   @Get(':id/activity')
-  @ApiOperation({ summary: 'Audit trail of the document for READ_META holders, newest first (T1.03)' })
+  @ApiOperation({ operationId: 'listDocumentActivity', summary: 'Audit trail of the document for READ_META holders, newest first (T1.03)' })
   @ZodResponse({ status: 200, type: ActivityPageDto })
   @ApiProblem(401, 404, 501)
   activity(@Param() _p: DocumentIdParamDto, @Query() _q: ActivityQueryDto): Promise<ActivityPageDto> {

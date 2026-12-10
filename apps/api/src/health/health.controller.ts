@@ -25,14 +25,14 @@ export class HealthController {
   ) {}
 
   @Get('live')
-  @ApiOperation({ summary: 'Liveness: the process answers' })
+  @ApiOperation({ operationId: 'getLiveness', summary: 'Liveness: the process answers' })
   @ZodResponse({ status: 200, type: HealthDto })
   live(): HealthDto {
     return { status: 'ok' };
   }
 
   @Get('ready')
-  @ApiOperation({ summary: 'Readiness: database and registered dependencies (S3, queue) answer; 503 otherwise' })
+  @ApiOperation({ operationId: 'getReadiness', summary: 'Readiness: database and registered dependencies (S3, queue) answer; 503 otherwise' })
   @ZodResponse({ status: 200, type: HealthDto })
   async ready(@Res({ passthrough: true }) res: Response): Promise<HealthDto> {
     const all: HealthIndicator[] = [{ name: 'db', check: () => this.database.db.ping() }, ...(this.indicators ?? [])];

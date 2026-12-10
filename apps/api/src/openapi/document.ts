@@ -25,7 +25,9 @@ export function buildOpenApiDocument(app: INestApplication): OpenAPIObject {
   const doc = SwaggerModule.createDocument(app, config, { operationIdFactory: (controller, method) => `${controller.replace(/Controller$/, '')}_${method}` });
   doc.components ??= {};
   doc.components.schemas ??= {};
-  const problem = z.toJSONSchema(ProblemSchema, { target: 'draft-2020-12' }) as Record<string, unknown>;
+  const raw = z.toJSONSchema(ProblemSchema, { target: 'draft-2020-12' }) as Record<string, unknown>;
+  // A schema registered with an id comes back as {$defs: {Problem}, $ref}: inline it (no dangling #/$defs ref).
+  const problem = ((raw.$defs as Record<string, Record<string, unknown>> | undefined)?.Problem ?? raw) as Record<string, unknown>;
   delete problem.$schema;
   delete problem.id;
   doc.components.schemas.Problem = problem;

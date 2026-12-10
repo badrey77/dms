@@ -14,7 +14,7 @@ export class MeController {
   constructor(private readonly ctx: RequestContext) {}
 
   @Get()
-  @ApiOperation({ summary: 'The signed-in user and the current tenant' })
+  @ApiOperation({ operationId: 'getMe', summary: 'The signed-in user and the current tenant' })
   @ZodResponse({ status: 200, type: MeDto })
   @ApiProblem(401)
   me(): MeDto {

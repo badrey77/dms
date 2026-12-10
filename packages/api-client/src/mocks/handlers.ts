@@ -122,7 +122,8 @@ export const handlers: HttpHandler[] = [
       return problem(403, 'CSRF_INVALID', 'Invalid CSRF token');
     }
     mockSignOut(hostnameOf(request));
-    return new HttpResponse(null, { status: 204 });
+    // Like the BFF: 200 {redirectUrl}; null = no IdP end-session hop, the SPA shows /signed-out.
+    return HttpResponse.json({ redirectUrl: null });
   }),
 
   http.get('*/api/v1/me', ({ request }) => {

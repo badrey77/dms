@@ -29,7 +29,7 @@ export class FoldersController {
   constructor(private readonly folders: FoldersService) {}
 
   @Get('root')
-  @ApiOperation({ summary: 'The tenant root folder (named after the tenant)' })
+  @ApiOperation({ operationId: 'getRootFolder', summary: 'The tenant root folder (named after the tenant)' })
   @ZodResponse({ status: 200, type: FolderDto })
   @ApiProblem(401, 404)
   root(): Promise<FolderDto> {
@@ -37,7 +37,7 @@ export class FoldersController {
   }
 
   @Get(':id')
-  @ApiOperation({ summary: 'A folder with its ancestors (root first)' })
+  @ApiOperation({ operationId: 'getFolder', summary: 'A folder with its ancestors (root first)' })
   @ZodResponse({ status: 200, type: FolderWithAncestorsDto })
   @ApiProblem(400, 401, 404)
   get(@Param() p: FolderIdParamDto): Promise<FolderWithAncestorsDto> {
@@ -45,7 +45,7 @@ export class FoldersController {
   }
 
   @Get(':id/children')
-  @ApiOperation({ summary: 'Folders then documents in a folder, by name; cursor paginated' })
+  @ApiOperation({ operationId: 'listFolderChildren', summary: 'Folders then documents in a folder, by name; cursor paginated' })
   @ZodResponse({ status: 200, type: FolderChildrenPageDto })
   @ApiProblem(400, 401, 404)
   children(@Param() p: FolderIdParamDto, @Query() q: FolderChildrenQueryDto): Promise<FolderChildrenPageDto> {
@@ -53,7 +53,7 @@ export class FoldersController {
   }
 
   @Post()
-  @ApiOperation({ summary: 'Create a folder (Phase 1, T1.05)' })
+  @ApiOperation({ operationId: 'createFolder', summary: 'Create a folder (Phase 1, T1.05)' })
   @ZodResponse({ status: 201, type: FolderDto })
   @ApiProblem(400, 401, 404, 409, 501)
   create(@Body() _body: CreateFolderDto): Promise<FolderDto> {
@@ -61,7 +61,7 @@ export class FoldersController {
   }
 
   @Patch(':id')
-  @ApiOperation({ summary: 'Rename a folder (Phase 1, T1.05; If-Match required)' })
+  @ApiOperation({ operationId: 'renameFolder', summary: 'Rename a folder (Phase 1, T1.05; If-Match required)' })
   @ApiHeader({ name: 'If-Match', required: true, description: 'ETag of the folder, W/"<rowVersion>"' })
   @ZodResponse({ status: 200, type: FolderDto })
   @ApiProblem(400, 401, 404, 409, 412, 428, 501)
