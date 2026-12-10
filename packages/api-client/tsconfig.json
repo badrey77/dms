@@ -1,6 +1,4 @@
 {
   "extends": "@dms/tsconfig/react.json",
-  "include": [
-    "src"
-  ]
+  "include": ["src", "orval.config.ts", "vitest.config.ts"]
 }
