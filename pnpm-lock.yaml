@@ -388,6 +388,12 @@ importers:
       '@dms/observability':
         specifier: workspace:^
         version: link:../observability
+      '@dms/queue':
+        specifier: workspace:^
+        version: link:../queue
+      '@dms/storage':
+        specifier: workspace:^
+        version: link:../storage
       '@nestjs/common':
         specifier: ^11
         version: 11.2.12(reflect-metadata@0.2.2)(rxjs@7.8.2)

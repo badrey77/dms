@@ -1,0 +1,45 @@
+import { createHash } from 'node:crypto';
+import { PAGE_PRESETS, type PagePreset, type RenditionKind } from '@dms/contracts';
+
+/** Bump when the rendering parameters change meaning (new rows, old ones stay valid for their hash). */
+export const RENDER_PARAMS_VERSION = 1;
+
+/** Rendition kind for a page preset: `thumb` → `thumbnail`, `view`/`zoom` → `page_image` (D-15). */
+export function kindForPreset(
+  preset: PagePreset,
+): Extract<RenditionKind, 'thumbnail' | 'page_image'> {
+  return preset === 'thumb' ? 'thumbnail' : 'page_image';
+}
+
+/** Stable hash of the generation parameters; part of the rendition identity (D-15). */
+export function paramsHash(params: Record<string, unknown>): string {
+  return createHash('sha256').update(stableJson(params)).digest('hex').slice(0, 32);
+}
+
+export function pagePresetParamsHash(preset: PagePreset): string {
+  return paramsHash({
+    v: RENDER_PARAMS_VERSION,
+    format: 'webp',
+    preset,
+    spec: PAGE_PRESETS[preset],
+  });
+}
+
+export const NORMALIZED_PDF_PARAMS_HASH = paramsHash({
+  v: RENDER_PARAMS_VERSION,
+  kind: 'normalized_pdf',
+});
+
+export function stableJson(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(stableJson).join(',')}]`;
+  if (value && typeof value === 'object') {
+    return `{${Object.keys(value)
+      .sort()
+      .map((k) => `${JSON.stringify(k)}:${stableJson((value as Record<string, unknown>)[k])}`)
+      .join(',')}}`;
+  }
+  return JSON.stringify(value);
+}
+
+export const WEBP = 'image/webp';
+export const PDF = 'application/pdf';
