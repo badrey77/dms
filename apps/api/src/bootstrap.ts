@@ -1,0 +1,28 @@
+import 'reflect-metadata';
+import { NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import cookieParser from 'cookie-parser';
+import type { Env } from '@dms/config';
+import { createLogger, type Logger } from '@dms/observability';
+import { AppModule } from './app.module.js';
+import { PinoNestLogger } from './http/logging.js';
+
+export interface CreateAppOptions {
+  env: Env;
+  logger?: Logger;
+}
+
+/** Build the configured API (shared by main, tests and the OpenAPI generator). Does not listen. */
+export async function createApp(opts: CreateAppOptions): Promise<NestExpressApplication> {
+  const logger = opts.logger ?? createLogger({ service: opts.env.SERVICE_NAME, level: opts.env.LOG_LEVEL });
+  const app = await NestFactory.create<NestExpressApplication>(AppModule.forRoot({ env: opts.env, logger }), {
+    logger: new PinoNestLogger(logger),
+    bodyParser: true,
+  });
+  // nginx in front (T0.90) sets X-Forwarded-Proto/Host; the API trusts one hop.
+  app.set('trust proxy', opts.env.TRUST_PROXY ? 1 : false);
+  app.disable('x-powered-by');
+  app.use(cookieParser());
+  app.enableShutdownHooks();
+  return app;
+}
