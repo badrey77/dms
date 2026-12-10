@@ -1,0 +1,290 @@
+import { cancelCheckout, checkoutDocument, contentUrl, isApiError, useGetDocumentVersion, type Document } from '@dms/api-client';
+import {
+  Banner,
+  Button,
+  ErrorState,
+  Icon,
+  KeyValueList,
+  Link,
+  LinkButton,
+  Skeleton,
+  Spinner,
+  StatusPill,
+  Tab,
+  TabList,
+  TabPanel,
+  Tabs,
+  buttonClass,
+  useToast,
+} from '@dms/ui';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useCallback, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useParams, useSearchParams } from 'react-router';
+import { PageHeader } from '../../app/PageHeader';
+import { problemMessage } from '../../lib/problems';
+import { useSession } from '../auth/session';
+import { RenameDialog } from '../browse/ItemDialogs';
+import { invalidateDocument, invalidateFolder, useDocument } from '../documents/queries';
+import { DocumentStatusBadges, isProcessing } from '../documents/status';
+import { ForbiddenPage } from '../errors/ErrorPages';
+import { ActivityTab } from './ActivityTab';
+import { CheckinDialog } from './CheckinDialog';
+import { PageViewer } from './PageViewer';
+import { VIEWER_TABS, documentHref, type ViewerTab } from './paths';
+import { VersionsTab } from './VersionsTab';
+
+function InfoTab({ doc }: { doc: Document }) {
+  const { t, i18n } = useTranslation();
+  const date = new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium', timeStyle: 'short' });
+  const v = doc.currentVersion;
+  return (
+    <KeyValueList
+      items={[
+        { key: 'name', label: t('viewer.name'), value: doc.name },
+        { key: 'status', label: t('viewer.status'), value: t(`status.lifecycle.${doc.status}`, { defaultValue: doc.status }) },
+        ...(v
+          ? [
+              { key: 'version', label: t('viewer.version'), value: `v${v.versionNo}` },
+              { key: 'pages', label: t('viewer.pages'), value: v.pageCount != null ? String(v.pageCount) : '—' },
+              { key: 'type', label: t('viewer.fileType'), value: v.mime ?? '—' },
+              { key: 'file', label: t('viewer.originalFile'), value: v.originalFilename ?? '—' },
+            ]
+          : []),
+        { key: 'createdBy', label: t('viewer.createdBy'), value: doc.createdBy.displayName },
+        { key: 'created', label: t('viewer.created'), value: date.format(new Date(doc.createdAt)) },
+        { key: 'modified', label: t('viewer.modified'), value: date.format(new Date(doc.updatedAt)) },
+      ]}
+    />
+  );
+}
+
+/** Viewer v1 (T1.43–T1.46): header, lock banner, page images, Info / Versions / Activity tabs, checkout / check-in. */
+export function DocumentPage() {
+  const { t, i18n } = useTranslation();
+  const { user } = useSession();
+  const { toast } = useToast();
+  const qc = useQueryClient();
+  const { documentId = '' } = useParams();
+  const [search, setSearch] = useSearchParams();
+  const query = useDocument(documentId);
+  const [dialog, setDialog] = useState<null | 'checkin' | 'rename'>(null);
+
+  const doc = query.data?.data;
+  const etag = query.data?.etag ?? null;
+  const currentNo = doc?.currentVersion?.versionNo ?? null;
+  const vParam = Number(search.get('v')) || null;
+  const viewingOld = vParam !== null && currentNo !== null && vParam !== currentNo;
+  const oldVersion = useGetDocumentVersion(documentId, vParam ?? 0, { query: { enabled: viewingOld } });
+  const tabParam = search.get('tab') as ViewerTab | null;
+  const tab: ViewerTab = tabParam && VIEWER_TABS.includes(tabParam) ? tabParam : 'info';
+  const initialPage = Number(search.get('page')) || 1;
+
+  const setParam = useCallback(
+    (key: string, value: string | null) =>
+      setSearch(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          if (value === null) next.delete(key);
+          else next.set(key, value);
+          return next;
+        },
+        { replace: true },
+      ),
+    [setSearch],
+  );
+  const onPageChange = useCallback((n: number) => setParam('page', n > 1 ? String(n) : null), [setParam]);
+
+  const onLockError = (e: unknown) => {
+    toast({ tone: 'danger', title: t('lock.actionFailed'), description: problemMessage(e, t) });
+    void invalidateDocument(qc, documentId);
+  };
+  const checkout = useMutation({
+    mutationFn: () => checkoutDocument(documentId),
+    onSuccess: async () => {
+      await Promise.all([invalidateDocument(qc, documentId), doc && invalidateFolder(qc, doc.folderId)]);
+      toast({ tone: 'success', title: t('lock.checkedOut') });
+    },
+    onError: onLockError,
+  });
+  const cancel = useMutation({
+    mutationFn: () => cancelCheckout(documentId),
+    onSuccess: async () => {
+      await Promise.all([invalidateDocument(qc, documentId), doc && invalidateFolder(qc, doc.folderId)]);
+      toast({ tone: 'success', title: t('lock.cancelled') });
+    },
+    onError: onLockError,
+  });
+
+  if (isApiError(query.error) && query.error.status === 403) return <ForbiddenPage />;
+  if (isApiError(query.error) && (query.error.status === 404 || query.error.status === 400)) {
+    return (
+      <div className="bg-surface border border-subtle rounded-card">
+        <ErrorState
+          headingLevel={1}
+          icon="document"
+          title={t('viewer.notFoundTitle')}
+          description={t('viewer.notFoundBody')}
+          code={query.error.code}
+          actions={<LinkButton href="/browse">{t('browse.backToRoot')}</LinkButton>}
+        />
+      </div>
+    );
+  }
+  if (query.error) throw query.error;
+  if (!doc) {
+    return (
+      <div className="flex flex-col gap-4" aria-busy="true">
+        <Spinner label={t('viewer.loading')} />
+        <Skeleton lines={4} className="max-w-xl" />
+      </div>
+    );
+  }
+
+  const lock = doc.lock;
+  const mine = !!lock && lock.lockedBy.id === user.id;
+  const lockedByOther = !!lock && !mine;
+  const canEditContent = doc.rights.includes('editContent');
+  const canEditMeta = doc.rights.includes('editMeta');
+  const date = new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium', timeStyle: 'short' });
+  const viewingNo = viewingOld ? vParam : currentNo;
+  const pageCount = (viewingOld ? oldVersion.data?.pageCount : doc.currentVersion?.pageCount) ?? 0;
+  const processing = isProcessing(doc);
+
+  const lockActions = mine ? (
+    <>
+      <Button variant="primary" onPress={() => setDialog('checkin')}>
+        <Icon name="upload" />
+        {t('lock.checkin')}
+      </Button>
+      <Button onPress={() => cancel.mutate()} isPending={cancel.isPending}>
+        <Icon name="unlock" />
+        {t('lock.cancel')}
+      </Button>
+    </>
+  ) : canEditContent ? (
+    <Button onPress={() => checkout.mutate()} isPending={checkout.isPending} isDisabled={lockedByOther || processing} aria-describedby={lockedByOther ? 'lock-reason' : undefined}>
+      <Icon name="lock" />
+      {t('lock.checkout')}
+    </Button>
+  ) : null;
+
+  return (
+    <div className="flex flex-col gap-3 min-h-0">
+      <PageHeader
+        title={doc.name}
+        documentTitle={viewingOld ? `${doc.name} (v${vParam})` : doc.name}
+        before={
+          <Link href={`/browse/${encodeURIComponent(doc.folderId)}`} className="inline-flex items-center gap-1 text-sm w-fit">
+            <Icon name="arrow-left" size={14} />
+            {t('viewer.backToFolder')}
+          </Link>
+        }
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <StatusPill tone="primary" className="normal-case">
+              <span data-testid="current-version">v{viewingNo ?? '—'}</span>
+            </StatusPill>
+            <DocumentStatusBadges item={doc} meId={user.id} showStage />
+            {lockActions}
+            {canEditMeta && (
+              <Button onPress={() => setDialog('rename')}>
+                <Icon name="pencil" />
+                {t('browse.rename')}
+              </Button>
+            )}
+            {doc.rights.includes('download') && viewingNo && (
+              <a href={contentUrl(doc.id, { version: viewingNo, disposition: 'attachment' })} className={buttonClass('secondary')}>
+                <Icon name="download" />
+                {t('viewer.download')}
+              </a>
+            )}
+          </div>
+        }
+      />
+
+      {lock && (
+        <Banner
+          tone={mine ? 'info' : 'warning'}
+          title={mine ? t('lock.byYou') : t('lock.byOther', { name: lock.lockedBy.displayName })}
+        >
+          <span id="lock-reason">
+            {mine
+              ? t('lock.mineBody', { since: date.format(new Date(lock.lockedAt)) })
+              : t('lock.otherBody', { since: date.format(new Date(lock.lockedAt)) })}
+          </span>
+        </Banner>
+      )}
+      {viewingOld && (
+        <Banner
+          tone="warning"
+          title={t('viewer.notCurrentTitle', { n: vParam })}
+          actions={<LinkButton href={documentHref(doc.id, { tab })}>{t('viewer.viewCurrent', { n: currentNo })}</LinkButton>}
+        >
+          {t('viewer.notCurrentBody')}
+        </Banner>
+      )}
+
+      <div className="flex gap-4 min-h-0 h-[calc(100vh-15rem)] min-h-[24rem]">
+        <section aria-label={t('viewer.document')} className="flex-1 min-w-0 bg-surface border border-subtle rounded-card overflow-hidden">
+          {pageCount > 0 && viewingNo ? (
+            <PageViewer
+              key={`${doc.id}:${viewingNo}`}
+              documentId={doc.id}
+              documentName={doc.name}
+              versionNo={viewingNo}
+              pageCount={pageCount}
+              initialPage={initialPage}
+              onPageChange={onPageChange}
+            />
+          ) : processing ? (
+            <div className="flex flex-col items-center justify-center gap-3 h-full">
+              <Spinner label={t('viewer.processing')} />
+              <p className="m-0 text-fg">{t('viewer.processing')}</p>
+            </div>
+          ) : doc.status === 'failed' ? (
+            <ErrorState title={t('viewer.failedTitle')} description={t('viewer.failedBody')} />
+          ) : viewingOld && oldVersion.isPending ? (
+            <Spinner label={t('viewer.loading')} />
+          ) : (
+            <ErrorState icon="image" title={t('viewer.noPagesTitle')} description={t('viewer.noPagesBody')} />
+          )}
+        </section>
+
+        <aside aria-label={t('viewer.panel')} className="w-80 shrink-0 bg-surface border border-subtle rounded-card overflow-auto px-3">
+          <Tabs selectedKey={tab} onSelectionChange={(k) => setParam('tab', k === 'info' ? null : String(k))}>
+            <TabList aria-label={t('viewer.panel')}>
+              <Tab id="info">{t('viewer.tabInfo')}</Tab>
+              <Tab id="versions">{t('viewer.tabVersions')}</Tab>
+              <Tab id="activity">{t('viewer.tabActivity')}</Tab>
+            </TabList>
+            <TabPanel id="info">
+              <InfoTab doc={doc} />
+            </TabPanel>
+            <TabPanel id="versions">
+              <VersionsTab documentId={doc.id} currentVersionNo={currentNo} viewingVersionNo={viewingNo} />
+            </TabPanel>
+            <TabPanel id="activity">
+              <ActivityTab documentId={doc.id} />
+            </TabPanel>
+          </Tabs>
+        </aside>
+      </div>
+
+      {dialog === 'checkin' && (
+        <CheckinDialog
+          document={doc}
+          etag={etag}
+          onClose={() => setDialog(null)}
+          onDone={() => {
+            setDialog(null);
+            setParam('v', null);
+          }}
+        />
+      )}
+      {dialog === 'rename' && (
+        <RenameDialog item={{ id: doc.id, kind: 'document', name: doc.name, etag: etag ?? undefined }} parentId={doc.folderId} onClose={() => setDialog(null)} />
+      )}
+    </div>
+  );
+}

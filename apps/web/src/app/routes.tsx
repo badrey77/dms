@@ -32,6 +32,11 @@ export const routes: RouteObject[] = [
             children: [
               { index: true, element: <HomePage /> },
               { path: 'browse/:folderId?', element: <BrowsePage /> },
+              {
+                // Viewer chunk loads on demand (UI plan §1.2 bundle budget).
+                path: 'documents/:documentId',
+                lazy: async () => ({ Component: (await import('../features/viewer/DocumentPage')).DocumentPage }),
+              },
               { path: '403', element: <ForbiddenPage /> },
               { path: '*', element: <NotFoundPage /> },
             ],

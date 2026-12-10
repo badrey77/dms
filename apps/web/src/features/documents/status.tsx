@@ -1,0 +1,61 @@
+import type { DocumentLock, DocumentStatusName } from '@dms/api-client';
+import { StatusPill } from '@dms/ui';
+import { useTranslation } from 'react-i18next';
+
+export interface StatusSource {
+  status?: DocumentStatusName;
+  processingStage?: string | null;
+  lock?: DocumentLock | null;
+  legalHold?: boolean;
+}
+
+/** Statuses during which the pipeline still works on the document (the browser polls while any row has one). */
+export function isProcessing(item: StatusSource): boolean {
+  return item.status === 'captured' || item.status === 'processing';
+}
+
+/**
+ * Status badges for a document. Every badge carries text (never colour or an icon alone): "Processing",
+ * "Failed", "Needs review", "Checked out by you" / "Checked out by Alice Martin", "Legal hold".
+ */
+export function DocumentStatusBadges({ item, meId, showStage = false }: { item: StatusSource; meId: string; showStage?: boolean }) {
+  const { t } = useTranslation();
+  const pills = [];
+  if (isProcessing(item)) {
+    pills.push(
+      <StatusPill key="processing" tone="pipeline">
+        {showStage && item.processingStage
+          ? t('status.processingStage', { stage: t(`stage.${item.processingStage}`, { defaultValue: item.processingStage }) })
+          : t('status.processing')}
+      </StatusPill>,
+    );
+  } else if (item.status === 'failed') {
+    pills.push(
+      <StatusPill key="failed" tone="danger" icon="alert">
+        {t('status.failed')}
+      </StatusPill>,
+    );
+  } else if (item.status === 'review') {
+    pills.push(
+      <StatusPill key="review" tone="pipeline">
+        {t('status.review')}
+      </StatusPill>,
+    );
+  }
+  if (item.lock) {
+    pills.push(
+      <StatusPill key="lock" icon="lock">
+        {item.lock.lockedBy.id === meId ? t('lock.byYou') : t('lock.byOther', { name: item.lock.lockedBy.displayName })}
+      </StatusPill>,
+    );
+  }
+  if (item.legalHold) {
+    pills.push(
+      <StatusPill key="hold" tone="records">
+        {t('status.legalHold')}
+      </StatusPill>,
+    );
+  }
+  if (pills.length === 0) return null;
+  return <span className="inline-flex flex-wrap gap-1">{pills}</span>;
+}
