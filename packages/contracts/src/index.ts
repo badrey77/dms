@@ -11,3 +11,5 @@ export * from './iam.js';
 export * from './folders.js';
 export * from './phase1/index.js';
 export type { EventEnvelope, EventActor, TraceContext } from './events/envelope.js';
+export * from './content/index.js';
+export * from './ingest/index.js';

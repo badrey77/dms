@@ -1,0 +1,97 @@
+{
+  "$defs": {
+    "EngineInfo": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "version": {
+          "title": "Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "version"
+      ],
+      "title": "EngineInfo",
+      "type": "object"
+    },
+    "RenderedPage": {
+      "additionalProperties": false,
+      "properties": {
+        "bytes": {
+          "minimum": 0,
+          "title": "Bytes",
+          "type": "integer"
+        },
+        "heightPx": {
+          "minimum": 1,
+          "title": "Heightpx",
+          "type": "integer"
+        },
+        "key": {
+          "maxLength": 1024,
+          "minLength": 1,
+          "pattern": "^([a-z0-9][a-z0-9._/-]*/)?tenants/[0-9a-f-]{36}/[^\\s]+$",
+          "title": "Key",
+          "type": "string"
+        },
+        "pageNo": {
+          "minimum": 1,
+          "title": "Pageno",
+          "type": "integer"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        },
+        "widthPx": {
+          "minimum": 1,
+          "title": "Widthpx",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "pageNo",
+        "key",
+        "widthPx",
+        "heightPx",
+        "bytes",
+        "sha256"
+      ],
+      "title": "RenderedPage",
+      "type": "object"
+    }
+  },
+  "$id": "https://dms.local/schemas/imaging/render-response.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "engine": {
+      "$ref": "#/$defs/EngineInfo"
+    },
+    "pageCount": {
+      "minimum": 0,
+      "title": "Pagecount",
+      "type": "integer"
+    },
+    "pages": {
+      "items": {
+        "$ref": "#/$defs/RenderedPage"
+      },
+      "title": "Pages",
+      "type": "array"
+    }
+  },
+  "required": [
+    "pageCount",
+    "pages",
+    "engine"
+  ],
+  "title": "RenderResponse",
+  "type": "object"
+}

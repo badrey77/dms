@@ -16,9 +16,19 @@
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "lint": "eslint src",
-    "test": "vitest run --passWithNoTests"
+    "test": "vitest run",
+    "test:int": "vitest run -c vitest.int.config.ts"
   },
   "devDependencies": {
-    "@types/node": "^22.13.0"
+    "@electric-sql/pglite": "^0.6.3",
+    "@testcontainers/postgresql": "^12.2.2",
+    "@types/node": "^22.13.0",
+    "@types/pg": "^8.23.1",
+    "pg": "^8.23.1",
+    "testcontainers": "^12.2.2",
+    "vitest": "^3.0.5"
+  },
+  "dependencies": {
+    "pg-boss": "^12.41.0"
   }
 }

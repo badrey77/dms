@@ -1,0 +1,105 @@
+{
+  "$defs": {
+    "ObjectRef": {
+      "additionalProperties": false,
+      "properties": {
+        "bucket": {
+          "maxLength": 63,
+          "minLength": 3,
+          "pattern": "^[a-z0-9][a-z0-9.-]+[a-z0-9]$",
+          "title": "Bucket",
+          "type": "string"
+        },
+        "key": {
+          "maxLength": 1024,
+          "minLength": 1,
+          "pattern": "^([a-z0-9][a-z0-9._/-]*/)?tenants/[0-9a-f-]{36}/[^\\s]+$",
+          "title": "Key",
+          "type": "string"
+        }
+      },
+      "required": [
+        "bucket",
+        "key"
+      ],
+      "title": "ObjectRef",
+      "type": "object"
+    },
+    "OutputPrefix": {
+      "additionalProperties": false,
+      "properties": {
+        "bucket": {
+          "maxLength": 63,
+          "minLength": 3,
+          "pattern": "^[a-z0-9][a-z0-9.-]+[a-z0-9]$",
+          "title": "Bucket",
+          "type": "string"
+        },
+        "keyPrefix": {
+          "maxLength": 1024,
+          "minLength": 1,
+          "pattern": "^([a-z0-9][a-z0-9._/-]*/)?tenants/[0-9a-f-]{36}/[^\\s]+$",
+          "title": "Keyprefix",
+          "type": "string"
+        }
+      },
+      "required": [
+        "bucket",
+        "keyPrefix"
+      ],
+      "title": "OutputPrefix",
+      "type": "object"
+    }
+  },
+  "$id": "https://dms.local/schemas/imaging/render-request.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Render pages of a PDF/TIFF/JPEG/PNG to WebP at a fixed preset (T1.27).",
+  "properties": {
+    "format": {
+      "const": "webp",
+      "default": "webp",
+      "title": "Format",
+      "type": "string"
+    },
+    "output": {
+      "$ref": "#/$defs/OutputPrefix"
+    },
+    "pages": {
+      "anyOf": [
+        {
+          "items": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "maxItems": 5000,
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Pages"
+    },
+    "preset": {
+      "enum": [
+        "thumb",
+        "view",
+        "zoom"
+      ],
+      "title": "Preset",
+      "type": "string"
+    },
+    "source": {
+      "$ref": "#/$defs/ObjectRef"
+    }
+  },
+  "required": [
+    "source",
+    "preset",
+    "output"
+  ],
+  "title": "RenderRequest",
+  "type": "object"
+}
