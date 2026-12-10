@@ -144,6 +144,8 @@ export function DocumentPage() {
   const lock = doc.lock;
   const mine = !!lock && lock.lockedBy.id === user.id;
   const lockedByOther = !!lock && !mine;
+  // The server's lock overlay removes editContent for everyone but the holder: a lock held by someone else still
+  // shows the (disabled) Check out button with the reason.
   const canEditContent = doc.rights.includes('editContent');
   const canEditMeta = doc.rights.includes('editMeta');
   const date = new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium', timeStyle: 'short' });
@@ -162,7 +164,7 @@ export function DocumentPage() {
         {t('lock.cancel')}
       </Button>
     </>
-  ) : canEditContent ? (
+  ) : canEditContent || lockedByOther ? (
     <Button onPress={() => checkout.mutate()} isPending={checkout.isPending} isDisabled={lockedByOther || processing} aria-describedby={lockedByOther ? 'lock-reason' : undefined}>
       <Icon name="lock" />
       {t('lock.checkout')}

@@ -165,7 +165,9 @@ document has no pages yet, which the UI handles the same way (icon instead of th
 - `POST /documents/{id}/checkout` returns 200 with the lock. When someone else holds it, it returns 409
   `DOCUMENT_LOCKED`; the UI shows an error toast and refetches the document, which then shows "Checked out by
   {name}".
-- If another user holds the lock, the viewer disables Check out and hides Check in. The reason is visible and
+- If another user holds the lock, the viewer disables Check out and hides Check in. (CORE's lock overlay removes
+  `editContent` from everyone but the holder, so the disabled button is shown whenever the lock is someone else's,
+  whatever `rights` says; fixed at integration.) The reason is visible and
   linked through `aria-describedby`. Rename stays available (D-22: metadata edits are not blocked by a lock).
 - `DELETE /documents/{id}/checkout` returns 204. The UI never sends `force`: forced release is an admin action
   that comes later.
