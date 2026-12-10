@@ -18,9 +18,9 @@
       "default": "./dist/platform/index.js"
     },
     "./testing": {
-      "@dms/source": "./src/testing/pg-server.ts",
-      "types": "./dist/testing/pg-server.d.ts",
-      "default": "./dist/testing/pg-server.js"
+      "@dms/source": "./src/testing/index.ts",
+      "types": "./dist/testing/index.d.ts",
+      "default": "./dist/testing/index.js"
     }
   },
   "bin": {
