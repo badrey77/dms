@@ -1,0 +1,153 @@
+/*
+ * DMS design tokens (UI plan §4.2, adjusted for WCAG 2.2 AA) as a Tailwind v4 theme.
+ * Consumers: `@import "tailwindcss"; @import "@dms/ui/theme.css";` in their entry CSS.
+ * Colour pairs are verified by `pnpm --filter @dms/ui contrast` (scripts/check-contrast.mjs).
+ * Only hex values in `--color-*` declarations are parsed by the contrast gate: keep them 6-digit hex.
+ */
+
+/* Scan the design-system sources for class names wherever this file is imported. */
+@source "../";
+
+@theme {
+  /* No Tailwind default palette: only semantic tokens are allowed (no hard-coded colours). */
+  --color-*: initial;
+
+  --color-ink: #1d2430;            /* primary text, icons, focus ring, signature borders */
+  --color-fg: #3a4352;             /* body text */
+  --color-muted: #596274;          /* secondary text, placeholders */
+  --color-control: #7d8696;        /* input/checkbox/select borders (SC 1.4.11 >= 3:1) */
+  --color-subtle: #d6d3cb;         /* decorative dividers only */
+  --color-white: #ffffff;
+  --color-surface: #ffffff;        /* panels, tables */
+  --color-canvas: #f8f7f3;         /* app background (handoff "board") */
+  --color-selected: #f3f5fb;       /* selected rows (+ 3px ink bar) */
+  --color-hover: #efeee9;          /* row / ghost button hover on canvas or surface */
+
+  --color-primary: #2b59c3;        /* links, primary buttons, active nav (capture blue) */
+  --color-primary-hover: #254ca6;
+  --color-primary-tint: #f2f5fb;
+  --color-pipeline: #6b4fbb;       /* processing / OCR / review */
+  --color-pipeline-tint: #f6f4fb;
+  --color-records: #8a6a2f;        /* retention, holds, records */
+  --color-records-tint: #f8f6f3;
+  --color-success: #1f6b45;        /* success text/icons */
+  --color-success-fill: #2f8a5b;   /* success fills and borders only */
+  --color-success-tint: #f3f8f5;
+  --color-warning: #a35f17;        /* warning text */
+  --color-warning-fill: #d9822b;   /* warning fill, ink text on it */
+  --color-warning-tint: #fdf8f2;
+  --color-danger: #b3261e;         /* errors, destructive, overdue */
+  --color-danger-hover: #98201a;
+  --color-danger-tint: #faf2f2;
+  --color-highlight: #ffe98a;      /* search hits, sticky notes */
+  --color-workflow: #fff8ec;       /* task / workflow surfaces */
+
+  --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* Type scale 12/13/14(base)/16/20/24/30 with line heights 16/18/20/24/28/32/38. */
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1rem;
+  --text-dense: 0.8125rem;
+  --text-dense--line-height: 1.125rem;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.25rem;
+  --text-base: 1rem;
+  --text-base--line-height: 1.5rem;
+  --text-lg: 1.25rem;
+  --text-lg--line-height: 1.75rem;
+  --text-xl: 1.5rem;
+  --text-xl--line-height: 2rem;
+  --text-2xl: 1.875rem;
+  --text-2xl--line-height: 2.375rem;
+
+  --radius-control: 6px;
+  --radius-card: 10px;
+  --radius-zone: 16px;
+
+  --shadow-hard: 3px 3px 0 var(--color-ink);
+  --shadow-hard-lg: 5px 5px 0 var(--color-ink);
+
+  --tracking-label: 0.08em;
+
+  --animate-fade-in: fade-in 150ms ease-out;
+  @keyframes fade-in {
+    from { opacity: 0; transform: translateY(4px); }
+    to { opacity: 1; transform: none; }
+  }
+}
+
+@layer base {
+  :root {
+    /* Density (UI plan §4.3): comfortable by default, `data-density="compact"` on <html> to switch. */
+    --control-h: 2.25rem;
+    --row-h: 2.5rem;
+    color-scheme: light;
+  }
+  :root[data-density='compact'] {
+    --control-h: 1.75rem;
+    --row-h: 2rem;
+  }
+
+  html {
+    font-family: var(--font-sans);
+    font-size: 100%;
+    color: var(--color-fg);
+    background: var(--color-canvas);
+    -webkit-text-size-adjust: 100%;
+    scroll-padding-top: 4rem; /* sticky top bar never hides focused items (SC 2.4.11) */
+  }
+  body {
+    font-size: var(--text-sm);
+    line-height: var(--text-sm--line-height);
+    margin: 0;
+  }
+  h1, h2, h3, h4 {
+    color: var(--color-ink);
+  }
+
+  /* Focus (SC 2.4.7/2.4.11/2.4.13): 2px ink outline, 2px offset, white halo for coloured fills. */
+  :focus-visible,
+  [data-focus-visible] {
+    outline: 2px solid var(--color-ink);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 2px var(--color-white);
+  }
+  :focus:not(:focus-visible) {
+    outline: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+@utility label-mono {
+  /* Handoff signature: IBM Plex Mono 500, uppercase, letter-spacing .08em, 11-12px. */
+  font-family: var(--font-mono);
+  font-weight: 500;
+  font-size: 0.75rem;
+  line-height: 1rem;
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+}
+
+@utility signature {
+  /* Dialogs, popovers, menus: 2px ink border + hard offset shadow. */
+  border: 2px solid var(--color-ink);
+  box-shadow: var(--shadow-hard);
+  border-radius: var(--radius-card);
+}
+
+@utility h-control {
+  height: var(--control-h);
+}
+
+@utility min-h-row {
+  min-height: var(--row-h);
+}
