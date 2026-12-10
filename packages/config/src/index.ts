@@ -1,2 +1,89 @@
-/** @dms/config: Zod env schema + loader. */
-export const PACKAGE = '@dms/config';
+/** @dms/config: runtime environment schema (Zod) and a fail-fast loader (T0.04). */
+import { z } from 'zod';
+
+const bool = z
+  .union([z.boolean(), z.enum(['true', 'false', '1', '0', 'yes', 'no', ''])])
+  .transform((v) => v === true || v === 'true' || v === '1' || v === 'yes');
+
+const csv = z.string().transform((s) =>
+  s
+    .split(',')
+    .map((x) => x.trim())
+    .filter(Boolean),
+);
+
+/** Every variable the API, worker and CLIs read. Defaults are the local dev stack (infra/compose). */
+export const envSchema = z.object({
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  SERVICE_NAME: z.string().default('dms'),
+  LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
+  PORT: z.coerce.number().int().positive().default(3000),
+
+  /** Connection strings per DB role (D-33). The API never connects as owner or superuser. */
+  DATABASE_URL: z.string().url().default('postgres://dms_api:dms_api@localhost:5432/dms'),
+  DATABASE_URL_PLATFORM: z.string().url().default('postgres://dms_platform:dms_platform@localhost:5432/dms'),
+  DATABASE_URL_OWNER: z.string().url().default('postgres://dms_owner:dms_owner@localhost:5432/dms'),
+  DATABASE_POOL_MAX: z.coerce.number().int().positive().default(10),
+
+  /** Tenancy (D-35). Tenant hosts are `<slug>.<BASE_DOMAIN>`; operators use `platform.<BASE_DOMAIN>`. */
+  BASE_DOMAIN: z.string().default('localhost'),
+  /** Browser origins of a tenant, `{slug}` is substituted. Used for redirect URIs in the tenant realm. */
+  TENANT_ORIGINS: csv.default(['http://{slug}.localhost:8080', 'http://{slug}.localhost:5173', 'http://{slug}.localhost:3000']),
+  TENANT_CACHE_TTL_SECONDS: z.coerce.number().int().nonnegative().default(60),
+  TRUST_PROXY: bool.default(true),
+
+  /** Keycloak (D-35). PUBLIC is the issuer the browser sees; INTERNAL is how this process reaches it. */
+  KEYCLOAK_PUBLIC_URL: z.string().url().default('http://auth.localhost:8180'),
+  KEYCLOAK_INTERNAL_URL: z.string().url().default('http://localhost:8180'),
+  /** How Keycloak reaches itself (brokered IdP token/JWKS calls from inside its container). */
+  KEYCLOAK_SELF_URL: z.string().url().default('http://localhost:8080'),
+  KEYCLOAK_ADMIN_USER: z.string().default('admin'),
+  KEYCLOAK_ADMIN_PASSWORD: z.string().default('admin'),
+  KEYCLOAK_SMTP_HOST: z.string().default('mailpit'),
+  KEYCLOAK_SMTP_PORT: z.coerce.number().int().default(1025),
+
+  /** BFF sessions (D-08). COOKIE_SECURE=false in dev gives `dms_sid`, true gives `__Host-dms_sid`. */
+  COOKIE_SECURE: bool.default(false),
+  SESSION_IDLE_MINUTES: z.coerce.number().int().positive().default(30),
+  SESSION_ABSOLUTE_HOURS: z.coerce.number().int().positive().default(10),
+  /** 32+ chars. Encrypts tokens at rest, the login-state cookie and `enc:` secret refs. */
+  SECRETS_KEY: z.string().min(32).default('dev-only-secrets-key-change-me-0123456789'),
+
+  /** Observability (D-30). */
+  OTEL_EXPORTER_OTLP_ENDPOINT: z.string().url().optional(),
+  METRICS_ENABLED: bool.default(true),
+});
+
+export type Env = z.infer<typeof envSchema>;
+
+export class ConfigError extends Error {
+  constructor(readonly issues: { path: string; message: string }[]) {
+    super(`Invalid environment:\n${issues.map((i) => `  - ${i.path}: ${i.message}`).join('\n')}`);
+    this.name = 'ConfigError';
+  }
+}
+
+/**
+ * Parse and validate the environment. Throws {@link ConfigError} listing every problem (fail fast at boot).
+ * In production the dev defaults for secrets are rejected.
+ */
+export function loadConfig(source: Record<string, string | undefined> = process.env): Env {
+  const cleaned = Object.fromEntries(Object.entries(source).filter(([, v]) => v !== undefined && v !== ''));
+  const parsed = envSchema.safeParse(cleaned);
+  if (!parsed.success) {
+    throw new ConfigError(parsed.error.issues.map((i) => ({ path: i.path.join('.'), message: i.message })));
+  }
+  const env = parsed.data;
+  if (env.NODE_ENV === 'production') {
+    const problems: { path: string; message: string }[] = [];
+    if (!source.SECRETS_KEY) problems.push({ path: 'SECRETS_KEY', message: 'must be set in production' });
+    if (!env.COOKIE_SECURE) problems.push({ path: 'COOKIE_SECURE', message: 'must be true in production' });
+    if (problems.length) throw new ConfigError(problems);
+  }
+  return env;
+}
+
+/** Origins of one tenant, from {@link Env.TENANT_ORIGINS}. */
+export function tenantOrigins(env: Pick<Env, 'TENANT_ORIGINS'>, slug: string): string[] {
+  return env.TENANT_ORIGINS.map((o) => o.replaceAll('{slug}', slug));
+}
