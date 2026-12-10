@@ -29,6 +29,18 @@ describe('S3BlobStore (stubbed client)', () => {
     await expect(store.copy(loc, loc)).rejects.toBeInstanceOf(BlobNotFoundError);
   });
 
+  it('403 is an error unless forbiddenMeansNotFound (app user without ListBucket)', async () => {
+    const client = {
+      send: vi.fn(async () => {
+        throw s3Error('AccessDenied', 403);
+      }),
+    } as unknown as S3Client;
+    await expect(new S3BlobStore({ client }).head(loc)).rejects.toThrow();
+    const lenient = new S3BlobStore({ client, forbiddenMeansNotFound: true });
+    expect(await lenient.head(loc)).toBeNull();
+    await expect(lenient.get(loc)).rejects.toBeInstanceOf(BlobNotFoundError);
+  });
+
   it('maps 416 to InvalidRangeError and parses Content-Range', async () => {
     const { store } = stubStore((cmd) => {
       const input = cmd.input as { Range?: string };

@@ -8,7 +8,7 @@ import { blobStoreContract, fetchPresigned } from './testing/blob-store-contract
  * Uses S3_TEST_ENDPOINT (+ S3_TEST_ACCESS_KEY / S3_TEST_SECRET_KEY) if set, e.g. the compose MinIO,
  * otherwise starts a MinIO container with Testcontainers.
  */
-const MINIO_IMAGE = process.env['MINIO_IMAGE'] ?? 'minio/minio:RELEASE.2025-09-07T16-13-09Z';
+const MINIO_IMAGE = process.env['MINIO_IMAGE'] ?? 'pgsty/silo:RELEASE.2026-12-07T07-00-00Z';
 
 blobStoreContract('S3BlobStore (MinIO)', async () => {
   let container: StartedTestContainer | undefined;

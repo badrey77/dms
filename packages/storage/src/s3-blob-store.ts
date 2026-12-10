@@ -55,6 +55,11 @@ export interface S3BlobStoreOptions {
   partSize?: number;
   /** Concurrent parts for streaming puts (default 4). Memory ceiling = partSize * queueSize. */
   queueSize?: number;
+  /**
+   * Treat 403 on HEAD/GET/COPY as "missing". Set it when the credentials lack `s3:ListBucket`
+   * (the compose `dms-app` user, D-36): S3 then answers 403 instead of 404 for missing keys.
+   */
+  forbiddenMeansNotFound?: boolean;
 }
 
 /**
@@ -110,6 +115,10 @@ export class S3BlobStore implements BlobStore {
   constructor(private readonly options: S3BlobStoreOptions) {
     this.client = options.client;
     this.presignClient = options.presignClient ?? options.client;
+  }
+
+  private isMissing(err: unknown): boolean {
+    return isNotFound(err) || (this.options.forbiddenMeansNotFound === true && status(err) === 403);
   }
 
   private check(loc: BlobLocation): void {
@@ -204,7 +213,7 @@ export class S3BlobStore implements BlobStore {
       };
     } catch (err) {
       if (status(err) === 416 || errName(err) === 'InvalidRange') throw new InvalidRangeError(String(err));
-      if (isNotFound(err)) throw new BlobNotFoundError(loc);
+      if (this.isMissing(err)) throw new BlobNotFoundError(loc);
       throw err;
     }
   }
@@ -221,7 +230,7 @@ export class S3BlobStore implements BlobStore {
         metadata: res.Metadata ?? {},
       };
     } catch (err) {
-      if (isNotFound(err)) return null;
+      if (this.isMissing(err)) return null;
       throw err;
     }
   }
@@ -245,7 +254,7 @@ export class S3BlobStore implements BlobStore {
         }),
       );
     } catch (err) {
-      if (isNotFound(err)) throw new BlobNotFoundError(source);
+      if (this.isMissing(err)) throw new BlobNotFoundError(source);
       throw err;
     }
   }
