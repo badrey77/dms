@@ -82,9 +82,28 @@ try {
     }
   }
 
-  step('Build and start the stack (first run: several minutes; ClamAV takes up to ~3 min to become healthy)');
+  // Images are built one at a time by default: building them in parallel hung Docker Desktop
+  // (WSL 2 backend) twice. DMS_PARALLEL_BUILD=1 restores the parallel build.
+  if (process.env.DMS_PARALLEL_BUILD === '1') {
+    step('Build the images (parallel, DMS_PARALLEL_BUILD=1)');
+    docker([...COMPOSE, 'build']);
+  } else {
+    const config = JSON.parse(docker([...COMPOSE, 'config', '--format', 'json'], { capture: true }));
+    // One service per image: `migrate` reuses the api image.
+    const byImage = new Map();
+    for (const [name, svc] of Object.entries(config.services ?? {}).sort(([a], [b]) => a.localeCompare(b))) {
+      if (svc.build && !byImage.has(svc.image ?? name)) byImage.set(svc.image ?? name, name);
+    }
+    const services = [...byImage.values()];
+    for (const [i, name] of services.entries()) {
+      step(`Build image ${i + 1}/${services.length}: ${name} (one at a time; first run: several minutes)`);
+      docker([...COMPOSE, 'build', name]);
+    }
+  }
+
+  step('Start the stack (ClamAV takes up to ~3 min to become healthy)');
   // The one-shot `migrate` service applies the SQL migrations as dms_owner before api/worker start.
-  docker([...COMPOSE, 'up', '-d', '--build', '--wait', '--wait-timeout', '600']);
+  docker([...COMPOSE, 'up', '-d', '--no-build', '--wait', '--wait-timeout', '600']);
 
   step('Provision tenant acme (local accounts, password "demo")');
   provision([

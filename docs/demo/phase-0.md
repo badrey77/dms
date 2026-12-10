@@ -34,8 +34,8 @@ pnpm i
 pnpm demo:phase0
 ```
 
-`demo:phase0` drops the database and object-storage volumes, builds the images, starts the stack
-(`docker compose -f infra/docker-compose.yml --profile app up -d --build --wait`), applies the migrations (one-shot
+`demo:phase0` drops the database and object-storage volumes, builds the images one at a time (set `DMS_PARALLEL_BUILD=1` for a parallel build), starts the stack
+(`docker compose -f infra/docker-compose.yml --profile app up -d --no-build --wait`), applies the migrations (one-shot
 `migrate` service), provisions both tenants and prints this checklist. The first run takes several minutes; ClamAV
 needs up to about 3 minutes to become healthy. Use `pnpm demo:phase0 --no-reset` to keep existing data (provisioning
 is idempotent).
