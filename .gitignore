@@ -13,3 +13,5 @@ storybook-static/
 playwright-report/
 test-results/
 .claude/
+playwright-report-demo/
+test-results-demo/
