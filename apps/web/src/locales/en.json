@@ -283,7 +283,9 @@
       "document_captured": "Uploaded",
       "document_filed": "Filed",
       "document_activated": "Activated",
-      "document_processing_failed": "Processing failed"
+      "document_processing_failed": "Processing failed",
+      "document_lock_forced": "Checkout released by an administrator",
+      "document_version_processing_failed": "New version failed processing"
     }
   },
   "checkin": {

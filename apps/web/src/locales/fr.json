@@ -283,7 +283,9 @@
       "document_captured": "Importé",
       "document_filed": "Classé",
       "document_activated": "Activé",
-      "document_processing_failed": "Échec du traitement"
+      "document_processing_failed": "Échec du traitement",
+      "document_lock_forced": "Extraction libérée par un administrateur",
+      "document_version_processing_failed": "Échec du traitement de la nouvelle version"
     }
   },
   "checkin": {
