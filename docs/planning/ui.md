@@ -1,6 +1,6 @@
 # DMS — UI plan (web client, admin console; mobile and portal outline)
 
-> **Superseded where it conflicts with [MASTER_PLAN.md](MASTER_PLAN.md) decision log (D-05, D-08, D-09, D-12, D-16, D-18, D-21, D-27, D-28, D-31).** Read MASTER_PLAN.md first; delivery sequencing follows its Phase overview and §4; its §3.5 endpoint list and §3.4 event catalogue are canonical.
+> **Superseded where it conflicts with [MASTER_PLAN.md](MASTER_PLAN.md) decision log (D-05, D-08, D-09, D-12, D-16, D-18, D-21, D-27, D-28, D-31, D-32–D-39 multi-tenancy).** Read MASTER_PLAN.md first; delivery sequencing follows its Phase overview and §4; its §3.5 endpoint list and §3.4 event catalogue are canonical.
 
 Status: planning draft, UI agent, 2026-12-09. Source of truth for scope: `design_handoff_dms_architecture/README.md` (module 05 Access). The handoff is low fidelity for UI, so every screen below is new design work. Read this alongside the conception plan (domain model, API contract) and the backend #1 and #2 plans. The chief agent should reconcile the endpoint names in §6 with the conception agent's OpenAPI.
 

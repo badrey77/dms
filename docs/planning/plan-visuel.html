@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plan de réalisation DMS</title>
+<meta name="claude:search" content="Feuille de route illustrée d'un système de gestion électronique de documents (GED) SaaS multi-tenant : 16 phases, chacune terminée par une démo dans le navigateur. Frise chronologique en semaines, cartes de phase avec statut en direct, schéma d'architecture, décisions, risques et prochaines étapes. Style tableau blanc à grille de points, IBM Plex, ombres franches.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+/* VOICE travail d'équipe technique : précis, dense, lisible
+   IDEA le tableau blanc d'architecture du projet, devenu planning de chantier
+   PICTURE frise à l'échelle des semaines, un bloc par phase, coloré par étape, statut en direct
+   COLOUR fond tableau #f8f7f3 à grille de points, encre #1d2430, couleurs de zone du handoff
+   TYPE IBM Plex Sans 700/400, Plex Mono pour les numéros de phase
+   LAYOUT titre + chiffres en haut, frise pleine largeur, cartes en grille ; téléphone : frise verticale */
+:root{color-scheme:light dark;--bg:light-dark(#f8f7f3,#13161c);--dot:light-dark(#d6d3cb,#2a2f39);--ink:light-dark(#1d2430,#ece9e2);--body:light-dark(#3a4352,#c9c6bf);--mut:light-dark(#596274,#9aa1ad);--card:light-dark(#fff,#1c2029);--sh:light-dark(#1d2430,#000);--line:light-dark(#1d2430,#5b6372)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);background-image:radial-gradient(var(--dot) 1.1px,transparent 1.2px);background-size:22px 22px;color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(32px,4.6vw,50px);line-height:1.05;letter-spacing:-.02em;margin:0 0 12px;text-wrap:balance}
+h2{font-size:clamp(24px,2.6vw,32px);line-height:1.1;letter-spacing:-.015em;margin:0 0 6px;text-wrap:balance}
+p{margin:0 0 12px;color:var(--body);max-width:70ch}
+a{color:inherit}
+.mono{font-family:"IBM Plex Mono",ui-monospace,monospace;font-weight:500}
+.head{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:28px;align-items:end}
+.figs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.fg{background:var(--card);border:2px solid var(--line);border-radius:10px;box-shadow:3px 3px 0 var(--sh);padding:12px 14px}
+.fg b{display:block;font-size:clamp(26px,3vw,34px);line-height:1.1;white-space:nowrap}
+.fg span{font-size:13px;color:var(--mut)}
+nav.scroll{display:flex;gap:8px;overflow-x:auto;padding:10px 0;margin-top:18px}
+nav.scroll a{flex:none;text-decoration:none;border:2px solid var(--line);border-radius:999px;padding:6px 14px;font-size:14px;font-weight:500;background:var(--card)}
+nav.scroll a:hover,nav.scroll a:focus-visible{background:var(--ink);color:var(--bg);outline:none}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;z-index:5;background:var(--bg)}}
+/* frise */
+.tl{background:var(--card);border:2px solid var(--line);border-radius:14px;box-shadow:5px 5px 0 var(--sh);padding:18px 18px 12px;margin-top:22px}
+.track{display:flex;gap:4px;height:118px}
+.seg{position:relative;border-radius:8px;border:2px solid var(--c);background:color-mix(in srgb,var(--c) 12%,var(--card));color:var(--ink);padding:8px 6px;display:flex;flex-direction:column;justify-content:space-between;text-decoration:none;overflow:hidden;transition:transform .15s}
+.seg:hover,.seg:focus-visible{transform:translateY(-3px);outline:none;box-shadow:3px 3px 0 var(--sh)}
+.seg.done{background:var(--c);color:#fff}
+.seg.prog{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--c) 30%,var(--card)) 0 8px,color-mix(in srgb,var(--c) 12%,var(--card)) 8px 16px)}
+.seg .n{font-size:15px;font-weight:700}
+.seg .t{font-size:12.5px;line-height:1.2;overflow-wrap:anywhere}
+.seg .w{font-size:12px;opacity:.8;white-space:nowrap}
+.seg.here::after{content:"";position:absolute;left:-2px;right:-2px;top:-2px;height:6px;background:var(--ink)}
+.axis{position:relative;height:26px;margin-top:6px;border-top:2px solid var(--line)}
+.axis span{position:absolute;top:4px;transform:translateX(-50%);font-size:12px;color:var(--mut);white-space:nowrap}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:6px;font-size:13px;color:var(--body)}
+.legend i{display:inline-block;width:14px;height:14px;border-radius:4px;border:2px solid var(--c);background:color-mix(in srgb,var(--c) 25%,transparent);vertical-align:-2px;margin-right:6px}
+.legend .st i{border-color:var(--ink)}
+/* cartes */
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 18px}
+.chips button{font:inherit;font-size:14px;min-height:40px;padding:6px 14px;border-radius:999px;border:2px solid var(--c,var(--line));background:var(--card);color:var(--ink);cursor:pointer}
+.chips button[aria-pressed=true]{background:var(--c,var(--ink));color:#fff;border-color:var(--c,var(--ink))}
+.chips button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:18px}
+.pc{background:var(--card);border:2px solid var(--line);border-radius:10px;box-shadow:3px 3px 0 var(--sh);padding:16px;display:flex;flex-direction:column;gap:8px}
+.pc header{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.pc .num{display:inline-grid;place-items:center;min-width:38px;height:38px;border-radius:8px;background:var(--c);color:#fff;font-size:16px;flex:none}
+.pc h3{margin:0;font-size:18px;line-height:1.2}
+.pc .goal{font-size:14px;color:var(--mut);margin:0}
+.pc .see{font-size:15px;color:var(--body);margin:0;border-left:3px solid var(--c);padding-left:10px}
+.pc ol{margin:0;padding-left:20px;font-size:14px;color:var(--body)}
+.pc ol li{margin:2px 0}
+.pc footer{margin-top:auto;display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px;color:var(--mut);flex-wrap:wrap}
+.pill{display:inline-block;padding:3px 10px;border-radius:999px;font-size:13px;font-weight:600;white-space:nowrap;border:2px solid var(--pc);color:var(--pc)}
+.pill.done{background:var(--pc);color:#fff}
+.note{font-size:13px;color:var(--body);background:color-mix(in srgb,var(--c) 8%,transparent);border-radius:6px;padding:6px 8px;margin:0}
+/* archi */
+.arch{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:24px;align-items:start}
+figure{margin:0}
+.board{background:var(--card);border:2px solid var(--line);border-radius:14px;box-shadow:5px 5px 0 var(--sh);padding:12px;overflow-x:auto}
+.board svg{display:block;width:100%;min-width:640px;height:auto}
+figcaption{font-size:14px;color:var(--mut);margin-top:10px}
+.facts{display:grid;gap:12px}
+.facts div{background:var(--card);border:2px solid var(--line);border-radius:10px;padding:12px 14px}
+.facts b{display:block;font-size:15px}
+.facts span{font-size:14px;color:var(--body)}
+/* tableaux */
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px}
+.tbl{background:var(--card);border:2px solid var(--line);border-radius:10px;overflow:hidden}
+.tbl h3{margin:0;padding:12px 14px;font-size:17px;border-bottom:2px solid var(--line)}
+table{width:100%;border-collapse:collapse;font-size:14.5px}
+th,td{text-align:left;padding:8px 14px;vertical-align:top;border-bottom:1px solid color-mix(in srgb,var(--line) 20%,transparent)}
+th{font-size:13px;color:var(--mut);font-weight:600}
+td:first-child{font-weight:600;color:var(--ink)}
+td{color:var(--body)}
+tr:last-child td{border-bottom:0}
+.tag{font-size:12px;color:var(--mut);white-space:nowrap}
+.risks{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}
+.rk{background:var(--card);border:2px solid var(--line);border-radius:10px;padding:12px 14px}
+.rk b{display:block;font-size:15px;margin-bottom:4px}
+.rk span{font-size:14px;color:var(--body)}
+.rk.top{border-color:#b3261e;box-shadow:3px 3px 0 #b3261e}
+.next{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+.step{background:var(--card);border:2px solid var(--line);border-radius:10px;box-shadow:3px 3px 0 var(--sh);padding:16px}
+.step h3{margin:0 0 6px;font-size:17px}
+.step ul{margin:0;padding-left:18px;font-size:14.5px;color:var(--body)}
+.foot{font-size:13px;color:var(--mut);padding-bottom:40px}
+@media(max-width:900px){.head,.arch,.cols{grid-template-columns:minmax(0,1fr)}.next{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){
+.figs{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.fg{padding:10px}
+.track{flex-direction:column;height:auto;gap:4px}.seg{flex:none!important;flex-direction:row;align-items:center;gap:10px;padding:8px 10px;min-height:44px}.seg .t{flex:1;font-size:14px}
+.axis{display:none}
+table{font-size:13px}th,td{padding:6px 8px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid color-mix(in srgb,var(--line) 20%,transparent)}.stack td{border:0;padding:2px 10px}
+}
+@media(prefers-reduced-motion:reduce){.seg{transition:none}.seg:hover{transform:none}}
+</style>
+</head>
+<body>
+<header class="band" style="padding-bottom:0">
+ <div class="wrap">
+  <div class="head">
+   <div>
+    <h1>Plan de réalisation de la GED multi-tenant</h1>
+    <p>Seize phases d'environ deux à trois semaines. Chacune se termine par une démo que vous lancez vous-même dans le navigateur. L'isolation entre clients existe dès la phase 0 ; on voit un document stocké et affiché dès la fin de la phase 1.</p>
+   </div>
+   <div class="figs" aria-label="Chiffres clés">
+    <div class="fg"><b id="fDone">0 / 16</b><span>démos livrées</span></div>
+    <div class="fg"><b>41 sem.</b><span>phases 0 à 15</span></div>
+    <div class="fg"><b id="fNow">P0</b><span>phase en cours</span></div>
+   </div>
+  </div>
+  <nav class="scroll" aria-label="Sections">
+   <a href="#feuille">Feuille de route</a><a href="#demos">Démos par phase</a><a href="#architecture">Architecture</a><a href="#decisions">Décisions</a><a href="#risques">Risques</a><a href="#suite">Suite</a>
+  </nav>
+  <section id="feuille" class="tl" aria-label="Frise des phases à l'échelle des semaines">
+   <div class="track" id="track"></div>
+   <div class="axis" id="axis"></div>
+   <div class="legend" id="legend"></div>
+   <p id="live" style="font-size:13px;color:var(--mut);margin:8px 0 0">Statut : chargement…</p>
+  </section>
+ </div>
+</header>
+
+<section class="band" id="demos">
+ <div class="wrap">
+  <h2>Ce que vous verrez à la fin de chaque phase</h2>
+  <p>Chaque phase se lance avec <code>pnpm demo:phaseN</code>, qui démarre la pile et charge les données d'exemple. Les tenants de démo sont acme.localhost et globex.localhost. Le script complet de chaque démo est dans MASTER_PLAN.md §4.</p>
+  <div class="chips" id="chips" role="group" aria-label="Filtrer par étape"></div>
+  <div class="cards" id="cards"></div>
+ </div>
+</section>
+
+<section class="band" id="architecture">
+ <div class="wrap">
+  <h2>Un monolithe modulaire, une base partagée, l'isolation imposée par la base</h2>
+  <p>Le tenant est déduit du sous-domaine. Chaque transaction fixe <code>app.tenant_id</code>, et la sécurité au niveau des lignes de PostgreSQL refuse tout le reste.</p>
+  <div class="arch">
+   <figure>
+    <div class="board">
+     <svg viewBox="0 0 1000 480" role="img" aria-label="Les navigateurs de chaque tenant se connectent à leur realm Keycloak et parlent à l'API ; l'API et le worker accèdent à PostgreSQL avec le tenant fixé ; le worker appelle le service d'imagerie et écrit dans S3.">
+      <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="currentColor"/></marker></defs>
+      <g font-family="IBM Plex Sans,sans-serif" fill="currentColor" font-size="12">
+       <g stroke="currentColor" stroke-width="2" fill="none" marker-end="url(#ar)">
+        <path d="M200,68 L283,84"/><path d="M200,148 L283,146"/>
+        <path d="M110,176 V290 H268"/><path d="M200,358 L268,345"/>
+        <path d="M370,230 V193"/><path d="M470,250 H798"/>
+        <path d="M800,290 L722,322"/><path d="M630,400 V418"/><path d="M720,380 L798,392"/>
+       </g>
+       <g stroke-width="2">
+        <rect x="20" y="40" width="180" height="56" rx="10" fill="var(--card)" stroke="#2b59c3"/>
+        <rect x="20" y="120" width="180" height="56" rx="10" fill="var(--card)" stroke="#6b4fbb"/>
+        <rect x="20" y="330" width="180" height="56" rx="10" fill="var(--card)" stroke="currentColor"/>
+        <rect x="270" y="20" width="200" height="170" rx="14" fill="none" stroke="currentColor" stroke-dasharray="6 4"/>
+        <rect x="285" y="60" width="170" height="48" rx="8" fill="var(--card)" stroke="#2b59c3"/>
+        <rect x="285" y="122" width="170" height="48" rx="8" fill="var(--card)" stroke="#6b4fbb"/>
+        <rect x="270" y="230" width="200" height="140" rx="10" fill="var(--card)" stroke="currentColor"/>
+        <rect x="540" y="300" width="180" height="100" rx="10" fill="var(--card)" stroke="currentColor"/>
+        <rect x="540" y="420" width="180" height="48" rx="10" fill="var(--card)" stroke="#6b4fbb"/>
+        <rect x="800" y="20" width="180" height="290" rx="10" fill="var(--card)" stroke="#8a6a2f"/>
+        <rect x="800" y="340" width="180" height="120" rx="10" fill="var(--card)" stroke="#8a6a2f"/>
+       </g>
+       <text x="34" y="64" font-weight="700" font-size="13">acme.localhost</text><text x="34" y="83" fill-opacity=".75">Navigateur, tenant Acme</text>
+       <text x="34" y="144" font-weight="700" font-size="13">globex.localhost</text><text x="34" y="163" fill-opacity=".75">Navigateur, tenant Globex</text>
+       <text x="34" y="354" font-weight="700" font-size="13">platform.localhost</text><text x="34" y="373" fill-opacity=".75">Console opérateur</text>
+       <text x="284" y="44" font-weight="700" font-size="13">Keycloak</text>
+       <text x="297" y="80" font-weight="600">realm acme</text><text x="297" y="98" fill-opacity=".75">→ IdP d'Acme (OIDC/SAML)</text>
+       <text x="297" y="142" font-weight="600">realm globex</text><text x="297" y="160" fill-opacity=".75">→ IdP de Globex</text>
+       <text x="214" y="70">OIDC</text><text x="214" y="140">OIDC</text>
+       <text x="118" y="282">HTTPS + cookie</text>
+       <text x="378" y="216">vérifie l'émetteur</text>
+       <text x="284" y="254" font-weight="700" font-size="13">apps/api (NestJS, BFF)</text>
+       <text x="284" y="276">tenant ← sous-domaine</text><text x="284" y="296">contrôle ACL + audit</text><text x="284" y="316">URL S3 présignée 60 s</text><text x="284" y="336">/api/v1 · /platform/v1</text>
+       <text x="635" y="240" text-anchor="middle">SQL · SET app.tenant_id</text>
+       <text x="554" y="324" font-weight="700" font-size="13">apps/worker</text>
+       <text x="554" y="346">jobs pg-boss</text><text x="554" y="366">tenantId obligatoire</text><text x="554" y="386">outbox → index</text>
+       <text x="750" y="296">jobs</text><text x="742" y="406">rendus</text>
+       <text x="554" y="440" font-weight="700" font-size="13">services/imaging</text><text x="554" y="458">Python · OCR, rendu</text>
+       <text x="814" y="44" font-weight="700" font-size="13">PostgreSQL</text>
+       <text x="814" y="70">RLS forcée par tenant_id</text><text x="814" y="92">métadonnées, ACL</text><text x="814" y="114">audit chaîné par tenant</text><text x="814" y="136">file pg-boss + outbox</text><text x="814" y="158">recherche plein texte</text><text x="814" y="180">tables plateforme :</text><text x="814" y="200">tenant, domaine, IdP,</text><text x="814" y="220">quotas, usage</text>
+       <text x="814" y="364" font-weight="700" font-size="13">Stockage S3</text><text x="814" y="388">tenants/&lt;id&gt;/sha256</text><text x="814" y="410">originaux immuables</text><text x="814" y="432">clé KMS par tenant</text>
+      </g>
+     </svg>
+    </div>
+    <figcaption>Le même code tourne en deux processus (API et worker), au-dessus d'une bibliothèque partagée packages/core. Le service d'imagerie ne garde aucun état et ne connaît pas les tenants.</figcaption>
+   </figure>
+   <div class="facts">
+    <div><b>Isolation qui échoue fermée</b><span>Sans tenant fixé, la base renvoie 0 ligne. Un test en CI échoue si une table n'a pas de RLS.</span></div>
+    <div><b>Une seule entrée pour le contenu</b><span>Tout fichier, nouvelle version comprise, passe par un job d'ingestion : scan → register → normalize → cleanup → ocr → classify → extract → validate → file.</span></div>
+    <div><b>Contrat d'API généré</b><span>Schémas Zod → openapi.json commité → client React généré (Orval) avec des données factices, pour que l'UI avance avant le backend.</span></div>
+    <div><b>Pile</b><span>TypeScript (pnpm, Turborepo), NestJS, Kysely, PostgreSQL 16, pg-boss, S3 (MinIO en local), Keycloak, React + Vite + React Aria, Python pour l'OCR.</span></div>
+   </div>
+  </div>
+ </div>
+</section>
+
+<section class="band" id="decisions">
+ <div class="wrap">
+  <h2>Ce qui est décidé</h2>
+  <p>À gauche, vos réponses du 10 décembre 2026. À droite, les choix d'architecture qui en découlent (journal complet D-01 à D-39 dans MASTER_PLAN.md §2).</p>
+  <div class="cols">
+   <div class="tbl"><h3>Vos réponses</h3><table class="stack"><thead><tr><th>Question</th><th>Réponse</th></tr></thead><tbody id="answers"></tbody></table></div>
+   <div class="tbl"><h3>Décisions d'architecture clés</h3><table class="stack"><thead><tr><th>Sujet</th><th>Décision</th></tr></thead><tbody id="decs"></tbody></table></div>
+  </div>
+ </div>
+</section>
+
+<section class="band" id="risques">
+ <div class="wrap">
+  <h2>Le risque n° 1 est une fuite entre tenants</h2>
+  <p>Les dix risques principaux et leur parade. La suite d'isolation entre tenants bloque chaque pull request dès la phase 2.</p>
+  <div class="risks" id="risks"></div>
+ </div>
+</section>
+
+<section class="band" id="suite">
+ <div class="wrap">
+  <h2>Prochaine étape : la phase 0</h2>
+  <div class="next">
+   <div class="step"><h3>Maintenant</h3><ul><li>Relire ce plan et MASTER_PLAN.md.</li><li>Lancer la phase 0 : squelette du monorepo, docker compose, tables tenant + RLS, connexion par realm, commande <code>pnpm tenant:create</code>.</li></ul></div>
+   <div class="step"><h3>Avant la phase 7 (≈ semaine 18)</h3><ul><li>Broker d'identité en production : Keycloak auto-hébergé ou service géré (par défaut : Keycloak).</li><li>Domaine de base, domaines personnalisés.</li><li>Région des données (par défaut : une région UE).</li><li>Facturation, offres et quotas, accès support, MFA des comptes locaux.</li></ul></div>
+   <div class="step"><h3>Plus tard</h3><ul><li>Isolation dédiée pour les gros clients.</li><li>Départ d'un client : export, délai de grâce, effacement par destruction de clé.</li><li>Utilisateurs dans plusieurs tenants, expéditeur e-mail par tenant.</li></ul></div>
+  </div>
+ </div>
+</section>
+<footer class="band foot"><div class="wrap">Sources : docs/planning/MASTER_PLAN.md et les quatre sous-plans du dépôt <a href="https://github.com/badrey77/dms">github.com/badrey77/dms</a>. Estimations en semaines calendaires avec trois équipes (CORE, PIPE, UI) de 2 à 3 développeurs en parallèle.</div></footer>
+
+<script>
+{
+const ST={b1:["Fondation","#1d2430"],saas:["SaaS multi-tenant","#b3261e"],b2:["Métadonnées et recherche","#6b4fbb"],b3:["Capture et traitement","#2b59c3"],b4:["Workflow","#d9822b"],b5:["Archivage","#8a6a2f"],b6:["Accès et intégrations","#2f8a5b"]};
+const P=[
+[0,"Squelette multi-tenant","La pile tourne ; deux tenants se connectent, chacun ne voit que ses données",3,"saas","alice et gina se connectent chacune à son tenant et ne voient que leur propre arbre vide.",["pnpm demo:phase0 démarre toute la pile","alice se connecte sur acme.localhost:8080 via le realm Acme : arbre « Acme Corp » vide","gina se connecte sur globex.localhost:8080 via « Globex SSO » : seulement « Globex Inc »","Un jeton Acme utilisé sur Globex est refusé ; sans tenant, la base renvoie 0 ligne"]],
+[1,"Premier document","Stocker et afficher un document",3,"b1","Un PDF déposé devient une vignette, s'ouvre dans la visionneuse et garde son historique.",["Créer des dossiers, déposer un PDF et une image","Voir « Traitement » devenir des vignettes","Ouvrir la visionneuse, extraire, réintégrer en v2","Parcourir les versions et l'onglet Activité (audit)"]],
+[2,"Droits et administration","Une vraie sécurité",3,"b1","bob ne voit pas Finance ; un lien Acme ouvert sur Globex répond « introuvable ».",["bob ne peut ni voir ni ouvrir Finance (404)","alice coupe l'héritage et partage un document avec bob","Déplacer, mettre à la corbeille, restaurer ; un fichier EICAR est mis en quarantaine","Chaîne d'audit vérifiée ; pnpm test:isolation : 0 fuite"]],
+[3,"Meilleure lecture","Lire comme dans une vraie GED",2,"b1","Un PDF de 120 pages s'affiche vite, avec texte sélectionnable et recherche dans le document.",["Visionneuse pdf.js rapide, vue Texte sélectionnable","Recherche dans le document, téléchargement","Restaurer une ancienne version","Accueil : documents récents et extraits"]],
+[4,"Métadonnées","Des données typées sur les documents",2,"b2","Un modèle « Facture » avec des champs validés, des tags et des liens.",["L'admin construit le modèle « Facture »","Les utilisateurs remplissent des champs validés, tags et liens","Dialogue de conflit en cas d'édition simultanée","Historique des métadonnées"]],
+[5,"Recherche","Trouver tout ce qu'on a le droit de voir",3,"b2","Recherche plein texte, par champ et approchée, avec facettes et surlignage.",["Plein texte, plages de champs, recherche approchée, par dossier","Facettes, surlignage, ouverture à la bonne page","Recherches enregistrées","bob ne voit jamais de résultat ni de compte venant de Finance"]],
+[6,"Annotations","Annoter les documents",2,"b2","Surlignages, notes et tampons, comparaison de versions.",["Surlignages, notes, tampons","Liste d'annotations accessible","Marques de caviardage en attente","Comparer deux versions, déplacement en masse"]],
+[7,"Onboarding et console plateforme","Exploiter le produit en SaaS",3,"saas","Un opérateur crée le tenant Initech, qui branche son propre SSO.",["L'opérateur crée « Initech » dans la console plateforme","L'admin Initech est invité par e-mail, branche son SSO, invite un utilisateur local","Un quota de stockage bloque un dépôt trop gros","L'usage arrive au webhook de facturation ; suspendre puis réactiver"]],
+[8,"OCR et conversion","Les scans deviennent du texte",3,"b3","Un TIFF scanné devient cherchable ; un DOCX s'affiche.",["Tiroir de dépôt glisser-déposer avec reprise","Avancement des étapes en direct","Un TIFF scanné devient cherchable par OCR ; un DOCX s'affiche","Relancer un job échoué à partir d'une étape"]],
+[9,"Classement auto et revue","Plus de saisie manuelle",3,"b3","Sur 5 factures, 4 sont classées seules, 1 passe en revue.",["Déposer 5 factures d'exemple","4 sont classées automatiquement avec leurs champs","1 arrive dans la file de revue","Correction par clic sur la page, puis classement"]],
+[10,"Import en masse et sources","Entrées massives et automatiques",3,"b3","200 documents importés depuis un manifeste CSV, plus dossier surveillé et e-mail.",["Simulation puis import de 200 documents depuis un CSV","Dossier surveillé avec feuilles de séparation","E-mail avec pièces jointes","Administration des volumes"]],
+[11,"Caviardage","Partager sans risque",2,"b3","bob ne voit que la copie caviardée et ne trouve plus le terme masqué.",["Appliquer définitivement les caviardages","bob ne voit que la copie caviardée","La recherche ne trouve plus le terme masqué pour lui"]],
+[12,"Workflow d'approbation","Router et approuver",3,"b4","Une facture de plus de 1 000 part seule en approbation.",["Une facture > 1 000 démarre une approbation","Le comptable puis le manager approuvent dans la boîte de tâches","Un rejet la renvoie à l'état « classé »"]],
+[13,"Délais et notifications","Rien ne reste bloqué",2,"b4","Une tâche en retard est escaladée et notifiée par e-mail.",["Une horloge factice avance","La tâche est escaladée","L'e-mail arrive dans Mailpit ; notifications dans la cloche","Délégation"]],
+[14,"Conservation et gel juridique","Maîtrise des archives",2,"b5","Un gel juridique empêche la corbeille, avec le motif affiché.",["Calendrier de conservation sur les factures","Déclarer un document comme archive","Un gel juridique bloque la corbeille et affiche le motif"]],
+[15,"Élimination et explorateur d'audit","Une destruction défendable",2,"b5","8 ans plus tard, élimination approuvée avec certificat.",["L'horloge saute de 8 ans : liste des éléments échus","Les éléments gelés sont exclus","Approbation en tapant l'identifiant du lot ; certificat","L'auditeur parcourt, exporte et vérifie l'audit"]],
+[16,"Intégrations et accès","Ouvrir vers l'extérieur",null,"b6","Tranches de 1 à 3 semaines, chacune avec sa démo.",["Recherches ERP, formulaires, signature électronique","ERP/CRM, portail public, PWA mobile","OpenSearch, export et départ d'un tenant, domaines personnalisés"]]
+];
+const STAT={planned:["Planifiée","var(--mut)"],in_progress:["En cours","#2b59c3"],demo_ready:["Démo prête","#a35f17"],done:["Terminée","#1f6b45"]};
+const ANS=[["Modèle","SaaS multi-tenant"],["Séparation des données","Base partagée, tenant_id partout, RLS PostgreSQL"],["Connexion","Chaque tenant apporte son IdP (OIDC/SAML), comptes locaux possibles"],["Identification du tenant","Sous-domaine : acme.&lt;domaine&gt;"],["Droits","Autorisations seulement, pas de refus explicite"],["Audit","Conservé indéfiniment, archivé après 24 mois, chaîné"],["Extraction (check-out)","Métadonnées modifiables ; verrou expire après 7 jours"],["Formats affichés","PDF, TIFF, JPEG, PNG d'abord ; Office en phase 8"],["Distribution","Exploité par nous, non distribué"],["Versions","1, 2, 3 + libellé optionnel"],["Navigateurs","Deux dernières versions des principaux"],["Apparence","Style du handoff, jetons interchangeables"],["Doublons","Acceptés et signalés"],["Limites","2 Go par fichier, 500 fichiers par lot"]];
+const DEC=[["Accès aux données","Kysely + migrations SQL (D-01)"],["File de jobs","pg-boss partout, sans Redis (D-07)"],["Isolation","RLS forcée, échoue fermée ; jobs et événements portent tenantId (D-33, D-34)"],["Identité","Un realm Keycloak par tenant ; cookie de session par sous-domaine (D-35, D-08)"],["Stockage","Clés tenants/&lt;id&gt;/sha256, dédoublonnage par tenant, clé de chiffrement par tenant (D-36)"],["Droits","ACL partagées, masque de 13 bits, héritage (D-02)"],["Contenu","Tout passe par l'ingestion, même les nouvelles versions (D-03)"],["Audit","Écrit dans la transaction, scellé en asynchrone par tenant (D-11, D-37)"],["Workflow","Moteur JSON maison, Temporal reporté (D-24)"],["Quotas","Par offre : stockage, utilisateurs, pages OCR ; usage vers webhook (D-38)"],["Interface","React SPA + React Aria, client API généré (D-12)"],["Hors v1","Refus explicites, client desktop, éditeur visuel de workflow"]];
+const RISK=[["Fuite entre tenants","RLS forcée, clés étrangères composites, suite d'isolation sur chaque PR, test d'intrusion avant le premier client."],["Contrat d'API qui bouge","openapi.json commité, détection des ruptures en CI, schémas d'événements partagés."],["Performance RLS + ACL","Index commençant par tenant_id, tests EXPLAIN, test de charge à 10 M de documents."],["Voisin bruyant","Quotas, plafonds par tenant, répartition pondérée, alertes par tenant."],["Fuite par caviardage","Rendu côté serveur avec nouvel OCR, suite de tests avec secrets connus."],["Fichiers malveillants","Scan antivirus d'abord, service d'imagerie isolé sans réseau."],["Volume d'audit","Dédoublonnage des lectures, partitions mensuelles, scellement hors requête."],["Qualité de l'OCR","Nettoyage d'image, seuils par modèle, moteur cloud possible."],["Complexité de la visionneuse","Images d'abord, puis pdf.js ; un seul système de coordonnées."],["Destruction d'archives gelées","Jamais de suppression directe ; ramasse-miettes hors gel ; destruction de clé au départ d'un tenant."]];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
+let status={},filter="all";
+const st=n=>(status["p"+n]&&STAT[status["p"+n].status])?status["p"+n].status:"planned";
+const total=P.reduce((a,p)=>a+(p[3]||0),0);
+function current(){const f=P.find(p=>st(p[0])!=="done");return f?f[0]:null}
+function render(){
+ const cur=current();
+ document.getElementById("track").innerHTML=P.filter(p=>p[3]).map(p=>{const s=st(p[0]),c=ST[p[4]][1];return `<a class="seg ${s==="done"?"done":s==="in_progress"||s==="demo_ready"?"prog":""} ${p[0]===cur?"here":""}" href="#p${p[0]}" style="--c:${c};flex:${p[3]} 1 0" title="Phase ${p[0]} · ${esc(p[1])} · ${STAT[s][0]}"><span class="n mono">P${p[0]}</span><span class="t">${esc(p[1])}</span><span class="w">${p[3]} sem.</span></a>`}).join("");
+ let ax="";for(let w=0;w<=total;w+=4)ax+=`<span style="left:${w/total*100}%">S${w}</span>`;
+ document.getElementById("axis").innerHTML=ax;
+ const done=P.filter(p=>st(p[0])==="done").length;
+ document.getElementById("fDone").textContent=done+" / "+P.length;
+ document.getElementById("fNow").textContent=cur===null?"—":"P"+cur;
+ document.getElementById("cards").innerHTML=P.filter(p=>filter==="all"||p[4]===filter).map(p=>{const s=st(p[0]),c=ST[p[4]][1],note=status["p"+p[0]]&&status["p"+p[0]].note;return `<article class="pc" id="p${p[0]}" style="--c:${c}"><header><div style="display:flex;gap:10px;align-items:flex-start"><span class="num mono">${p[0]}${p[0]===16?"+":""}</span><div><h3>${esc(p[1])}</h3><p class="goal">${esc(p[2])}</p></div></div><span class="pill ${s==="done"?"done":""}" style="--pc:${STAT[s][1]}">${STAT[s][0]}</span></header><p class="see">${esc(p[5])}</p><ol>${p[6].map(x=>`<li>${esc(x)}</li>`).join("")}</ol>${note?`<p class="note">${esc(note)}</p>`:""}<footer><span>${esc(ST[p[4]][0])}</span><span class="tag">${p[3]?p[3]+" semaines":"en continu"}</span></footer></article>`}).join("");
+}
+document.getElementById("legend").innerHTML=Object.values(ST).map(([n,c])=>`<span style="--c:${c}"><i></i>${n}</span>`).join("")+`<span class="st"><i style="background:repeating-linear-gradient(135deg,var(--mut) 0 3px,transparent 3px 6px)"></i>en cours</span><span class="st"><i style="background:var(--ink)"></i>terminée</span>`;
+const chips=document.getElementById("chips");
+chips.innerHTML=`<button type="button" id="f-all" data-f="all" aria-pressed="true">Toutes</button>`+Object.entries(ST).map(([k,[n,c]])=>`<button type="button" id="f-${k}" data-f="${k}" style="--c:${c}" aria-pressed="false">${n}</button>`).join("");
+chips.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;filter=b.dataset.f;for(const x of chips.children)x.setAttribute("aria-pressed",String(x===b));render()});
+document.getElementById("answers").innerHTML=ANS.map(([a,b])=>`<tr><td data-l="Question">${a}</td><td data-l="Réponse">${b}</td></tr>`).join("");
+document.getElementById("decs").innerHTML=DEC.map(([a,b])=>`<tr><td data-l="Sujet">${a}</td><td data-l="Décision">${b}</td></tr>`).join("");
+document.getElementById("risks").innerHTML=RISK.map(([a,b],i)=>`<div class="rk ${i===0?"top":""}"><b>R${i+1} · ${a}</b><span>${b}</span></div>`).join("");
+render();
+const live=document.getElementById("live");
+(async()=>{
+ const tm=setTimeout(()=>{live.textContent="Statut en direct indisponible pour l'instant ; toutes les phases sont affichées comme planifiées."},10000);
+ try{
+  const cl=await new Promise(r=>{let n=0;const t=setInterval(()=>{if((window.claude&&window.claude.use)||++n>80){clearInterval(t);r(window.claude)}},100)});
+  const db=cl&&cl.use?await cl.use("db"):null;
+  if(!db){clearTimeout(tm);live.textContent="Statut en direct indisponible dans cette vue ; toutes les phases sont affichées comme planifiées.";return}
+  db.collection("phases").onSnapshot(snap=>{clearTimeout(tm);status={};let last=null;for(const d of snap.docs){const v=d.data();status[d.id]=v;if(v.updated&&(!last||v.updated>last))last=v.updated}live.textContent="Statut en direct"+(last?" · dernière mise à jour "+last:"")+". Mis à jour au fil de la réalisation.";render()},()=>{clearTimeout(tm);live.textContent="Statut en direct indisponible ; toutes les phases sont affichées comme planifiées."});
+ }catch(e){clearTimeout(tm);live.textContent="Statut en direct indisponible ; toutes les phases sont affichées comme planifiées."}
+})();
+}
+</script>
+</body>
+</html>

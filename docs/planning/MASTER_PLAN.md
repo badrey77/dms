@@ -10,35 +10,36 @@ How to read the plans: start here. For any topic, read the sub-plan section name
 
 ## Phase overview
 
-Every phase ends with a **runnable demo** that you perform yourself in the browser (§4). Phases are thin vertical slices: API, worker and UI land together, and breadth comes later. Sizes are calendar weeks with the three streams (CORE, PIPE, UI; 2–3 developers each) working in parallel. Streams work ahead on the next phase's prerequisites (§4.1).
+The product is a **multi-tenant SaaS** (Q-01, D-32–D-39): tenant isolation exists from Phase 0. Every phase ends with a **runnable demo** that you perform yourself in the browser (§4). Phases are thin vertical slices: API, worker and UI land together, and breadth comes later. Sizes are calendar weeks with the three streams (CORE, PIPE, UI; 2–3 developers each) working in parallel. Streams work ahead on the next phase's prerequisites (§4.1).
 
 | Phase | Goal | What you see in the demo | Est. |
 |---|---|---|---|
-| **0 Walking skeleton** | Stack runs; login works | `docker compose --profile app up`, log in as alice through Keycloak, see the app shell with your name and an empty "Root" folder tree | 2 wks |
+| **0 Multi-tenant walking skeleton** | Stack runs; two tenants log in, each sees only its own data | `pnpm demo:phase0` (`docker compose --profile app up`). alice logs in at http://acme.localhost:8080 through Acme's Keycloak realm and sees the empty "Acme Corp" tree. gina logs in at http://globex.localhost:8080 through "Globex SSO" (a brokered corporate IdP) and sees only "Globex Inc". An acme token used on globex is rejected | 3 wks |
 | **1 First document** | Store and view a document | Create folders, upload a PDF and an image, watch "Processing" turn into thumbnails, open the viewer, check out, check in v2, browse versions, read the Activity (audit) tab | 3 wks |
-| **2 Permissions & admin** | Real security | Bob cannot see or open Finance (404); alice breaks inheritance and shares a document with bob; move, trash, restore; admin deactivates a user; EICAR upload is quarantined; audit chain verifies, and tampering is detected | 3 wks |
+| **2 Permissions & admin** | Real security | Bob cannot see or open Finance (404); alice breaks inheritance and shares a document with bob; move, trash, restore; admin deactivates a user; EICAR upload is quarantined; audit chain verifies, and tampering is detected; **cross-tenant isolation**: an acme document URL opened on globex is "Not found", and the automated isolation suite reports 0 leaks | 3 wks |
 | **3 Better reading** | Reading like a real DMS | Fast pdf.js viewing of a 120-page PDF, selectable Text view, find-in-document, download, restore an old version, Home with recent and checked-out documents, density preference | 2 wks |
 | **4 Metadata** | Typed document data | Admin builds an "Invoice" template; users fill validated fields, tags and links; ETag conflict dialog; metadata history | 2 wks |
 | **5 Search** | Find anything you may see | Full-text, field-range, fuzzy and folder-scoped search with facets, highlights, landing on the hit page; saved searches; bob never sees Finance hits or counts | 3 wks |
 | **6 Annotations** | Mark up documents | Highlights, notes, stamps, accessible annotation list, pending redaction marks, version compare, bulk move | 2 wks |
-| **7 OCR & conversion** | Scans become text | Resumable drag-and-drop upload drawer; live stage progress; a scanned TIFF becomes searchable through OCR; a DOCX is viewable; retry a failed job from a stage | 3 wks |
-| **8 Auto-filing & review** | No manual typing | 5 sample invoices: 4 filed automatically with fields, 1 routed to the review queue; the indexer corrects it with click-to-capture and it is filed | 3 wks |
-| **9 Bulk & capture sources** | Mass and automatic intake | CSV manifest dry run and import of 200 documents, a watched folder with separator sheets, email with attachments, volumes admin | 3 wks |
-| **10 Redaction** | Safe sharing | Burn in redactions; bob sees only the redacted copy, and search no longer finds the redacted term for him | 2 wks |
-| **11 Workflow approvals** | Route and approve | An invoice above 1 000 auto-starts approval; clerk and manager approve in the task inbox; a rejection returns it to `filed` | 3 wks |
-| **12 SLAs & notifications** | Nothing gets stuck | A fake clock advances; the task escalates; email arrives in Mailpit; bell notifications; delegation | 2 wks |
-| **13 Retention & legal holds** | Records control | Retention schedule on Invoices; declare a record; a legal hold blocks trash with the reason shown | 2 wks |
-| **14 Disposition & audit explorer** | Defensible disposal | The clock jumps 8 years; due list, hold exclusion, approval by typing the batch ID, disposed stubs and certificate; auditor browses, exports and verifies the audit log | 2 wks |
-| **15+ Integrations & access** | Reach outside | Rolling 1–3 week slices, each with a demo: lookups, e-forms, e-signature, ERP/CRM, public portal, mobile PWA, OpenSearch | rolling |
+| **7 Tenant onboarding & platform console** | Run it as a SaaS | An operator creates tenant "Initech" in the platform console; its admin is invited by email, connects Initech's own SSO and invites a local user; a storage quota blocks an oversized upload; usage reaches the billing webhook; suspend and reactivate | 3 wks |
+| **8 OCR & conversion** | Scans become text | Resumable drag-and-drop upload drawer; live stage progress; a scanned TIFF becomes searchable through OCR; a DOCX is viewable; retry a failed job from a stage | 3 wks |
+| **9 Auto-filing & review** | No manual typing | 5 sample invoices: 4 filed automatically with fields, 1 routed to the review queue; the indexer corrects it with click-to-capture and it is filed | 3 wks |
+| **10 Bulk & capture sources** | Mass and automatic intake | CSV manifest dry run and import of 200 documents, a watched folder with separator sheets, email with attachments, volumes admin | 3 wks |
+| **11 Redaction** | Safe sharing | Burn in redactions; bob sees only the redacted copy, and search no longer finds the redacted term for him | 2 wks |
+| **12 Workflow approvals** | Route and approve | An invoice above 1 000 auto-starts approval; clerk and manager approve in the task inbox; a rejection returns it to `filed` | 3 wks |
+| **13 SLAs & notifications** | Nothing gets stuck | A fake clock advances; the task escalates; email arrives in Mailpit; bell notifications; delegation | 2 wks |
+| **14 Retention & legal holds** | Records control | Retention schedule on Invoices; declare a record; a legal hold blocks trash with the reason shown | 2 wks |
+| **15 Disposition & audit explorer** | Defensible disposal | The clock jumps 8 years; due list, hold exclusion, approval by typing the batch ID, disposed stubs and certificate; auditor browses, exports and verifies the audit log | 2 wks |
+| **16+ Integrations & access** | Reach outside | Rolling 1–3 week slices, each with a demo: lookups, e-forms, e-signature, ERP/CRM, public portal, mobile PWA, OpenSearch | rolling |
 
-Mapping to the README build order (and to "Phase n" in the sub-plans, written **Bn** in §2–§3): **B1** Foundation = Phases 0–3 · **B2** Metadata & search = Phases 4–6 · **B3** Capture & processing = Phases 7–10 · **B4** Workflow = Phases 11–12 · **B5** Records = Phases 13–14 · **B6** Access & integrations = Phases 15+.
+Mapping to the README build order (and to "Phase n" in the sub-plans, written **Bn** in §2–§3): **B1** Foundation = Phases 0–3 · **B2** Metadata & search = Phases 4–6 · **B3** Capture & processing = Phases 8–11 · **B4** Workflow = Phases 12–13 · **B5** Records = Phases 14–15 · **B6** Access & integrations = Phases 16+ · SaaS tenancy (no README stage) = Phase 0 (isolation) + Phase 7 (onboarding).
 
 ---
 
 
 ## 1. Executive summary
 
-We are building a single-tenant, self-hostable DMS. It is a **NestJS modular monolith**: one shared `packages/core` library runs as two processes, `apps/api` (HTTP) and `apps/worker` (jobs). Around it sit a **Python imaging sidecar** (render, OCR, cleanup, redaction burn-in), **PostgreSQL** (metadata, ACLs, audit, the pg-boss queue, FTS) and **S3** (content-addressed, immutable blobs). The web client is a **React SPA** (browse, viewer, search, review, tasks, `/admin`). It talks to the API through a **BFF cookie session**, using a client generated from the OpenAPI spec.
+We are building a **multi-tenant SaaS DMS**. One deployment serves many tenants, each on its own subdomain (`acme.<domain>`) with its own identity provider: a Keycloak realm per tenant brokers the tenant's OIDC/SAML IdP and offers local accounts. Data is isolated by `tenant_id` plus forced Postgres row-level security. It is a **NestJS modular monolith**: one shared `packages/core` library runs as two processes, `apps/api` (HTTP) and `apps/worker` (jobs). Around it sit a **Python imaging sidecar** (render, OCR, cleanup, redaction burn-in), **PostgreSQL** (metadata, ACLs, audit, the pg-boss queue, FTS) and **S3** (content-addressed, immutable blobs). The web client is a **React SPA** (browse, viewer, search, review, tasks, `/admin`). It talks to the API through a **BFF cookie session**, using a client generated from the OpenAPI spec.
 
 Key choices:
 - **Kysely** over plain-SQL migrations.
@@ -47,35 +48,37 @@ Key choices:
 - A transactional **outbox** for domain events.
 - **Synchronous, insert-only audit**, made tamper-evident by an asynchronous sealer.
 - An **in-house JSON workflow engine**.
+- **Tenant isolation everywhere:** RLS on every tenant table; per-tenant dedup, object-key prefix, KMS key and audit chain; tenant-scoped jobs and events; quotas and usage metering.
 
-**One way in for content.** Every new original, whether a new document or a check-in of a new version, enters through an `ingest_job`. The job runs the canonical pipeline `scan → register → normalize → cleanup → ocr → classify → extract → validate → file`. Phase 1 runs a minimal profile (`scan, register, normalize, file`). Phases 7–8 turn on the rest. The document row exists from `register` onward, so users see "Processing" and "Needs review" states in folders.
+**One way in for content.** Every new original, whether a new document or a check-in of a new version, enters through an `ingest_job`. The job runs the canonical pipeline `scan → register → normalize → cleanup → ocr → classify → extract → validate → file`. Phase 1 runs a minimal profile (`scan, register, normalize, file`). Phases 8–9 turn on the rest. The document row exists from `register` onward, so users see "Processing" and "Needs review" states in folders.
 
 **Three implementation streams** work in parallel. Each phase is a demo milestone, and the streams work ahead on the next phase's prerequisites so they rarely block each other:
 - **CORE** (backend-core): IAM, audit, outbox, repository, metadata, search, annotations, workflow, records, notifications.
 - **PIPE** (backend-pipeline): content and storage, uploads, capture, pipeline, review queue, sidecar, integrations.
 - **UI** (ui): web app, design system, generated client. It starts on MSW mocks from Phase 0 contract stubs.
 
-**Phases** (see the overview above and §4). There are **15+ small phases of 2–3 weeks**, and each ends with a demo you can run yourself:
-- Phase 0 gives a running stack and login.
+**Phases** (see the overview above and §4). There are **16+ small phases of 2–3 weeks**, and each ends with a demo you can run yourself:
+- Phase 0 gives a running multi-tenant stack: two tenants log in on their own subdomains and see only their own data.
 - Phase 1 stores and views a first document with versions and audit.
 - Phases 2–3 complete the foundation (permissions, reading).
 - Phases 4–6 cover metadata, search and annotations.
-- Phases 7–10 cover OCR, auto-filing, bulk capture and redaction.
-- Phases 11–12 cover workflow.
-- Phases 13–14 cover records.
-- Phase 15 onward covers integrations.
+- Phase 7 adds tenant onboarding, the platform console, IdP self-service, quotas and usage metering.
+- Phases 8–11 cover OCR, auto-filing, bulk capture and redaction.
+- Phases 12–13 cover workflow.
+- Phases 14–15 cover records.
+- Phase 16 onward covers integrations.
 
 The **critical path** is:
-- Phase 0: auth and DB scaffold.
+- Phase 0: DB scaffold, tenancy + RLS, per-tenant auth.
 - Phase 1: authorization v0, document registration, minimal pipeline, viewer.
 - Phase 2: real ACLs.
 - Phase 5: outbox relay and search indexer.
-- Phase 7: OCR.
-- Phase 8: classification and review.
+- Phase 8: OCR.
+- Phase 9: classification and review.
 
 Workflow and records are mostly CORE-only. They overlap with PIPE's capture work.
 
-**What we need from the user.** The questions in §6.1 block Phase 0/1, but each has a default, so work starts now. The most consequential are tenancy (default single-tenant), production IdP and group sync (default: generic OIDC, groups claim) and audit granularity (default: per request, deduplicated views).
+**What we need from the user.** The blocking questions (§6.1) were **answered on 2026-12-10**: multi-tenant SaaS with RLS and per-tenant IdPs, allow-only ACLs, audit kept forever, 2 GB per file, and so on. Multi-tenancy raised new questions (§6.2), each with a default. The ones needed by Phase 7 are the production identity broker, base domain, region, plans and quotas, and the support-access policy.
 
 ---
 
@@ -106,6 +109,7 @@ ID format `D-xx`. "Read with" = the sub-plan sections this decision overrides.
   - It avoids "why can't I see this" support cases.
   - The reserved column makes the later decision non-breaking. The user decides in Q-03.
 - **Read with:** CORE §2 1.5, §3.1 (bit names and values, allow-only wording kept); CONC §2.1 step 2 (deny is inert in v1); UI §1.3 (right names per D-16).
+- **Note (D-32):** `everyone` means all users of the tenant; ACLs never span tenants.
 
 ### D-03 Single content entry path: every new original goes through `ingest_job`
 - **Decision.**
@@ -167,6 +171,7 @@ ID format `D-xx`. "Read with" = the sub-plan sections this decision overrides.
   - PIPE's `packages/pipeline` becomes `packages/core/src/pipeline`; PIPE's `packages/connectors` is kept.
 - **Rationale.** One shared Nest library keeps the api and worker processes identical in behavior. Pure logic stays I/O-free and testable without sprawling across packages.
 - **Read with:** CONC §1.2, CORE §1, PIPE §1.1 (shared packages), UI §1.2.
+- **Revised 2026-12-10 by D-35/D-39:** adds `apps/console` (platform console) and `packages/core/src/tenancy`.
 
 ### D-06 Table ownership and contexts
 - See §3.3. The **Content** context (`volume`, `volume_placement_rule`, `file_blob`, `upload`, `page`, `rendition`) is owned by **PIPE**. CORE reads it only through `ContentService` and never writes it.
@@ -184,6 +189,7 @@ ID format `D-xx`. "Read with" = the sub-plan sections this decision overrides.
   - Broadcasts to every API instance (ACL cache invalidation, SSE fan-out) use Postgres `LISTEN/NOTIFY`, not queues.
 - **Rationale.** All three plans converge on this. It gives transactional enqueue and keeps the operational footprint small. The exit path is BullMQ, or pointing pg-boss at a separate Postgres, above about 500 jobs/s.
 - **Read with:** CORE §0 jobs row ("#2 may pick BullMQ" is closed); PIPE §1.3; CONC ADR-07 (accepted), §5 (relay unchanged).
+- **Revised 2026-12-10 by D-34:** every job carries `tenantId`; the outbox relay runs as the cross-tenant `dms_relay` role; scheduled jobs fan out per tenant.
 
 ### D-08 Auth: OIDC through a NestJS BFF for the web, bearer for everything else
 - **Decision.**
@@ -196,6 +202,7 @@ ID format `D-xx`. "Read with" = the sub-plan sections this decision overrides.
   - `<img>`, `<a>` and SSE work through the cookie.
 - **Rationale.** The UI requirement for cookie-authenticated binary URLs fits CONC ADR-09 and keeps tokens out of JS. CORE's stateless JWT validation stays, as one of two entry points.
 - **Read with:** CORE §0 auth row, §2 1.1, §4 Keycloak client (`dms-web` confidential, not public); UI §1.1 auth row (fallback not needed), §5 0.4.
+- **Revised 2026-12-10 by D-35:** the issuer and client are per tenant (realm `t-<slug>`); the cookie is host-only per subdomain; session and token must match the Host tenant.
 
 ### D-09 API naming reconciliation
 - The canonical endpoint list is §3.5. CONC §4.1 is the base; UI additions are adopted with the renames listed there.
@@ -222,6 +229,7 @@ ID format `D-xx`. "Read with" = the sub-plan sections this decision overrides.
     - Each list or search request is one event carrying the result ids.
 - **Rationale.** CONC's per-partition advisory lock, or CORE's trigger, would serialize every writing transaction until it commits. The sealer keeps the chain off the request path. Tamper evidence lags by at most about 10 s.
 - **Read with:** CONC §2.7 audit, R13; CORE §2 1.3, §3.2.
+- **Revised 2026-12-10 by D-37:** one hash chain and anchor per tenant; platform audit is separate; retention forever (Q-04).
 
 ### D-12 API contract: code-first Zod, then committed OpenAPI, then Orval
 - **Decision.**
@@ -242,11 +250,12 @@ ID format `D-xx`. "Read with" = the sub-plan sections this decision overrides.
   - Pollers (watched folder, email) create upload rows the same way.
 - **Rationale.** The API never buffers or hashes large files. There is one promotion code path. CORE 1.8 (hash at complete) and PIPE 1.3 (checksum at upload) are merged into it.
 - **Read with:** CORE §2 1.7 and 1.8, §3.5 upload flow; PIPE §2.8 upload row (`POST /ingest/uploads` becomes `POST /uploads`), §4 1.3; CONC §2.3 rules.
+- **Revised 2026-12-10 by D-36/D-38:** staging keys are tenant-prefixed; file-size and storage quotas are checked at `POST /uploads` and in `scan`.
 
 ### D-14 Blob identity, dedup scope, volumes
 - **Decision.**
-  - `file_blob.sha256 bytea` is the PK. The storage key is `<volume prefix>/sha256/ab/cd/<hex>`.
-  - Dedup is **per deployment**, which follows from D-23 single tenancy. A blob lives on the volume chosen when it was first written; the volume migration job moves it later.
+  - `file_blob (tenant_id, sha256)` is the PK. The storage key is `<volume prefix>/tenants/<tenant_id>/sha256/ab/cd/<hex>` (**revised by D-36**).
+  - Dedup is **per tenant** (**revised by D-36**; it was per deployment under the reversed D-23). Volumes are platform-level, mapped to tenants by `tenant_volume`. A blob lives on the volume chosen when it was first written; the volume migration job moves it later.
   - v1 volumes are **`s3` only**. PIPE's `fs` volume is deferred until on-prem demands it (Q-15).
   - Volume `role ∈ {primary, staging, derived, quarantine, archive}`. Renditions go to `derived`.
   - Disposition **never deletes blobs**. Mark-and-sweep GC deletes after zero references plus a 7-day grace period, and never for held documents.
@@ -270,6 +279,7 @@ ID format `D-xx`. "Read with" = the sub-plan sections this decision overrides.
   - **Review access** requires `capture.review` **and** EDIT_META on the target folder. No new right bit, which settles PIPE's "review bit".
   - UI's `viewOriginal` becomes `viewUnredacted`.
 - **Read with:** CORE §3.1 guard bullets; PIPE §2.7 permissions, §6 review right; UI §1.3, S9.
+- **Revised 2026-12-10 by D-35:** permissions and system roles are tenant-scoped; operators hold separate `platform.*` permissions that never grant tenant content.
 
 ### D-17 Event envelope and naming
 - **Envelope** (`@dms/contracts/events`): `{eventId: uuidv7, type, version: int, occurredAt, actor: {type, id, onBehalfOf?}, aggregate: {type, id}, documentId?, traceContext, payload}`. Payloads are thin (ids, changed fields, `rowVersion`), and consumers re-read state.
@@ -284,8 +294,9 @@ ID format `D-xx`. "Read with" = the sub-plan sections this decision overrides.
   - CONC `ingest.stage_completed` / `ingest.stage_failed` are **not outbox events**; they are internal queue chaining (D-07).
 - The full catalogue is in §3.4.
 - **Read with:** CORE §3.3, §2 2.4; PIPE §6 events rows; CONC §5 table.
+- **Revised 2026-12-10 by D-34:** the envelope carries `tenantId`; tenant lifecycle events are added to §3.4.
 
-### D-18 Redaction: marks in B2 (Phase 6), burn-in in B3 (Phase 10)
+### D-18 Redaction: marks in B2 (Phase 6), burn-in in B3 (Phase 11)
 - **Decision.**
   - Redaction marks are `annotation.type='redaction'`, stored and filtered separately (`?type=`). They need REDACT and arrive in B2 (create, edit, list; no apply).
   - Apply is `POST /documents/{id}/versions/{n}/redactions/apply`, which returns 202 with an operation and emits `redaction.requested`. PIPE's sidecar rasterizes, burns, drops the text layer, re-OCRs, and writes `redacted_pdf` / `redacted_page_image`, emitting `rendition.created`. CORE then locks the marks and emits `redaction.applied`. This lands in **B3**.
@@ -323,10 +334,9 @@ ID format `D-xx`. "Read with" = the sub-plan sections this decision overrides.
   - A subtree move larger than 10k rows becomes an async operation.
 - **Read with:** CORE §3.4 (columns replaced by the table), §2 1.6.
 
-### D-23 Tenancy: single-tenant per deployment (default, pending Q-01)
-- **Decision.** No `tenant_id`. Isolation comes from a separate DB, bucket and KMS key per deployment.
-- **Read with:** CONC §6.4, ADR-04 (the default becomes the plan).
-
+### D-23 Tenancy — REVERSED 2026-12-10 by D-32 (Q-01 answered: multi-tenant SaaS)
+- The original default (single-tenant per deployment, no `tenant_id`) is withdrawn. See D-32 to D-39.
+- **Read with:** CONC §6.4 and ADR-04 are superseded by D-32.
 ### D-24 Workflow engine: in-house JSON state machine on Postgres (default, pending Q-19)
 - **Decision.**
   - CORE §3.7 design: a pure transition function in `@dms/domain/workflow`, effects as data, pg-boss timers, behind a `WorkflowRuntime` port.
@@ -370,14 +380,15 @@ ID format `D-xx`. "Read with" = the sub-plan sections this decision overrides.
   - The principal-set and `readable_acl_ids` caches (TTL 60 s) are invalidated with `NOTIFY acl_cache` when `acl.changed`, `acl.reassigned` or `membership.changed` happen.
   - SSE is `GET /api/v1/me/stream`, cookie-authenticated, fed by a `realtime` outbox consumer through `NOTIFY`. Event names: `ingest.updated`, `task.assigned`, `review.count`, `document.updated`, `notification`. It arrives in B3; earlier the client polls.
 - **Read with:** UI §1.1 realtime row, §6.1 item 14 (`/events` becomes `/me/stream`); CONC §5 `acl.changed` consumers.
+- **Revised 2026-12-10 by D-37:** NOTIFY payloads and all caches are tenant-keyed; SSE is filtered by tenant.
 
 ### D-29 Not in v1
-- No Postgres RLS: one enforcement point, a lint rule and leak tests stand in for it; revisit after B2 performance tests.
+- ~~No Postgres RLS~~. **Revised 2026-12-10 by D-33: RLS is mandatory from Phase 0** for tenant isolation. ACL (document-level) enforcement stays in the application.
 - No `fs` volumes.
 - No deny ACEs (D-02).
 - No desktop client (Q-27).
 - No visual workflow designer.
-- No app-level envelope encryption or crypto-shredding (Q-22).
+- No app-level envelope encryption or per-document keys. (**Revised by D-36:** per-tenant KMS keys and tenant-level crypto-shredding are in v1.)
 - Office add-ins come after B6.
 - **Read with:** CORE §3.1 "option for later"; CONC ADR-14.
 
@@ -391,7 +402,7 @@ ID format `D-xx`. "Read with" = the sub-plan sections this decision overrides.
 
 ### D-31 Delivery is cut into small, demo-driven phases
 - **Decision.**
-  - Delivery runs as Phases 0–14 plus rolling Phase 15+ slices (Phase overview, §4). Each phase is about 2–3 weeks and ends with a scripted demo the user runs (`pnpm demo:phaseN`), automated as `pnpm demo:verify N`.
+  - Delivery runs as Phases 0–15 plus rolling Phase 16+ slices (Phase overview, §4). Each phase is about 2–3 weeks and ends with a scripted demo the user runs (`pnpm demo:phaseN`), automated as `pnpm demo:verify N`.
   - The sub-plans' "Phase 1…6" are README build stages, written **B1…B6** here. Their task lists are re-sequenced into the delivery phases.
   - Consequences:
     - Phase 0 includes a folder read slice and the containerized `app` profile.
@@ -399,9 +410,167 @@ ID format `D-xx`. "Read with" = the sub-plan sections this decision overrides.
     - The outbox relay waits for its first consumer (search, Phase 5). Outbox rows are written from Phase 1.
     - The audit sealer arrives in Phase 2.
     - Text layer and pdf.js arrive in Phase 3.
-    - Redaction burn-in is Phase 10.
+    - Redaction burn-in is Phase 11.
 - **Rationale.** The user sees value in the browser after every phase, and thin vertical slices surface integration problems early. Anything not needed for the next demo is deferred.
 - **Read with:** CORE §2 (phase tables), PIPE §4 (phase tables), UI §5 (phase tables). Use them for task detail, not for sequencing.
+- **Revised 2026-12-10 (multi-tenancy):** Phase 0 now includes tenancy, RLS, per-tenant realms and a two-tenant demo. A new **Phase 7 (Tenant onboarding & platform console)** was inserted, so the former Phases 7–15 and 15+ are now 8–16 and 16+. Phase 2 gains the cross-tenant isolation suite.
+
+### D-32 Multi-tenant SaaS: one deployment, shared database, `tenant_id` everywhere (reverses D-23; answered Q-01)
+- **Decision.**
+  - One deployment (one per region "cell", Q-32) serves many tenants. They share the PostgreSQL database and schema, the buckets (under per-tenant prefixes), and the worker and sidecar pools.
+  - **Platform tables** have no `tenant_id` and no RLS, and are reachable only through `core/tenancy` and the `dms_platform` role:
+    - `tenant (id, slug citext unique, name, status, plan, oidc_issuer, oidc_client_id, oidc_client_secret_ref, org_claim null, kms_key_ref, settings jsonb, created_at)`. Status is one of provisioning, active, suspended, deleting, deleted.
+    - `tenant_domain (domain citext pk, tenant_id, kind subdomain|custom, verified_at)`.
+    - `tenant_idp (id, tenant_id, kind oidc|saml|local, alias, display_name, config jsonb, secret_ref, enabled, sync_status)`. It mirrors what is configured in the tenant's Keycloak realm.
+    - `tenant_quota`, `tenant_usage_daily`, `volume`, `platform_user`, `platform_audit_event`, `support_grant`.
+  - **Tenant-owned tables (all others).**
+    - `tenant_id uuid not null` is the first column of every composite unique key, for example `(tenant_id, key)` for templates and roles, `(tenant_id, name)` for tags, and `(tenant_id, oidc_subject)` for users.
+    - Each table has `unique (tenant_id, id)` and **composite foreign keys** `(tenant_id, x_id) → x(tenant_id, id)`, so a row can never reference another tenant's row.
+    - Hot indexes lead with `tenant_id`.
+  - Users exist per tenant. The same person in two tenants is two users, with no tenant switcher in v1 (Q-38).
+  - The ACL principal `everyone` means all users of the tenant.
+  - Reserved slugs: `www, api, app, auth, platform, admin, console, static, mail, status`.
+- **Rationale.**
+  - The user chose SaaS with a shared database.
+  - `tenant_id` plus RLS costs little in Phase 0 and is very expensive to retrofit.
+  - Composite foreign keys make cross-tenant references structurally impossible, not just filtered out.
+- **Revises:**
+  - D-23 (reversed).
+  - D-06 (new Tenancy context, §3.3).
+  - D-21 (keys unique per tenant).
+  - CONC §6.4 and ADR-04.
+
+### D-33 Row-level security (RLS) enforces tenant isolation (revises D-29)
+- **Policy.**
+  - Every tenant-owned table has `ENABLE` and `FORCE ROW LEVEL SECURITY`, with one policy: `tenant_isolation USING (tenant_id = current_setting('app.tenant_id', true)::uuid) WITH CHECK (same)`.
+  - If the variable is unset, no rows are visible and every write fails. The system fails closed.
+- **DB roles.**
+  - `dms_api` and `dms_worker` are `NOBYPASSRLS` and are not table owners.
+  - `dms_owner` owns the schema and only runs migrations.
+  - `dms_platform` (`BYPASSRLS`) is used only by `core/tenancy`, for provisioning, metering, purge and quotas, with narrow grants.
+  - `dms_relay` (`BYPASSRLS`) may only `SELECT/UPDATE outbox_event`, `SELECT audit_event` and `INSERT audit_seal`.
+  - No application path uses a superuser.
+- **Kysely integration.**
+  - `Db.tx()` requires a `TenantContext` from CLS. Its first statement is `select set_config('app.tenant_id', $1, true), set_config('app.user_id', $2, true)`. These settings are transaction-local, so they are safe with pooling and PgBouncer transaction mode.
+  - Read-only requests run in a read-only transaction.
+  - There is no way to get a raw connection outside `Db.tx` / `Db.platformTx` (lint rule). `Db.platformTx` (a separate pool) may only be imported from `core/tenancy`.
+  - Hot queries get `EXPLAIN` tests that prove the planner uses `tenant_id`-leading indexes under the policy.
+- **Migrations.**
+  - They stay forward-only SQL.
+  - A CI **RLS coverage test** reads `pg_class`/`pg_policies`. It fails if any `public` table outside the platform allowlist lacks `tenant_id`, forced RLS, the policy, `unique (tenant_id, id)`, or composite foreign keys for its tenant-owned references.
+- **Bypass rules.**
+  - Tenant admins never bypass RLS; they hold tenant-scoped roles.
+  - Platform operators **cannot read tenant content** by default.
+  - Support access requires a `support_grant` approved by a tenant admin. It is time-boxed (default 4 h), read-only, and runs *in the tenant's context* with `actor_type='platform_operator'`. It is audited both in the tenant's audit and in `platform_audit_event`.
+  - Emergency access without approval (legal or abuse) needs two operators and notifies the tenant admins.
+- **Rationale.** RLS is a second, database-enforced wall under the application-level ACL. A missed `where tenant_id = …` can no longer leak data.
+- **Revises:** D-29 (RLS is now in v1), D-01 (`Db.tx` semantics), CORE §3.1 "RLS later".
+
+### D-34 Tenant context in async work (revises D-07, D-17)
+- **Jobs.**
+  - `@dms/queue` `send()` requires a `tenantId` in the job envelope.
+  - Queues declared `platform: true` (metering, provisioning, the scheduler fan-out) are the only exceptions.
+  - The worker wrapper opens `Db.tx` in the job's tenant before calling the handler. pg-boss tables live in schema `pgboss`, at platform level.
+- **Outbox.**
+  - `outbox_event` has `tenant_id`, under RLS for writers.
+  - The relay (`dms_relay`) reads across tenants and copies `tenantId` into the event envelope and the job.
+  - Consumers run inside that tenant. `processed_event` and `consumer_offset` are keyed by tenant.
+- **Scheduled work** (retention sweep, lock expiry, holds reconcile, GC, audit seal, partition maintenance) runs as a platform cron that fans out one job per active tenant, with `singletonKey` per tenant. One tenant's volume or failure never blocks another.
+- **Fairness.**
+  - Heavy queues (`ingest.normalize`, `ingest.ocr`, `rendition.render`) get per-tenant in-flight caps and weighted round-robin in the worker, with caps from quotas (D-38).
+  - Jobs of suspended tenants are deferred.
+- **Envelope.** The event envelope gains `tenantId` (revises D-17).
+- **Sidecar.** The imaging sidecar stays tenant-agnostic; it only receives object keys.
+
+### D-35 Tenant resolution and identity: subdomain, Keycloak realm per tenant (revises D-08, D-16; answers Q-02)
+- **Resolution.**
+  - The Host `<slug>.<base-domain>` (in dev, `acme.localhost`) is looked up in `tenant_domain` (cached 60 s) to set the `TenantContext`.
+  - An unknown host returns 404. A suspended tenant returns 403 `TENANT_SUSPENDED`.
+  - `platform.<base-domain>` serves the platform console and `/platform/v1`.
+  - Custom domains (`docs.acme.com`) come later (Q-31).
+- **Identity broker.** **Keycloak with one realm per tenant** (`t-<slug>`), plus a `platform` realm for operators.
+  - Each tenant realm provides **local accounts** as the small-tenant fallback: password policy, email verification and TOTP (optional for users, required for tenant admins).
+  - Each realm also brokers the tenant's **own IdPs** (OIDC, for example Entra ID or Okta; and SAML 2.0). Tenant admins configure them through our API, which drives the Keycloak Admin API.
+  - The app only ever speaks OIDC, to the tenant's issuer.
+- **Justification.**
+  1. **One protocol in the app.** SAML, passwords, MFA, recovery and brokering stay in a hardened product instead of our code.
+  2. **Isolation per realm.** Users, sessions, password policy, login branding and IdP config are separated, so one tenant's misconfiguration cannot affect another.
+  3. **Same model in dev and production.**
+- **Rejected alternatives.**
+  - Integrating each tenant IdP directly in the API: we would own SAML and password security.
+  - One shared realm with Keycloak Organizations: local usernames would collide across tenants and isolation is weaker. It remains the **scale fallback** if realm count passes about 300–500, which Keycloak handles poorly. The app already supports it, because `tenant` stores the issuer plus an optional `org_claim`.
+  - Managed brokers (Auth0 Organizations, WorkOS, Entra External ID) stay a production option (Q-30).
+- **Realm lifecycle.**
+  - Realms are created from the versioned template `infra/keycloak/tenant-realm-template.json` (client `dms-web`, `groups` mapper, required actions, theme) by provisioning (D-39), idempotently.
+  - Template changes are rolled out to all realms by a platform migration job.
+- **BFF (revises D-08).**
+  - `https://acme.<domain>/auth/login` redirects to realm `t-acme`. The `dms-web` client secret is stored per tenant (`oidc_client_secret_ref`).
+  - The session cookie is **host-only** (`__Host-dms_sid`, no `Domain` attribute), so every subdomain has its own session.
+  - `web_session.tenant_id` must equal the Host's tenant, or the request gets 401.
+- **Bearer tokens.** A token's `iss` (and its `org` claim on a shared realm) must equal the Host tenant's issuer, or the request gets 401. A token is never valid on another tenant's host.
+- **Dev setup.**
+  - `*.localhost` resolves to loopback in Chrome, Edge and Firefox; Safari users add hosts entries.
+  - Dev runs over HTTP with `COOKIE_SECURE=false`, so the cookie is named `dms_sid`.
+  - Keycloak runs with `KC_HOSTNAME=http://auth.localhost:8180` and a dynamic backchannel, so the API reaches it as `keycloak:8080` while the issuer stays the browser URL.
+- **Permissions (revises D-16).** D-16 permissions are tenant-scoped. Operators get `platform.*` permissions from the `platform` realm, and none of those grant tenant content.
+
+### D-36 Storage, dedup and encryption per tenant (revises D-13, D-14, D-29)
+- **Blobs and dedup.**
+  - `file_blob` PK is `(tenant_id, sha256)`. **Dedup is per tenant**, so there is no cross-tenant existence oracle.
+  - Object keys: `tenants/<tenant_id>/sha256/ab/cd/<hex>`. Staging, derived and quarantine use the same prefix scheme, for example `staging/tenants/<tenant_id>/<upload_id>`.
+- **Volumes.**
+  - `volume` becomes a platform table: buckets are infrastructure, managed in the platform console.
+  - The tenant-owned `tenant_volume` maps roles (primary, derived, quarantine, archive) to volumes. This leaves room for a dedicated bucket per enterprise tenant later (Q-33).
+- **Encryption: per-tenant KMS key** (recommended and adopted).
+  - SSE-KMS with key `tenant-<id>`, created at provisioning: MinIO + KES in staging and production, and in the `kms` compose profile. Plain dev uses a single SSE-S3 key.
+  - This gives key rotation per tenant and **crypto-shredding at offboarding** (D-39). Per-document keys are still out (D-29).
+  - Postgres uses platform-level storage encryption.
+- **Presigned URLs** are minted only after the ACL check, always under the tenant prefix. Bucket policy denies `ListBucket` to the app user (defense in depth).
+- **Quota checks** for file size and storage run at `POST /uploads` and in `scan` (D-38).
+
+### D-37 Search, audit, realtime and caches per tenant (revises D-11, D-28)
+- **Search.**
+  - `search_document` and `search_page` carry `tenant_id` under RLS.
+  - The future OpenSearch adapter uses a shared index with a mandatory `tenant_id` filter and routing by tenant, or an index per large tenant.
+  - The default FTS language is a tenant setting.
+- **Audit.**
+  - `audit_event.tenant_id` is under RLS. There is **one hash chain per tenant** (`audit_seal` PK `(tenant_id, seq)`), anchored nightly to `tenants/<id>/audit-anchors/`. Tenants export and verify their own chain.
+  - Operator actions go to `platform_audit_event` (its own chain). Actions that touch a tenant are mirrored into that tenant's audit.
+  - Retention: forever, with partitions archived after 24 months (Q-04 answered).
+- **Realtime and caches.** NOTIFY payloads carry `tenant_id`. SSE streams are filtered by tenant and user. All caches (principal set, readable ACL ids, tenant config) are keyed `tenant:<id>:…`.
+
+### D-38 Quotas, limits, metering and billing hooks
+- **Quotas.** `tenant_quota` defines per plan, with per-tenant overrides:
+  - storage bytes, documents, users and OCR pages per month;
+  - max file size (2 GB, Q-12) and files per batch (500, Q-12);
+  - ingest concurrency and API rate.
+- **Enforcement.**
+  - Token-bucket rate limits per tenant and per principal.
+  - Storage and file size are checked at `POST /uploads` and again in `scan`; over the limit returns 413/422 `QUOTA_EXCEEDED`.
+  - OCR pages per month are checked in the `ocr` stage; over the limit, OCR is skipped and the job is flagged `ocr_quota`.
+  - User count is checked at JIT provisioning; over the limit, login is refused with an explanation.
+  - At 80%, `tenant.quota_warning` goes to the tenant admins.
+- **Metering.** A daily platform job fills `tenant_usage_daily` (storage, documents, active users, OCR pages, ingest jobs, API calls) and emits `tenant.usage_reported` to a **signed outbound billing webhook**. No billing-provider integration in v1 (Q-34).
+
+### D-39 Tenant lifecycle, provisioning, platform console
+- **States:** `provisioning → active ⇄ suspended → deleting → deleted`.
+- **Provisioning** is an idempotent platform job; from Phase 0 it is also the CLI `pnpm tenant:create <slug>`. It runs these steps:
+  1. Create the `tenant` and `tenant_domain` rows.
+  2. Create the Keycloak realm from the template and store the client secret reference.
+  3. Create the KMS key.
+  4. Seed default data *in the tenant's context*: root folder, root ACL, system roles, default quotas.
+  5. Invite the first tenant admin by email.
+  6. Emit `tenant.provisioned`.
+- **Suspension** revokes sessions, returns 403 `TENANT_SUSPENDED` and defers jobs. Data is untouched.
+- **Deletion.**
+  1. Started on request (tenant admin or operator). A 30-day read-only grace period follows, with a downloadable export package: content, metadata as JSON/CSV, the audit chain.
+  2. Deletion is **blocked while any legal hold is active**.
+  3. A platform purge job then deletes rows table by table, schedules the KMS key for deletion (crypto-shred), and deletes the realm.
+  4. A tombstone remains in `platform_audit_event` (Q-36).
+- **Platform console** is a separate SPA, `apps/console`, at `platform.<domain>`, using the `platform` realm and role `platform-operator`. It covers tenants (create, suspend, delete), plans and quotas, usage, volumes, health and support grants. It never shows tenant content.
+- **Tenant self-service** lives in `apps/web` `/admin`: identity providers, local-user invitations, branding (name, logo), usage against quota, approvals of support access.
+- **Public self-signup** with a billing provider is a later slice (Phase 16+).
+- **Delivery:** core tenancy and RLS in Phase 0; onboarding and the console in Phase 7 (D-31).
 
 ---
 
@@ -415,12 +584,13 @@ dms/
     api/            NestJS HTTP: controllers, guards, BFF auth, SSE. Imports @dms/core modules.
     worker/         NestJS standalone: job processors, outbox relay, schedulers, pollers. Same @dms/core.
     web/            React SPA (Vite, RR7, TanStack Query): client + /admin. features/<area>/...
+    console/        React SPA for platform operators at platform.<domain>: tenants, plans/quotas, usage, volumes, support grants.
     portal/         B6 (Next.js), public read-only portal, separate OIDC client + /portal/v1 scope.
     mobile/         B6 (Expo or PWA, Q-26).
   services/
     imaging/        Python 3.12 FastAPI sidecar: render, text-layer, cleanup, ocr, barcodes, redact.
   packages/
-    core/           Nest library, one folder per context (src/<context>/): iam, audit, repository,
+    core/           Nest library, one folder per context (src/<context>/): tenancy, iam, audit, repository,
                     content, metadata, search, capture, pipeline, annotation, workflow, records,
                     notifications, integrations, platform (outbox wiring, idempotency, operations, realtime).
     domain/         Pure TS, no I/O. Subpath exports: /rights, /acl, /lifecycle, /workflow,
@@ -452,6 +622,7 @@ Package scope is `@dms/*`. `packages/core` may later be split into one package p
 
 | Context / module | Location | Owner stream | Stage (Bn) |
 |---|---|---|---|
+| Tenancy (tenants, domains, IdP config, realm provisioning, quotas, usage, platform API, support grants, RLS framework) | core/tenancy, db, apps/console | CORE (+UI for the console) | Phase 0 (isolation), Phase 7 (onboarding) |
 | IAM (users, groups, roles, ACL, principals, authorization) | core/iam, domain/rights, domain/acl, auth | CORE | Phase 0 (user), B1 |
 | BFF auth + sessions | auth, api | CORE | Phase 0 |
 | Audit (+ sealer, verify, export) | core/audit | CORE | B1 (export B5) |
@@ -473,14 +644,17 @@ Package scope is `@dms/*`. `packages/core` may later be split into one package p
 
 "Stage" columns in §3 use README build stages **Bn**; the Phase overview maps them to delivery phases.
 
+All tables are **tenant-owned** (`tenant_id`, forced RLS, composite foreign keys; D-32, D-33) **except the platform tables in the first row**.
+
 | Table(s) | Context | Stream | Stage (Bn) |
 |---|---|---|---|
+| **Platform tables (no `tenant_id`, no RLS):** `tenant`, `tenant_domain`, `tenant_idp`, `tenant_quota`, `tenant_usage_daily`, `volume`, `platform_user`, `platform_audit_event`, `support_grant` | Tenancy | CORE (`volume`: PIPE) | Phase 0 / Phase 7 |
 | `user`, `web_session`, `user_preference` | IAM | CORE | Phase 0/B1 |
 | `group`, `group_member`, `role`, `user_role`, `acl`, `acl_entry`, `acl_grant` (B4) | IAM | CORE | B1 |
 | `audit_event` (partitioned), `audit_seal` | Audit | CORE | B1 |
 | `outbox_event`, `processed_event`, `consumer_offset`, `idempotency_key`, `operation` | Platform | CORE | B1 |
 | `folder`, `document`, `document_version`, `document_lock`, `document_link` (B2) | Repository | CORE | B1 |
-| `volume`, `volume_placement_rule` (B3), `file_blob`, `upload`, `page`, `rendition` | Content | PIPE | B1 |
+| `tenant_volume`, `volume_placement_rule` (B3), `file_blob`, `upload`, `page`, `rendition` | Content | PIPE | B1 |
 | `ingest_batch`, `ingest_job`, `ingest_item`, `ingest_stage_run`, `capture_source` (B3) | Capture | PIPE | B1 |
 | `review_item`, `classification_rule`, `extraction_config` | Pipeline | PIPE | B3 |
 | `template`, `template_field`, `field_value`, `tag`, `document_tag`, `stamp` | Metadata | CORE | B2 |
@@ -526,6 +700,10 @@ Cross-context rules:
 | `workflow.connector_replied` | Integrations (PIPE) | Workflow (resume instance) | B6 |
 | `document.record_declared`, `document.disposition_due`, `document.disposition_rejected`, `document.disposed` | Records/Lifecycle (CORE) | Search, Notifications (records managers), Content GC, Webhooks | B5 |
 | `legal_hold.applied`, `legal_hold.released` | Records (CORE) | Search (hold flag), Records (eligibility), Content GC (PIPE) | B5 |
+| `tenant.provisioned`, `tenant.suspended`, `tenant.reactivated`, `tenant.deletion_scheduled`, `tenant.deleted` | Tenancy (CORE) | Platform audit, billing webhook, worker scheduler (pause or resume tenant jobs), Keycloak realm sync | Phase 0 (provisioned) / Phase 7 |
+| `tenant.quota_warning`, `tenant.usage_reported` | Tenancy (CORE) | Notifications (tenant admins), billing webhook | Phase 7 |
+
+Every event envelope carries `tenantId` (D-34).
 
 Internal queues that are not outbox events: `ingest.<stage>` (stage chaining), `ingest.dlq`, `outbox.relay`, `consumer.<name>`, `audit.seal`, `audit.partitions`, `lock.expire`, `upload.expire`, `rendition.render`, `holds.reconcile`, `retention.sweep`, `retention.recompute`, `disposition.execute`, `workflow.timer`, `gc.blobs`, `scrub.blobs`, `poll.watched_folder`, `poll.mailbox`.
 
@@ -578,6 +756,9 @@ All endpoints sit under `/api/v1` except `/auth/*` and `/health/*`. Conventions 
 | `PATCH/DELETE /roles/{id}` | **Add** | B1 |
 | `GET /volumes/{id}/stats`, `GET /pipeline/stats`, `/capture-sources` | **Add** `GET /volumes/{id}/stats`, `GET /admin/pipeline/stats`; CONC `/capture/sources` → **`/capture-sources`** | B3 |
 | Admin jobs | CONC `GET /admin/jobs` | B3 |
+| **Tenancy (new)** | `GET /me` includes `tenant {slug, name, logoUrl}`; `GET/PATCH /tenant` (settings, branding); `GET/POST/PATCH/DELETE /tenant/idps`, `POST /tenant/idps/{id}/test`; `POST /users/invite`; `GET /tenant/usage`; `GET /tenant/support-grants`, `POST /tenant/support-grants/{id}/approve` | Phase 0 (`/me`) / Phase 7 |
+| **Platform (new, host `platform.<domain>`)** | `GET/POST /platform/v1/tenants` (create → 202), `GET/PATCH /platform/v1/tenants/{id}`, `POST …/suspend`, `…/reactivate`, `…/delete`, `GET/PUT …/quota`, `GET …/usage`, `POST …/support-grants`; `/platform/v1/plans`, `/platform/v1/volumes` (+ `/stats`) | Phase 7 |
+| Volumes (moved) | The tenant-level `/volumes` endpoints move to `/platform/v1/volumes` (D-36) | Phase 7 |
 
 ---
 
@@ -598,9 +779,9 @@ All endpoints sit under `/api/v1` except `/auth/*` and `/health/*`. Conventions 
 **Common demo setup** (from Phase 0 on):
 - **Prerequisites:** Docker Desktop (≥ 8 GB RAM for containers), Node 22 + pnpm 9. Node and pnpm are only needed for the `pnpm demo:*` helpers and for dev mode.
 - **One-shot run:** `pnpm demo:phaseN`. This brings the stack up with `docker compose -f infra/docker-compose.yml --profile app up -d --build`, resets the DB and buckets, runs migrations, seeds phase *N* data (Keycloak users, folders, sample files from `tools/demo/fixtures/`, uploaded **through the real API**), and prints the demo checklist and any URLs it needs.
-- **App URL:** http://localhost:8080. Nginx serves the SPA and proxies `/api`, `/auth` and `/health` to the API.
-- **Other consoles:** Keycloak http://localhost:8180, Mailpit http://localhost:8025, MinIO http://localhost:9001.
-- **Demo users** (password `demo`):
+- **App URLs:** one subdomain per tenant: http://acme.localhost:8080, http://globex.localhost:8080, and http://initech.localhost:8080 from Phase 7. Platform console: http://platform.localhost:8080. nginx serves the SPA for any `*.localhost` host and proxies `/api`, `/auth`, `/platform` and `/health`. Demos run in **acme** unless stated. Safari needs hosts entries (Phase 0 demo, step 1).
+- **Other consoles:** Keycloak http://auth.localhost:8180 (realms `t-acme`, `t-globex`, `platform`, `ext-globex`), Mailpit http://localhost:8025, MinIO http://localhost:9001.
+- **Demo users** (password `demo`; tenant **acme** unless noted):
   - `admin`: admin
   - `alice`: finance group
   - `bob`: hr group
@@ -608,7 +789,9 @@ All endpoints sit under `/api/v1` except `/auth/*` and `/health/*`. Conventions 
   - `maria`: finance manager
   - `rita`: records-manager
   - `audrey`: auditor
-- **Dev mode:** `pnpm dev:up && pnpm dev` (API, worker and web with hot reload on http://localhost:5173).
+  - `gina` (admin), `gary`: tenant **globex**, signing in through "Globex SSO"
+  - `operator`: platform operator (`platform` realm)
+- **Dev mode:** `pnpm dev:up && pnpm dev` (API, worker and web with hot reload on http://acme.localhost:5173).
 - Each demo script is also committed as `docs/demo/phase-N.md` and kept green by an automated Playwright version (`pnpm demo:verify N`) in nightly CI.
 
 ### 4.1 Critical path and stream work-ahead
@@ -617,25 +800,26 @@ Phases are sequential **demo milestones**. Streams overlap by working ahead:
 
 | During phase | CORE | PIPE | UI |
 |---|---|---|---|
-| 0 | scaffold, DB, API, BFF auth, folder read slice, Phase 1 stubs | compose (MinIO, ClamAV), queue + worker, storage, sidecar skeleton | shell, tokens, components, Orval + MSW, tree |
+| 0 | scaffold, DB, API, **tenancy + RLS**, per-tenant BFF auth, provisioning CLI, folder read slice, Phase 1 stubs | compose (MinIO, ClamAV), queue + worker, storage, sidecar skeleton | shell, tokens, components, Orval + MSW, tree |
 | 1 | authz v0, audit v0, documents, versions | uploads, ingest, orchestrator, scan/register/normalize/file, sidecar render | browser, upload, viewer, versions |
 | 2 | full IAM/ACL, admin API, audit sealer | ingest ops (list/retry/cancel); **ahead:** sidecar text-layer (Phase 3) | ACL dialog, move/trash, admin |
-| 3 | recents, preferences, restore; **ahead:** template schema (Phase 4) | text layer, lazy renditions; **ahead:** sidecar cleanup/OCR, Gotenberg (Phase 7) | pdf.js, text view |
-| 4 | metadata; **ahead:** outbox relay (Phase 5) | **ahead:** OCR and cleanup stages (Phase 7) | forms, templates admin |
-| 5 | search | **ahead:** classify/extract engines (Phase 8, needs the Phase 4 template schema) | search UI |
-| 6 | annotations, bulk operations; **ahead:** SSE (Phase 7) | **ahead:** review queue API (Phase 8) | annotations |
-| 7 | SSE | OCR, conversion, ops | upload drawer, imports |
-| 8 | template extraction config; **ahead:** workflow-core (Phase 11) | classify/extract/validate, review | review queue/workbench |
-| 9 | **ahead:** workflow runtime (Phase 11) | bulk, watched folder, email, volumes | manifest, volumes admin |
-| 10 | redaction serving and search | burn-in | redaction UI |
-| 11–12 | workflow, SLAs, notifications | **ahead:** connector framework, lookups (Phase 15) | tasks |
-| 13–14 | records | e-forms, e-signature (Phase 15+) | records, audit explorer |
+| 3 | recents, preferences, restore; **ahead:** template schema (Phase 4) | text layer, lazy renditions; **ahead:** sidecar cleanup/OCR, Gotenberg (Phase 8) | pdf.js, text view |
+| 4 | metadata; **ahead:** outbox relay (Phase 5) | **ahead:** OCR and cleanup stages (Phase 8) | forms, templates admin |
+| 5 | search | **ahead:** classify/extract engines (Phase 9, needs the Phase 4 template schema) | search UI |
+| 6 | annotations, bulk operations; **ahead:** SSE (Phase 8) | **ahead:** review queue API (Phase 9) | annotations |
+| 7 | platform API, provisioning, tenant admin API, quotas, metering, suspend | per-tenant KMS keys, quota checks, fair share; **ahead:** sidecar cleanup/OCR (Phase 8) | console, IdP admin, usage |
+| 8 | SSE | OCR, conversion, ops | upload drawer, imports |
+| 9 | template extraction config; **ahead:** workflow-core (Phase 12) | classify/extract/validate, review | review queue/workbench |
+| 10 | **ahead:** workflow runtime (Phase 12) | bulk, watched folder, email, volumes | manifest, volumes admin |
+| 11 | redaction serving and search | burn-in | redaction UI |
+| 12–13 | workflow, SLAs, notifications | **ahead:** connector framework, lookups (Phase 16) | tasks |
+| 14–15 | records | e-forms, e-signature (Phase 16+) | records, audit explorer |
 
 **Critical path (steps):**
-1. Phase 0: `T0.01 → T0.05 → T0.06 → T0.08 → T0.09 → T0.46`.
+1. Phase 0: `T0.01 → T0.05 → T0.12 → T0.13 → T0.14 → T0.08 → T0.46`.
 2. Phase 1: `T1.01 → T1.02 → T1.06 → T1.25`, joined with the PIPE chain `T1.20 → T1.22 → T1.23 → T1.24`.
 3. Then `T1.26 → T1.28 → T1.43`.
-4. Then Phase 2 `T2.03`, Phase 5 `T5.01 → T5.02 → T5.04`, Phase 7 `T7.20 → T7.21`, Phase 8 `T8.21 → T8.23 → T8.41`.
+4. Then Phase 2 `T2.03`, Phase 5 `T5.01 → T5.02 → T5.04`, Phase 8 `T8.20 → T8.21`, Phase 9 `T9.21 → T9.23 → T9.41`.
 
 **Sync points:**
 - `CoreIngestPort` is frozen in Phase 0 (T0.11).
@@ -645,55 +829,58 @@ Phases are sequential **demo milestones**. Streams overlap by working ahead:
 
 ---
 
-### Phase 0 — Walking skeleton (~2 wks)
+### Phase 0 — Multi-tenant walking skeleton (~3 wks)
 
-**Goal.** The whole stack starts with one command, a user logs in through OIDC, and the browser shows the app shell and an (empty) folder tree. Contracts for Phase 1 exist so the UI can build ahead on mocks.
+**Goal.** The whole stack starts with one command. **Two tenants** (`acme`, `globex`) exist, each with its own Keycloak realm. Each tenant's users log in on their own subdomain and see only their own empty folder tree. `tenant_id` + RLS is enforced from the first table. Phase 1 contracts exist so the UI can build ahead on mocks.
 
 **Steps.**
 
 | ID | Stream | Step | Size | Depends on | ★ | Acceptance criteria |
 |---|---|---|---|---|---|---|
-| T0.01 | CORE | Monorepo bootstrap | M | — | ★ | pnpm + Turborepo + TS project refs, `tooling/` presets. Every package and app in §3.1 exists with a placeholder, `@dms/*` scope. dependency-cruiser rules (D-30) fail on a violating sample. `pnpm build lint typecheck test` green. |
+| T0.01 | CORE | Monorepo bootstrap | M | — | ★ | pnpm + Turborepo + TS project refs, `tooling/` presets. Every package and app in §3.1 exists (including `apps/console`) with a placeholder, `@dms/*` scope. dependency-cruiser rules (D-30) fail on a violating sample. `pnpm build lint typecheck test` green. |
 | T0.02 | CORE | CI pipeline | S | T0.01 | | GitHub Actions: frozen install, turbo cache, lint, typecheck, unit, build in parallel. Placeholders for int/e2e/contract jobs. Runs on PRs. |
-| T0.03 | CORE | Infra: Postgres, Keycloak, Mailpit | M | T0.01 | ★ | PG 16 with `ltree, pg_trgm, citext, unaccent, pgcrypto`; DBs `dms`, `dms_test`, `keycloak`; roles `dms_owner`, `dms_api`, `dms_worker`, `dms_records`, `dms_audit_admin`. Keycloak realm import: `dms-web` confidential, `dms-api` audience, `dms-test`; the 7 demo users; `groups` mapper. Mailpit. Healthchecks. |
-| T0.04 | CORE | `config` + `observability` | S | T0.01 | ★ | Zod env fails fast with clear messages. pino with request id and redaction rules. OTel bootstrap. Prometheus helper. |
-| T0.05 | CORE | `db`: migrations runner, Kysely, `Db.tx` | M | T0.03 | ★ | Forward-only SQL runner (checksums, lock); `db:migrate` idempotent; `db:reset`; `db:types` (kysely-codegen) with CI drift check; CLS-propagated tx; grants per role. |
-| T0.06 | CORE | `core` skeleton + `apps/api` | M | T0.04, T0.05 | ★ | `/api/v1` prefix, problem+json filter + error-code enum, `nestjs-zod` pipe, `/health/live` and `/health/ready` (DB, S3, queue). OpenAPI 3.1 emitted to `packages/contracts/openapi.json`; CI `oasdiff`. |
-| T0.07 | CORE | Contract conventions + event envelope | S | T0.06 | ★ | UUIDv7, cursor page, problem+json, ETag helpers, error codes (`DOCUMENT_LOCKED`, `LEGAL_HOLD_ACTIVE`, `INVALID_TRANSITION`, `VERSION_CONFLICT`, `ACL_DENIED`, `IDEMPOTENCY_KEY_REUSED`, `REDACTION_PENDING`, `MALWARE`, `DUPLICATE`). Event envelope (D-17) + typed registry. |
-| T0.08 | CORE | Auth: BFF + bearer + `/me` | L | T0.03, T0.06 | ★ | `user`, `web_session` tables. `/auth/login`, `/auth/callback`, `/auth/session`, `/auth/logout` (PKCE, state/nonce, `__Host-` cookie, CSRF on mutations, idle and absolute expiry, refresh). Bearer JWT via JWKS. One `PrincipalResolver`. JIT user. `GET /api/v1/me`. 401 without credentials; 403 when CSRF is missing on POST. Unit + integration (test issuer) + nightly real-Keycloak e2e. |
-| T0.09 | CORE | Folder read slice | M | T0.05, T0.08 | ★ | Migrations: `acl`, `acl_entry` (D-02 shape), `folder` (ltree). Seeded "Root" folder and a default ACL `everyone: Owner` (Phase 2 replaces it with real defaults). `GET /folders/root`, `GET /folders/{id}` (+ancestors), `GET /folders/{id}/children` (cursor shape, empty). Authenticated only. |
-| T0.10 | CORE | `testing` package | M | T0.05, T0.22 | | Testcontainers PG + MinIO, template-DB cloning (< 300 ms), test JWT issuer + JWKS, factories. |
-| T0.11 | CORE | Phase 1 contract stubs + `CoreIngestPort` | M | T0.07 | | Zod DTOs + 501 controllers for every Phase 1 CORE endpoint. `CoreIngestPort` interface reviewed by PIPE. Spectral lint with stable `operationId`s. |
-| T0.20 | PIPE | Infra: MinIO, ClamAV, sidecar container | S | T0.01 | ★ | MinIO + bootstrap: buckets `dms-staging` (24 h lifecycle), `dms-primary`, `dms-derived`, `dms-quarantine`, `dms-audit-archive` (object lock), SSE-S3, CORS for the web origin. ClamAV (freshclam on boot). `services/imaging` image. All healthy < 3 min. Gotenberg profile defined but off. |
-| T0.21 | PIPE | `queue` + `apps/worker` | M | T0.05 | ★ | `JobQueue` port; pg-boss adapter with tx-aware send (rollback means no job). Worker: Nest standalone, `WORKER_QUEUES`, `/healthz`, `/metrics`, no-op cron. `/health/ready` reports the queue. |
-| T0.22 | PIPE | `storage` package | M | T0.20 | ★ | `BlobStore` (streaming put + sha256, ranged get, head, copy, delete, presign, multipart). S3 adapter and in-memory fake pass one contract suite on MinIO. 1 GB put < 150 MB RSS. `/health/ready` reports S3. |
-| T0.23 | PIPE | Imaging sidecar skeleton | M | T0.20 | | FastAPI `/healthz`, `/render` stub, traceparent, non-root and read-only FS, caps. pytest in CI. JSON Schema → Pydantic generation with drift check. |
-| T0.24 | PIPE | Phase 1 contract stubs (content, ingest) | S | T0.07 | | DTOs + 501 for uploads, ingest, content read endpoints. |
-| T0.40 | UI | Web scaffold | S | T0.01 | ★ | Vite, React 19, RR7 data mode, TanStack Query, react-i18next; `packages/ui` + Storybook; `viewer-core` empty. |
-| T0.41 | UI | Tokens, fonts, contrast CI | M | T0.40 | ★ | UI §4.2 tokens as CSS vars, IBM Plex self-hosted, contrast script gates CI. |
-| T0.42 | UI | Orval → `api-client` + MSW | M | T0.06, T0.07 | ★ | `pnpm api:gen`; drift check; `VITE_MOCK=1` runs on generated MSW handlers. |
-| T0.43 | UI | Web auth integration | M | T0.08, T0.42 | ★ | Guard on `/auth/session`, login redirect returns to the original URL, 401 triggers re-auth, expiry warning at T−2 min, logout, CSRF header in the fetcher. |
-| T0.44 | UI | App shell | M | T0.40 | ★ | TopBar (user menu from `/me`), SideNav, skip link, focus on `h1` at route change, error boundaries, 403/404/offline pages, toasts, i18n keys only. axe reports 0 violations. |
-| T0.45 | UI | Components batch 1 | L | T0.41 | (part) | UI §4.4 Phase 1 controls with stories in both densities, interaction tests, axe. The demo needs Button, Breadcrumbs and EmptyState first. |
-| T0.46 | UI | Tree component + read-only Browse page | M | T0.45, T0.09 | ★ | RAC Tree (lazy children, APG keyboard). `/browse/:folderId?` shows tree, breadcrumbs and an empty state. URL synced. |
-| T0.90 | CORE | Containerized `app` profile + `pnpm demo:phase0` | M | T0.06, T0.21, T0.40 | ★ | Dockerfiles for api, worker and web (nginx + proxy); `docker compose --profile app up` runs the whole stack; `demo:phase0` seeds and prints the checklist. |
+| T0.03 | CORE | Infra: Postgres, Keycloak, Mailpit | M | T0.01 | ★ | PG 16 with `ltree, pg_trgm, citext, unaccent, pgcrypto`; DBs `dms`, `dms_test`, `keycloak`; roles `dms_owner`, `dms_api`, `dms_worker`, `dms_platform`, `dms_relay`, `dms_records`, `dms_audit_admin` (D-33). Keycloak with `KC_HOSTNAME=http://auth.localhost:8180` and dynamic backchannel; imported realms `platform` (user `operator`) and `ext-globex` (a simulated corporate IdP for Globex, users `gina`, `gary`). The tenant realm template is in `infra/keycloak/`. Mailpit. Healthchecks. |
+| T0.04 | CORE | `config` + `observability` | S | T0.01 | ★ | Zod env fails fast; pino with `tenantId`, request id and redaction rules; OTel bootstrap; Prometheus helper (no tenant label on high-cardinality metrics). |
+| T0.05 | CORE | `db`: migrations runner, Kysely, tenant-aware `Db.tx` | M | T0.03 | ★ | Forward-only SQL runner (checksums, lock) as `dms_owner`. `db:types` drift check. `Db.tx` requires a `TenantContext` and sets `app.tenant_id` / `app.user_id` with `set_config(..., true)`. `Db.platformTx` on the `dms_platform` pool, importable only from `core/tenancy` (lint). Unit test: a query without a context throws. |
+| T0.06 | CORE | `core` skeleton + `apps/api` | M | T0.04, T0.05 | ★ | `/api/v1` prefix, problem+json filter + error codes, `nestjs-zod` pipe, `/health/live` and `/health/ready` (DB, S3, queue). OpenAPI 3.1 emitted to `packages/contracts/openapi.json`; CI `oasdiff`. |
+| T0.07 | CORE | Contract conventions + event envelope | S | T0.06 | ★ | UUIDv7, cursor page, problem+json, ETag helpers, error codes (incl. `TENANT_SUSPENDED`, `QUOTA_EXCEEDED`), event envelope with `tenantId` (D-17, D-34) + typed registry. |
+| T0.12 | CORE | Tenancy schema + RLS framework | L | T0.05 | ★ | Platform tables `tenant`, `tenant_domain`, `tenant_idp`, `tenant_quota`, `platform_audit_event` (D-32). SQL helper `create_tenant_table_policy()` used by every later migration. **RLS coverage CI test** (D-33). Isolation test: two tenants, same queries return disjoint rows; an unset tenant sees 0 rows and cannot insert; a composite FK to another tenant's row is rejected. |
+| T0.13 | CORE | Tenant resolution middleware | S | T0.12, T0.06 | ★ | Host → `tenant_domain` (cache 60 s) → CLS `TenantContext`. Unknown host 404; suspended 403 `TENANT_SUSPENDED`; reserved slugs rejected; `platform.` host routed to `/platform/v1` only. |
+| T0.14 | CORE | Provisioning CLI `pnpm tenant:create <slug> --name --admin-email [--idp oidc:<issuer>]` | M | T0.12, T0.09 | ★ | Idempotent D-39 steps 1, 2, 4 (KMS skipped in dev): rows, realm `t-<slug>` from the template via the Admin API (with optional brokered OIDC IdP), root folder + default ACL in the tenant's context. Re-running is a no-op. |
+| T0.08 | CORE | Auth: per-tenant BFF + bearer + `/me` | L | T0.13, T0.14 | ★ | Tenant-owned `user` and `web_session`. `/auth/login`, `/auth/callback`, `/auth/session`, `/auth/logout` use **the Host tenant's issuer and client** (PKCE, state/nonce, host-only cookie, CSRF, idle and absolute expiry, refresh). The session's tenant must equal the Host's tenant. Bearer tokens via the tenant's JWKS with an `iss` check. JIT user. `GET /api/v1/me` returns user + tenant `{slug, name}`. Tests: a token or cookie from acme used on globex gives 401. |
+| T0.09 | CORE | Folder read slice (tenant-owned) | M | T0.12 | ★ | Tenant-owned `acl`, `acl_entry`, `folder` with RLS and composite FKs. `GET /folders/root`, `GET /folders/{id}` (+ancestors), `GET /folders/{id}/children` (empty). Root is named after the tenant. |
+| T0.10 | CORE | `testing` package | M | T0.05, T0.22 | | Testcontainers PG + MinIO, template-DB cloning, test JWT issuer per tenant, `withTenant()` factories. |
+| T0.11 | CORE | Phase 1 contract stubs + `CoreIngestPort` | M | T0.07 | | Zod DTOs + 501 controllers for every Phase 1 CORE endpoint; `CoreIngestPort` reviewed by PIPE; Spectral lint. |
+| T0.20 | PIPE | Infra: MinIO, ClamAV, sidecar container | S | T0.01 | ★ | MinIO + bootstrap: buckets `dms-staging`, `dms-primary`, `dms-derived`, `dms-quarantine`, `dms-audit-archive`; SSE-S3; CORS for `http://*.localhost:8080`. Optional `kms` profile with KES. ClamAV. `services/imaging` image. All healthy < 3 min. |
+| T0.21 | PIPE | `queue` + `apps/worker` (tenant-aware) | M | T0.05 | ★ | `JobQueue.send` requires `tenantId` unless the queue is `platform: true`; the worker wrapper opens `Db.tx` in the job's tenant; tx-aware send; `/healthz`, `/metrics`; platform cron fan-out helper (one job per active tenant). |
+| T0.22 | PIPE | `storage` package | M | T0.20 | ★ | `BlobStore` (streaming put + sha256, ranged get, head, copy, delete, presign, multipart) with a mandatory tenant key prefix builder (D-36) and an optional per-tenant SSE-KMS key; S3 adapter and fake pass one contract suite. |
+| T0.23 | PIPE | Imaging sidecar skeleton | M | T0.20 | | FastAPI `/healthz`, `/render` stub, traceparent, non-root and read-only FS, caps; pytest; JSON Schema → Pydantic drift check. |
+| T0.24 | PIPE | Phase 1 contract stubs (content, ingest) | S | T0.07 | | DTOs + 501 for uploads, ingest, content read. |
+| T0.40 | UI | Web scaffold | S | T0.01 | ★ | Vite, React 19, RR7, TanStack Query, react-i18next; `packages/ui` + Storybook; `apps/console` scaffold (empty shell). |
+| T0.41 | UI | Tokens, fonts, contrast CI | M | T0.40 | ★ | UI §4.2 tokens, IBM Plex, contrast gate. |
+| T0.42 | UI | Orval → `api-client` + MSW | M | T0.06, T0.07 | ★ | `pnpm api:gen`; drift check; `VITE_MOCK=1`. The client always uses relative URLs, so the same build serves every subdomain. |
+| T0.43 | UI | Web auth integration | M | T0.08, T0.42 | ★ | Guard on `/auth/session`, login redirect back to the same URL, 401 re-auth, expiry warning, logout, CSRF header. |
+| T0.44 | UI | App shell | M | T0.40 | ★ | TopBar shows the **tenant name** and the user menu; SideNav; skip link; focus management; error boundaries; 403/404/offline/"workspace not found"/"workspace suspended" pages; toasts; i18n; axe 0 violations. |
+| T0.45 | UI | Components batch 1 | L | T0.41 | (part) | UI §4.4 Phase 1 controls; the demo needs Button, Breadcrumbs and EmptyState first. |
+| T0.46 | UI | Tree component + read-only Browse page | M | T0.45, T0.09 | ★ | RAC Tree, `/browse/:folderId?`, breadcrumbs, empty state. |
+| T0.90 | CORE | Containerized `app` profile + `pnpm demo:phase0` | M | T0.06, T0.21, T0.40, T0.14 | ★ | Dockerfiles for api, worker, web and console. nginx `server_name *.localhost` serves web for tenant hosts and console for `platform.localhost`, proxying `/api`, `/auth`, `/platform`, `/health`. `demo:phase0` provisions `acme` (local accounts alice, bob, admin…) and `globex` (brokered to `ext-globex`) and prints the checklist. |
 | T0.91 | CORE | ADRs from the decision log | S | — | | One ADR per D-xx in `docs/adr/`. |
 
-**Demo script — Phase 0.** Seed: realm users and the Root folder only.
-1. `git clone https://github.com/badrey77/dms && cd dms && pnpm i && pnpm demo:phase0`. Without Node, use `docker compose -f infra/docker-compose.yml --profile app up -d --build`.
-2. `docker compose -f infra/docker-compose.yml ps`. Expected: postgres, minio, keycloak, mailpit, clamav, imaging, api, worker and web are all `healthy`.
-3. Open http://localhost:8080/health/ready. Expected: `{"status":"ok","db":"up","s3":"up","queue":"up"}`.
-4. Open http://localhost:8080. Expected: redirect to the Keycloak login. Sign in as `alice` / `demo`.
-5. Expected: the DMS shell, with "Alice Martin" in the avatar menu and the left nav (Home, Browse). Click **Browse**: the tree shows **Root**, and the content area says "This folder is empty".
-6. Press Tab from the top of the page. Expected: "Skip to content" appears, and every nav item can be reached by keyboard.
-7. Avatar → **Sign out**. Expected: back at the Keycloak login. In a private window open http://localhost:8080/api/v1/me. Expected: 401 `application/problem+json`.
-8. (Optional) In the MinIO console (http://localhost:9001, `minio` / `minio123`) the five buckets exist.
+**Demo script — Phase 0.** Seed: platform realm, tenants `acme` (local users) and `globex` (SSO through the simulated corporate IdP), an empty root each.
+1. `git clone https://github.com/badrey77/dms && cd dms && pnpm i && pnpm demo:phase0`. Safari users first add `127.0.0.1 acme.localhost globex.localhost platform.localhost auth.localhost` to `/etc/hosts`.
+2. `docker compose -f infra/docker-compose.yml ps`. Expected: postgres, minio, keycloak, mailpit, clamav, imaging, api, worker, web and console are all `healthy`. http://acme.localhost:8080/health/ready returns `{"status":"ok",…}`.
+3. Open http://acme.localhost:8080. Expected: redirect to the **Acme** Keycloak login (realm `t-acme`). Sign in as `alice` / `demo`. Expected: the shell shows **"Acme Corp"** and "Alice Martin". **Browse** shows the root "Acme Corp", with "This folder is empty".
+4. In the same browser open http://globex.localhost:8080. Expected: you are **not** signed in (no shared cookie), and the Globex login page offers **"Sign in with Globex SSO"**. Click it, sign in as `gina` / `demo` at the simulated corporate IdP. Expected: the shell shows **"Globex Inc"** and the root "Globex Inc", empty.
+5. Try `alice` / `demo` on the Globex login page directly. Expected: "Invalid username or password" (separate realm).
+6. Isolation check: `pnpm demo:cross-tenant-probe`. The script logs in as alice through the acme realm, gets a token, and calls `http://globex.localhost:8080/api/v1/folders/root` with it. Expected: `401`. A query in `psql` as `dms_api` without a tenant set (`select count(*) from folder`) returns `0`.
+7. Open http://acme.localhost:8080/api/v1/me in a private window. Expected: `401 application/problem+json`. Open http://nope.localhost:8080. Expected: "Workspace not found".
+8. (Optional) http://platform.localhost:8080 shows the console shell after login as `operator` / `demo` (no features yet).
 
 ---
 
 ### Phase 1 — First document (~3 wks)
 
-**Goal.** A thin end-to-end slice of storing and viewing a document, through the real path: upload, ingest (`minimal` profile), viewer, versions, audit. Authorization enforcement is in place, with a permissive seeded ACL (everyone is Owner on Root). Real ACLs arrive in Phase 2.
+**Goal.** A thin end-to-end slice of storing and viewing a document, through the real path: upload, ingest (`minimal` profile), viewer, versions, audit. Authorization enforcement is in place, with a permissive seeded ACL (everyone in the tenant is Owner on the tenant root). Real ACLs arrive in Phase 2. Every new table is tenant-owned with RLS (D-33). The demo runs in acme.
 
 **Deferred (not needed for this demo):** groups and roles, ACL editing, move/trash, outbox relay, audit sealer, text layer, pdf.js, ingest list/retry, lazy renditions.
 
@@ -710,7 +897,7 @@ Phases are sequential **demo milestones**. Streams overlap by working ahead:
 | T1.07 | CORE | Documents read API + children with documents | M | T1.06 | ★ | `GET /documents/{id}` (rights, lock, status, processingStage, currentVersion, ETag). Children return folders and documents with D-16 list fields. `PATCH /documents/{id}` (rename, If-Match → 412/428). Audited. |
 | T1.08 | CORE | Idempotency-Key middleware | S | T0.06 | ★ | `idempotency_key` table; required on the §3.5 endpoints; replay returns the stored response; reuse with a different body → 422. |
 | T1.09 | CORE | Versions + checkout / check-in | M | T1.06, T1.22 | ★ | `POST/DELETE /documents/{id}/checkout` (409 `DOCUMENT_LOCKED` with the holder). `POST …/checkin`: with uploadId → `new_version` ingest job, 202 + Location; without → 200 unlock. `GET …/versions`, `GET …/versions/{n}`. Race test: two parallel checkouts give one 200. |
-| T1.20 | PIPE | Content schema + `ContentService` | M | T0.05, T0.22 | ★ | `volume` (seeded primary, derived, quarantine), `file_blob` (sha256 PK, `scan_status`, `scan_engine_version`), `upload`, `page`, `rendition` (D-15); immutability triggers; `ContentService` read API; `VolumeRegistry`. |
+| T1.20 | PIPE | Content schema + `ContentService` | M | T0.05, T0.22 | ★ | platform `volume` rows (seeded primary, derived, quarantine) + tenant `tenant_volume` mapping, `file_blob` (PK `(tenant_id, sha256)`, keys under `tenants/<id>/`, `scan_status`, `scan_engine_version`), `upload`, `page`, `rendition` (D-15); immutability triggers; `ContentService` read API; `VolumeRegistry`. |
 | T1.21 | PIPE | Uploads API | M | T1.20, T1.08 | ★ | `POST /uploads` (single presigned PUT ≤ 64 MB, else multipart part URLs), `POST /uploads/{id}/complete` (HEAD size check), `GET /uploads/{id}`, `upload.expire`. Only the creator can reference an upload. |
 | T1.22 | PIPE | Ingest schema + create/get API | L | T1.21, T1.02 | ★ | `ingest_batch` (table only), `ingest_job`, `ingest_item`, `ingest_stage_run`. `POST /ingest` (Idempotency-Key; uploadIds + targetFolderId or targetDocumentId; multipart < 20 MB). Checks CREATE on the folder, or EDIT_CONTENT plus lock holder. `GET /ingest/{id}` (status, stage timeline, errors, documentId). Replays return the same job. |
 | T1.23 | PIPE | Pipeline orchestrator | L | T0.21, T1.22 | ★ | `StageHandler`; `advance()` in one tx (stage_run, job update, tx-aware next-stage enqueue). Profiles `minimal` and `new_version` (D-04). Retryable vs permanent errors; per-stage retry and expiry. DLQ → `failed` (+ lifecycle `failed` if registered) + `ingest.failed`. Max 10 attempts. Kill-mid-stage resume test; duplicate delivery does not double-advance. |
@@ -727,11 +914,11 @@ Phases are sequential **demo milestones**. Streams overlap by working ahead:
 | T1.45 | UI | Checkout / check-in / cancel | M | T1.44, T1.42 | ★ | Lock banner; others see the holder and disabled edits; the check-in dialog uploads, then waits for the job, then shows v+1; failures shown with the reason. |
 | T1.46 | UI | Activity tab | S | T1.43 | ★ | `GET /documents/{id}/activity`, paged, with actor, action and time. |
 | T1.47 | UI | E2E harness + Phase 1 journey | M | T0.43 | | Playwright on the compose stack, `storageState` per user, Phase 1 demo as a spec (`pnpm demo:verify 1`), axe on every route. |
-| T1.90 | CORE | `pnpm demo:phase1` | S | T1.25 | ★ | Resets the stack; seeds Root; places fixtures (`invoice-acme.pdf` 3 pages, `invoice-acme-v2.pdf`, `scan-receipt.png`, `eicar.pdf`) in `tools/demo/fixtures/`. |
+| T1.90 | CORE | `pnpm demo:phase1` | S | T1.25 | ★ | Resets the stack; seeds tenants acme and globex (empty roots); places fixtures (`invoice-acme.pdf` 3 pages, `invoice-acme-v2.pdf`, `scan-receipt.png`, `eicar.pdf`) in `tools/demo/fixtures/`. |
 
-**Demo script — Phase 1.** Seed: users, Root, fixture files on disk (nothing uploaded).
-1. `pnpm demo:phase1`, then open http://localhost:8080 and log in as `alice`.
-2. **Browse → Root → New folder** "Finance", open it, then **New folder** "Invoices 2026". Expected: tree and breadcrumbs update; the URL is `/browse/<id>`; reload keeps the view.
+**Demo script — Phase 1.** Seed: tenants acme and globex with users and empty roots, fixture files on disk (nothing uploaded).
+1. `pnpm demo:phase1`, then open http://acme.localhost:8080 and log in as `alice`.
+2. **Browse → Acme Corp (root) → New folder** "Finance", open it, then **New folder** "Invoices 2026". Expected: tree and breadcrumbs update; the URL is `/browse/<id>`; reload keeps the view.
 3. In "Invoices 2026" click **Upload**, pick `tools/demo/fixtures/invoice-acme.pdf` and `scan-receipt.png`, then confirm. Expected: two rows with a "Processing" badge, which within about 10 s show thumbnails and no badge.
 4. Double-click `invoice-acme.pdf`. Expected: the viewer shows "Page 1 of 3". Zoom in, use **Next page** and the thumbnail rail.
 5. Click **Check out**. Expected: banner "Checked out by you". In a private window, log in as `bob` and open the same document (everyone may read in Phase 1). Expected: "Checked out by Alice Martin", with edit actions disabled and showing that reason.
@@ -747,7 +934,7 @@ Phases are sequential **demo milestones**. Streams overlap by working ahead:
 
 **Goal.** Real ACLs, groups and roles, administration, file operations, tamper-evident audit.
 
-**Deferred:** audit explorer UI (Phase 14), bulk operations (Phase 6).
+**Deferred:** audit explorer UI (Phase 15), bulk operations (Phase 6).
 
 | ID | Stream | Step | Size | Depends on | ★ | Acceptance criteria (short) |
 |---|---|---|---|---|---|---|
@@ -758,6 +945,7 @@ Phases are sequential **demo milestones**. Streams overlap by working ahead:
 | T2.05 | CORE | Identity admin API | M | T2.01 | ★ | Users list/deactivate, groups, roles CRUD, user roles. A deactivated user gets 403. |
 | T2.06 | CORE | Move, trash, restore | M | T2.03 | ★ | Folder move (subtree re-path + inherited `acl_id` re-point; > 10k → operation); document move; trash (empty folders; documents per CONC §3 guards); restore; `GET /documents?status=trashed&trashedBy=me`. 10k-node move < 2 s. |
 | T2.07 | CORE | Audit sealer + verify + `GET /audit` | M | T1.03, T0.21 | ★ | `audit_seal`, `audit.seal` every 5 s, `pnpm audit:verify`, nightly anchor, `GET /audit` (`audit.read`). `pnpm demo:tamper-audit` (dev only) proves detection. |
+| T2.09 | CORE + PIPE | **Cross-tenant isolation suite** (`pnpm test:isolation`) | M | T2.04, T1.28 | ★ | Seeds acme and globex with identical folder names, users and documents. For **every operation in `openapi.json`**, it calls the API with globex credentials on the globex host using acme ids, and with acme credentials on the globex host: the result is 404 or 401, never data. It also checks the RLS coverage, tenant-prefixed object keys and presigned URLs, tenant-keyed caches, `tenantId` on outbox events and jobs, and per-tenant dedup (the same PDF in both tenants gives two blobs). It runs on every PR. |
 | T2.08 | CORE | Security regression suite | M | T2.04 | | 404 enumeration, children and list leaks, presigned TTL, audit coverage, CSRF, deactivated user. Nightly. |
 | T2.20 | PIPE | Ingest operations | M | T1.23 | ★ | `GET /ingest?submittedBy=me&status=`, `POST /ingest/{id}/retry`, `POST /ingest/{id}/cancel`; quarantine visible with code. |
 | T2.21 | PIPE | (ahead) Sidecar `/text-layer` | M | T1.27 | | See T3.20. |
@@ -765,7 +953,7 @@ Phases are sequential **demo milestones**. Streams overlap by working ahead:
 | T2.41 | UI | Move dialog + drag-and-drop, trash, Trash view, restore | M | T2.06 | ★ | Keyboard alternative to drag; specific 403/409 messages; optimistic updates with rollback. |
 | T2.42 | UI | Admin users + roles (A1/A2) + role-gated nav | M | T2.05 | ★ | UI §5 1.11. |
 | T2.43 | UI | "My uploads" list (failed, cancel, retry) | S | T2.20 | ★ | Failure reason in text; retry offered only when retryable. |
-| T2.90 | CORE | `pnpm demo:phase2` | S | all ★ | ★ | Seeds groups, Finance (finance group) and HR (hr group) trees with ingested documents; prints the URL of a Finance document. |
+| T2.90 | CORE | `pnpm demo:phase2` | S | all ★ | ★ | Seeds groups, Finance (finance group) and HR (hr group) trees with ingested documents; prints the URL of a Finance document. Also seeds globex with an identical structure. |
 
 **Demo script — Phase 2.** Seed: groups finance and hr, folders Finance and HR with documents, ivan without roles.
 1. `pnpm demo:phase2`. Note the printed Finance document URL.
@@ -776,7 +964,8 @@ Phases are sequential **demo milestones**. Streams overlap by working ahead:
 6. Log in as `admin`. **Admin → Users**: deactivate `bob`. Expected: bob's next click shows "Your account is disabled". Reactivate him. **Admin → Roles**: give `ivan` the **indexer** role.
 7. As alice, upload `eicar.pdf`. Expected: **My uploads** shows "Failed: malware detected (quarantined)", with Retry disabled.
 8. In a terminal: `pnpm audit:verify`. Expected: "chain OK (N events)". Then `pnpm demo:tamper-audit && pnpm audit:verify`. Expected: "MISMATCH at seq …".
-9. Log in as `audrey` and open http://localhost:8080/api/v1/audit?resourceId=<doc id>. Expected: JSON events. As bob, the same URL returns 403.
+9. Log in as `audrey` and open http://acme.localhost:8080/api/v1/audit?resourceId=<doc id>. Expected: JSON events. As bob, the same URL returns 403.
+10. **Cross-tenant isolation.** Copy the path of an acme Finance document (for example `/documents/<id>`). Sign in at http://globex.localhost:8080 as `gina` (globex admin) and open the same path on the globex host. Expected: "Not found". Run `pnpm test:isolation`. Expected: a report like "212 operations × 2 tenants: 0 leaks; RLS coverage 100%; same file in both tenants → 2 blobs under separate prefixes".
 
 ---
 
@@ -887,23 +1076,58 @@ Phases are sequential **demo milestones**. Streams overlap by working ahead:
 
 ---
 
-### Phase 7 — OCR & conversion (~3 wks)
+### Phase 7 — Tenant onboarding & platform console (~3 wks)
+
+**Goal.** Operators create and govern tenants without engineers, and tenant admins connect their own IdP and invite local users. Quotas and usage metering with a billing hook work. This phase makes a pilot with real customers possible.
 
 | ID | Stream | Step | Size | Depends on | ★ |
 |---|---|---|---|---|---|
-| T7.01 | CORE | SSE `GET /me/stream` + realtime consumer (NOTIFY fan-out) | M | T5.01 | ★ |
-| T7.20 | PIPE | Sidecar `/cleanup` + `/ocr` (ocrmypdf, hOCR → words JSON, confidence) | L | T1.27 | ★ |
-| T7.21 | PIPE | `cleanup` + `ocr` stages; `full` profile skeleton (classify/extract/validate pass-through); `new_version` runs OCR | M | T7.20 | ★ |
-| T7.22 | PIPE | Gotenberg in `normalize` (Office, HTML, `.eml`); allowlist extended | M | T1.26 | ★ |
-| T7.23 | PIPE | Retry from stage, cancel, DLQ operations; `GET /admin/jobs`, `GET /admin/pipeline/stats` | S | T2.20 | ★ |
-| T7.40 | UI | Upload drawer S12 (Uppy, resumable multipart, folder upload, destination picker) | L | T1.42 | ★ |
-| T7.41 | UI | SSE client + Query invalidation (polling fallback) | S | T7.01 | ★ |
-| T7.42 | UI | My imports S13 (stage indicator, errors, retry from stage) | M | T7.23 | ★ |
-| T7.43 | UI | Admin Pipeline monitor A5 (stats, failed jobs, bulk retry) | M | T7.23 | ★ |
-| T7.90 | CORE | `pnpm demo:phase7` (fixtures: `scan-contract-300dpi.tif`, `memo.docx`, `big-1gb.pdf` generator) | S | — | ★ |
+| T7.01 | CORE | Platform API `/platform/v1` (platform realm auth, `platform-operator` role, `platform_audit_event`) | M | T0.13 | ★ |
+| T7.02 | CORE | Provisioning service (D-39 full: async job, realm, KMS key, defaults, first-admin invitation, state machine, retries); CLI reuses it | L | T0.14, T7.01 | ★ |
+| T7.03 | CORE | Tenant admin API: `/tenant` settings and branding, `/tenant/idps` (OIDC and SAML upstream IdPs through the Keycloak Admin API, "test connection", claim and group mappers), `/users/invite` (local account with required actions) | L | T2.05 | ★ |
+| T7.04 | CORE | Quotas and limits (D-38): plan definitions, overrides, rate limits, user cap, storage and file-size checks, 80% warning | M | T7.01 | ★ |
+| T7.05 | CORE | Usage metering (`tenant_usage_daily`) + signed `tenant.usage_reported` webhook | M | T7.04 | ★ |
+| T7.06 | CORE | Suspend and reactivate (revoke sessions, 403, defer jobs) | S | T7.01 | ★ |
+| T7.07 | CORE | Support-access grants (request, tenant-admin approval, time-box, dual audit) | M | T7.01 | |
+| T7.20 | PIPE | Per-tenant SSE-KMS keys (KES `kms` profile; key creation hook for provisioning; storage uses the tenant key) | M | T0.22 | |
+| T7.21 | PIPE | Quota checks in uploads and `scan`; per-tenant fair share in the worker (in-flight caps, weighted round-robin) | S | T7.04 | ★ |
+| T7.22 | PIPE | Volumes move to the platform (`volume` platform-level, `tenant_volume` mapping; console API) | S | T1.20 | |
+| T7.40 | UI | `apps/console`: tenants list, create, detail (status, domain, plan, quotas, usage chart), suspend and reactivate, support grants | L | T7.02 | ★ |
+| T7.41 | UI | Tenant admin: Identity providers page, user invitations, branding (name, logo) | M | T7.03 | ★ |
+| T7.42 | UI | Tenant admin: Usage vs quota page; `QUOTA_EXCEEDED` and "workspace suspended" UX | S | T7.04 | ★ |
+| T7.43 | UI | Keycloak login theme with the tenant name and logo (template theme reads realm attributes) | S | T7.03 | |
+| T7.90 | CORE | `pnpm demo:phase7` (adds realm `ext-initech` simulating Initech's corporate IdP; webhook sink on :8099) | S | — | ★ |
 
 **Demo script — Phase 7.**
-1. `pnpm demo:phase7`; log in as `alice`. Drag `tools/demo/fixtures/scan-contract-300dpi.tif` and `memo.docx` onto the Browse area. Expected: the upload drawer opens with the current folder as destination.
+1. `pnpm demo:phase7`. Open http://platform.localhost:8080 and sign in as `operator` / `demo`. Expected: tenant list with Acme and Globex, each with status, plan and storage used.
+2. **New tenant**: slug `initech`, name "Initech", plan Trial, first admin `ian@initech.test`. Expected: status *Provisioning*, then *Active* within about 30 s. Mailpit (http://localhost:8025) shows "Your Initech workspace is ready".
+3. Open the email link, set a password and enrol TOTP (required for admins; use any authenticator, or the printed dev secret). Expected: you land on http://initech.localhost:8080 with an empty root "Initech".
+4. As ian, go to **Admin → Identity providers → Add OIDC provider** with the issuer and client printed by the seed (realm `ext-initech`), then **Test connection** and **Save**. Sign out. Expected: the Initech login shows "Sign in with Initech SSO". Sign in as `ines` / `demo` through it. Expected: a JIT user whose groups come from the claim. ian sees ines under **Admin → Users**.
+5. ian: **Admin → Users → Invite** `lou@initech.test` (local account). Expected: an invitation email in Mailpit; lou can set a password and sign in.
+6. Operator: on Initech set the storage quota to 20 MB. As ian, upload `tools/demo/fixtures/big-25mb.pdf`. Expected: "Storage quota exceeded (20 MB)", and **Admin → Usage** shows the current use against 20 MB.
+7. Run `pnpm demo:meter-usage`. Expected: the webhook sink at http://localhost:8099 lists `tenant.usage_reported` for acme, globex and initech, each with a valid signature.
+8. Operator: **Suspend** Initech. Expected: ian's next click shows "This workspace is suspended", while Acme users are unaffected. **Reactivate**.
+9. (Optional) Operator: Initech → **Request support access** (reason "ticket 42"). ian approves it under **Admin → Support access** for 1 h. The operator can now browse Initech read-only, and both the Initech Activity/audit and the platform audit record the session.
+
+---
+
+### Phase 8 — OCR & conversion (~3 wks)
+
+| ID | Stream | Step | Size | Depends on | ★ |
+|---|---|---|---|---|---|
+| T8.01 | CORE | SSE `GET /me/stream` + realtime consumer (NOTIFY fan-out) | M | T5.01 | ★ |
+| T8.20 | PIPE | Sidecar `/cleanup` + `/ocr` (ocrmypdf, hOCR → words JSON, confidence) | L | T1.27 | ★ |
+| T8.21 | PIPE | `cleanup` + `ocr` stages; `full` profile skeleton (classify/extract/validate pass-through); `new_version` runs OCR | M | T8.20 | ★ |
+| T8.22 | PIPE | Gotenberg in `normalize` (Office, HTML, `.eml`); allowlist extended | M | T1.26 | ★ |
+| T8.23 | PIPE | Retry from stage, cancel, DLQ operations; `GET /admin/jobs`, `GET /admin/pipeline/stats` | S | T2.20 | ★ |
+| T8.40 | UI | Upload drawer S12 (Uppy, resumable multipart, folder upload, destination picker) | L | T1.42 | ★ |
+| T8.41 | UI | SSE client + Query invalidation (polling fallback) | S | T8.01 | ★ |
+| T8.42 | UI | My imports S13 (stage indicator, errors, retry from stage) | M | T8.23 | ★ |
+| T8.43 | UI | Admin Pipeline monitor A5 (stats, failed jobs, bulk retry) | M | T8.23 | ★ |
+| T8.90 | CORE | `pnpm demo:phase8` (fixtures: `scan-contract-300dpi.tif`, `memo.docx`, `big-1gb.pdf` generator) | S | — | ★ |
+
+**Demo script — Phase 8.**
+1. `pnpm demo:phase8`; log in as `alice`. Drag `tools/demo/fixtures/scan-contract-300dpi.tif` and `memo.docx` onto the Browse area. Expected: the upload drawer opens with the current folder as destination.
 2. Open **My imports**. Expected: each job shows live stages (scan ✓ register ✓ normalize ✓ cleanup ✓ ocr …) without reloading.
 3. Open the scanned contract and choose the **Text** view. Expected: OCR text with confidence. Search a phrase from it. Expected: found.
 4. Open `memo.docx`. Expected: rendered pages (PDF rendition), and the original downloads as .docx.
@@ -912,23 +1136,23 @@ Phases are sequential **demo milestones**. Streams overlap by working ahead:
 
 ---
 
-### Phase 8 — Auto-filing & review (~3 wks)
+### Phase 9 — Auto-filing & review (~3 wks)
 
 | ID | Stream | Step | Size | Depends on | ★ |
 |---|---|---|---|---|---|
-| T8.01 | CORE | Template classification and extraction config exposed in the template admin API | S | T4.01 | ★ |
-| T8.20 | PIPE | `classify` (barcode, source mapping, keyword/regex scoring) + rules admin API | M | T7.21, T8.01 | ★ |
-| T8.21 | PIPE | `extract` (zones on word boxes, regex, barcode, manifest values; confidence + bbox) | L | T8.20 | ★ |
-| T8.22 | PIPE | `validate` (types, required, normalization, duplicate check, lookup hook stub) → review | M | T8.21 | ★ |
-| T8.23 | PIPE | Review queue API (D-20: lease claim, release, draft, submit → resume at validate, reject) | M | T8.22 | ★ |
-| T8.40 | UI | Review queue S14 (filters, claim/release, badge) | M | T8.23 | ★ |
-| T8.41 | UI | Review workbench S15 (field ↔ bbox, click-to-capture, confidence, Ctrl+Enter) | L | T8.23 | ★ |
-| T8.42 | UI | Workbench page operations (split, delete blank, rotate, reclassify) + reject | M | T8.41 | |
-| T8.43 | UI | Template admin: classification rules + extraction hints | S | T8.01 | ★ |
-| T8.90 | CORE | `pnpm demo:phase8` (Invoice rules + 5 invoice scans, one degraded) | S | — | ★ |
+| T9.01 | CORE | Template classification and extraction config exposed in the template admin API | S | T4.01 | ★ |
+| T9.20 | PIPE | `classify` (barcode, source mapping, keyword/regex scoring) + rules admin API | M | T8.21, T9.01 | ★ |
+| T9.21 | PIPE | `extract` (zones on word boxes, regex, barcode, manifest values; confidence + bbox) | L | T9.20 | ★ |
+| T9.22 | PIPE | `validate` (types, required, normalization, duplicate check, lookup hook stub) → review | M | T9.21 | ★ |
+| T9.23 | PIPE | Review queue API (D-20: lease claim, release, draft, submit → resume at validate, reject) | M | T9.22 | ★ |
+| T9.40 | UI | Review queue S14 (filters, claim/release, badge) | M | T9.23 | ★ |
+| T9.41 | UI | Review workbench S15 (field ↔ bbox, click-to-capture, confidence, Ctrl+Enter) | L | T9.23 | ★ |
+| T9.42 | UI | Workbench page operations (split, delete blank, rotate, reclassify) + reject | M | T9.41 | |
+| T9.43 | UI | Template admin: classification rules + extraction hints | S | T9.01 | ★ |
+| T9.90 | CORE | `pnpm demo:phase9` (Invoice rules + 5 invoice scans, one degraded) | S | — | ★ |
 
-**Demo script — Phase 8.**
-1. `pnpm demo:phase8`; log in as `alice`. Upload the 5 files in `tools/demo/fixtures/invoices/` to Finance/Inbox.
+**Demo script — Phase 9.**
+1. `pnpm demo:phase9`; log in as `alice`. Upload the 5 files in `tools/demo/fixtures/invoices/` to Finance/Inbox.
 2. Expected within about 1 min: 4 documents are `active`, with template Invoice and invoice no, vendor, date and amount filled (Metadata tab shows confidence and source "extraction"). One shows "Needs review".
 3. Log in as `ivan`. **Review queue** (badge 1) → open the item. Expected: reason "low confidence: vendor 62%"; focus is on Vendor, and the page zooms to its box.
 4. Click the vendor name on the page image (click-to-capture). Expected: the field fills. Press **Ctrl+Enter**. Expected: the item is resolved and the queue is empty.
@@ -936,84 +1160,84 @@ Phases are sequential **demo milestones**. Streams overlap by working ahead:
 
 ---
 
-### Phase 9 — Bulk & capture sources (~3 wks)
+### Phase 10 — Bulk & capture sources (~3 wks)
 
 | ID | Stream | Step | Size | Depends on | ★ |
 |---|---|---|---|---|---|
-| T9.20 | PIPE | Bulk import: `POST /ingest/batches` (CSV manifest, dry run, ZIP or prefix source), batch progress, row errors | M | T8.22 | ★ |
-| T9.21 | PIPE | Watched folder poller (S3 inbox prefix + mounted dir) + barcode separator sheets; `/capture-sources` CRUD | M | T8.20 | ★ |
-| T9.22 | PIPE | Email import: IMAP adapter (GreenMail in compose), `.eml` + body PDF + attachments with `attachment_of` links | L | T7.22 | ★ |
-| T9.23 | PIPE | Email import: Microsoft Graph adapter (recorded fixtures) | M | T9.22 | |
-| T9.24 | PIPE | Volumes CRUD + placement rules + `GET /volumes/{id}/stats` | S | T1.20 | ★ |
-| T9.25 | PIPE | GC + scrub jobs | S | T1.20 | |
-| T9.26 | PIPE | OCR page fan-out + perf baseline | M | T7.21 | |
-| T9.40 | UI | CSV manifest in the upload drawer (dry-run report with line numbers) + batch view | M | T9.20 | ★ |
-| T9.41 | UI | Admin Volumes A4 + capture sources | M | T9.21, T9.24 | ★ |
-| T9.90 | CORE | `pnpm demo:phase9` (manifest with 200 rows, one bad row; inbox dir; demo mailbox) | S | — | ★ |
+| T10.20 | PIPE | Bulk import: `POST /ingest/batches` (CSV manifest, dry run, ZIP or prefix source), batch progress, row errors | M | T9.22 | ★ |
+| T10.21 | PIPE | Watched folder poller (S3 inbox prefix + mounted dir) + barcode separator sheets; `/capture-sources` CRUD | M | T9.20 | ★ |
+| T10.22 | PIPE | Email import: IMAP adapter (GreenMail in compose), `.eml` + body PDF + attachments with `attachment_of` links | L | T8.22 | ★ |
+| T10.23 | PIPE | Email import: Microsoft Graph adapter (recorded fixtures) | M | T10.22 | |
+| T10.24 | PIPE | Volume placement rules per tenant + volume stats (platform console, D-36) | S | T1.20 | ★ |
+| T10.25 | PIPE | GC + scrub jobs | S | T1.20 | |
+| T10.26 | PIPE | OCR page fan-out + perf baseline | M | T8.21 | |
+| T10.40 | UI | CSV manifest in the upload drawer (dry-run report with line numbers) + batch view | M | T10.20 | ★ |
+| T10.41 | UI | Console volume stats + tenant capture-sources admin | M | T10.21, T10.24 | ★ |
+| T10.90 | CORE | `pnpm demo:phase10` (manifest with 200 rows, one bad row; inbox dir; demo mailbox) | S | — | ★ |
 
-**Demo script — Phase 9.**
-1. `pnpm demo:phase9`; log in as `alice`. In **Upload → Import with manifest**, choose `tools/demo/fixtures/bulk/manifest.csv` and `bulk.zip`, then **Dry run**. Expected: "row 57: unknown template 'Invoce'". Fix that row in the CSV and run the import. Expected: the batch view counts to 200 completed.
+**Demo script — Phase 10.**
+1. `pnpm demo:phase10`; log in as `alice`. In **Upload → Import with manifest**, choose `tools/demo/fixtures/bulk/manifest.csv` and `bulk.zip`, then **Dry run**. Expected: "row 57: unknown template 'Invoce'". Fix that row in the CSV and run the import. Expected: the batch view counts to 200 completed.
 2. Copy `tools/demo/fixtures/inbox/batch-with-separators.pdf` into `tools/demo/inbox/scanner1/`. Expected: within about 30 s, 3 separate documents appear in Finance/Inbox.
 3. Run `pnpm demo:send-mail` (sends an email with 2 attachments to the demo mailbox). Expected: an email document plus 2 attachment documents, linked (**Links** tab), with the body rendered as PDF.
-4. Log in as `admin`. **Admin → Volumes**: capacity and object count per volume. **Admin → Capture sources**: the watched folder and the mailbox, with last-poll status.
+4. In the platform console (`operator`), **Volumes** shows capacity and object count per volume and tenant. As acme `admin`, **Admin → Capture sources**: the watched folder and the mailbox, with last-poll status.
 
 ---
 
-### Phase 10 — Redaction (~2 wks)
+### Phase 11 — Redaction (~2 wks)
 
 | ID | Stream | Step | Size | Depends on | ★ |
 |---|---|---|---|---|---|
-| T10.01 | CORE | `POST …/versions/{n}/redactions/apply` (202), `redaction.requested` / `redaction.applied`, content serving rules (`409 REDACTION_PENDING`, `?original=true` needs VIEW_UNREDACTED), search projection from redacted text | L | T6.01, T5.02 | ★ |
-| T10.20 | PIPE | Sidecar `/redact` (rasterize, burn, drop text layer, re-OCR, strip metadata) + redaction job | L | T7.20 | ★ |
-| T10.21 | PIPE + CORE | Leak suite: known-secret strings across content, pages, text, thumbnails, search, highlights | M | T10.01, T10.20 | ★ |
-| T10.40 | UI | Apply redactions (confirm + reason), search-and-redact, rendition switcher, progress | M | T10.01 | ★ |
-| T10.90 | CORE | `pnpm demo:phase10` (document with fake IBAN and SSN; bob Reader without VIEW_UNREDACTED) | S | — | ★ |
+| T11.01 | CORE | `POST …/versions/{n}/redactions/apply` (202), `redaction.requested` / `redaction.applied`, content serving rules (`409 REDACTION_PENDING`, `?original=true` needs VIEW_UNREDACTED), search projection from redacted text | L | T6.01, T5.02 | ★ |
+| T11.20 | PIPE | Sidecar `/redact` (rasterize, burn, drop text layer, re-OCR, strip metadata) + redaction job | L | T8.20 | ★ |
+| T11.21 | PIPE + CORE | Leak suite: known-secret strings across content, pages, text, thumbnails, search, highlights | M | T11.01, T11.20 | ★ |
+| T11.40 | UI | Apply redactions (confirm + reason), search-and-redact, rendition switcher, progress | M | T11.01 | ★ |
+| T11.90 | CORE | `pnpm demo:phase11` (document with fake IBAN and SSN; bob Reader without VIEW_UNREDACTED) | S | — | ★ |
 
-**Demo script — Phase 10.**
-1. `pnpm demo:phase10`; log in as `alice`; open "HR letter". Use **Redact → Find & redact** with "123-45-6789", and draw a box over the IBAN. Choose **Apply redactions**, reason "GDPR", and confirm.
+**Demo script — Phase 11.**
+1. `pnpm demo:phase11`; log in as `alice`; open "HR letter". Use **Redact → Find & redact** with "123-45-6789", and draw a box over the IBAN. Choose **Apply redactions**, reason "GDPR", and confirm.
 2. Expected: progress, then the rendition switcher shows `Original | Redacted r1`.
 3. Log in as `bob` and open the same document. Expected: only the redacted copy (black boxes); the Text view has no SSN; there is no "Original" option. The URL `…/content?original=true` returns 403.
 4. As bob, search "123-45-6789". Expected: no results. As alice, the same search finds it.
 
 ---
 
-### Phase 11 — Workflow approvals (~3 wks)
+### Phase 12 — Workflow approvals (~3 wks)
 
 | ID | Stream | Step | Size | Depends on | ★ |
 |---|---|---|---|---|---|
-| T11.01 | CORE | `@dms/domain/workflow` (definition Zod schema, pure `step()`, JSONLogic conditions) | L | T1.01 | ★ |
-| T11.02 | CORE | Definitions API (`/workflow-defs`, versions, enable/disable, validation) | M | T11.01 | ★ |
-| T11.03 | CORE | Runtime: instances, effects in tx, auto-start rules on `document.filed`, lifecycle `in_workflow` | L | T11.02, T5.01 | ★ |
-| T11.04 | CORE | Tasks API (list incl. group queues, get, claim/release, complete with outcome, comments, counts) | M | T11.03 | ★ |
-| T11.05 | CORE | Parallel any-of / all-of, rejection loops | M | T11.03 | |
-| T11.40 | UI | Task inbox S16 (views, SLA text and icon, live updates) | M | T11.04 | ★ |
-| T11.41 | UI | Task detail S17 (embedded viewer, outcome forms, comments, history) | L | T11.04 | ★ |
-| T11.42 | UI | Start workflow dialog S18 + Workflow tab S19 | S | T11.04 | ★ |
-| T11.43 | UI | Admin Workflows A6 (list, enable/disable, read-only steps) | S | T11.02 | |
-| T11.90 | CORE | `pnpm demo:phase11` (seeded `invoice-approval`: AP clerk → manager if amount > 1000) | S | — | ★ |
+| T12.01 | CORE | `@dms/domain/workflow` (definition Zod schema, pure `step()`, JSONLogic conditions) | L | T1.01 | ★ |
+| T12.02 | CORE | Definitions API (`/workflow-defs`, versions, enable/disable, validation) | M | T12.01 | ★ |
+| T12.03 | CORE | Runtime: instances, effects in tx, auto-start rules on `document.filed`, lifecycle `in_workflow` | L | T12.02, T5.01 | ★ |
+| T12.04 | CORE | Tasks API (list incl. group queues, get, claim/release, complete with outcome, comments, counts) | M | T12.03 | ★ |
+| T12.05 | CORE | Parallel any-of / all-of, rejection loops | M | T12.03 | |
+| T12.40 | UI | Task inbox S16 (views, SLA text and icon, live updates) | M | T12.04 | ★ |
+| T12.41 | UI | Task detail S17 (embedded viewer, outcome forms, comments, history) | L | T12.04 | ★ |
+| T12.42 | UI | Start workflow dialog S18 + Workflow tab S19 | S | T12.04 | ★ |
+| T12.43 | UI | Admin Workflows A6 (list, enable/disable, read-only steps) | S | T12.02 | |
+| T12.90 | CORE | `pnpm demo:phase12` (seeded `invoice-approval`: AP clerk → manager if amount > 1000) | S | — | ★ |
 
-**Demo script — Phase 11.**
-1. `pnpm demo:phase11`; log in as `alice` (AP clerk). Upload `invoices/acme-4800.pdf` (amount 4 800).
+**Demo script — Phase 12.**
+1. `pnpm demo:phase12`; log in as `alice` (AP clerk). Upload `invoices/acme-4800.pdf` (amount 4 800).
 2. Expected: once filed, its status is **In workflow**. **Tasks → Mine** shows "Review invoice INV-4800". Open it, comment "ok", click **Approve**.
 3. Log in as `maria`. **Tasks** shows "Manager approval INV-4800" with the document embedded. Choose **Reject**. Expected: a comment is required; enter it and submit.
 4. As alice: the document is back to **Filed**, and the Workflow tab shows the history with outcomes. Restart the workflow; this time maria approves. Expected: status **Active**.
 
 ---
 
-### Phase 12 — SLAs & notifications (~2 wks)
+### Phase 13 — SLAs & notifications (~2 wks)
 
 | ID | Stream | Step | Size | Depends on | ★ |
 |---|---|---|---|---|---|
-| T12.01 | CORE | SLA timers + escalation (remind, reassign, escalate) with injectable `Clock`; dev-only `POST /api/v1/dev/clock` | M | T11.03 | ★ |
-| T12.02 | CORE | Notifications (`Notifier` port, email through Mailpit, in-app table, `/notifications`, read-all, settings) | M | T11.04 | ★ |
-| T12.03 | CORE | Delegate, bulk complete, workflow grants (`acl_grant`) | M | T11.04 | ★ |
-| T12.04 | CORE | Connector hook (`workflow.connector_requested` / `_replied`, `awaiting_external`) | S | T11.03 | |
-| T12.40 | UI | Notification bell (unread count, mark all read, deep links) | S | T12.02 | ★ |
-| T12.41 | UI | Claim, delegate, bulk approve | M | T12.03 | ★ |
-| T12.90 | CORE | `pnpm demo:phase12` + `pnpm demo:clock +3d` | S | — | ★ |
+| T13.01 | CORE | SLA timers + escalation (remind, reassign, escalate) with injectable `Clock`; dev-only `POST /api/v1/dev/clock` | M | T12.03 | ★ |
+| T13.02 | CORE | Notifications (`Notifier` port, email through Mailpit, in-app table, `/notifications`, read-all, settings) | M | T12.04 | ★ |
+| T13.03 | CORE | Delegate, bulk complete, workflow grants (`acl_grant`) | M | T12.04 | ★ |
+| T13.04 | CORE | Connector hook (`workflow.connector_requested` / `_replied`, `awaiting_external`) | S | T12.03 | |
+| T13.40 | UI | Notification bell (unread count, mark all read, deep links) | S | T13.02 | ★ |
+| T13.41 | UI | Claim, delegate, bulk approve | M | T13.03 | ★ |
+| T13.90 | CORE | `pnpm demo:phase13` + `pnpm demo:clock +3d` | S | — | ★ |
 
-**Demo script — Phase 12.**
-1. `pnpm demo:phase12`; log in as `maria`. A task "Manager approval INV-5100" is due in 2 days.
+**Demo script — Phase 13.**
+1. `pnpm demo:phase13`; log in as `maria`. A task "Manager approval INV-5100" is due in 2 days.
 2. Run `pnpm demo:clock +3d`. Expected: the task shows **Overdue → Escalated**, and the AP lead gets it.
 3. Open Mailpit at http://localhost:8025. Expected: "Task escalated: INV-5100" email.
 4. Click the **bell** in the app. Expected: unread notifications that link to the task. Choose **Mark all read**.
@@ -1021,41 +1245,41 @@ Phases are sequential **demo milestones**. Streams overlap by working ahead:
 
 ---
 
-### Phase 13 — Retention & legal holds (~2 wks)
+### Phase 14 — Retention & legal holds (~2 wks)
 
 | ID | Stream | Step | Size | Depends on | ★ |
 |---|---|---|---|---|---|
-| T13.01 | CORE | Retention schedules + resolution (document > folder > template) | M | T4.01 | ★ |
-| T13.02 | CORE | Retention clock (`retention_start_at`, `disposition_due_at`, recompute job) | M | T13.01 | ★ |
-| T13.03 | CORE | Declare record (`active → retained`, content freeze) | S | T13.02 | ★ |
-| T13.04 | CORE | Legal holds (scope jsonb, `legal_hold_item`, `holds.reconcile`, guards on trash, purge and version operations) | M | T2.06 | ★ |
-| T13.40 | UI | Admin Retention A7 (+ impact preview) | M | T13.01 | ★ |
-| T13.41 | UI | Records tab S23 + "Legal hold" pills across lists; disabled actions with reasons | S | T13.04 | ★ |
-| T13.42 | UI | Legal holds S22 (scope builder from folder or saved search, held items, release) | M | T13.04 | ★ |
-| T13.90 | CORE | `pnpm demo:phase13` | S | — | ★ |
+| T14.01 | CORE | Retention schedules + resolution (document > folder > template) | M | T4.01 | ★ |
+| T14.02 | CORE | Retention clock (`retention_start_at`, `disposition_due_at`, recompute job) | M | T14.01 | ★ |
+| T14.03 | CORE | Declare record (`active → retained`, content freeze) | S | T14.02 | ★ |
+| T14.04 | CORE | Legal holds (scope jsonb, `legal_hold_item`, `holds.reconcile`, guards on trash, purge and version operations) | M | T2.06 | ★ |
+| T14.40 | UI | Admin Retention A7 (+ impact preview) | M | T14.01 | ★ |
+| T14.41 | UI | Records tab S23 + "Legal hold" pills across lists; disabled actions with reasons | S | T14.04 | ★ |
+| T14.42 | UI | Legal holds S22 (scope builder from folder or saved search, held items, release) | M | T14.04 | ★ |
+| T14.90 | CORE | `pnpm demo:phase14` | S | — | ★ |
 
-**Demo script — Phase 13.**
-1. `pnpm demo:phase13`; log in as `rita`. Go to **Admin → Retention → New**: "INV-7Y", trigger "created", period 7 years, action destroy, approval required. Assign it to the Invoice template. Expected: an impact preview ("affects ~N documents").
+**Demo script — Phase 14.**
+1. `pnpm demo:phase14`; log in as `rita`. Go to **Admin → Retention → New**: "INV-7Y", trigger "created", period 7 years, action destroy, approval required. Assign it to the Invoice template. Expected: an impact preview ("affects ~N documents").
 2. Open an invoice → **Records** tab. Expected: schedule INV-7Y with a due date 7 years after creation. Choose **Declare record**. Expected: status **Retained**, and Check out and Edit are disabled with the reason "Record: content frozen".
 3. **Records → Legal holds → New**: "Case 2026-17", scope folder Finance/Invoices 2026. Expected: a held-items count.
 4. Log in as `alice` and try to delete a held document. Expected: Delete is disabled with "Under legal hold: Case 2026-17"; the API returns 409 `LEGAL_HOLD_ACTIVE`.
 
 ---
 
-### Phase 14 — Disposition & audit explorer (~2 wks)
+### Phase 15 — Disposition & audit explorer (~2 wks)
 
 | ID | Stream | Step | Size | Depends on | ★ |
 |---|---|---|---|---|---|
-| T14.01 | CORE | Disposition sweep (singleton, dry run, per-run cap) → `disposition_batch` | M | T13.02 | ★ |
-| T14.02 | CORE | Approve or reject; executor (`FOR UPDATE` hold re-check, purge versions, stub, certificate; no blob deletes) | L | T14.01 | ★ |
-| T14.03 | CORE | `GET /audit/export` (202), `GET /audit/verify` | S | T2.07 | ★ |
-| T14.20 | PIPE | GC honours holds and disposition (deletes after grace), with a demo override for the grace period | S | T9.25 | ★ |
-| T14.40 | UI | Retention due S20 + disposition batches S21 (typed confirmation) | M | T14.02 | ★ |
-| T14.41 | UI | Audit explorer A8 (filters, virtualized 1M rows, detail drawer, CSV export) | M | T14.03 | ★ |
-| T14.90 | CORE | `pnpm demo:phase14` + `pnpm demo:clock +8y` | S | — | ★ |
+| T15.01 | CORE | Disposition sweep (singleton, dry run, per-run cap) → `disposition_batch` | M | T14.02 | ★ |
+| T15.02 | CORE | Approve or reject; executor (`FOR UPDATE` hold re-check, purge versions, stub, certificate; no blob deletes) | L | T15.01 | ★ |
+| T15.03 | CORE | `GET /audit/export` (202), `GET /audit/verify` | S | T2.07 | ★ |
+| T15.20 | PIPE | GC honours holds and disposition (deletes after grace), with a demo override for the grace period | S | T10.25 | ★ |
+| T15.40 | UI | Retention due S20 + disposition batches S21 (typed confirmation) | M | T15.02 | ★ |
+| T15.41 | UI | Audit explorer A8 (filters, virtualized 1M rows, detail drawer, CSV export) | M | T15.03 | ★ |
+| T15.90 | CORE | `pnpm demo:phase15` + `pnpm demo:clock +8y` | S | — | ★ |
 
-**Demo script — Phase 14.**
-1. `pnpm demo:phase14`, then `pnpm demo:clock +8y`; log in as `rita`. Go to **Records → Retention due**. Expected: invoices past due; held ones are listed as excluded with "Legal hold: Case 2026-17".
+**Demo script — Phase 15.**
+1. `pnpm demo:phase15`, then `pnpm demo:clock +8y`; log in as `rita`. Go to **Records → Retention due**. Expected: invoices past due; held ones are listed as excluded with "Legal hold: Case 2026-17".
 2. **Create disposition batch**, then **Approve**. Expected: you must type the batch ID. Then the batch moves to executing, then done.
 3. Open a disposed document. Expected: a metadata stub (name, schedule, disposal date) and a **Certificate of destruction**; content is gone. Run `pnpm demo:gc --grace=0`. Expected: the blob is removed from MinIO, except for blobs shared with live documents.
 4. Release the hold, then re-run the sweep. Expected: those documents now appear in the due list.
@@ -1063,20 +1287,24 @@ Phases are sequential **demo milestones**. Streams overlap by working ahead:
 
 ---
 
-### Phase 15+ — Integrations & access (rolling slices, epic level)
+### Phase 16+ — Integrations & access (rolling slices, epic level)
 
 Each slice is 1–3 weeks and ends with its own demo script, written when the slice is planned.
 
 | Slice | Stream | Demo (user sees) | Read |
 |---|---|---|---|
-| 15 Lookups | PIPE | In the review workbench, the vendor ID resolves to the vendor name from a mock ERP REST service; a timeout routes to review | PIPE §5, §4 6.1–6.2 |
-| 16 E-forms | PIPE + UI | Submit an expense form, which becomes a filed document with exact field values | PIPE §4 6.3 |
-| 17 E-signature | PIPE + CORE | A workflow step sends an envelope to the vendor sandbox; the signed PDF comes back as a new version (Q-29) | PIPE §4 6.5; CORE §2 4.8 |
-| 18 ERP / CRM | PIPE | Push "invoice registered", link a document to a CRM record (vendors per Q-29) | PIPE §4 6.6–6.7 |
-| 19 Public portal | CORE + UI | Publish a redacted document and find it anonymously on the portal (Q-23) | CONC §4.1 Portal; UI §1.4 |
-| 20 Mobile approvals | UI | Approve a task from a phone (PWA, Q-26) | UI §1.4 |
-| 21 OpenSearch | CORE | Same search demo with `SEARCH_PROVIDER=opensearch` after a reindex (when Q-14 thresholds are hit) | CONC ADR-10; CORE §3.6 |
-| 22 Webhooks | CORE | Subscribe an endpoint, receive `document.filed` | CONC §5 |
+| 16 Lookups | PIPE | In the review workbench, the vendor ID resolves to the vendor name from a mock ERP REST service; a timeout routes to review | PIPE §5, §4 6.1–6.2 |
+| 17 E-forms | PIPE + UI | Submit an expense form, which becomes a filed document with exact field values | PIPE §4 6.3 |
+| 18 E-signature | PIPE + CORE | A workflow step sends an envelope to the vendor sandbox; the signed PDF comes back as a new version (Q-29) | PIPE §4 6.5; CORE §2 4.8 |
+| 19 ERP / CRM | PIPE | Push "invoice registered", link a document to a CRM record (vendors per Q-29) | PIPE §4 6.6–6.7 |
+| 20 Public portal | CORE + UI | Publish a redacted document and find it anonymously on the portal (Q-23) | CONC §4.1 Portal; UI §1.4 |
+| 21 Mobile approvals | UI | Approve a task from a phone (PWA, Q-26) | UI §1.4 |
+| 22 OpenSearch | CORE | Same search demo with `SEARCH_PROVIDER=opensearch` after a reindex (when Q-14 thresholds are hit) | CONC ADR-10; CORE §3.6 |
+| 23 Webhooks | CORE | Subscribe an endpoint, receive `document.filed` | CONC §5 |
+| 24 Tenant export & offboarding | CORE + PIPE | Request deletion → export package → 30-day read-only grace → purge + crypto-shred; a tenant with an active legal hold cannot be deleted (Q-36) | D-39 |
+| 25 Custom domains | CORE | `docs.acme.test` serves acme with its own certificate (Q-31) | D-35 |
+| 26 Self-signup & billing provider | CORE + UI | Public signup creates a Trial tenant; plan upgrade through the billing provider (Q-34) | D-38, D-39 |
+| 27 Shared-realm fallback | CORE | Small tenants share one Keycloak realm through Organizations, transparently to the app (only if realm count demands it, Q-30) | D-35 |
 
 
 ---
@@ -1085,67 +1313,83 @@ Each slice is 1–3 weeks and ends with its own demo script, written when the sl
 
 | # | Risk | Mitigation |
 |---|---|---|
-| R1 | **Contract churn across three parallel streams** (endpoints, events, `CoreIngestPort`, table ownership) | Decision log and ADRs. Phase 0 contract stubs. A committed `openapi.json` with `oasdiff` and Orval drift checks in CI. Event schemas in `@dms/contracts/events` with tests. Cross-stream review for any contract PR. |
-| R2 | **ACL filtering performance** (many groups, many private ACLs, large readable sets) | Shared ACL objects, folder-level defaults in the UI, NOTIFY-invalidated caches. k6 at 100k docs in Phase 3 and 10M synthetic in Phase 5. RLS or a subquery join as fallback. |
-| R3 | **Redaction leakage** (text layer, OCR text, search index and highlights, thumbnails, presigned originals) | Server-side burn with rasterize + re-OCR. `409 REDACTION_PENDING` instead of the original. Search uses redacted text for users without VIEW_UNREDACTED. Leak test suite with known secret strings, at API and e2e network level. |
-| R4 | **Malicious files** exploiting parsers (PDF, TIFF, Office, email) | `scan` before any parser runs. Sandboxed sidecar and Gotenberg (no egress, non-root, read-only, caps). Zip-bomb and EICAR fixtures. Patched images through Dependabot. |
-| R5 | **Audit volume** from read auditing | View dedupe, per-request list events, monthly partitions archived to object storage, sealer off the request path (D-11). Insert latency metric with an alert. |
-| R6 | **OCR quality and throughput** (poor scans, handwriting, languages) that overloads the review queue | Cleanup stage, per-template confidence thresholds, `OcrEngine` port for a cloud engine (Q-18), horizontal sidecar replicas, page fan-out, early usability test of the workbench. |
-| R7 | **Viewer complexity** (pdf.js vs images, coordinates, 200+ page documents) on the Phase 1/3 critical path | Images-only viewer first, pdf.js second. One geometry contract (D-19) tested in `viewer-core`. Fixed render presets. Lazy renditions. |
-| R8 | **Workflow scope creep** (BPMN, designers, sagas) | Fixed v1 feature list (CORE §3.7). No designer. `WorkflowRuntime` port as the exit to Temporal. Records do not depend on the engine (D-24). |
-| R9 | **Licensing**: MinIO AGPL and reduced community builds; Ghostscript (ocrmypdf) AGPL | Code only against the S3 API and test against a second S3 implementation. Ship no MinIO in product images. Q-07 decides commercial distribution, with a pdfium-only path or a commercial Ghostscript license as alternatives. |
-| R10 | **Destroying held records or "destroyed" content that survives** (dedup, legal-hold race, GDPR erasure) | Disposition never deletes blobs. GC deletes after zero references plus grace and never under hold. Executor `FOR UPDATE` re-check. Race tests. Written records policy (Q-20/21). |
+| R1 | **Cross-tenant data leak** (missed filter, cache key without the tenant, a job running in the wrong tenant, presigned key, search index, cross-host cookie or token) | RLS forced on every tenant table, failing closed (D-33). Composite foreign keys. RLS coverage test in CI. Tenant-mandatory job envelope (D-34). Tenant-prefixed object keys and caches (D-36, D-37). Host-only cookies and issuer check (D-35). Cross-tenant isolation suite (T2.09) gates every PR. External penetration test before the first customer. |
+| R2 | **Contract churn across three parallel streams** (endpoints, events, `CoreIngestPort`, table ownership) | Decision log and ADRs. Phase 0 contract stubs. Committed `openapi.json` with `oasdiff` and Orval drift checks. Event schemas in `@dms/contracts/events`. Cross-stream review of contract PRs. |
+| R3 | **Query performance under RLS + ACL filtering** (many groups and ACLs, large tenants on shared tables) | `tenant_id`-leading indexes. `EXPLAIN` tests under the policy. Shared ACL objects and NOTIFY-invalidated caches. k6 with 2 tenants × 100k docs in Phase 3 and a 10M-doc tenant next to small ones in Phase 5. Partitioning hot tables by tenant hash if needed. |
+| R4 | **Noisy neighbour and platform limits** (one tenant's bulk import or OCR starving others; Keycloak degrading with hundreds of realms) | Per-tenant quotas, rate limits, in-flight caps and weighted round-robin (D-34, D-38). Per-tenant metrics with alerts. Realm count monitored, with the Keycloak Organizations or managed-broker fallback (D-35, Q-30). |
+| R5 | **Redaction leakage** (text layer, OCR text, search and highlights, thumbnails, presigned originals) | Server-side burn with re-OCR, `409 REDACTION_PENDING`, redacted text in search for users without VIEW_UNREDACTED, leak suite with known secrets. |
+| R6 | **Malicious files** exploiting parsers | `scan` first; sandboxed sidecar and Gotenberg (no egress, non-root, read-only, caps); the sidecar is tenant-agnostic and stateless; EICAR and zip-bomb fixtures. |
+| R7 | **Audit volume** from read auditing, now multiplied by tenants | View dedupe, per-request list events, monthly partitions archived after 24 months, per-tenant sealer jobs off the request path (D-11, D-37), insert-latency alert. |
+| R8 | **OCR quality and throughput** overloading review queues | Cleanup stage, per-template thresholds, `OcrEngine` port for a cloud engine (Q-18), horizontal sidecars, page fan-out, OCR quotas per tenant. |
+| R9 | **Viewer complexity** on the Phase 1/3 critical path | Images first, then pdf.js; one geometry contract (D-19); fixed render presets; lazy renditions. |
+| R10 | **Destroying held records, or "destroyed" content surviving** (dedup, hold race, erasure, tenant offboarding) | Disposition never deletes blobs; GC after zero references plus grace and never under hold; `FOR UPDATE` re-check; tenant deletion blocked by active holds and finished by crypto-shredding the tenant key (D-36, D-39). |
 
-Other risks stay tracked in the sub-plans (CONC §8, CORE §6, PIPE §7, UI §6.2): folder moves on huge trees, pg-boss load on the primary DB, FTS multilingual limits, email edge cases, classification rule drift, i18n retrofit.
+Other risks stay tracked in the sub-plans (CONC §8, CORE §6, PIPE §7, UI §6.2): folder moves on huge trees, pg-boss load on the primary DB, FTS multilingual limits, email edge cases, classification rule drift, i18n retrofit, workflow scope creep (CORE §3.7, D-24), and AGPL licensing (MinIO, Ghostscript), which is acceptable because we operate the service and do not distribute it (Q-07).
 
 ---
 
 ## 6. Consolidated open questions
 
-Each question has a **default**, and work proceeds on it if the user does not answer. Sources show where each question was raised.
+§6.1 lists the answered blocking questions. Every open question has a **default**, and work proceeds on it if the user does not answer. Sources show where each question was raised.
 
-### 6.1 Blocks Phase 0/1
+### 6.1 Blocking Phase 0/1 — ANSWERED (2026-12-10)
 
-| Q | Question | Default | Source |
+| Q | Question | Answer | Effect |
 |---|---|---|---|
-| Q-01 | Single organization per deployment, or multi-tenant SaaS? | **Single-tenant per deployment** (D-23). No `tenant_id`; dedup and audit chain per deployment. | CONC Q1, CORE 1, PIPE 4 |
-| Q-02 | Production IdP (Entra ID, AD FS, Keycloak, other)? Group sync beyond the token `groups` claim (nested AD groups, > 200 groups, SCIM/LDAP)? | **Generic OIDC; Keycloak in dev** (can broker AD/SAML). Groups from the `groups` claim at login and refresh; SCIM added when a customer exceeds claim limits. | CONC Q4, CORE 5, PIPE 8, UI Q1 |
-| Q-03 | Explicit deny ACL entries needed? | **No: allow-only in v1**, deny reserved (D-02). | CORE 2, CONC ADR-06 |
-| Q-04 | Audit scope: per-document audit of list and search reads? Audit retention and tamper-evidence level? | **Per request** for lists and search (with result ids). Content views deduped per 30 min. Downloads always audited. Audit kept indefinitely, partitions archived after 24 months. Hash chain plus nightly anchor to an object-lock bucket. | CORE 3 |
-| Q-05 | Check-out policy: may others edit metadata while a document is checked out? Default lock expiry? | **Yes** (ETag-guarded). Expiry **7 days**. Admin force-unlock with a reason. | CORE 9 |
-| Q-06 | File types the viewer must support at launch? | **Phase 1:** PDF, TIFF, JPEG, PNG. **Phase 7:** Office, HTML and email (.eml/.msg) through a server-side PDF rendition. CAD and video out of scope. | UI Q6 |
-| Q-07 | Is commercial distribution (shipping the software to customers) planned? This affects MinIO (AGPL) and Ghostscript (AGPL). | **No: internally operated or SaaS-hosted.** MinIO used for dev and test only. | PIPE 11, CONC ADR-21 |
-| Q-08 | Versioning scheme: simple incrementing, or major/minor (draft vs published)? | **Incrementing `version_no` + optional label.** No major/minor flag in check-in. | CONC Q13, UI §3.2 |
-| Q-09 | Browser support? | **Evergreen**: last 2 versions of Chrome, Edge, Firefox, Safari. | UI Q2 |
-| Q-10 | Branding: keep the handoff look (IBM Plex, ink, zone colors) or apply a corporate brand? | **Handoff look**, tokens kept swappable. | UI Q4 |
-| Q-11 | Document-level duplicate policy (same bytes already a document in scope)? | **Allow** (blob shared; `duplicateOf` recorded and shown). | PIPE 9 |
-| Q-12 | Maximum single file size and expected batch size (sets upload and scan limits)? | **2 GB per file**, batches of 500 files. | PIPE 2, UI Q12 |
+| Q-01 | Single organization or multi-tenant SaaS? | **ANSWERED: multi-tenant SaaS.** Shared database, `tenant_id` on every tenant-owned row, enforced by Postgres RLS. Each tenant brings its own IdP (OIDC/SAML, for example Entra ID or Okta), with local accounts as a fallback for small tenants. Tenant resolved by subdomain (`acme.<domain>`). | D-32–D-39; D-23 reversed; D-08, D-11, D-14, D-16, D-17, D-28, D-29 revised |
+| Q-02 | Production IdP and group sync? | **ANSWERED: generic OIDC (Keycloak in dev), configured per tenant.** Decided as a Keycloak realm per tenant brokering the tenant's IdP, with local accounts in the realm. Groups from claims; SCIM later. | D-35 |
+| Q-03 | Explicit deny ACL entries? | **ANSWERED: allow-only.** | D-02 confirmed |
+| Q-04 | Audit scope and retention? | **ANSWERED: audit kept forever, archived after 24 months, tamper detection.** Per-request list/search events, deduplicated views. | D-11, D-37 (one chain per tenant) |
+| Q-05 | Metadata edits during checkout; lock expiry? | **ANSWERED: metadata editable during checkout; lock expires after 7 days.** | D-22 confirmed |
+| Q-06 | Viewer file types? | **ANSWERED: PDF, TIFF, JPEG, PNG first; Office in Phase 8 (OCR & conversion).** | D-04, Phase 8 |
+| Q-07 | Commercial distribution? | **ANSWERED: not distributed; we operate it.** AGPL components (MinIO, Ghostscript) are acceptable with care. Code stays S3-API-only and OCR stays behind the `OcrEngine` interface. | R-list updated; D-26 unchanged |
+| Q-08 | Versioning scheme? | **ANSWERED: versions 1, 2, 3 plus an optional label.** | D-22 / CONC §2.2 confirmed |
+| Q-09 | Browser support? | **ANSWERED: last 2 versions of major browsers.** (Safari needs hosts entries for `*.localhost` in dev only.) | UI tooling |
+| Q-10 | Branding? | **ANSWERED: handoff look, tokens swappable.** Tenant name and logo are layered on top (D-39). | UI §4 |
+| Q-11 | Duplicate policy? | **ANSWERED: duplicates allowed and flagged** (`duplicateOf`, dedup per tenant). | D-36 |
+| Q-12 | File and batch limits? | **ANSWERED: 2 GB per file, 500 files per batch.** These are the plan defaults in `tenant_quota`. | D-38 |
 
-### 6.2 Needed before Phase 7 (capture & processing); ideally answered by Phase 4
+### 6.2 New questions raised by multi-tenancy
+
+| Q | Question | Default (work proceeds on it) | Needed by |
+|---|---|---|---|
+| Q-30 | Production identity broker: self-run Keycloak (realm per tenant) or a managed service (Auth0 Organizations, WorkOS, Entra External ID)? | **Self-run Keycloak, realm per tenant** (D-35); the app is broker-agnostic (issuer per tenant). | Phase 7 |
+| Q-31 | Product base domain? Custom tenant domains (`docs.acme.com`) needed? | **`<slug>.<product-domain>`** with wildcard TLS. Custom domains in a later slice (ACME certificates, `tenant_domain.kind=custom`). | Phase 7 (base domain); custom domains later |
+| Q-32 | Data residency: one region, or several (EU/US) with tenants pinned to a region? | **One region (EU) cell.** The architecture allows more cells later (one deployment per region, tenant pinned by DNS); no cross-region data. | Phase 7 |
+| Q-33 | Dedicated isolation tier for large or regulated tenants (own bucket, own database)? | **Shared DB for all tenants. Dedicated bucket and KMS key available through `tenant_volume`.** Dedicated database not in v1. | Later |
+| Q-34 | Billing model and provider (per user, storage, OCR pages; Stripe?); public self-signup? | **Meter users, storage, documents and OCR pages daily; signed usage webhook only.** No provider integration or self-signup in v1. | Phase 7 (metering) / later (provider) |
+| Q-35 | Plans and default quotas? | **Trial:** 5 users, 5 GB, 1k OCR pages/month. **Standard:** 100 users, 500 GB, 50k pages/month. **Enterprise:** custom. All plans: 2 GB per file, 500 files per batch. | Phase 7 |
+| Q-36 | Tenant offboarding: export format, grace period, and what if legal holds are active? | **30-day read-only grace** with an export package (files + JSON/CSV metadata + audit chain), then purge and crypto-shred. Active legal holds block deletion until released by the tenant. | Before the first paying tenant leaves (Phase 16+ slice) |
+| Q-37 | May platform operators access tenant content for support? | **Only with a time-boxed (4 h), read-only grant approved by a tenant admin**, dual-audited. Emergency access needs two operators and notifies tenant admins. | Phase 7 |
+| Q-38 | Can one person belong to several tenants with a tenant switcher (accountants, consultants)? | **No: separate identity per tenant** (separate realms). Revisit with the Keycloak Organizations model if needed. | Later |
+| Q-39 | Local accounts: password policy and MFA requirements? | **12+ character passwords, breached-password check, TOTP optional for users and mandatory for tenant admins.** Tenants can make MFA mandatory for all. | Phase 7 |
+| Q-40 | Per-tenant email sender (SMTP) and deeper branding (colors, login theme)? | **Platform sender `no-reply@<domain>`** with the tenant name. Tenant logo and name on the app and login page only. | Later |
+
+### 6.3 Needed before Phase 8 (capture & processing); ideally answered by Phase 4
 
 | Q | Question | Default | Source |
 |---|---|---|---|
 | Q-13 | Languages of documents (OCR packs, FTS dictionaries) and UI? Any RTL (Arabic)? Handwriting? | **English + French**, no RTL at launch (logical CSS kept), no handwriting. FTS uses `simple` plus a per-document language config. | CONC Q5, CORE 4, PIPE 3, UI Q3 |
 | Q-14 | Scale: documents now and at 5 years, pages per day, peak batch, users, concurrency. Confirm SLOs. | **10M docs, 50k pages/day, 500 concurrent users.** SLOs per CONC §6.3. | CONC Q2, PIPE 2, UI Q12 |
-| Q-15 | Deployment target: which cloud, on-prem Kubernetes, or VM/compose? Observability backend? Is an on-prem filesystem volume needed? | **Kubernetes, cloud-agnostic**, S3-compatible storage only (no fs volumes), OTel to a Grafana stack. | CONC Q10, PIPE 1, CORE — |
+| Q-15 | Deployment target: which cloud, on-prem Kubernetes, or VM/compose? Observability backend? Is an on-prem filesystem volume needed? | **Kubernetes in one cloud region (EU), operated by us** (SaaS), S3-compatible storage only (no fs volumes), OTel to a Grafana stack. See also Q-32. | CONC Q10, PIPE 1, CORE — |
 | Q-16 | Mail platform for email import? | **Microsoft 365 through Graph** first, IMAP second. | PIPE 5 |
 | Q-17 | Scanners and MFPs: brand, and do they push to SMB, SFTP, email or a vendor app? | **Watched S3 inbox prefix or SMB share**, with barcode separator sheets. | PIPE 6 |
 | Q-18 | Is cloud OCR allowed (data leaves the system), or must OCR stay local? | **Local Tesseract (ocrmypdf)**, with a port for a cloud engine later. | CONC Q3, PIPE 1 |
 | Q-19 | Workflow authoring: business admins in a UI, or developers in JSON or code? BPMN import? | **JSON definitions authored by developers and admins**; the admin UI is read-only plus enable/disable; no BPMN, no visual designer (D-24). | CONC Q7, CORE 8, UI Q9 |
 
-### 6.3 Later (before Phases 11–15)
+### 6.4 Later (before Phases 12–16)
 
 | Q | Question | Default | Source |
 |---|---|---|---|
 | Q-20 | Compliance regime (ISO 15489, DoD 5015.2, MoReq, SEC 17a-4, GDPR) and WORM (S3 Object Lock) for records? | **No WORM**: DB-enforced immutability. A lock-enabled archive volume can be added later as a new bucket. | CONC Q8, CORE 6, PIPE 10 |
 | Q-21 | What survives disposition, and how is GDPR erasure handled against retention and holds? | **Metadata stub + audit + destruction certificate.** Hold and retention take precedence; erasure runs as an approved disposition. | CONC Q9, CORE 6 |
-| Q-22 | Is SSE-KMS per volume enough, or are customer-managed keys or crypto-shredding required? | **SSE-KMS per volume**; no per-document keys. | CORE 7 |
+| Q-22 | Is SSE-KMS per volume enough, or are customer-managed keys or crypto-shredding required? | **Per-tenant SSE-KMS keys** (D-36), with crypto-shredding at offboarding; customer-managed keys (BYOK) not in v1; no per-document keys. | CORE 7 |
 | Q-23 | Does applying a redaction need an approval step? Which documents go to the public portal, and who publishes them? | **No approval** (audited, with confirmation). Portal shows only documents with an explicit publish flag, and only redacted renditions. | UI Q7, CONC Q12 |
 | Q-24 | Task completion: undo grace period, or final immediately? | **Final**, with confirmation on destructive outcomes. | UI Q10 |
 | Q-25 | Dark mode or a high-contrast theme in the first release? | **No** (semantic tokens keep it possible). | UI Q5 |
 | Q-26 | Mobile: native (Expo) or a PWA of the task inbox? Mobile capture in the first mobile release? | **PWA first** for approvals; native only if push or camera on iOS proves necessary. | UI Q8 |
-| Q-27 | Can the desktop client be dropped formally? | **Yes, web only.** Office add-ins after Phase 15+. | CONC Q14, UI Q11 |
+| Q-27 | Can the desktop client be dropped formally? | **Yes, web only.** Office add-ins after Phase 16+. | CONC Q14, UI Q11 |
 | Q-28 | Public anonymous e-forms, or authenticated only? | **Authenticated only.** | PIPE 12 |
-| Q-29 | E-signature, ERP and CRM vendors to integrate first? | **Generic REST/SQL lookups first**; vendors chosen when Phase 15+ slices are planned. | CONC Q15, PIPE 7 |
+| Q-29 | E-signature, ERP and CRM vendors to integrate first? | **Generic REST/SQL lookups first**; vendors chosen when Phase 16+ slices are planned. | CONC Q15, PIPE 7 |
 
-(Closed by the decision log, no longer open: query layer (D-01), queue (D-07), BFF vs SPA tokens (D-08).)
+(Closed by the decision log, no longer open: query layer (D-01), queue (D-07), BFF vs SPA tokens (D-08), identity broker model for dev (D-35).)
