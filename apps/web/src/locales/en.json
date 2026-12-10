@@ -1,0 +1,90 @@
+{
+  "app": {
+    "name": "DMS",
+    "productName": "Document Management",
+    "skipToContent": "Skip to main content",
+    "loading": "Loading…",
+    "titleSuffix": "{{tenant}} · DMS",
+    "workspace": "Workspace",
+    "dismiss": "Dismiss",
+    "notifications": "Notifications",
+    "retry": "Try again",
+    "reload": "Reload page",
+    "goHome": "Go to Browse"
+  },
+  "nav": {
+    "main": "Main",
+    "home": "Home",
+    "browse": "Browse"
+  },
+  "user": {
+    "menuSuffix": ", account menu",
+    "menu": "Account",
+    "signOut": "Sign out",
+    "signingOut": "Signing out…",
+    "signOutFailed": "Could not sign out. Try again."
+  },
+  "home": {
+    "title": "Home",
+    "welcome": "Welcome, {{name}}",
+    "intro": "You are signed in to the {{tenant}} workspace.",
+    "browseCta": "Browse documents"
+  },
+  "session": {
+    "redirecting": "Redirecting to sign in…",
+    "expiringTitle": "Your session is about to expire",
+    "expiringBody_one": "You will be signed out in {{count}} second.",
+    "expiringBody_other": "You will be signed out in {{count}} seconds.",
+    "staySignedIn": "Stay signed in",
+    "extended": "You are still signed in.",
+    "expired": "Your session has expired. Sign in again to continue.",
+    "signedOutTitle": "You have signed out",
+    "signedOutBody": "Thanks for using DMS. You can close this tab or sign in again.",
+    "signInAgain": "Sign in again"
+  },
+  "mockLogin": {
+    "title": "Mock sign-in",
+    "body": "The app is running on mock data (VITE_MOCK=1). In a real deployment this address redirects to the workspace's identity provider.",
+    "signInAs": "Sign in as {{name}}",
+    "unknownWorkspace": "No mock workspace exists for this host."
+  },
+  "errors": {
+    "notFoundTitle": "Page not found",
+    "notFoundBody": "The page you are looking for does not exist or has moved.",
+    "forbiddenTitle": "You do not have access",
+    "forbiddenBody": "You do not have permission to view this page. Ask your administrator if you need access.",
+    "offlineTitle": "You are offline",
+    "offlineBody": "DMS cannot reach the server. Check your connection, then try again.",
+    "offlineBanner": "You are offline. Changes cannot be saved until the connection is back.",
+    "serverTitle": "Something went wrong",
+    "serverBody": "An unexpected error occurred. Try again, or reload the page.",
+    "workspaceNotFoundTitle": "Workspace not found",
+    "workspaceNotFoundBody": "There is no workspace at {{host}}. Check the address, or ask your administrator for your workspace URL.",
+    "workspaceSuspendedTitle": "Workspace suspended",
+    "workspaceSuspendedBody": "This workspace is suspended, so its documents are not available. Contact your administrator.",
+    "errorCode": "Error code"
+  },
+  "browse": {
+    "title": "Browse",
+    "folders": "Folders",
+    "folderTree": "Folder tree",
+    "breadcrumbs": "Folder path",
+    "expandCollapse": "Expand or collapse",
+    "loadingFolder": "Loading folder",
+    "loadingSubfolders": "Loading subfolders",
+    "emptyTitle": "This folder is empty",
+    "emptyBody": "Folders and documents added here will appear in this list.",
+    "contents": "Contents of {{name}}",
+    "columnName": "Name",
+    "columnType": "Type",
+    "columnModified": "Modified",
+    "typeFolder": "Folder",
+    "typeDocument": "Document",
+    "itemCount_one": "{{count}} item",
+    "itemCount_other": "{{count}} items",
+    "loadMore": "Load more",
+    "folderNotFoundTitle": "Folder not found",
+    "folderNotFoundBody": "This folder does not exist, or you do not have access to it.",
+    "backToRoot": "Go to the top folder"
+  }
+}

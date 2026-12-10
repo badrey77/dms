@@ -1,0 +1,15 @@
+# BuildKit per-Dockerfile ignore (context = repo root).
+**/node_modules
+**/dist
+**/mock-dist
+**/storybook-dist
+**/.turbo
+**/coverage
+**/test-results
+**/playwright-report
+.git
+.claude
+infra
+services
+docs
+design_handoff_dms_architecture

@@ -1,6 +1,7 @@
 {
   "extends": "@dms/tsconfig/react.json",
-  "include": [
-    "src"
-  ]
+  "compilerOptions": {
+    "types": ["vitest/globals", "@testing-library/jest-dom/vitest"]
+  },
+  "include": ["src", ".storybook", "vitest.config.ts", "vitest.setup.ts"]
 }

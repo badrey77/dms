@@ -1,0 +1,148 @@
+import { Avatar, Banner, Button, Icon, type IconName, Menu, MenuItem, cx } from '@dms/ui';
+import type { ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import { NavLink } from 'react-router';
+import { useSession } from '../features/auth/session';
+import { SessionExpiryWarning } from '../features/auth/SessionExpiryWarning';
+import { useSignOut } from '../features/auth/useSignOut';
+import { useOnlineStatus } from './useOnlineStatus';
+
+/** Skip link: first focusable element, visible on focus (SC 2.4.1). */
+function SkipLink() {
+  const { t } = useTranslation();
+  return (
+    <a
+      href="#main"
+      className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:px-3 focus:py-2 focus:bg-surface focus:text-ink focus:signature"
+    >
+      {t('app.skipToContent')}
+    </a>
+  );
+}
+
+function UserMenu() {
+  const { t } = useTranslation();
+  const { user } = useSession();
+  const { signOut, isPending } = useSignOut();
+  return (
+    <Menu
+      aria-label={t('user.menu')}
+      onAction={(key) => {
+        if (key === 'sign-out') signOut();
+      }}
+      header={
+        <>
+          <p className="m-0 font-semibold text-ink">{user.displayName}</p>
+          <p className="m-0 text-muted">{user.email}</p>
+        </>
+      }
+      trigger={
+        // Accessible name starts with the visible text (SC 2.5.3): "Alice Martin, account menu".
+        <Button variant="ghost" className="gap-2 px-1.5" data-testid="user-menu">
+          <Avatar name={user.displayName} />
+          <span className="sr-only sm:not-sr-only text-ink">{user.displayName}</span>
+          <span className="sr-only">{t('user.menuSuffix')}</span>
+          <Icon name="chevron-down" size={14} />
+        </Button>
+      }
+    >
+      <MenuItem id="sign-out" isDisabled={isPending}>
+        <Icon name="logout" />
+        {isPending ? t('user.signingOut') : t('user.signOut')}
+      </MenuItem>
+    </Menu>
+  );
+}
+
+function TopBar() {
+  const { t } = useTranslation();
+  const { tenant } = useSession();
+  return (
+    <header className="sticky top-0 z-30 h-14 flex items-center gap-3 px-4 bg-surface border-b border-subtle">
+      <a href="/" className="flex items-center gap-2 rounded-sm no-underline">
+        <span className="inline-flex items-center justify-center w-7 h-7 rounded-control bg-ink text-white">
+          <Icon name="document" size={16} />
+        </span>
+        <span className="label-mono text-ink">{t('app.name')}</span>
+      </a>
+      <span className="h-6 border-l border-subtle" aria-hidden="true" />
+      <p className="m-0 flex items-center gap-2 min-w-0">
+        <span className="sr-only">{t('app.workspace')}: </span>
+        <Icon name="building" className="text-muted shrink-0" />
+        <span className="font-semibold text-ink truncate" data-testid="tenant-name">
+          {tenant.name}
+        </span>
+      </p>
+      <div className="ml-auto flex items-center gap-2">
+        <UserMenu />
+      </div>
+    </header>
+  );
+}
+
+interface NavItem {
+  to: string;
+  label: string;
+  icon: IconName;
+  end?: boolean;
+}
+
+function SideNav() {
+  const { t } = useTranslation();
+  const items: NavItem[] = [
+    { to: '/', label: t('nav.home'), icon: 'home', end: true },
+    { to: '/browse', label: t('nav.browse'), icon: 'browse' },
+  ];
+  return (
+    <nav aria-label={t('nav.main')} className="w-14 md:w-56 shrink-0 border-r border-subtle bg-surface py-3">
+      <ul className="m-0 p-0 list-none flex flex-col gap-1 px-2">
+        {items.map((item) => (
+          <li key={item.to}>
+            <NavLink
+              to={item.to}
+              end={item.end}
+              className={({ isActive }) =>
+                cx(
+                  'flex items-center gap-3 h-control px-2 rounded-control no-underline border-l-[3px]',
+                  isActive ? 'bg-selected text-ink font-semibold border-ink' : 'text-fg border-transparent hover:bg-hover',
+                )
+              }
+            >
+              <Icon name={item.icon} size={18} />
+              <span className="sr-only md:not-sr-only">{item.label}</span>
+            </NavLink>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+}
+
+function OfflineBanner() {
+  const { t } = useTranslation();
+  const online = useOnlineStatus();
+  if (online) return null;
+  return (
+    <Banner tone="warning" className="rounded-none border-l-0 border-b">
+      {t('errors.offlineBanner')}
+    </Banner>
+  );
+}
+
+/** App shell (T0.44): skip link, top bar with tenant + user menu, side nav, main landmark. */
+export function AppShell({ children }: { children: ReactNode }) {
+  return (
+    <div className="min-h-dvh flex flex-col bg-canvas">
+      <SkipLink />
+      <TopBar />
+      <OfflineBanner />
+      <div className="flex flex-1 min-h-0">
+        <SideNav />
+        <main id="main" tabIndex={-1} className="flex-1 min-w-0 p-4 md:p-6 outline-none">
+          {children}
+        </main>
+      </div>
+      <SessionExpiryWarning />
+    </div>
+  );
+}
