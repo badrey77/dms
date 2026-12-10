@@ -1,0 +1,90 @@
+{
+  "app": {
+    "name": "DMS",
+    "productName": "Gestion documentaire",
+    "skipToContent": "Aller au contenu principal",
+    "loading": "Chargement…",
+    "titleSuffix": "{{tenant}} · DMS",
+    "workspace": "Espace de travail",
+    "dismiss": "Fermer",
+    "notifications": "Notifications",
+    "retry": "Réessayer",
+    "reload": "Recharger la page",
+    "goHome": "Aller à Parcourir"
+  },
+  "nav": {
+    "main": "Principal",
+    "home": "Accueil",
+    "browse": "Parcourir"
+  },
+  "user": {
+    "menuSuffix": ", menu du compte",
+    "menu": "Compte",
+    "signOut": "Se déconnecter",
+    "signingOut": "Déconnexion…",
+    "signOutFailed": "Impossible de se déconnecter. Réessayez."
+  },
+  "home": {
+    "title": "Accueil",
+    "welcome": "Bienvenue, {{name}}",
+    "intro": "Vous êtes connecté à l’espace de travail {{tenant}}.",
+    "browseCta": "Parcourir les documents"
+  },
+  "session": {
+    "redirecting": "Redirection vers la connexion…",
+    "expiringTitle": "Votre session va expirer",
+    "expiringBody_one": "Vous serez déconnecté dans {{count}} seconde.",
+    "expiringBody_other": "Vous serez déconnecté dans {{count}} secondes.",
+    "staySignedIn": "Rester connecté",
+    "extended": "Vous êtes toujours connecté.",
+    "expired": "Votre session a expiré. Reconnectez-vous pour continuer.",
+    "signedOutTitle": "Vous êtes déconnecté",
+    "signedOutBody": "Merci d’avoir utilisé DMS. Vous pouvez fermer cet onglet ou vous reconnecter.",
+    "signInAgain": "Se reconnecter"
+  },
+  "mockLogin": {
+    "title": "Connexion simulée",
+    "body": "L’application utilise des données simulées (VITE_MOCK=1). En production, cette adresse redirige vers le fournisseur d’identité de l’espace de travail.",
+    "signInAs": "Se connecter en tant que {{name}}",
+    "unknownWorkspace": "Aucun espace de travail simulé pour cet hôte."
+  },
+  "errors": {
+    "notFoundTitle": "Page introuvable",
+    "notFoundBody": "La page demandée n’existe pas ou a été déplacée.",
+    "forbiddenTitle": "Accès refusé",
+    "forbiddenBody": "Vous n’avez pas l’autorisation d’afficher cette page. Demandez l’accès à votre administrateur.",
+    "offlineTitle": "Vous êtes hors ligne",
+    "offlineBody": "DMS ne parvient pas à joindre le serveur. Vérifiez votre connexion, puis réessayez.",
+    "offlineBanner": "Vous êtes hors ligne. Les modifications ne peuvent pas être enregistrées avant le retour de la connexion.",
+    "serverTitle": "Une erreur est survenue",
+    "serverBody": "Une erreur inattendue s’est produite. Réessayez ou rechargez la page.",
+    "workspaceNotFoundTitle": "Espace de travail introuvable",
+    "workspaceNotFoundBody": "Aucun espace de travail n’existe à l’adresse {{host}}. Vérifiez l’adresse ou demandez l’URL de votre espace à votre administrateur.",
+    "workspaceSuspendedTitle": "Espace de travail suspendu",
+    "workspaceSuspendedBody": "Cet espace de travail est suspendu : ses documents ne sont pas disponibles. Contactez votre administrateur.",
+    "errorCode": "Code d’erreur"
+  },
+  "browse": {
+    "title": "Parcourir",
+    "folders": "Dossiers",
+    "folderTree": "Arborescence des dossiers",
+    "breadcrumbs": "Chemin du dossier",
+    "expandCollapse": "Déplier ou replier",
+    "loadingFolder": "Chargement du dossier",
+    "loadingSubfolders": "Chargement des sous-dossiers",
+    "emptyTitle": "Ce dossier est vide",
+    "emptyBody": "Les dossiers et documents ajoutés ici apparaîtront dans cette liste.",
+    "contents": "Contenu de {{name}}",
+    "columnName": "Nom",
+    "columnType": "Type",
+    "columnModified": "Modifié",
+    "typeFolder": "Dossier",
+    "typeDocument": "Document",
+    "itemCount_one": "{{count}} élément",
+    "itemCount_other": "{{count}} éléments",
+    "loadMore": "Charger plus",
+    "folderNotFoundTitle": "Dossier introuvable",
+    "folderNotFoundBody": "Ce dossier n’existe pas ou vous n’y avez pas accès.",
+    "backToRoot": "Aller au dossier racine"
+  }
+}

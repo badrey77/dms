@@ -1,0 +1,6 @@
+mock-dist/
+playwright-report/
+test-results/
+
+# Not a secret: switches the SPA to MSW mocks (`vite --mode mock`).
+!.env.mock

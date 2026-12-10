@@ -1,0 +1,26 @@
+import { ApiError } from '@dms/api-client';
+import { MutationCache, QueryCache, QueryClient } from '@tanstack/react-query';
+import { redirectToLogin } from '../features/auth/session';
+
+/** Any 401 from the API means the session is gone: re-authenticate and come back to the same URL (T0.43). */
+function onApiError(error: unknown) {
+  if (error instanceof ApiError && error.status === 401) redirectToLogin();
+}
+
+export function createQueryClient() {
+  return new QueryClient({
+    queryCache: new QueryCache({ onError: onApiError }),
+    mutationCache: new MutationCache({ onError: onApiError }),
+    defaultOptions: {
+      queries: {
+        staleTime: 30_000,
+        // Client errors are final; only transient failures (network, 5xx) are retried.
+        retry: (failureCount, error) => {
+          if (error instanceof ApiError && error.status < 500) return false;
+          return failureCount < 2;
+        },
+      },
+      mutations: { retry: false },
+    },
+  });
+}
