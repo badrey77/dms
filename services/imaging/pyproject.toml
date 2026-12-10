@@ -11,6 +11,11 @@ dependencies = [
   "fastapi>=0.115,<1",
   "pydantic>=2.9,<3",
   "uvicorn>=0.32,<1",
+  "pypdfium2>=4.30,<6",
+  "pyvips>=2.2.3,<4",
+  "pyvips-binary>=8.16",
+  "pillow>=11,<14",
+  "boto3>=1.35,<2",
 ]
 
 [project.optional-dependencies]

@@ -1,0 +1,88 @@
+{
+  "$defs": {
+    "EngineInfo": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "version": {
+          "title": "Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "version"
+      ],
+      "title": "EngineInfo",
+      "type": "object"
+    },
+    "InspectedPage": {
+      "additionalProperties": false,
+      "properties": {
+        "heightPt": {
+          "exclusiveMinimum": 0,
+          "title": "Heightpt",
+          "type": "number"
+        },
+        "pageNo": {
+          "minimum": 1,
+          "title": "Pageno",
+          "type": "integer"
+        },
+        "widthPt": {
+          "exclusiveMinimum": 0,
+          "title": "Widthpt",
+          "type": "number"
+        }
+      },
+      "required": [
+        "pageNo",
+        "widthPt",
+        "heightPt"
+      ],
+      "title": "InspectedPage",
+      "type": "object"
+    }
+  },
+  "$id": "https://dms.local/schemas/imaging/inspect-response.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "engine": {
+      "$ref": "#/$defs/EngineInfo"
+    },
+    "format": {
+      "enum": [
+        "pdf",
+        "tiff",
+        "jpeg",
+        "png"
+      ],
+      "title": "Format",
+      "type": "string"
+    },
+    "pageCount": {
+      "minimum": 0,
+      "title": "Pagecount",
+      "type": "integer"
+    },
+    "pages": {
+      "items": {
+        "$ref": "#/$defs/InspectedPage"
+      },
+      "title": "Pages",
+      "type": "array"
+    }
+  },
+  "required": [
+    "format",
+    "pageCount",
+    "pages",
+    "engine"
+  ],
+  "title": "InspectResponse",
+  "type": "object"
+}

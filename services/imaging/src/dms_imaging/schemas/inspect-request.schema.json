@@ -1,0 +1,42 @@
+{
+  "$defs": {
+    "ObjectRef": {
+      "additionalProperties": false,
+      "properties": {
+        "bucket": {
+          "maxLength": 63,
+          "minLength": 3,
+          "pattern": "^[a-z0-9][a-z0-9.-]+[a-z0-9]$",
+          "title": "Bucket",
+          "type": "string"
+        },
+        "key": {
+          "maxLength": 1024,
+          "minLength": 1,
+          "pattern": "^([a-z0-9][a-z0-9._/-]*/)?tenants/[0-9a-f-]{36}/[^\\s]+$",
+          "title": "Key",
+          "type": "string"
+        }
+      },
+      "required": [
+        "bucket",
+        "key"
+      ],
+      "title": "ObjectRef",
+      "type": "object"
+    }
+  },
+  "$id": "https://dms.local/schemas/imaging/inspect-request.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "source": {
+      "$ref": "#/$defs/ObjectRef"
+    }
+  },
+  "required": [
+    "source"
+  ],
+  "title": "InspectRequest",
+  "type": "object"
+}

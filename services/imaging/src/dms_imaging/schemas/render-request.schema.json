@@ -38,7 +38,7 @@
         "keyPrefix": {
           "maxLength": 1024,
           "minLength": 1,
-          "pattern": "^([a-z0-9][a-z0-9._/-]*/)?tenants/[0-9a-f-]{36}/[^\\s]+$",
+          "pattern": "^([a-z0-9][a-z0-9._/-]*/)?tenants/[0-9a-f-]{36}$",
           "title": "Keyprefix",
           "type": "string"
         }
@@ -54,7 +54,7 @@
   "$id": "https://dms.local/schemas/imaging/render-request.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
-  "description": "Render pages of a PDF/TIFF/JPEG/PNG to WebP at a fixed preset (T1.27).",
+  "description": "Render pages of a PDF/TIFF/JPEG/PNG to WebP at a fixed preset.",
   "properties": {
     "format": {
       "const": "webp",

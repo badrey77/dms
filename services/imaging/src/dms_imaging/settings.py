@@ -26,6 +26,10 @@ class Settings:
     max_document_pages: int = 5000
     #: Decompression-bomb guard (also applied to PIL.Image.MAX_IMAGE_PIXELS once Pillow is used).
     max_image_pixels: int = 178_956_970
+    #: Output cap: pages whose render would exceed it are rendered at a reduced scale.
+    max_render_pixels: int = 40_000_000
+    #: Max size of a source object read from S3.
+    max_source_bytes: int = 1024 * 1024 * 1024
     #: Per-request processing budget.
     request_timeout_seconds: int = 60
 
@@ -37,5 +41,7 @@ class Settings:
             max_pages_per_request=_int(e, "IMAGING_MAX_PAGES_PER_REQUEST", cls.max_pages_per_request),
             max_document_pages=_int(e, "IMAGING_MAX_DOCUMENT_PAGES", cls.max_document_pages),
             max_image_pixels=_int(e, "IMAGING_MAX_IMAGE_PIXELS", cls.max_image_pixels),
+            max_render_pixels=_int(e, "IMAGING_MAX_RENDER_PIXELS", cls.max_render_pixels),
+            max_source_bytes=_int(e, "IMAGING_MAX_SOURCE_BYTES", cls.max_source_bytes),
             request_timeout_seconds=_int(e, "IMAGING_REQUEST_TIMEOUT_SECONDS", cls.request_timeout_seconds),
         )

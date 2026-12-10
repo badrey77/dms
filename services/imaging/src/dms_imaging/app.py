@@ -1,25 +1,41 @@
-"""FastAPI application: /healthz, /render (stub until T1.27)."""
+"""FastAPI application: /healthz, /inspect, /render, /to-pdf (T1.27)."""
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import time
-from typing import Any
+from typing import Any, Callable, TypeVar
 
 from fastapi import FastAPI, Request
+from starlette.concurrency import run_in_threadpool
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from . import __version__
-from .models import RenderRequest
+from . import engine as eng
+from .models import (
+    EngineInfo,
+    InspectedPage,
+    InspectRequest,
+    InspectResponse,
+    ObjectRef,
+    RenderedPage,
+    RenderRequest,
+    RenderResponse,
+    ToPdfRequest,
+    ToPdfResponse,
+)
 from .settings import Settings
+from .store import ObjectStore, S3Store, SourceNotFound, StorageUnavailable, TempSource, put_cas
 from .tracing import continue_or_start, current_trace
 
 logger = logging.getLogger("dms_imaging")
 
 PROBLEM_JSON = "application/problem+json"
+T = TypeVar("T")
 
 
 def problem(status: int, code: str, title: str, detail: str | None = None, **extra: Any) -> JSONResponse:
@@ -78,8 +94,49 @@ class BodyLimitMiddleware:
         await response(scope, receive, send)
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
+class ProblemError(Exception):
+    def __init__(self, status: int, code: str, title: str, detail: str | None = None) -> None:
+        super().__init__(detail or title)
+        self.status, self.code, self.title, self.detail = status, code, title, detail
+
+
+def _engine() -> EngineInfo:
+    return EngineInfo(name="dms-imaging", version=f"{__version__};{eng.engine_version()}")
+
+
+def create_app(settings: Settings | None = None, store: ObjectStore | None = None) -> FastAPI:
     settings = settings or Settings.from_env()
+    _store: list[ObjectStore] = [store] if store is not None else []
+
+    def get_store() -> ObjectStore:
+        if not _store:
+            _store.append(S3Store.from_env())
+        return _store[0]
+
+    def open_source(src: ObjectRef) -> tuple[TempSource, eng.Document]:
+        tmp = TempSource(get_store(), src.bucket, src.key, settings.max_source_bytes).__enter__()
+        try:
+            return tmp, eng.Document(tmp.path, settings)
+        except BaseException:
+            tmp.__exit__(None, None, None)
+            raise
+
+    async def run(fn: Callable[[], T]) -> T:
+        """Runs blocking work in the threadpool under the request budget; maps engine errors to problems."""
+        try:
+            return await asyncio.wait_for(run_in_threadpool(fn), timeout=settings.request_timeout_seconds)
+        except asyncio.TimeoutError as e:
+            raise ProblemError(504, "TIMEOUT", "Processing took too long", f"budget {settings.request_timeout_seconds}s") from e
+        except SourceNotFound as e:
+            raise ProblemError(404, "SOURCE_NOT_FOUND", "Source object not found", str(e)) from e
+        except StorageUnavailable as e:
+            raise ProblemError(503, "STORAGE_UNAVAILABLE", "Object storage unavailable", str(e)) from e
+        except eng.UnsupportedType as e:
+            raise ProblemError(415, "UNSUPPORTED_TYPE", "Unsupported file type", str(e)) from e
+        except eng.LimitExceeded as e:
+            raise ProblemError(422, "LIMIT_EXCEEDED", "Limit exceeded", str(e)) from e
+        except (eng.CorruptFile, ValueError) as e:
+            raise ProblemError(422, "CORRUPT_FILE", "The file could not be read", str(e)) from e
     app = FastAPI(
         title="DMS imaging sidecar",
         version=__version__,
@@ -88,6 +145,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         openapi_url="/openapi.json",
     )
     app.state.settings = settings
+
+    @app.exception_handler(ProblemError)
+    async def problem_error(_: Request, exc: ProblemError) -> JSONResponse:
+        return problem(exc.status, exc.code, exc.title, exc.detail)
 
     @app.middleware("http")
     async def trace_and_log(request: Request, call_next):  # type: ignore[no-untyped-def]
@@ -132,16 +193,50 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def healthz() -> dict[str, Any]:
         return {"status": "ok", "service": "imaging", "version": __version__}
 
-    @app.post("/render", status_code=200)
-    async def render(req: RenderRequest) -> JSONResponse:
+    @app.post("/inspect", response_model=InspectResponse)
+    async def inspect(req: InspectRequest) -> InspectResponse:
+        def work() -> InspectResponse:
+            tmp, doc = open_source(req.source)
+            with tmp, doc:
+                pages = [
+                    InspectedPage(pageNo=i, widthPt=round(s.width_pt, 3), heightPt=round(s.height_pt, 3))
+                    for i, s in ((i, doc.page_size(i)) for i in range(1, doc.page_count + 1))
+                ]
+                return InspectResponse(format=doc.format, pageCount=doc.page_count, pages=pages, engine=_engine())
+
+        return await run(work)
+
+    @app.post("/render", response_model=RenderResponse)
+    async def render(req: RenderRequest) -> RenderResponse:
         if req.pages is not None and len(req.pages) > settings.max_pages_per_request:
-            return problem(
-                422,
-                "LIMIT_EXCEEDED",
-                "Too many pages requested",
-                f"at most {settings.max_pages_per_request} pages per request",
+            raise ProblemError(
+                422, "LIMIT_EXCEEDED", "Too many pages requested", f"at most {settings.max_pages_per_request} pages per request"
             )
-        return problem(501, "NOT_IMPLEMENTED", "Rendering is not implemented yet", "arrives with T1.27 (pypdfium2/pyvips)")
+
+        def work() -> RenderResponse:
+            tmp, doc = open_source(req.source)
+            with tmp, doc:
+                out: list[RenderedPage] = []
+                for page_no in eng.iter_pages(req.pages, doc.page_count, settings.max_pages_per_request):
+                    r = doc.render(page_no, req.preset)
+                    stored = put_cas(get_store(), req.output.bucket, req.output.keyPrefix, r.data, "image/webp")
+                    out.append(
+                        RenderedPage(pageNo=page_no, key=stored.key, widthPx=r.width, heightPx=r.height, bytes=stored.bytes, sha256=stored.sha256)
+                    )
+                return RenderResponse(pageCount=doc.page_count, pages=out, engine=_engine())
+
+        return await run(work)
+
+    @app.post("/to-pdf", response_model=ToPdfResponse)
+    async def to_pdf(req: ToPdfRequest) -> ToPdfResponse:
+        def work() -> ToPdfResponse:
+            tmp, doc = open_source(req.source)
+            with tmp, doc:
+                data = doc.to_pdf()
+                stored = put_cas(get_store(), req.output.bucket, req.output.keyPrefix, data, "application/pdf")
+                return ToPdfResponse(key=stored.key, sha256=stored.sha256, bytes=stored.bytes, pageCount=doc.page_count, engine=_engine())
+
+        return await run(work)
 
     return app
 
