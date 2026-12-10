@@ -1,0 +1,67 @@
+import { z } from 'zod';
+
+/**
+ * Stable error codes (CONC §4). The `code` of a problem+json body is the contract; titles may be reworded.
+ * Add codes here, never rename one.
+ */
+export const ERROR_CODES = {
+  // generic
+  VALIDATION_FAILED: { status: 400, title: 'The request is invalid' },
+  UNAUTHENTICATED: { status: 401, title: 'Authentication required' },
+  CSRF_TOKEN_INVALID: { status: 403, title: 'Missing or invalid CSRF token' },
+  FORBIDDEN: { status: 403, title: 'Not allowed' },
+  ACL_DENIED: { status: 403, title: 'Not allowed by the access control list' },
+  NOT_FOUND: { status: 404, title: 'Not found' },
+  METHOD_NOT_ALLOWED: { status: 405, title: 'Method not allowed' },
+  CONFLICT: { status: 409, title: 'Conflict' },
+  VERSION_CONFLICT: { status: 412, title: 'The resource changed (ETag mismatch)' },
+  PRECONDITION_REQUIRED: { status: 428, title: 'If-Match header required' },
+  PAYLOAD_TOO_LARGE: { status: 413, title: 'Payload too large' },
+  IDEMPOTENCY_KEY_REQUIRED: { status: 400, title: 'Idempotency-Key header required' },
+  IDEMPOTENCY_KEY_REUSED: { status: 422, title: 'Idempotency-Key reused with a different request' },
+  RATE_LIMITED: { status: 429, title: 'Too many requests' },
+  INTERNAL: { status: 500, title: 'Internal error' },
+  NOT_IMPLEMENTED: { status: 501, title: 'Not implemented yet' },
+  SERVICE_UNAVAILABLE: { status: 503, title: 'Service unavailable' },
+  // tenancy (D-35, D-38)
+  TENANT_NOT_FOUND: { status: 404, title: 'Workspace not found' },
+  TENANT_SUSPENDED: { status: 403, title: 'Workspace suspended' },
+  QUOTA_EXCEEDED: { status: 422, title: 'Quota exceeded' },
+  // repository (Phase 1+)
+  DOCUMENT_LOCKED: { status: 409, title: 'Document is checked out' },
+  INVALID_TRANSITION: { status: 409, title: 'Invalid lifecycle transition' },
+  LEGAL_HOLD_ACTIVE: { status: 409, title: 'A legal hold is active' },
+  NAME_CONFLICT: { status: 409, title: 'An item with this name already exists' },
+  REDACTION_PENDING: { status: 409, title: 'Redaction pending' },
+} as const satisfies Record<string, { status: number; title: string }>;
+
+export type ErrorCode = keyof typeof ERROR_CODES;
+export const ErrorCodeSchema = z.enum(Object.keys(ERROR_CODES) as [ErrorCode, ...ErrorCode[]]);
+
+/** Problem `type` URI for a code, e.g. `urn:dms:problem:tenant-not-found`. */
+export function problemType(code: ErrorCode): string {
+  return `urn:dms:problem:${code.toLowerCase().replaceAll('_', '-')}`;
+}
+
+export const PROBLEM_CONTENT_TYPE = 'application/problem+json';
+
+/** RFC 9457 problem details, with our stable `code` and optional field errors. */
+export const ProblemSchema = z
+  .object({
+    type: z.string(),
+    title: z.string(),
+    status: z.number().int(),
+    code: z.string(),
+    detail: z.string().optional(),
+    instance: z.string().optional(),
+    errors: z
+      .array(z.object({ path: z.string(), message: z.string(), code: z.string().optional() }))
+      .optional(),
+  })
+  .meta({ id: 'Problem' });
+export type Problem = z.infer<typeof ProblemSchema>;
+
+export function problem(code: ErrorCode, extra: Partial<Omit<Problem, 'code' | 'type' | 'status'>> = {}): Problem {
+  const def = ERROR_CODES[code];
+  return { type: problemType(code), title: def.title, status: def.status, code, ...extra };
+}

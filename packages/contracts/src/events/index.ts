@@ -1,0 +1,3 @@
+/** @dms/contracts/events: event envelope (D-17, D-34) and the typed event registry. */
+export * from './envelope.js';
+export * from './registry.js';
