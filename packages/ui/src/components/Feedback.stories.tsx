@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { Button } from './Button';
 import { EmptyState, ErrorState } from './EmptyState';
-import { Avatar, Banner, KeyValueList, Skeleton, Spinner, StatusPill, ZonePill } from './Feedback';
+import { Avatar, Banner, KeyValueList, Progress, Skeleton, Spinner, StatusPill, ZonePill } from './Feedback';
 import { ToastProvider, useToast } from './Toast';
 
 const meta = { title: 'Feedback' } satisfies Meta;
@@ -76,6 +76,17 @@ export const Misc: Story = {
           { key: 'v', label: 'Vendor', value: 'Acme SA' },
         ]}
       />
+    </div>
+  ),
+};
+
+export const ProgressBars: Story = {
+  render: () => (
+    <div className="flex flex-col gap-4 w-96">
+      <Progress label="invoice-acme.pdf" value={42} />
+      <Progress label="scan-receipt.png" valueLabel="Processing: normalize" tone="pipeline" />
+      <Progress label="invoice-acme-v2.pdf" value={100} valueLabel="Done" tone="success" />
+      <Progress label="eicar.pdf" value={100} valueLabel="Failed: malware detected" tone="danger" />
     </div>
   ),
 };

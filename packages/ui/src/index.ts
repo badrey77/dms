@@ -20,6 +20,7 @@ export {
   Avatar,
   Banner,
   KeyValueList,
+  Progress,
   Skeleton,
   Spinner,
   StatusPill,
@@ -27,6 +28,7 @@ export {
   type AvatarProps,
   type BannerProps,
   type KeyValueListProps,
+  type ProgressProps,
   type PillTone,
   type SkeletonProps,
   type SpinnerProps,
@@ -38,7 +40,6 @@ export {
   AlertDialog,
   Dialog,
   Menu,
-
   MenuItem,
   MenuSeparator,
   Tooltip,
@@ -47,6 +48,25 @@ export {
   type MenuProps,
   type TooltipProps,
 } from './components/Overlays';
-export { Checkbox, Tab, TabList, TabPanel, Tabs, TextField, type CheckboxProps, type TextFieldProps } from './components/Forms';
+export {
+  Checkbox,
+  Tab,
+  TabList,
+  TabPanel,
+  Tabs,
+  TextAreaField,
+  TextField,
+  type CheckboxProps,
+  type TextAreaFieldProps,
+  type TextFieldProps,
+} from './components/Forms';
 export { ToastProvider, useToast, type ToastOptions, type ToastProviderProps } from './components/Toast';
 export { Tree, TreeItem, type TreeItemProps, type TreeProps } from './components/Tree';
+export {
+  DataTable,
+  sortRows,
+  type DataTableColumn,
+  type DataTableProps,
+  type Selection,
+  type SortDescriptor,
+} from './components/DataTable';

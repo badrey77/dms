@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { DialogTrigger } from 'react-aria-components';
 import { Button, IconButton } from './Button';
-import { Checkbox, TextField } from './Forms';
+import { Checkbox, TextAreaField, TextField } from './Forms';
 import { Icon } from './Icon';
 import { AlertDialog, Dialog, Menu, MenuItem, MenuSeparator, Tooltip } from './Overlays';
 
@@ -81,6 +81,7 @@ export const Fields: Story = {
     <div className="flex flex-col gap-4 w-80">
       <TextField label="Invoice number" placeholder="INV-0000" />
       <TextField label="Vendor" isInvalid errorMessage="Vendor is required." />
+      <TextAreaField label="Version comment" description="Optional. Shown in the Versions tab." />
       <Checkbox defaultSelected>Include subfolders</Checkbox>
     </div>
   ),

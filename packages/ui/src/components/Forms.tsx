@@ -14,6 +14,7 @@ import {
   Tabs as RACTabs,
   type TabsProps,
   Text,
+  TextArea as RACTextArea,
   TextField as RACTextField,
   type TextFieldProps as RACTextFieldProps,
 } from 'react-aria-components';
@@ -39,6 +40,36 @@ export function TextField({ label, description, errorMessage, placeholder, class
         className={({ isInvalid, isDisabled }) =>
           cx(
             'h-control px-2 rounded-control border bg-surface text-ink text-sm placeholder:text-muted',
+            isInvalid ? 'border-danger border-2' : 'border-control',
+            isDisabled && 'opacity-60',
+          )
+        }
+      />
+      {description && (
+        <Text slot="description" className="text-xs text-muted">
+          {description}
+        </Text>
+      )}
+      <FieldError className="text-xs text-danger flex items-center gap-1">{errorMessage}</FieldError>
+    </RACTextField>
+  );
+}
+
+export interface TextAreaFieldProps extends TextFieldProps {
+  rows?: number;
+}
+
+/** Labelled multi-line input (e.g. a version comment). */
+export function TextAreaField({ label, description, errorMessage, placeholder, rows = 3, className, ...props }: TextAreaFieldProps) {
+  return (
+    <RACTextField {...props} className={withClass(className, 'flex flex-col gap-1')}>
+      <Label className="text-sm font-medium text-ink">{label}</Label>
+      <RACTextArea
+        rows={rows}
+        placeholder={placeholder}
+        className={({ isInvalid, isDisabled }) =>
+          cx(
+            'px-2 py-1.5 rounded-control border bg-surface text-ink text-sm placeholder:text-muted resize-y',
             isInvalid ? 'border-danger border-2' : 'border-control',
             isDisabled && 'opacity-60',
           )
