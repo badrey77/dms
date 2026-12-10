@@ -1,0 +1,75 @@
+{
+  "realm": "platform",
+  "displayName": "DMS Platform",
+  "enabled": true,
+  "sslRequired": "none",
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": true,
+  "resetPasswordAllowed": true,
+  "smtpServer": {
+    "host": "mailpit",
+    "port": "1025",
+    "from": "platform@dms.localhost",
+    "fromDisplayName": "DMS Platform"
+  },
+  "roles": {
+    "realm": [
+      { "name": "platform-operator", "description": "Operates tenants, plans, quotas and volumes. Never grants tenant content." }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "dms-console",
+      "name": "DMS platform console",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "dev-console-secret",
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": ["http://platform.localhost:8080/*", "http://platform.localhost:5174/*", "http://platform.localhost:3000/*"],
+      "webOrigins": ["+"],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "+"
+      },
+      "protocolMappers": [
+        {
+          "name": "realm roles",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "config": {
+            "claim.name": "roles",
+            "multivalued": "true",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true",
+            "jsonType.label": "String"
+          }
+        },
+        {
+          "name": "audience dms-console",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.client.audience": "dms-console",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "operator",
+      "enabled": true,
+      "email": "operator@dms.localhost",
+      "emailVerified": true,
+      "firstName": "Olga",
+      "lastName": "Operator",
+      "credentials": [{ "type": "password", "value": "demo", "temporary": false }],
+      "realmRoles": ["platform-operator", "default-roles-platform"]
+    }
+  ]
+}

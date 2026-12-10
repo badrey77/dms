@@ -1,2 +1,76 @@
-# Owned by the core stream. Filled in Phase 0.
-services: {}
+# Owned by the CORE stream (T0.03): postgres, keycloak, mailpit.
+# Paths are relative to this file (compose `include` semantics).
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: postgres
+    ports:
+      - '5432:5432'
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ../postgres/init:/docker-entrypoint-initdb.d:ro
+    command: ['postgres', '-c', 'max_connections=200', '-c', 'shared_preload_libraries=pg_stat_statements']
+    healthcheck:
+      # Ready only once the init scripts have created the application databases.
+      test: ['CMD-SHELL', 'pg_isready -U postgres -d dms && psql -U postgres -d dms -tAc "select 1 from pg_roles where rolname = ''dms_api''" | grep -q 1']
+      interval: 3s
+      timeout: 3s
+      retries: 40
+      start_period: 5s
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8
+    command: ['start-dev', '--import-realm']
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: keycloak
+      # Browser-facing issuer; the backchannel (token, JWKS) follows the request host, so the
+      # API can use http://keycloak:8080 in compose and http://localhost:8180 on the host (D-35).
+      KC_HOSTNAME: http://auth.localhost:8180
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: 'true'
+      KC_HTTP_ENABLED: 'true'
+      KC_HEALTH_ENABLED: 'true'
+      KC_PROXY_HEADERS: xforwarded
+    ports:
+      - '8180:8080'
+    volumes:
+      - ../keycloak/realms:/opt/keycloak/data/import:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      # The image has no curl: speak HTTP to the management port over bash's /dev/tcp.
+      test:
+        - CMD-SHELL
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/9000 &&
+          printf 'GET /health/ready HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 &&
+          grep -q '"UP"' <&3
+      interval: 5s
+      timeout: 5s
+      retries: 60
+      start_period: 20s
+
+  mailpit:
+    image: axllent/mailpit:v1.34
+    ports:
+      - '8025:8025'
+      - '1025:1025'
+    environment:
+      MP_SMTP_AUTH_ACCEPT_ANY: 'true'
+      MP_SMTP_AUTH_ALLOW_INSECURE: 'true'
+    healthcheck:
+      test: ['CMD', '/mailpit', 'readyz']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  pgdata:

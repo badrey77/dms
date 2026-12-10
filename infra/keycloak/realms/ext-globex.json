@@ -1,0 +1,60 @@
+{
+  "realm": "ext-globex",
+  "displayName": "Globex Corporate SSO (simulated)",
+  "enabled": true,
+  "sslRequired": "none",
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": true,
+  "groups": [{ "name": "dms-admins" }, { "name": "staff" }],
+  "clients": [
+    {
+      "clientId": "t-globex-broker",
+      "name": "DMS tenant realm t-globex (identity broker)",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "globex-broker-secret",
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": ["http://auth.localhost:8180/realms/t-globex/broker/*"],
+      "webOrigins": ["+"],
+      "attributes": { "post.logout.redirect.uris": "+" },
+      "protocolMappers": [
+        {
+          "name": "groups",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-group-membership-mapper",
+          "config": {
+            "claim.name": "groups",
+            "full.path": "false",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "gina",
+      "enabled": true,
+      "email": "gina@globex.example",
+      "emailVerified": true,
+      "firstName": "Gina",
+      "lastName": "Garcia",
+      "credentials": [{ "type": "password", "value": "demo", "temporary": false }],
+      "groups": ["/dms-admins", "/staff"]
+    },
+    {
+      "username": "gary",
+      "enabled": true,
+      "email": "gary@globex.example",
+      "emailVerified": true,
+      "firstName": "Gary",
+      "lastName": "Green",
+      "credentials": [{ "type": "password", "value": "demo", "temporary": false }],
+      "groups": ["/staff"]
+    }
+  ]
+}
