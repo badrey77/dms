@@ -39,7 +39,9 @@ export function ActivityTab({ documentId }: { documentId: string }) {
             <Avatar name={e.actor?.displayName ?? t('activity.system')} />
             <div className="min-w-0">
               <p className="m-0 text-ink">
-                <span className="font-semibold">{activityLabel(e.action, t)}</span>
+                <span className="font-semibold" data-testid="activity-action">
+                  {activityLabel(e.action, t)}
+                </span>
                 {e.versionNo != null && <span className="text-fg"> · v{e.versionNo}</span>}
               </p>
               <p className="m-0 text-sm text-fg">

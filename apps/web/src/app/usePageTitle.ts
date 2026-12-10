@@ -16,9 +16,13 @@ export function usePageTitle(page: string, tenantName?: string) {
 export function useFocusOnNavigate<T extends HTMLElement>() {
   const ref = useRef<T>(null);
   const location = useLocation();
+  const initial = location.key === 'default';
+  // Only a new page (pathname) moves focus. Search-param updates (sort, selection, viewer page) keep focus
+  // where the user is, e.g. in the grid or the page area.
   useEffect(() => {
-    if (location.key === 'default') return;
+    if (initial) return;
     ref.current?.focus();
-  }, [location.key]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- deliberately pathname only
+  }, [location.pathname]);
   return ref;
 }
