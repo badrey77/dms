@@ -1,5 +1,5 @@
 import { http, HttpResponse, type HttpHandler } from 'msw';
-import type { FolderChildrenPage, FolderWithAncestors, Me, Session } from '../generated/model';
+import type { FolderChildrenPage, FolderWithAncestors, Session } from '../generated/model';
 import { CSRF_COOKIE, CSRF_HEADER, readCookie } from '../http/fetcher';
 import {
   authed,
