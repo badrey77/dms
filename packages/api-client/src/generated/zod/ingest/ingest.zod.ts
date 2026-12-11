@@ -9,7 +9,7 @@ import * as zod from 'zod';
 
 
 /**
- * @summary Ingest jobs, newest first; cursor paginated. Own jobs by default ("My uploads"); submittedBy=all or another user needs admin.pipeline
+ * @summary Ingest jobs, newest first; cursor paginated. Own jobs by default ("My uploads"); submittedBy=all or another user needs ingest.read, ingest.admin or admin.pipeline (403 PERMISSION_REQUIRED)
  */
 export const listIngestJobsQuerySubmittedByRegExpThree = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const listIngestJobsQueryBatchIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
@@ -147,7 +147,7 @@ export const createIngestJobBody = zod.object({
 })
 
 /**
- * @summary An ingest job with its stage runs and errors (submitter or admin.pipeline)
+ * @summary An ingest job with its stage runs and errors (submitter, or ingest.read / ingest.admin / admin.pipeline)
  */
 export const getIngestJobPathIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 

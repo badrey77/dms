@@ -47,7 +47,7 @@ type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 
 /**
- * @summary Ingest jobs, newest first; cursor paginated. Own jobs by default ("My uploads"); submittedBy=all or another user needs admin.pipeline
+ * @summary Ingest jobs, newest first; cursor paginated. Own jobs by default ("My uploads"); submittedBy=all or another user needs ingest.read, ingest.admin or admin.pipeline (403 PERMISSION_REQUIRED)
  */
 export const listIngestJobs = (
     params?: ListIngestJobsParams,
@@ -119,7 +119,7 @@ export function useListIngestJobs<TData = Awaited<ReturnType<typeof listIngestJo
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * @summary Ingest jobs, newest first; cursor paginated. Own jobs by default ("My uploads"); submittedBy=all or another user needs admin.pipeline
+ * @summary Ingest jobs, newest first; cursor paginated. Own jobs by default ("My uploads"); submittedBy=all or another user needs ingest.read, ingest.admin or admin.pipeline (403 PERMISSION_REQUIRED)
  */
 
 export function useListIngestJobs<TData = Awaited<ReturnType<typeof listIngestJobs>>, TError = ErrorType<Problem>>(
@@ -203,7 +203,7 @@ export const useCreateIngestJob = <TError = ErrorType<Problem>,
       return useMutation(mutationOptions, queryClient);
     }
     /**
- * @summary An ingest job with its stage runs and errors (submitter or admin.pipeline)
+ * @summary An ingest job with its stage runs and errors (submitter, or ingest.read / ingest.admin / admin.pipeline)
  */
 export const getIngestJob = (
     id: string,
@@ -274,7 +274,7 @@ export function useGetIngestJob<TData = Awaited<ReturnType<typeof getIngestJob>>
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * @summary An ingest job with its stage runs and errors (submitter or admin.pipeline)
+ * @summary An ingest job with its stage runs and errors (submitter, or ingest.read / ingest.admin / admin.pipeline)
  */
 
 export function useGetIngestJob<TData = Awaited<ReturnType<typeof getIngestJob>>, TError = ErrorType<Problem>>(

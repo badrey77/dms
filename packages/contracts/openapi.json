@@ -7764,7 +7764,7 @@
             "description": "Forbidden (ACL_DENIED, FORBIDDEN, CSRF_TOKEN_INVALID, TENANT_SUSPENDED)"
           }
         },
-        "summary": "Ingest jobs, newest first; cursor paginated. Own jobs by default (\"My uploads\"); submittedBy=all or another user needs admin.pipeline",
+        "summary": "Ingest jobs, newest first; cursor paginated. Own jobs by default (\"My uploads\"); submittedBy=all or another user needs ingest.read, ingest.admin or admin.pipeline (403 PERMISSION_REQUIRED)",
         "tags": [
           "ingest"
         ]
@@ -7969,7 +7969,7 @@
             "description": "Not found, or no READ_META right (NOT_FOUND, TENANT_NOT_FOUND)"
           }
         },
-        "summary": "An ingest job with its stage runs and errors (submitter or admin.pipeline)",
+        "summary": "An ingest job with its stage runs and errors (submitter, or ingest.read / ingest.admin / admin.pipeline)",
         "tags": [
           "ingest"
         ]
