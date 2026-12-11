@@ -99,6 +99,8 @@ export function MoveDialog({ items, fromFolderId, pathIds = [], onClose, onMove 
               aria-label={t('ops.move.treeLabel')}
               aria-describedby="move-help"
               selectionMode="single"
+              // Folders you cannot pick stay focusable and expandable, so their subfolders remain reachable.
+              disabledBehavior="selection"
               selectedKeys={selected ? new Set([selected]) : new Set()}
               onSelectionChange={(keys: Selection) => {
                 const k = keys === 'all' ? null : ([...keys][0] ?? null);

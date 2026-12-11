@@ -423,6 +423,12 @@ export function tickJob(world: MockWorld, mj: MockJob, stageMs: number, submitte
 
 /* ------------------------------------------------------------------ world */
 
+function tenantIdOffset(slug: string): number {
+  let h = 0;
+  for (const c of slug) h = (h * 31 + c.charCodeAt(0)) % 0xfff;
+  return (h + 1) * 0x10000000;
+}
+
 export function createWorld(tenant: MockTenant, folders: Map<string, MockFolderNode>, sample: boolean | 'phase2'): MockWorld {
   const world: MockWorld = {
     tenant,
@@ -432,7 +438,9 @@ export function createWorld(tenant: MockTenant, folders: Map<string, MockFolderN
     uploads: new Map(),
     jobs: new Map(),
     idempotency: new Map(),
-    seq: 0,
+    // acme keeps the historical ids (tests pin them); other tenants get their own range, so an acme id is
+    // never also a valid id in globex (cross-tenant "Not found", demo step 10).
+    seq: tenant.slug === 'acme' ? 0 : tenantIdOffset(tenant.slug),
     dir: buildDirectory(tenant.slug),
     acls: new Map(),
     aclVersions: new Map(),
