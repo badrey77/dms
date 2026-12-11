@@ -12,10 +12,15 @@ export interface FolderRow {
   name: string;
   path: string;
   acl_id: string;
+  acl_inherited: boolean;
   row_version: number;
   created_at: Date;
   updated_at: Date;
+  deleted_at: Date | null;
 }
+
+/** Every column of {@link FolderRow}, for selects and `returning`. */
+export const FOLDER_COLUMNS = ['id', 'parent_id', 'name', 'path', 'acl_id', 'acl_inherited', 'row_version', 'created_at', 'updated_at', 'deleted_at'] as const;
 
 export interface LoadedFolder {
   folder: FolderRow;
@@ -23,9 +28,16 @@ export interface LoadedFolder {
   mask: number;
 }
 
+export interface FolderLoadOptions {
+  forUpdate?: boolean;
+  /** Also find a folder in the trash (restore). Default: live folders only. */
+  includeDeleted?: boolean;
+}
+
 /**
- * The only loader for a single folder (T1.02). 404 when the caller lacks READ_META (no existence leak), 403
- * `ACL_DENIED` when another required right is missing; both denials are audited in their own transaction.
+ * The only loader for a single folder (T1.02, v1 principal set T2.03). 404 when the caller lacks READ_META (no
+ * existence leak), 403 `ACL_DENIED` when another required right is missing; both denials are audited in their own
+ * transaction.
  */
 @Injectable()
 export class FolderAccess {
@@ -35,13 +47,10 @@ export class FolderAccess {
     private readonly audit: AuditService,
   ) {}
 
-  async load(trx: Tx, folderId: string, required: number, opts: { forUpdate?: boolean } = {}): Promise<LoadedFolder> {
+  async load(trx: Tx, folderId: string, required: number, opts: FolderLoadOptions = {}): Promise<LoadedFolder> {
     const principal = this.ctx.requirePrincipal();
-    let q = trx
-      .selectFrom('folder')
-      .select(['id', 'parent_id', 'name', 'path', 'acl_id', 'row_version', 'created_at', 'updated_at'])
-      .where('id', '=', folderId)
-      .where('deleted_at', 'is', null);
+    let q = trx.selectFrom('folder').select(FOLDER_COLUMNS).where('id', '=', folderId);
+    if (!opts.includeDeleted) q = q.where('deleted_at', 'is', null);
     if (opts.forUpdate) q = q.forUpdate();
     const folder = await q.executeTakeFirst();
     if (!folder) throw new AppError('NOT_FOUND', 'Folder not found');

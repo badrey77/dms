@@ -49,11 +49,17 @@ export { IamModule } from './iam/iam.module.js';
 export { UsersService, type UserRecord } from './iam/users.service.js';
 export { SessionsService, type SessionRecord } from './iam/sessions.service.js';
 export { AuthorizationService, aclFilter } from './iam/authorization.service.js';
+export { AclCache } from './iam/acl-cache.js';
+export { PrincipalDirectory, type PrincipalAttributes } from './iam/principal-directory.service.js';
+export { GroupSyncService, normalizeClaimGroups } from './iam/group-sync.service.js';
+export { PrincipalsService, type PrincipalKey } from './iam/principals.service.js';
+export { IdentityAdminService } from './iam/identity-admin.service.js';
 
 // repository
 export { RepositoryModule } from './repository/repository.module.js';
 export { FoldersService, OWNER_MASK, type FolderResult } from './repository/folders.service.js';
-export { FolderAccess, type LoadedFolder, type FolderRow } from './repository/folder-access.js';
+export { FolderAccess, FOLDER_COLUMNS, type LoadedFolder, type FolderRow, type FolderLoadOptions } from './repository/folder-access.js';
+export { ResourceAclService, type AclResourceKind } from './repository/resource-acl.service.js';
 export {
   DocumentAccessService,
   requiredMask,

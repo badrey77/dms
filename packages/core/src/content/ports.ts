@@ -54,6 +54,11 @@ export interface PipeAccessPort {
   recordView(trx: Tx, ref: ContentVersionRef, details: Record<string, unknown>): Promise<void>;
   /** `document.downloaded` (CORE `DocumentAccessService.recordDownload`). */
   recordDownload(trx: Tx, ref: ContentVersionRef, details: Record<string, unknown>): Promise<void>;
+  /**
+   * Phase 2 (D-16): does the user hold a system permission through a role, e.g. `ingest.read` / `ingest.admin`?
+   * Optional so older adapters stay valid; CORE's adapter implements it. Never grants content access.
+   */
+  hasPermission?(trx: Tx, userId: string, permission: string): Promise<boolean>;
 }
 
 export interface PipeAuditEntry {

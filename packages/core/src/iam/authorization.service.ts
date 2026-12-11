@@ -1,17 +1,30 @@
 import { Injectable } from '@nestjs/common';
 import type { Principal } from '@dms/auth';
-import { effectiveMask, principalSet, type AclEntry, type PrincipalSet, type PrincipalType } from '@dms/domain/acl';
+import { effectiveMask, principalSet, principalSetKey, type AclEntry, type PrincipalSet, type PrincipalType } from '@dms/domain/acl';
+import type { Permission } from '@dms/domain/iam';
 import { Rights } from '@dms/domain/rights';
 import { sql, type Tx } from '@dms/db';
 import type { Expression, RawBuilder, SqlBool } from 'kysely';
+import { AuditService } from '../audit/audit.service.js';
+import { RequestContext } from '../context/request-context.js';
+import { AppError } from '../platform/errors.js';
+import { AclCache } from './acl-cache.js';
 
 /**
- * Authorization v0 (T1.02, CONC §2.1). Principal set {user, everyone} (+ groups/roles once they exist, Phase 2).
- * Rights come from the effective ACL id stored on folders and documents; reads never walk the tree.
+ * Authorization v1 (T2.03, CONC §2.1, D-16, D-28). Principal set {user, groups, roles, everyone}: the principal's
+ * groups and roles are loaded per request by `PrincipalDirectory` (cached 60 s). Rights come from the effective ACL
+ * id stored on folders and documents; reads never walk the tree. System permissions are role-based and never
+ * grant content.
  */
 @Injectable()
 export class AuthorizationService {
-  /** P(u). Phase 1: user + everyone (groupIds/roleIds stay empty until IAM lands in Phase 2). */
+  constructor(
+    private readonly cache: AclCache,
+    private readonly ctx: RequestContext,
+    private readonly audit: AuditService,
+  ) {}
+
+  /** P(u) = {user} ∪ groups ∪ roles ∪ {everyone}. */
   principalSetOf(p: Pick<Principal, 'userId'> & Partial<Pick<Principal, 'groupIds' | 'roleIds'>>): PrincipalSet {
     return principalSet(p.userId, p.groupIds ?? [], p.roleIds ?? []);
   }
@@ -46,6 +59,10 @@ export class AuthorizationService {
    * query on `acl_entry`; lists add `where acl_id = any($readable)` through {@link aclFilter}.
    */
   async readableAclIds(trx: Tx, ps: PrincipalSet, required: number = Rights.READ_META): Promise<string[]> {
+    const tenantId = this.ctx.tenant?.id;
+    const key = tenantId ? AclCache.readableKey(tenantId, principalSetKey(ps), required) : null;
+    const hit = key ? this.cache.get<string[]>(key) : undefined;
+    if (hit) return hit;
     const rows = await trx
       .selectFrom('acl_entry')
       .select('acl_id')
@@ -53,7 +70,30 @@ export class AuthorizationService {
       .groupBy('acl_id')
       .having(sql<SqlBool>`(bit_or(allow_mask) & ~bit_or(deny_mask) & ${required}) = ${required}`)
       .execute();
-    return rows.map((r) => r.acl_id);
+    const ids = rows.map((r) => r.acl_id);
+    if (key) this.cache.set(key, ids);
+    return ids;
+  }
+
+  /** System permission (D-16) of a principal; roles are already resolved on the principal. */
+  hasPermission(principal: Pick<Principal, 'permissions'>, permission: Permission): boolean {
+    return principal.permissions.includes(permission);
+  }
+
+  /** The request principal holds `permission`, else 403 PERMISSION_REQUIRED (the denial is audited). */
+  async requirePermission(permission: Permission, resource: { type: string; id?: string | null } = { type: 'permission' }): Promise<Principal> {
+    const principal = this.ctx.requirePrincipal();
+    if (this.hasPermission(principal, permission)) return principal;
+    await this.audit.recordDenied({ action: 'permission.denied', resourceType: resource.type, resourceId: resource.id ?? null, details: { permission } });
+    throw new AppError('PERMISSION_REQUIRED', `This needs the ${permission} permission`, { permission });
+  }
+
+  /** Any of the permissions, else 403 PERMISSION_REQUIRED. */
+  async requireAnyPermission(permissions: readonly Permission[]): Promise<Principal> {
+    const principal = this.ctx.requirePrincipal();
+    if (permissions.some((p) => this.hasPermission(principal, p))) return principal;
+    await this.audit.recordDenied({ action: 'permission.denied', resourceType: 'permission', details: { permission: permissions.join('|') } });
+    throw new AppError('PERMISSION_REQUIRED', `This needs one of: ${permissions.join(', ')}`, { permission: permissions });
   }
 }
 

@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { applyDocumentOverlays, decide } from '@dms/domain/acl';
+import { applyDocumentOverlays, decide, withBreakGlass } from '@dms/domain/acl';
 import type { DocumentStatus } from '@dms/domain/lifecycle';
 import { fromWireNames, toWireNames, type RightName } from '@dms/domain/rights';
 import { sql, type Tx } from '@dms/db';
@@ -18,6 +18,7 @@ export interface DocumentRecord {
   failureReason: string | null;
   currentVersionId: string | null;
   aclId: string;
+  aclInherited: boolean;
   legalHold: boolean;
   isRecord: boolean;
   createdBy: string | null;
@@ -104,13 +105,15 @@ export class DocumentAccessService {
     const document = await selectDocument(trx, documentId, opts.forUpdate ?? false);
     if (!document) throw new AppError('NOT_FOUND', 'Document not found');
     const lock = await selectLock(trx, documentId);
-    const base = await this.authz.maskForAcl(trx, document.aclId, this.authz.principalSetOf(principal));
-    const mask = applyDocumentOverlays(base, {
+    const acl = await this.authz.maskForAcl(trx, document.aclId, this.authz.principalSetOf(principal));
+    const glass = this.authz.hasPermission(principal, 'acl.break_glass') && (await hasBreakGlassGrant(trx, principal.userId, documentId));
+    const mask = applyDocumentOverlays(withBreakGlass(acl, glass), {
       status: document.status,
       createdBy: document.createdBy,
       legalHold: document.legalHold,
       lockedBy: opts.ignoreLock ? null : (lock?.lockedBy ?? null),
       userId: principal.userId,
+      seesCapture: this.authz.hasPermission(principal, 'capture.review'),
     });
     const need = requiredMask(required);
     const decision = decide(mask, need);
@@ -168,6 +171,7 @@ export async function selectDocument(trx: Tx, id: string, forUpdate: boolean): P
       'failure_reason',
       'current_version_id',
       'acl_id',
+      'acl_inherited',
       'legal_hold',
       'is_record',
       'created_by',
@@ -192,6 +196,7 @@ export function toDocumentRecord(r: {
   failure_reason: string | null;
   current_version_id: string | null;
   acl_id: string;
+  acl_inherited: boolean;
   legal_hold: boolean;
   is_record: boolean;
   created_by: string | null;
@@ -209,6 +214,7 @@ export function toDocumentRecord(r: {
     failureReason: r.failure_reason,
     currentVersionId: r.current_version_id,
     aclId: r.acl_id,
+    aclInherited: r.acl_inherited,
     legalHold: r.legal_hold,
     isRecord: r.is_record,
     createdBy: r.created_by,
@@ -279,6 +285,18 @@ export function toVersionRecord(r: {
     createdBy: r.created_by,
     createdAt: r.created_at,
   };
+}
+
+/** An unexpired break-glass grant of the user on the document (D-16). */
+export async function hasBreakGlassGrant(trx: Tx, userId: string, documentId: string): Promise<boolean> {
+  const r = await trx
+    .selectFrom('break_glass_grant')
+    .select('id')
+    .where('user_id', '=', userId)
+    .where('document_id', '=', documentId)
+    .where('expires_at', '>', sql<Date>`now()`)
+    .executeTakeFirst();
+  return !!r;
 }
 
 /** The unexpired lock of a document, if any. */

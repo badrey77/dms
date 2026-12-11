@@ -7,6 +7,8 @@ export interface ResolvedTenant {
   name: string;
   status: TenantStatus;
   oidc: { issuer: string; clientId: string; clientSecretRef: string } | null;
+  /** First tenant admin (`--admin-email`, D-39 step 5): gets the `admin` role at JIT provisioning (Phase 2). */
+  adminEmail?: string | null;
 }
 
 /** Slugs that can never be tenants (D-32). */

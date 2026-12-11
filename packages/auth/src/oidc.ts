@@ -26,6 +26,8 @@ export interface TokenSet {
   idToken?: string;
   /** Epoch ms. */
   accessExpiresAt?: number;
+  /** `groups` claim of the (refreshed) ID token, when present (T2.02 group sync on refresh). */
+  groups?: string[];
 }
 
 export interface LoginResult {
@@ -112,7 +114,10 @@ export class OidcClients {
 
 function toTokenSet(t: client.TokenEndpointResponse & client.TokenEndpointResponseHelpers): TokenSet {
   const expiresIn = t.expiresIn();
+  const claims = t.id_token ? (t.claims() as Record<string, unknown> | undefined) : undefined;
+  const groups = Array.isArray(claims?.groups) ? claims.groups.filter((g): g is string => typeof g === 'string') : undefined;
   return {
+    ...(groups ? { groups } : {}),
     accessToken: t.access_token,
     ...(t.refresh_token ? { refreshToken: t.refresh_token } : {}),
     ...(t.id_token ? { idToken: t.id_token } : {}),
