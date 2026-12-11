@@ -89,6 +89,38 @@ export const ToPdfResponse = z.object({
 });
 export type ToPdfResponse = z.infer<typeof ToPdfResponse>;
 
+/** The embedded text layer of pages (T3.20); raster pages answer `hasTextLayer: false` (OCR is Phase 8). */
+export const TextLayerRequest = z.object({
+  source: ImagingObjectRef,
+  /** 1-based page numbers; omitted = all pages (at most `IMAGING_MAX_TEXT_PAGES_PER_REQUEST`, 200). */
+  pages: z.array(z.number().int().min(1)).max(5000).nullable().optional(),
+});
+export type TextLayerRequest = z.infer<typeof TextLayerRequest>;
+
+const Unit = z.number().min(0).max(1);
+
+/** A word: top-left corner `x`,`y` and size `w`,`h` as fractions of the displayed page (origin top-left, rotation applied). */
+export const TextLayerWord = z.object({ t: z.string().min(1), x: Unit, y: Unit, w: Unit, h: Unit });
+export type TextLayerWord = z.infer<typeof TextLayerWord>;
+
+export const TextLayerPage = z.object({
+  pageNo: z.number().int().min(1),
+  hasTextLayer: z.boolean(),
+  /** `words[].t` joined in order: " " within a line, "\n" where a new line starts. */
+  text: z.string(),
+  words: z.array(TextLayerWord),
+  truncated: z.boolean(),
+});
+export type TextLayerPage = z.infer<typeof TextLayerPage>;
+
+export const TextLayerResponse = z.object({
+  format: ImagingFormat,
+  pageCount: z.number().int().min(0),
+  pages: z.array(TextLayerPage),
+  engine: ImagingEngine,
+});
+export type TextLayerResponse = z.infer<typeof TextLayerResponse>;
+
 /** Contract models by committed schema file stem (`<stem>.schema.json`). */
 export const IMAGING_CONTRACT = {
   'inspect-request': InspectRequest,
@@ -97,4 +129,6 @@ export const IMAGING_CONTRACT = {
   'render-response': RenderResponse,
   'to-pdf-request': ToPdfRequest,
   'to-pdf-response': ToPdfResponse,
+  'text-layer-request': TextLayerRequest,
+  'text-layer-response': TextLayerResponse,
 } as const;

@@ -29,7 +29,7 @@ def src_key(name: str) -> str:
 def store() -> MemoryStore:
     s = MemoryStore()
     for f in CORPUS.iterdir():
-        if f.suffix != ".py" and f.suffix != ".json":
+        if f.is_file() and f.suffix not in (".py", ".json"):
             s.add("dms-primary", src_key(f.name), f.read_bytes())
     return s
 
