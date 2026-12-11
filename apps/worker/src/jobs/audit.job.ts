@@ -1,6 +1,6 @@
 import { Inject, Injectable, Logger, type OnApplicationBootstrap, type OnApplicationShutdown, type OnModuleInit } from '@nestjs/common';
 import type { Env } from '@dms/config';
-import { AuditSealService, BLOB_STORE, ENV } from '@dms/core';
+import { AuditSealService, AuditService, BLOB_STORE, ENV } from '@dms/core';
 import type { Tx } from '@dms/db';
 import { defineQueue, fanOutToTenants, type ActiveTenantProvider, type JobQueue } from '@dms/queue';
 import { tenantKeys, type BlobStore } from '@dms/storage';
@@ -31,6 +31,7 @@ export class AuditJobs implements OnModuleInit, OnApplicationBootstrap, OnApplic
     @Inject(ACTIVE_TENANT_PROVIDER) private readonly tenants: ActiveTenantProvider,
     @Inject(ENV) private readonly env: Env,
     @Inject(BLOB_STORE) private readonly store: BlobStore,
+    @Inject(AuditService) private readonly audit?: AuditService,
   ) {}
 
   async onModuleInit(): Promise<void> {
@@ -61,6 +62,12 @@ export class AuditJobs implements OnModuleInit, OnApplicationBootstrap, OnApplic
     const body = JSON.stringify({ tenantId, date, headSeq: head.headSeq, headHash: head.headHash, anchoredAt: new Date().toISOString() });
     await this.store.put({ bucket: this.env.S3_BUCKET_AUDIT_ARCHIVE, key: tenantKeys(tenantId).auditAnchor(`${date}.json`) }, Buffer.from(body), {
       contentType: 'application/json',
+    });
+    await this.audit?.record(trx, {
+      action: 'audit.anchored',
+      resourceType: 'audit',
+      details: { date, headSeq: head.headSeq, headHash: head.headHash },
+      actor: { type: 'system', id: null },
     });
     this.#log.log(`tenant ${tenantId}: audit anchor ${date} at seq ${head.headSeq}`);
     return { headSeq: head.headSeq, headHash: head.headHash };

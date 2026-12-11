@@ -150,20 +150,27 @@ lifecycle events.
 
 - `audit_seal (tenant_id, id, seq, audit_id, audit_occurred_at, prev_hash, hash)`, insert-only.
   `hash = sha256_hex(prev_hash || '|' || audit_event_canonical(row))`, genesis prev = 64 zeros; the canonical text
-  is computed in SQL (`audit_event_canonical`), the hash in Node.
+  is computed in SQL (`audit_event_canonical`), the hash in Node (`AuditSealService`, `chainHash`).
+- **Deviation from the plan:** the sealer runs as `dms_worker` inside the tenant's RLS transaction (not as
+  `dms_relay` across tenants): one chain per tenant, no cross-tenant role needed. Concurrent sealers are serialized
+  by a per-tenant advisory lock; candidates are events not yet sealed and newer than the head minus 10 min
+  (commit lag), in `(occurred_at, id)` order.
 - Worker queue `audit.seal` (tenant, singleton per tenant), fanned out every minute by the platform cron
-  `cron.audit-seal` and every 5 s by an in-process ticker; it seals everything pending in seal order.
-  `audit.anchor` (nightly 02:00) writes the head hash to `dms-audit-archive` under
-  `tenants/<id>/audit-anchors/<yyyy-mm-dd>.json` and audits `audit.anchored`.
-- `pnpm audit:verify [--tenant <slug>]` → `chain OK (N events)` / `MISMATCH at seq …`.
-  `pnpm demo:tamper-audit` (dev stack only) edits one sealed row as the Postgres superuser.
+  `cron.audit-seal` and every 5 s by an in-process ticker (`AuditJobs`, apps/worker).
+  `audit.anchor` (nightly 02:30, `cron.audit-anchor`) seals, then writes `{tenantId, date, headSeq, headHash}` to
+  `dms-audit-archive` under `tenants/<id>/audit-anchors/<yyyy-mm-dd>.json` (`S3_BUCKET_AUDIT_ARCHIVE`) and audits
+  `audit.anchored`.
+- `pnpm audit:verify [<slug>...]` (runs `dist/cli/audit-verify.js` in the api container; `--no-seal` skips the
+  initial seal) prints `OK`/`BROKEN` per tenant with the first broken link; exit 1 when broken.
+  `pnpm demo:tamper-audit [<slug>]` (dev stack only) edits one sealed row as the Postgres superuser with triggers
+  disabled (`session_replication_role = replica`).
 
 ## 8. Seeded demo data (`pnpm demo:phase2`, T2.90)
 
 | Tenant | Users (password `demo`) | Groups | Roles |
 |---|---|---|---|
 | acme | admin, alice, bob, ivan, maria, rita, audrey (local accounts) | finance (alice, maria), hr (alice, bob) — Keycloak groups, synced from the claim | admin: `admin` (bootstrap); auditor: `audrey`; ivan: none |
-| globex | gina, gary (through "Globex SSO") | finance, hr (local groups, gina) | admin: `gina` (bootstrap) |
+| globex | gina, gary (through "Globex SSO") | finance (gina), hr (gina, gary): local groups created by gina | admin: `gina` (bootstrap) |
 
 Folders (both tenants): `Finance` (own ACL: group finance Owner, role admin Owner) with `Invoices 2026`;
 `HR` (own ACL: group hr Owner, role admin Owner) with `Contracts`. Documents ingested through the API:
@@ -180,4 +187,18 @@ and acme credentials on the globex host), and runs the check modules listed in `
 
 ## 10. Known gaps
 
-See the end of the CORE stream report; updated as steps land.
+- **Moves are synchronous.** A 10k-folder subtree moves in well under 2 s (int test); the async path for larger
+  subtrees (job + progress) is not built.
+- **Group sync for brokered IdPs:** groups come from the tenant realm's `groups` claim. Globex users brokered from
+  `ext-globex` do not carry their corporate groups into the tenant realm (no IdP mapper yet), so globex uses local
+  groups. SCIM (`source = 'scim'`) is schema-only.
+- **Bearer principals** cache the user row 60 s: a changed `groups` claim on bearer tokens is synced at most once a
+  minute (cookie sessions sync at login and at every token refresh).
+- **Deactivation** is enforced on every API call (403 `ACCOUNT_DISABLED`); it does not disable the Keycloak
+  account or revoke tokens at the IdP.
+- **Break-glass** grants read rights (`readMeta`, `readContent`, `download`) on one document for 5–240 minutes;
+  there is no UI to list or revoke active grants, and no notification to the document's owners yet.
+- **Effective rights** of a group or role principal ignore the user-specific overlays (lock, capture visibility).
+- **Audit anchors** are written to a bucket created with Object Lock, but no retention is set on the objects yet.
+- **Isolation suite** covers the API operations of `openapi.json` and the database; WebSocket/SSE channels do not
+  exist yet. Some operations reject the probe's body before looking the id up (reported as `WARN`, not a leak).
