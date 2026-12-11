@@ -10,6 +10,7 @@ export const ERROR_CODES = {
   UNAUTHENTICATED: { status: 401, title: 'Authentication required' },
   CSRF_TOKEN_INVALID: { status: 403, title: 'Missing or invalid CSRF token' },
   FORBIDDEN: { status: 403, title: 'Not allowed' },
+  ACCOUNT_DISABLED: { status: 403, title: 'Your account is disabled' },
   ACL_DENIED: { status: 403, title: 'Not allowed by the access control list' },
   NOT_FOUND: { status: 404, title: 'Not found' },
   METHOD_NOT_ALLOWED: { status: 405, title: 'Method not allowed' },
@@ -33,6 +34,10 @@ export const ERROR_CODES = {
   LEGAL_HOLD_ACTIVE: { status: 409, title: 'A legal hold is active' },
   NAME_CONFLICT: { status: 409, title: 'An item with this name already exists' },
   REDACTION_PENDING: { status: 409, title: 'Redaction pending' },
+  // Phase 2
+  FOLDER_NOT_EMPTY: { status: 409, title: 'The folder is not empty' },
+  INVALID_MOVE: { status: 409, title: 'The item cannot be moved there' },
+  PERMISSION_REQUIRED: { status: 403, title: 'A system permission is required' },
   // content and capture (PIPE, Phase 1+)
   UPLOAD_EXPIRED: { status: 410, title: 'The upload expired' },
   UPLOAD_NOT_COMPLETE: { status: 409, title: 'The upload is not complete' },

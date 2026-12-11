@@ -101,6 +101,41 @@ export const DocumentUnlocked = defineEvent({
   }),
 });
 
+export const FolderMoved = defineEvent({
+  type: 'folder.moved',
+  version: 1,
+  aggregateType: 'folder',
+  payload: z.object({
+    folderId: z.uuid(),
+    fromParentId: z.uuid(),
+    toParentId: z.uuid(),
+    /** Folders in the moved subtree, the folder included (search re-projects folder_path). */
+    subtreeFolders: z.number().int(),
+    rowVersion: z.number().int(),
+  }),
+});
+
+export const FolderTrashed = defineEvent({
+  type: 'folder.trashed',
+  version: 1,
+  aggregateType: 'folder',
+  payload: z.object({ folderId: z.uuid(), parentId: z.uuid(), rowVersion: z.number().int() }),
+});
+
+export const FolderRestored = defineEvent({
+  type: 'folder.restored',
+  version: 1,
+  aggregateType: 'folder',
+  payload: z.object({ folderId: z.uuid(), parentId: z.uuid(), rowVersion: z.number().int() }),
+});
+
+export const DocumentMoved = defineEvent({
+  type: 'document.moved',
+  version: 1,
+  aggregateType: 'document',
+  payload: z.object({ documentId: z.uuid(), fromFolderId: z.uuid(), toFolderId: z.uuid(), rowVersion: z.number().int() }),
+});
+
 export const REPOSITORY_EVENTS = [
   FolderCreated,
   FolderRenamed,
@@ -120,4 +155,8 @@ export const REPOSITORY_EVENTS = [
   DocumentRenamed,
   DocumentLocked,
   DocumentUnlocked,
+  FolderMoved,
+  FolderTrashed,
+  FolderRestored,
+  DocumentMoved,
 ] as const;
