@@ -1,7 +1,7 @@
 import { http, HttpResponse, type HttpHandler } from 'msw';
 import type { DocumentListItem, DocumentVersion, PageText } from '../generated/model';
 import { DEFAULT_PREFERENCES, withDefaultPreferences, type Preferences, type RecentDocument } from '../phase3/types';
-import { problem } from './common';
+import { problem, storage } from './common';
 import { aclDenied, ctx, docBody, docCtx } from './phase1';
 import { mockPageLines, mockPageText, mockPdfFor, parseRange } from './pdf';
 import { addActivity, bumpDoc, contentRevision, etagOf, newId, recordView, rightsFor, type MockDoc, type MockWorld } from './world';
@@ -53,6 +53,8 @@ export const phase3Handlers: HttpHandler[] = [
     if (c instanceof Response) return c;
     const v = versionFor(c.md, request);
     if (!v) return problem(404, 'NOT_FOUND', 'Version not found');
+    // Knob for e2e: `dms.mock.contentFails=1` makes the original unavailable (the viewer falls back to page images).
+    if (storage().getItem('dms.mock.contentFails') === '1') return problem(503, 'STORAGE_UNAVAILABLE', 'Content unavailable');
     // Non-PDF originals keep the Phase 1 behaviour (an image stands in for the file).
     if (!isPdf(v.mime, v.originalFilename ?? c.md.doc.name)) return undefined;
     const bytes = pdfOf(c.md, v);

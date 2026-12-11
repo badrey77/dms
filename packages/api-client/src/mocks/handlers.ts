@@ -36,6 +36,7 @@ import { childrenOf, etagOf, rightsFor } from './world';
  *   dms.mock.sample = 'phase2'       -> Phase 2 demo seed (Finance / HR trees with group ACLs, admin users)
  *   dms.mock.sample = 'phase3'       -> Phase 3 demo seed (+ Annual report.pdf, 120 pages; INV-4471.pdf v1 and v2)
  *   dms.mock.user.<slug> = 'bob'     -> the signed-in mock user (chosen on the mock login page)
+ *   dms.mock.contentFails = '1'      -> GET …/content answers 503 (pdf.js fallback to page images)
  *   dms.mock.persist = '0'           -> keep mock data in memory only (default: saved to localStorage)
  *   dms.mock.stageMs = '700'         -> duration of one ingest stage (0 = jobs finish on the first poll)
  */

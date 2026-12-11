@@ -26,7 +26,7 @@ export function mockPageLines(docName: string, pageNo: number, pageCount: number
   const title = docName.replace(/\.[a-z0-9]+$/i, '');
   const lines: MockLine[] = [
     { text: title, size: 18 },
-    { text: `Page ${pageNo} of ${pageCount} - content revision ${revision}`, size: 10 },
+    { text: `Sheet ${pageNo}/${pageCount} - content revision ${revision}`, size: 10 },
   ];
   const body = /annual report/i.test(title) ? annualReport(pageNo) : /inv-?\d+/i.test(title) ? invoice(title, revision, pageNo) : generic(pageNo);
   for (const text of body) lines.push({ text, size: 11 });
