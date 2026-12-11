@@ -5,10 +5,12 @@
  *   api(session, method, path, body?, opts?), raw(...) (no status check), origin(slug),
  *   psql(role, ...sql) → output lines, check(name, ok | 'warn', detail), openapi (parsed openapi.json)
  *
- * Extension point (PIPE, later streams): add a module file and append it here.
+ * Extension point (later streams): add a module file and append it here. PIPE's `run(ctx)` module (pipe.mjs) is
+ * bound through pipe-harness.mjs, which builds the `ctx` PIPE expects (sql, listJobs, tenants).
  */
 import apiOperations from './api-operations.mjs';
 import database from './database.mjs';
+import pipe from './pipe-harness.mjs';
 import storage from './storage.mjs';
 
-export const CHECKS = [apiOperations, database, storage];
+export const CHECKS = [apiOperations, database, storage, pipe];
