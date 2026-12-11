@@ -3,6 +3,7 @@ import {
   Cell,
   Column,
   type ColumnProps,
+  type DragAndDropHooks,
   Row,
   type Selection,
   type SortDescriptor,
@@ -85,6 +86,8 @@ export interface DataTableProps<T> {
   rowHeight?: number;
   renderEmptyState?: () => ReactNode;
   className?: string;
+  /** React Aria drag and drop (`useDragAndDrop`), e.g. dragging rows onto folder tree items. */
+  dragAndDropHooks?: DragAndDropHooks;
 }
 
 const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
@@ -142,6 +145,7 @@ export function DataTable<T>(props: DataTableProps<T>) {
     rowHeight = 40,
     renderEmptyState,
     className,
+    dragAndDropHooks,
   } = props;
 
   const [innerSort, setInnerSort] = useState<SortDescriptor | undefined>(props.defaultSortDescriptor);
@@ -180,6 +184,7 @@ export function DataTable<T>(props: DataTableProps<T>) {
       onRowAction={onRowAction ? (key) => onRowAction(String(key)) : undefined}
       sortDescriptor={sort}
       onSortChange={setSort}
+      dragAndDropHooks={dragAndDropHooks}
       className={cx('w-full border-separate border-spacing-0 text-sm outline-none', isVirtualized && 'block overflow-auto')}
       style={isVirtualized ? { height } : undefined}
     >
@@ -226,11 +231,12 @@ export function DataTable<T>(props: DataTableProps<T>) {
               data-row-id={id}
               columns={shown}
               dependencies={[shown, withCheckboxes]}
-              className={({ isSelected, isFocusVisible }) =>
+              className={({ isSelected, isFocusVisible, isDragging }) =>
                 cx(
                   'group cursor-default outline-none text-ink',
                   isSelected ? 'bg-selected shadow-[inset_3px_0_0_var(--color-ink)]' : 'hover:bg-hover',
                   isFocusVisible && 'outline-2 outline-ink outline-offset-[-2px]',
+                  isDragging && 'opacity-60',
                   getRowClassName?.(row),
                 )
               }

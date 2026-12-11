@@ -70,3 +70,11 @@ export {
   type Selection,
   type SortDescriptor,
 } from './components/DataTable';
+export { ComboBox, Option, Select, type ComboBoxProps, type Key, type SelectProps } from './components/Pickers';
+export {
+  RightsMatrix,
+  type RightsMatrixColumn,
+  type RightsMatrixProps,
+  type RightsMatrixRow,
+} from './components/RightsMatrix';
+export { useDragAndDrop, type DragAndDropHooks, type DropItem } from 'react-aria-components';
