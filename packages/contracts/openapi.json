@@ -1019,8 +1019,82 @@
         ],
         "type": "object"
       },
+      "IngestFailure": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+            "type": "string"
+          },
+          "code": {
+            "enum": [
+              "MALWARE",
+              "UNSUPPORTED_TYPE",
+              "FILE_TOO_LARGE",
+              "QUOTA_EXCEEDED",
+              "SIZE_MISMATCH",
+              "CHECKSUM_MISMATCH",
+              "CORRUPT_FILE",
+              "DUPLICATE",
+              "UPLOAD_NOT_FOUND",
+              "TARGET_NOT_FOUND",
+              "DOCUMENT_LOCKED",
+              "STAGE_TIMEOUT",
+              "MAX_ATTEMPTS",
+              "INTERNAL"
+            ],
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "stage": {
+            "anyOf": [
+              {
+                "enum": [
+                  "scan",
+                  "register",
+                  "normalize",
+                  "cleanup",
+                  "ocr",
+                  "classify",
+                  "extract",
+                  "validate",
+                  "file"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "stage",
+          "at"
+        ],
+        "type": "object"
+      },
       "IngestJob": {
         "properties": {
+          "cancellable": {
+            "type": "boolean"
+          },
+          "completedAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "createdAt": {
             "format": "date-time",
             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
@@ -1110,6 +1184,19 @@
             },
             "type": "array"
           },
+          "failure": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/IngestFailure"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "filename": {
+            "type": "string"
+          },
           "id": {
             "format": "uuid",
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
@@ -1195,6 +1282,9 @@
                 "type": "null"
               }
             ]
+          },
+          "retryable": {
+            "type": "boolean"
           },
           "runs": {
             "items": {
@@ -1453,6 +1543,7 @@
         "required": [
           "id",
           "status",
+          "filename",
           "profile",
           "source",
           "stage",
@@ -1466,8 +1557,12 @@
           "runs",
           "errors",
           "result",
+          "failure",
+          "retryable",
+          "cancellable",
           "createdAt",
-          "updatedAt"
+          "updatedAt",
+          "completedAt"
         ],
         "type": "object"
       },
@@ -3543,6 +3638,10 @@
                   "type": "string"
                 },
                 {
+                  "const": "all",
+                  "type": "string"
+                },
+                {
                   "format": "uuid",
                   "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
                   "type": "string"
@@ -3657,7 +3756,7 @@
             "description": "Forbidden (ACL_DENIED, FORBIDDEN, CSRF_TOKEN_INVALID, TENANT_SUSPENDED)"
           }
         },
-        "summary": "The caller’s ingest jobs, newest first; cursor paginated",
+        "summary": "Ingest jobs, newest first; cursor paginated. Own jobs by default (\"My uploads\"); submittedBy=all or another user needs admin.pipeline",
         "tags": [
           "ingest"
         ]
@@ -3862,7 +3961,200 @@
             "description": "Not found, or no READ_META right (NOT_FOUND, TENANT_NOT_FOUND)"
           }
         },
-        "summary": "An ingest job with its stage runs and errors (submitter only)",
+        "summary": "An ingest job with its stage runs and errors (submitter or admin.pipeline)",
+        "tags": [
+          "ingest"
+        ]
+      }
+    },
+    "/api/v1/ingest/{id}/cancel": {
+      "post": {
+        "operationId": "cancelIngestJob",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Client-generated key (≤ 255 visible ASCII chars); kept 24 h",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IngestJob"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid request (VALIDATION_FAILED)"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not authenticated (UNAUTHENTICATED)"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not found, or no READ_META right (NOT_FOUND, TENANT_NOT_FOUND)"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT)"
+          }
+        },
+        "summary": "Cancel a queued, running, in-review or failed job (a cancelled job is returned as is)",
+        "tags": [
+          "ingest"
+        ]
+      }
+    },
+    "/api/v1/ingest/{id}/retry": {
+      "post": {
+        "operationId": "retryIngestJob",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "fromStage",
+            "required": false,
+            "schema": {
+              "enum": [
+                "scan",
+                "register",
+                "normalize",
+                "cleanup",
+                "ocr",
+                "classify",
+                "extract",
+                "validate",
+                "file"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Client-generated key (≤ 255 visible ASCII chars); kept 24 h",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IngestJob"
+                }
+              }
+            },
+            "description": "Queued again; Location points at the job"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid request (VALIDATION_FAILED)"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not authenticated (UNAUTHENTICATED)"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not found, or no READ_META right (NOT_FOUND, TENANT_NOT_FOUND)"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT)"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Idempotency-Key reused with another request (IDEMPOTENCY_KEY_REUSED)"
+          }
+        },
+        "summary": "Retry a failed job from the stage that failed (or an earlier fromStage). Only when the job is retryable; never for malware",
         "tags": [
           "ingest"
         ]

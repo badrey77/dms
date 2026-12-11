@@ -101,8 +101,8 @@ are missing reports `ok: true` with `details: 'skipped: …'`.
   platformSql: async (text, params) => rows,             // as dms_platform (BYPASSRLS), for pgboss.* and outbox
   s3: { headObject: async (bucket, key) => boolean },    // optional
   tenants: {
-    acme:   { id, slug, origin, auth: { Authorization } | { Cookie }, rootFolderId },
-    globex: { id, slug, origin, auth, rootFolderId },
+    acme:   { id, origin, host?, headers: { Authorization } | { Cookie, csrf header }, rootFolderId },
+    globex: { id, origin, host?, headers, rootFolderId },
   },
   fetch: globalThis.fetch,                               // defaults to the global fetch
   fixturePdf: Buffer,                                    // optional; a small generated PDF by default

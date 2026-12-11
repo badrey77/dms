@@ -5,8 +5,10 @@
  * Multi-tenant DMS API. The tenant is the Host (`<slug>.<domain>`). Versioned API under `/api/v1`; BFF auth under `/auth` (cookie `dms_sid`, CSRF header `X-CSRF-Token` = cookie `dms_csrf` on mutations); health under `/health`. Errors are RFC 9457 `application/problem+json` with a stable `code`.
  * OpenAPI spec version: 0.1.0
  */
+import type { IngestJobCompletedAt } from './ingestJobCompletedAt';
 import type { IngestJobDocumentId } from './ingestJobDocumentId';
 import type { IngestJobErrorsItem } from './ingestJobErrorsItem';
+import type { IngestJobFailure } from './ingestJobFailure';
 import type { IngestJobItemsItem } from './ingestJobItemsItem';
 import type { IngestJobProfile } from './ingestJobProfile';
 import type { IngestJobResult } from './ingestJobResult';
@@ -20,15 +22,20 @@ import type { IngestJobTargetFolderId } from './ingestJobTargetFolderId';
 import type { IngestJobVersionNo } from './ingestJobVersionNo';
 
 export interface IngestJob {
+  cancellable: boolean;
+  completedAt: IngestJobCompletedAt;
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
   createdAt: string;
   documentId: IngestJobDocumentId;
   errors: IngestJobErrorsItem[];
+  failure: IngestJobFailure;
+  filename: string;
   /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   id: string;
   items: IngestJobItemsItem[];
   profile: IngestJobProfile;
   result: IngestJobResult;
+  retryable: boolean;
   runs: IngestJobRunsItem[];
   source: IngestJobSource;
   stage: IngestJobStage;

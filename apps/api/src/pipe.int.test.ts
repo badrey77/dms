@@ -56,7 +56,7 @@ import {
   type RequestTransitionInput,
 } from '@dms/core';
 import type { Principal } from '@dms/auth';
-import type { Tx } from '@dms/db';
+import { sql as kSql, type Tx } from '@dms/db';
 import { createLogger } from '@dms/observability';
 import { MemoryJobQueue, type MemoryJob, type ReceivedJob } from '@dms/queue';
 import { MemoryBlobStore, type TenantKey } from '@dms/storage';
@@ -1159,5 +1159,39 @@ describe('cross-tenant isolation, PIPE rules (T2.09)', () => {
     }
     expect(leaks).toEqual([]);
     expect((await job(jobId)).status).toBe('completed'); // nothing was cancelled from globex
+  });
+});
+
+describe('tools/isolation/checks/pipe.mjs (the module pnpm test:isolation imports)', () => {
+  it('passes every check against the in-process API', async () => {
+    const server = app.getHttpServer();
+    if (!server.listening) await new Promise<void>((r) => server.listen(0, '127.0.0.1', () => r()));
+    const port = (server.address() as { port: number }).port;
+    const tenant = (t: TestTenant, token: string) => ({
+      id: t.id,
+      origin: `http://127.0.0.1:${port}`,
+      host: `${t.domain}:8080`,
+      headers: { Authorization: `Bearer ${token}` },
+      rootFolderId: t.rootFolderId,
+    });
+    const byId = new Map([acme, globex].map((t) => [t.id, t]));
+    const mod = (await import(new URL('../../../tools/isolation/checks/pipe.mjs', import.meta.url).href)) as {
+      run: (ctx: unknown) => Promise<{ name: string; ok: boolean; details: string }[]>;
+    };
+    const results = await mod.run({
+      tenants: { acme: tenant(acme, aliceToken), globex: tenant(globex, gToken) },
+      sql: (text: string, params: unknown[], { tenantId }: { tenantId: string }) => {
+        const parts = text.split(/\$\d+/);
+        const order = [...text.matchAll(/\$(\d+)/g)].map((m) => Number(m[1]) - 1);
+        const strings = Object.assign([...parts], { raw: [...parts] }) as unknown as TemplateStringsArray;
+        return byId.get(tenantId)!.withTenant(async (trx) => (await kSql(strings, ...order.map((i) => params[i])).execute(trx)).rows);
+      },
+      listJobs: async () => queue.jobs.map((j) => ({ queue: j.queue, tenantId: j.data.tenantId })),
+      s3: { headObject: async (bucket: string, key: string) => (await store.head({ bucket, key: key as TenantKey })) !== null },
+      settle: () => queue.drain(),
+      timeoutMs: 20_000,
+    });
+    expect(results.length).toBe(6);
+    expect(results.filter((r) => !r.ok || r.details.startsWith('skipped'))).toEqual([]);
   });
 });
