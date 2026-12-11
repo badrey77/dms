@@ -9,6 +9,165 @@ import * as zod from 'zod';
 
 
 /**
+ * @summary Documents the caller can read, filtered by status, trashedBy (me|userId: the trash), checkedOutBy=me or folderId
+ */
+export const listDocumentsQueryCursorMax = 512;
+
+export const listDocumentsQueryLimitDefault = 50;
+export const listDocumentsQueryLimitMax = 200;
+
+export const listDocumentsQueryTrashedByRegExpTwo = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const listDocumentsQueryFolderIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+
+
+export const listDocumentsQueryParams = zod.object({
+  "cursor": zod.string().min(1).max(listDocumentsQueryCursorMax).optional(),
+  "limit": zod.number().min(1).max(listDocumentsQueryLimitMax).default(listDocumentsQueryLimitDefault),
+  "status": zod.enum(['captured', 'processing', 'review', 'filed', 'in_workflow', 'active', 'retained', 'disposition_pending', 'disposed', 'failed', 'trashed']).optional(),
+  "trashedBy": zod.union([zod.literal("me"),zod.string().uuid().regex(listDocumentsQueryTrashedByRegExpTwo)]).optional(),
+  "checkedOutBy": zod.literal("me").optional(),
+  "folderId": zod.string().uuid().regex(listDocumentsQueryFolderIdRegExp).optional()
+})
+
+export const listDocumentsResponseItemsItemCurrentVersionNoMinOne = -9007199254740991;
+export const listDocumentsResponseItemsItemCurrentVersionNoMaxOne = 9007199254740991;
+
+export const listDocumentsResponseItemsItemFolderIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const listDocumentsResponseItemsItemIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const listDocumentsResponseItemsItemLockExpiresAtRegExp = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$');
+export const listDocumentsResponseItemsItemLockLockedAtRegExp = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$');
+export const listDocumentsResponseItemsItemLockLockedByIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const listDocumentsResponseItemsItemPageCountMinOne = -9007199254740991;
+export const listDocumentsResponseItemsItemPageCountMaxOne = 9007199254740991;
+
+export const listDocumentsResponseItemsItemSizeBytesMinOne = -9007199254740991;
+export const listDocumentsResponseItemsItemSizeBytesMaxOne = 9007199254740991;
+
+export const listDocumentsResponseItemsItemTrashedAtRegExpOne = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$');
+export const listDocumentsResponseItemsItemTrashedByIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const listDocumentsResponseItemsItemUpdatedAtRegExp = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$');
+
+
+export const listDocumentsResponse = zod.object({
+  "items": zod.array(zod.object({
+  "currentVersionNo": zod.union([zod.number().min(listDocumentsResponseItemsItemCurrentVersionNoMinOne).max(listDocumentsResponseItemsItemCurrentVersionNoMaxOne),zod.null()]).optional(),
+  "failureReason": zod.string().nullish(),
+  "folderId": zod.string().uuid().regex(listDocumentsResponseItemsItemFolderIdRegExp),
+  "folderPath": zod.string(),
+  "id": zod.string().uuid().regex(listDocumentsResponseItemsItemIdRegExp),
+  "kind": zod.enum(['folder', 'document']),
+  "legalHold": zod.boolean().optional(),
+  "lock": zod.union([zod.object({
+  "expiresAt": zod.string().datetime({}).regex(listDocumentsResponseItemsItemLockExpiresAtRegExp),
+  "lockedAt": zod.string().datetime({}).regex(listDocumentsResponseItemsItemLockLockedAtRegExp),
+  "lockedBy": zod.object({
+  "displayName": zod.string(),
+  "email": zod.string().nullable(),
+  "id": zod.string().uuid().regex(listDocumentsResponseItemsItemLockLockedByIdRegExp)
+})
+}),zod.null()]).optional(),
+  "mime": zod.string().nullish(),
+  "name": zod.string(),
+  "pageCount": zod.union([zod.number().min(listDocumentsResponseItemsItemPageCountMinOne).max(listDocumentsResponseItemsItemPageCountMaxOne),zod.null()]).optional(),
+  "processingStage": zod.string().nullish(),
+  "rights": zod.array(zod.enum(['readMeta', 'readContent', 'download', 'annotate', 'editMeta', 'editContent', 'create', 'delete', 'manageAcl', 'viewUnredacted', 'redact', 'startWorkflow', 'manageRecords'])),
+  "sizeBytes": zod.union([zod.number().min(listDocumentsResponseItemsItemSizeBytesMinOne).max(listDocumentsResponseItemsItemSizeBytesMaxOne),zod.null()]).optional(),
+  "status": zod.enum(['captured', 'processing', 'review', 'filed', 'in_workflow', 'active', 'retained', 'disposition_pending', 'disposed', 'failed', 'trashed']).optional(),
+  "trashedAt": zod.union([zod.string().datetime({}).regex(listDocumentsResponseItemsItemTrashedAtRegExpOne),zod.null()]),
+  "trashedBy": zod.union([zod.object({
+  "displayName": zod.string(),
+  "email": zod.string().nullable(),
+  "id": zod.string().uuid().regex(listDocumentsResponseItemsItemTrashedByIdRegExp)
+}),zod.null()]),
+  "updatedAt": zod.string().datetime({}).regex(listDocumentsResponseItemsItemUpdatedAtRegExp)
+})),
+  "nextCursor": zod.string().nullable()
+})
+
+/**
+ * @summary Move a document to the trash (DELETE; If-Match); not records, legal holds or documents checked out by others
+ */
+export const deleteDocumentPathIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+
+
+export const deleteDocumentParams = zod.object({
+  "id": zod.string().uuid().regex(deleteDocumentPathIdRegExp)
+})
+
+export const deleteDocumentHeader = zod.object({
+  "If-Match": zod.string().describe('ETag of the document, W\/\"<rowVersion>\"')
+})
+
+export const deleteDocumentResponseCreatedAtRegExp = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$');
+export const deleteDocumentResponseCreatedByIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const deleteDocumentResponseCurrentVersionCreatedAtRegExp = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$');
+export const deleteDocumentResponseCurrentVersionCreatedByIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const deleteDocumentResponseCurrentVersionIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const deleteDocumentResponseCurrentVersionPageCountMinOne = -9007199254740991;
+export const deleteDocumentResponseCurrentVersionPageCountMaxOne = 9007199254740991;
+
+export const deleteDocumentResponseCurrentVersionSizeBytesMinOne = -9007199254740991;
+export const deleteDocumentResponseCurrentVersionSizeBytesMaxOne = 9007199254740991;
+
+export const deleteDocumentResponseCurrentVersionVersionNoMax = 9007199254740991;
+
+export const deleteDocumentResponseFolderIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const deleteDocumentResponseIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const deleteDocumentResponseLockExpiresAtRegExp = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$');
+export const deleteDocumentResponseLockLockedAtRegExp = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$');
+export const deleteDocumentResponseLockLockedByIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const deleteDocumentResponseRowVersionMin = -9007199254740991;
+export const deleteDocumentResponseRowVersionMax = 9007199254740991;
+
+export const deleteDocumentResponseUpdatedAtRegExp = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$');
+
+
+export const deleteDocumentResponse = zod.object({
+  "createdAt": zod.string().datetime({}).regex(deleteDocumentResponseCreatedAtRegExp),
+  "createdBy": zod.object({
+  "displayName": zod.string(),
+  "email": zod.string().nullable(),
+  "id": zod.string().uuid().regex(deleteDocumentResponseCreatedByIdRegExp)
+}),
+  "currentVersion": zod.union([zod.object({
+  "comment": zod.string().nullable(),
+  "createdAt": zod.string().datetime({}).regex(deleteDocumentResponseCurrentVersionCreatedAtRegExp),
+  "createdBy": zod.object({
+  "displayName": zod.string(),
+  "email": zod.string().nullable(),
+  "id": zod.string().uuid().regex(deleteDocumentResponseCurrentVersionCreatedByIdRegExp)
+}),
+  "id": zod.string().uuid().regex(deleteDocumentResponseCurrentVersionIdRegExp),
+  "label": zod.string().nullable(),
+  "mime": zod.string().nullable(),
+  "originalFilename": zod.string().nullable(),
+  "pageCount": zod.union([zod.number().min(deleteDocumentResponseCurrentVersionPageCountMinOne).max(deleteDocumentResponseCurrentVersionPageCountMaxOne),zod.null()]),
+  "sizeBytes": zod.union([zod.number().min(deleteDocumentResponseCurrentVersionSizeBytesMinOne).max(deleteDocumentResponseCurrentVersionSizeBytesMaxOne),zod.null()]),
+  "source": zod.enum(['ingest', 'checkin', 'restore']),
+  "versionNo": zod.number().max(deleteDocumentResponseCurrentVersionVersionNoMax)
+}),zod.null()]),
+  "failureReason": zod.string().nullable(),
+  "folderId": zod.string().uuid().regex(deleteDocumentResponseFolderIdRegExp),
+  "id": zod.string().uuid().regex(deleteDocumentResponseIdRegExp),
+  "legalHold": zod.boolean(),
+  "lock": zod.union([zod.object({
+  "expiresAt": zod.string().datetime({}).regex(deleteDocumentResponseLockExpiresAtRegExp),
+  "lockedAt": zod.string().datetime({}).regex(deleteDocumentResponseLockLockedAtRegExp),
+  "lockedBy": zod.object({
+  "displayName": zod.string(),
+  "email": zod.string().nullable(),
+  "id": zod.string().uuid().regex(deleteDocumentResponseLockLockedByIdRegExp)
+})
+}),zod.null()]),
+  "name": zod.string(),
+  "processingStage": zod.string().nullable(),
+  "rights": zod.array(zod.enum(['readMeta', 'readContent', 'download', 'annotate', 'editMeta', 'editContent', 'create', 'delete', 'manageAcl', 'viewUnredacted', 'redact', 'startWorkflow', 'manageRecords'])),
+  "rowVersion": zod.number().min(deleteDocumentResponseRowVersionMin).max(deleteDocumentResponseRowVersionMax),
+  "status": zod.enum(['captured', 'processing', 'review', 'filed', 'in_workflow', 'active', 'retained', 'disposition_pending', 'disposed', 'failed', 'trashed']),
+  "updatedAt": zod.string().datetime({}).regex(deleteDocumentResponseUpdatedAtRegExp)
+})
+
+/**
  * @summary A document with rights, lock, status, processingStage and current version; ETag = row version
  */
 export const getDocumentPathIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
@@ -224,6 +383,30 @@ export const listDocumentActivityResponse = zod.object({
 })
 
 /**
+ * @summary Time-boxed read access with a reason (permission acl.break_glass); audited with high severity
+ */
+export const breakGlassDocumentPathIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+
+
+export const breakGlassDocumentParams = zod.object({
+  "id": zod.string().uuid().regex(breakGlassDocumentPathIdRegExp)
+})
+
+export const breakGlassDocumentBodyMinutesDefault = 30;
+export const breakGlassDocumentBodyMinutesMin = 5;
+export const breakGlassDocumentBodyMinutesMax = 240;
+
+export const breakGlassDocumentBodyReasonMin = 10;
+export const breakGlassDocumentBodyReasonMax = 2000;
+
+
+
+export const breakGlassDocumentBody = zod.object({
+  "minutes": zod.number().min(breakGlassDocumentBodyMinutesMin).max(breakGlassDocumentBodyMinutesMax).default(breakGlassDocumentBodyMinutesDefault),
+  "reason": zod.string().min(breakGlassDocumentBodyReasonMin).max(breakGlassDocumentBodyReasonMax)
+})
+
+/**
  * @summary Check in (lock holder, If-Match). With uploadId → 202 + Location of the new_version ingest job; without → 200 Document, lock released
  */
 export const checkinDocumentPathIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
@@ -354,6 +537,175 @@ export const checkoutDocumentResponse = zod.object({
   "email": zod.string().nullable(),
   "id": zod.string().uuid().regex(checkoutDocumentResponseLockedByIdRegExp)
 })
+})
+
+/**
+ * @summary Move a document (EDIT_META on it, CREATE on the target folder; If-Match); an inherited ACL follows
+ */
+export const moveDocumentPathIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+
+
+export const moveDocumentParams = zod.object({
+  "id": zod.string().uuid().regex(moveDocumentPathIdRegExp)
+})
+
+export const moveDocumentHeader = zod.object({
+  "If-Match": zod.string().describe('ETag of the document, W\/\"<rowVersion>\"')
+})
+
+export const moveDocumentBodyTargetFolderIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+
+
+export const moveDocumentBody = zod.object({
+  "targetFolderId": zod.string().uuid().regex(moveDocumentBodyTargetFolderIdRegExp)
+})
+
+export const moveDocumentResponseCreatedAtRegExp = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$');
+export const moveDocumentResponseCreatedByIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const moveDocumentResponseCurrentVersionCreatedAtRegExp = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$');
+export const moveDocumentResponseCurrentVersionCreatedByIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const moveDocumentResponseCurrentVersionIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const moveDocumentResponseCurrentVersionPageCountMinOne = -9007199254740991;
+export const moveDocumentResponseCurrentVersionPageCountMaxOne = 9007199254740991;
+
+export const moveDocumentResponseCurrentVersionSizeBytesMinOne = -9007199254740991;
+export const moveDocumentResponseCurrentVersionSizeBytesMaxOne = 9007199254740991;
+
+export const moveDocumentResponseCurrentVersionVersionNoMax = 9007199254740991;
+
+export const moveDocumentResponseFolderIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const moveDocumentResponseIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const moveDocumentResponseLockExpiresAtRegExp = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$');
+export const moveDocumentResponseLockLockedAtRegExp = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$');
+export const moveDocumentResponseLockLockedByIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const moveDocumentResponseRowVersionMin = -9007199254740991;
+export const moveDocumentResponseRowVersionMax = 9007199254740991;
+
+export const moveDocumentResponseUpdatedAtRegExp = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$');
+
+
+export const moveDocumentResponse = zod.object({
+  "createdAt": zod.string().datetime({}).regex(moveDocumentResponseCreatedAtRegExp),
+  "createdBy": zod.object({
+  "displayName": zod.string(),
+  "email": zod.string().nullable(),
+  "id": zod.string().uuid().regex(moveDocumentResponseCreatedByIdRegExp)
+}),
+  "currentVersion": zod.union([zod.object({
+  "comment": zod.string().nullable(),
+  "createdAt": zod.string().datetime({}).regex(moveDocumentResponseCurrentVersionCreatedAtRegExp),
+  "createdBy": zod.object({
+  "displayName": zod.string(),
+  "email": zod.string().nullable(),
+  "id": zod.string().uuid().regex(moveDocumentResponseCurrentVersionCreatedByIdRegExp)
+}),
+  "id": zod.string().uuid().regex(moveDocumentResponseCurrentVersionIdRegExp),
+  "label": zod.string().nullable(),
+  "mime": zod.string().nullable(),
+  "originalFilename": zod.string().nullable(),
+  "pageCount": zod.union([zod.number().min(moveDocumentResponseCurrentVersionPageCountMinOne).max(moveDocumentResponseCurrentVersionPageCountMaxOne),zod.null()]),
+  "sizeBytes": zod.union([zod.number().min(moveDocumentResponseCurrentVersionSizeBytesMinOne).max(moveDocumentResponseCurrentVersionSizeBytesMaxOne),zod.null()]),
+  "source": zod.enum(['ingest', 'checkin', 'restore']),
+  "versionNo": zod.number().max(moveDocumentResponseCurrentVersionVersionNoMax)
+}),zod.null()]),
+  "failureReason": zod.string().nullable(),
+  "folderId": zod.string().uuid().regex(moveDocumentResponseFolderIdRegExp),
+  "id": zod.string().uuid().regex(moveDocumentResponseIdRegExp),
+  "legalHold": zod.boolean(),
+  "lock": zod.union([zod.object({
+  "expiresAt": zod.string().datetime({}).regex(moveDocumentResponseLockExpiresAtRegExp),
+  "lockedAt": zod.string().datetime({}).regex(moveDocumentResponseLockLockedAtRegExp),
+  "lockedBy": zod.object({
+  "displayName": zod.string(),
+  "email": zod.string().nullable(),
+  "id": zod.string().uuid().regex(moveDocumentResponseLockLockedByIdRegExp)
+})
+}),zod.null()]),
+  "name": zod.string(),
+  "processingStage": zod.string().nullable(),
+  "rights": zod.array(zod.enum(['readMeta', 'readContent', 'download', 'annotate', 'editMeta', 'editContent', 'create', 'delete', 'manageAcl', 'viewUnredacted', 'redact', 'startWorkflow', 'manageRecords'])),
+  "rowVersion": zod.number().min(moveDocumentResponseRowVersionMin).max(moveDocumentResponseRowVersionMax),
+  "status": zod.enum(['captured', 'processing', 'review', 'filed', 'in_workflow', 'active', 'retained', 'disposition_pending', 'disposed', 'failed', 'trashed']),
+  "updatedAt": zod.string().datetime({}).regex(moveDocumentResponseUpdatedAtRegExp)
+})
+
+/**
+ * @summary Restore a document from the trash to its previous status (DELETE)
+ */
+export const restoreDocumentPathIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+
+
+export const restoreDocumentParams = zod.object({
+  "id": zod.string().uuid().regex(restoreDocumentPathIdRegExp)
+})
+
+export const restoreDocumentResponseCreatedAtRegExp = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$');
+export const restoreDocumentResponseCreatedByIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const restoreDocumentResponseCurrentVersionCreatedAtRegExp = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$');
+export const restoreDocumentResponseCurrentVersionCreatedByIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const restoreDocumentResponseCurrentVersionIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const restoreDocumentResponseCurrentVersionPageCountMinOne = -9007199254740991;
+export const restoreDocumentResponseCurrentVersionPageCountMaxOne = 9007199254740991;
+
+export const restoreDocumentResponseCurrentVersionSizeBytesMinOne = -9007199254740991;
+export const restoreDocumentResponseCurrentVersionSizeBytesMaxOne = 9007199254740991;
+
+export const restoreDocumentResponseCurrentVersionVersionNoMax = 9007199254740991;
+
+export const restoreDocumentResponseFolderIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const restoreDocumentResponseIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const restoreDocumentResponseLockExpiresAtRegExp = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$');
+export const restoreDocumentResponseLockLockedAtRegExp = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$');
+export const restoreDocumentResponseLockLockedByIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const restoreDocumentResponseRowVersionMin = -9007199254740991;
+export const restoreDocumentResponseRowVersionMax = 9007199254740991;
+
+export const restoreDocumentResponseUpdatedAtRegExp = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$');
+
+
+export const restoreDocumentResponse = zod.object({
+  "createdAt": zod.string().datetime({}).regex(restoreDocumentResponseCreatedAtRegExp),
+  "createdBy": zod.object({
+  "displayName": zod.string(),
+  "email": zod.string().nullable(),
+  "id": zod.string().uuid().regex(restoreDocumentResponseCreatedByIdRegExp)
+}),
+  "currentVersion": zod.union([zod.object({
+  "comment": zod.string().nullable(),
+  "createdAt": zod.string().datetime({}).regex(restoreDocumentResponseCurrentVersionCreatedAtRegExp),
+  "createdBy": zod.object({
+  "displayName": zod.string(),
+  "email": zod.string().nullable(),
+  "id": zod.string().uuid().regex(restoreDocumentResponseCurrentVersionCreatedByIdRegExp)
+}),
+  "id": zod.string().uuid().regex(restoreDocumentResponseCurrentVersionIdRegExp),
+  "label": zod.string().nullable(),
+  "mime": zod.string().nullable(),
+  "originalFilename": zod.string().nullable(),
+  "pageCount": zod.union([zod.number().min(restoreDocumentResponseCurrentVersionPageCountMinOne).max(restoreDocumentResponseCurrentVersionPageCountMaxOne),zod.null()]),
+  "sizeBytes": zod.union([zod.number().min(restoreDocumentResponseCurrentVersionSizeBytesMinOne).max(restoreDocumentResponseCurrentVersionSizeBytesMaxOne),zod.null()]),
+  "source": zod.enum(['ingest', 'checkin', 'restore']),
+  "versionNo": zod.number().max(restoreDocumentResponseCurrentVersionVersionNoMax)
+}),zod.null()]),
+  "failureReason": zod.string().nullable(),
+  "folderId": zod.string().uuid().regex(restoreDocumentResponseFolderIdRegExp),
+  "id": zod.string().uuid().regex(restoreDocumentResponseIdRegExp),
+  "legalHold": zod.boolean(),
+  "lock": zod.union([zod.object({
+  "expiresAt": zod.string().datetime({}).regex(restoreDocumentResponseLockExpiresAtRegExp),
+  "lockedAt": zod.string().datetime({}).regex(restoreDocumentResponseLockLockedAtRegExp),
+  "lockedBy": zod.object({
+  "displayName": zod.string(),
+  "email": zod.string().nullable(),
+  "id": zod.string().uuid().regex(restoreDocumentResponseLockLockedByIdRegExp)
+})
+}),zod.null()]),
+  "name": zod.string(),
+  "processingStage": zod.string().nullable(),
+  "rights": zod.array(zod.enum(['readMeta', 'readContent', 'download', 'annotate', 'editMeta', 'editContent', 'create', 'delete', 'manageAcl', 'viewUnredacted', 'redact', 'startWorkflow', 'manageRecords'])),
+  "rowVersion": zod.number().min(restoreDocumentResponseRowVersionMin).max(restoreDocumentResponseRowVersionMax),
+  "status": zod.enum(['captured', 'processing', 'review', 'filed', 'in_workflow', 'active', 'retained', 'disposition_pending', 'disposed', 'failed', 'trashed']),
+  "updatedAt": zod.string().datetime({}).regex(restoreDocumentResponseUpdatedAtRegExp)
 })
 
 /**

@@ -43,7 +43,7 @@ Status: CURRENT, kept up to date while Phase 2 is built (CORE steps T2.01–T2.0
 | Method + path | Needs | Success | Notes |
 |---|---|---|---|
 | `GET /folders/{id}/acl`, `GET /documents/{id}/acl` | READ_META | 200 `ResourceAcl` + `ETag: W/"<rowVersion>"` | `{resource{type,id,name}, aclId, aclName, inherited, inheritedFrom{type,id,name}\|null, entries[{principal, rights[], preset}], rights (caller), rowVersion}` |
-| `PUT /folders/{id}/acl`, `PUT /documents/{id}/acl` | MANAGE_ACL, If-Match | 200 `ResourceAcl` + ETag | Body `UpdateResourceAcl {inherit, entries?, aclId?}`: `{inherit:true}` restore; `{inherit:false}` break (copy parent entries); `{inherit:false, entries}` own ACL = exactly these entries; `{inherit:false, aclId}` named ACL. 422 `VALIDATION_FAILED` when no entry keeps `manageAcl` (lock-out guard) or a principal does not exist; restoring inheritance on the root → 409 `CONFLICT` |
+| `PUT /folders/{id}/acl`, `PUT /documents/{id}/acl` | MANAGE_ACL, If-Match | 200 `ResourceAcl` + ETag | Body `UpdateResourceAcl {inherit, entries?, aclId?}`: `{inherit:true}` restore; `{inherit:false}` break (copy parent entries); `{inherit:false, entries}` own ACL = exactly these entries; `{inherit:false, aclId}` named ACL. 400 `VALIDATION_FAILED` when no entry keeps `manageAcl` (lock-out guard) or a principal does not exist; restoring inheritance on the root → 409 `CONFLICT` |
 | `GET /folders/{id}/effective-rights`, `GET /documents/{id}/effective-rights` | READ_META (own); MANAGE_ACL for another principal | 200 `EffectiveRights {principal, rights, aclRights}` | `?principalType=user\|group\|role\|everyone&principalId=` |
 | `GET /principals?q=&types=user,group,role,everyone&limit=20` | authenticated | 200 `{items: Principal[]}` | `Principal {type, id\|null, displayName, secondary (email / role key / group source), status}`; `everyone` is listed as "All users" when it matches `q` (or `q` empty) |
 | `GET /acls` | authenticated | 200 `{items: NamedAcl[]}` | named (shared) ACLs: `{id, name, entries, usage{folders,documents}, rowVersion, updatedAt}` |
@@ -82,10 +82,10 @@ Missing permission → **403 `PERMISSION_REQUIRED`** (`detail` names it). `GET /
 | Method + path | Needs | Success | Errors |
 |---|---|---|---|
 | `POST /folders/{id}/move {targetFolderId}` | EDIT_META on it, CREATE on target, If-Match | 200 `Folder` + ETag | 409 `INVALID_MOVE` (root, into itself or a descendant), 409 `NAME_CONFLICT` |
-| `POST /documents/{id}/move {targetFolderId}` | EDIT_META on it, CREATE on target, If-Match | 200 `Document` + ETag | 409 `INVALID_TRANSITION` in capture |
+| `POST /documents/{id}/move {targetFolderId}` | EDIT_META on it, CREATE on target, If-Match | 200 `Document` + ETag | 409 `INVALID_TRANSITION` in capture or the trash |
 | `DELETE /documents/{id}` | DELETE, If-Match | 200 `Document` (status `trashed`) | 409 `LEGAL_HOLD_ACTIVE`, `DOCUMENT_LOCKED` (other holder), `INVALID_TRANSITION` |
 | `POST /documents/{id}/restore` | DELETE | 200 `Document` | 409 `CONFLICT` when its folder is in the trash |
-| `DELETE /folders/{id}` | DELETE, If-Match | 204 | 409 `FOLDER_NOT_EMPTY` (live subfolders or non-trashed documents), root → 409 `INVALID_MOVE` |
+| `DELETE /folders/{id}` | DELETE, If-Match | 204 | 409 `FOLDER_NOT_EMPTY` (live subfolders or non-trashed documents), root → 409 `CONFLICT` |
 | `POST /folders/{id}/restore` | DELETE | 200 `Folder` | 409 `NAME_CONFLICT`, `CONFLICT` (parent in the trash) |
 | `GET /documents?status=&trashedBy=me&checkedOutBy=me&folderId=&cursor&limit` | READ_META (rows filtered) | 200 `DocumentListPage` | items = `FolderChild` document rows + `folderId, folderPath, trashedAt, trashedBy`; trashed rows newest first, others by name |
 | `POST /documents/{id}/break-glass {reason, minutes=30}` | permission `acl.break_glass` | 200 `BreakGlassGrant` | read access (readMeta, readContent, download) for that user and document until `expiresAt`; audited `document.break_glass` with `severity: high` |

@@ -5,6 +5,11 @@ import { ZodResponse, ZodSerializerDto, createZodDto } from 'nestjs-zod';
 import {
   ActivityPageSchema,
   ActivityQuerySchema,
+  BreakGlassGrantSchema,
+  BreakGlassSchema,
+  DocumentListPageSchema,
+  DocumentListQuerySchema,
+  MoveSchema,
   CancelCheckoutQuerySchema,
   CheckinAcceptedSchema,
   CheckinResultSchema,
@@ -39,12 +44,28 @@ class CheckinAcceptedDto extends createZodDto(CheckinAcceptedSchema, { codec: tr
 class UpdateDocumentDto extends createZodDto(UpdateDocumentSchema) {}
 class DocumentIdParamDto extends createZodDto(DocumentIdParamSchema) {}
 class DocumentVersionParamDto extends createZodDto(DocumentVersionParamSchema) {}
+class DocumentListPageDto extends createZodDto(DocumentListPageSchema, { codec: true }) {}
+class DocumentListQueryDto extends createZodDto(DocumentListQuerySchema) {}
+class MoveDto extends createZodDto(MoveSchema) {}
+class BreakGlassDto extends createZodDto(BreakGlassSchema) {}
+class BreakGlassGrantDto extends createZodDto(BreakGlassGrantSchema, { codec: true }) {}
 
 /** Documents (T1.07, T1.09) and their activity (T1.03). Content reads (pages, content…) are PIPE's (T1.28). */
 @ApiTags('documents')
 @Controller(`${API_V1}/documents`)
 export class DocumentsController {
   constructor(private readonly docs: DocumentsService) {}
+
+  @Get()
+  @ApiOperation({
+    operationId: 'listDocuments',
+    summary: 'Documents the caller can read, filtered by status, trashedBy (me|userId: the trash), checkedOutBy=me or folderId',
+  })
+  @ZodResponse({ status: 200, type: DocumentListPageDto })
+  @ApiProblem(400, 401, 403)
+  list(@Query() q: DocumentListQueryDto): Promise<DocumentListPageDto> {
+    return this.docs.list(q);
+  }
 
   @Get(':id')
   @ApiOperation({ operationId: 'getDocument', summary: 'A document with rights, lock, status, processingStage and current version; ETag = row version' })
@@ -151,5 +172,54 @@ export class DocumentsController {
   @ApiProblem(400, 401, 404)
   activity(@Param() p: DocumentIdParamDto, @Query() q: ActivityQueryDto): Promise<ActivityPageDto> {
     return this.docs.activity(p.id, q);
+  }
+
+  @Post(':id/move')
+  @Audited('document.moved')
+  @ApiOperation({ operationId: 'moveDocument', summary: 'Move a document (EDIT_META on it, CREATE on the target folder; If-Match); an inherited ACL follows' })
+  @ApiHeader({ name: 'If-Match', required: true, description: 'ETag of the document, W/"<rowVersion>"' })
+  @ZodResponse({ status: 200, type: DocumentDto })
+  @ApiProblem(400, 401, 403, 404, 409, 412, 428)
+  async move(
+    @Param() p: DocumentIdParamDto,
+    @Headers('if-match') ifMatch: string | undefined,
+    @Body() body: MoveDto,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<DocumentDto> {
+    const r = await this.docs.move(p.id, ifMatch, body.targetFolderId);
+    res.setHeader('ETag', toETag(r.etag));
+    return r.document;
+  }
+
+  @Delete(':id')
+  @Audited('document.trashed')
+  @ApiOperation({ operationId: 'deleteDocument', summary: 'Move a document to the trash (DELETE; If-Match); not records, legal holds or documents checked out by others' })
+  @ApiHeader({ name: 'If-Match', required: true, description: 'ETag of the document, W/"<rowVersion>"' })
+  @ZodResponse({ status: 200, type: DocumentDto })
+  @ApiProblem(400, 401, 403, 404, 409, 412, 428)
+  async remove(@Param() p: DocumentIdParamDto, @Headers('if-match') ifMatch: string | undefined, @Res({ passthrough: true }) res: Response): Promise<DocumentDto> {
+    const r = await this.docs.trash(p.id, ifMatch);
+    res.setHeader('ETag', toETag(r.etag));
+    return r.document;
+  }
+
+  @Post(':id/restore')
+  @Audited('document.restored')
+  @ApiOperation({ operationId: 'restoreDocument', summary: 'Restore a document from the trash to its previous status (DELETE)' })
+  @ZodResponse({ status: 200, type: DocumentDto })
+  @ApiProblem(400, 401, 403, 404, 409)
+  async restore(@Param() p: DocumentIdParamDto, @Res({ passthrough: true }) res: Response): Promise<DocumentDto> {
+    const r = await this.docs.restore(p.id);
+    res.setHeader('ETag', toETag(r.etag));
+    return r.document;
+  }
+
+  @Post(':id/break-glass')
+  @Audited('document.break_glass')
+  @ApiOperation({ operationId: 'breakGlassDocument', summary: 'Time-boxed read access with a reason (permission acl.break_glass); audited with high severity' })
+  @ZodResponse({ status: 201, type: BreakGlassGrantDto })
+  @ApiProblem(400, 401, 403, 404)
+  breakGlass(@Param() p: DocumentIdParamDto, @Body() body: BreakGlassDto): Promise<BreakGlassGrantDto> {
+    return this.docs.breakGlass(p.id, body);
   }
 }

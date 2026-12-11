@@ -288,6 +288,9 @@ export class DocumentsService {
     return this.db.tx(async (trx) => {
       const a = await this.access.loadIn(trx, id, Rights.EDIT_META, { forUpdate: true });
       checkIfMatch(ifMatch, a.document.rowVersion, 'document');
+      if (a.document.status === 'trashed' || IN_CAPTURE.includes(a.document.status)) {
+        throw new AppError('INVALID_TRANSITION', `A document in status ${a.document.status} cannot be moved`);
+      }
       const { folder: target } = await this.folders.load(trx, targetFolderId, Rights.CREATE);
       if (target.id === a.document.folderId) return this.toResult(trx, a);
       const follow = a.document.aclInherited && a.document.aclId !== target.acl_id;

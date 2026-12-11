@@ -9,12 +9,24 @@ import * as zod from 'zod';
 
 
 /**
- * @summary The signed-in user and the current tenant
+ * @summary The signed-in user, the current tenant, and the user’s groups, roles and permissions
  */
+export const getMeResponseGroupsItemIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const getMeResponseRolesItemIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const getMeResponseUserIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 
 
 export const getMeResponse = zod.object({
+  "groups": zod.array(zod.object({
+  "id": zod.string().uuid().regex(getMeResponseGroupsItemIdRegExp),
+  "name": zod.string()
+})),
+  "permissions": zod.array(zod.string()),
+  "roles": zod.array(zod.object({
+  "id": zod.string().uuid().regex(getMeResponseRolesItemIdRegExp),
+  "key": zod.string(),
+  "name": zod.string()
+})),
   "tenant": zod.object({
   "name": zod.string(),
   "slug": zod.string()

@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import type { EventEnvelope } from '@dms/contracts';
 import { sql, type Tx } from '@dms/db';
 import { OutboxWriter } from '@dms/events';
@@ -28,13 +28,13 @@ export class CorePipeAccessAdapter implements PipeAccessPort {
   constructor(
     private readonly folders: FolderAccess,
     private readonly documents: DocumentAccessService,
-    private readonly directory: PrincipalDirectory,
+    @Optional() private readonly directory?: PrincipalDirectory,
   ) {}
 
   async hasPermission(trx: Tx, userId: string, permission: string): Promise<boolean> {
     const r = await sql<{ t: string }>`select app_current_tenant() as t`.execute(trx);
     const tenantId = r.rows[0]?.t;
-    if (!tenantId) return false;
+    if (!tenantId || !this.directory) return false;
     const attrs = await this.directory.load(trx, tenantId, userId);
     return !!attrs && attrs.status === 'active' && (attrs.permissions as readonly string[]).includes(permission);
   }

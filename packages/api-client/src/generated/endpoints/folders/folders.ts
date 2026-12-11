@@ -30,6 +30,7 @@ import type {
   FolderChildrenPage,
   FolderWithAncestors,
   ListFolderChildrenParams,
+  Move,
   Problem,
   UpdateFolder
 } from '../../model';
@@ -203,6 +204,67 @@ export function useGetRootFolder<TData = Awaited<ReturnType<typeof getRootFolder
 
 
 /**
+ * @summary Move an empty folder to the trash (DELETE; If-Match); 409 FOLDER_NOT_EMPTY
+ */
+export const deleteFolder = (
+    id: string,
+ options?: SecondParameter<typeof apiFetch>,) => {
+      
+      
+      return apiFetch<void>(
+      {url: `/api/v1/folders/${id}`, method: 'DELETE'
+    },
+      options);
+    }
+  
+
+
+export const getDeleteFolderMutationOptions = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteFolder>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteFolder>>, TError,{id: string}, TContext> => {
+
+const mutationKey = ['deleteFolder'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteFolder>>, {id: string}> = (props) => {
+          const {id} = props ?? {};
+
+          return  deleteFolder(id,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteFolderMutationResult = NonNullable<Awaited<ReturnType<typeof deleteFolder>>>
+    
+    export type DeleteFolderMutationError = ErrorType<Problem>
+
+    /**
+ * @summary Move an empty folder to the trash (DELETE; If-Match); 409 FOLDER_NOT_EMPTY
+ */
+export const useDeleteFolder = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteFolder>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteFolder>>,
+        TError,
+        {id: string},
+        TContext
+      > => {
+
+      const mutationOptions = getDeleteFolderMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * @summary A folder with its ancestors (root first); ETag = its row version
  */
 export const getFolder = (
@@ -458,3 +520,131 @@ export function useListFolderChildren<TData = Awaited<ReturnType<typeof listFold
 
 
 
+/**
+ * @summary Move a folder and its subtree (EDIT_META on it, CREATE on the target; If-Match); inherited ACLs follow
+ */
+export const moveFolder = (
+    id: string,
+    move: BodyType<Move>,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+      
+      
+      return apiFetch<Folder>(
+      {url: `/api/v1/folders/${id}/move`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: move, signal
+    },
+      options);
+    }
+  
+
+
+export const getMoveFolderMutationOptions = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof moveFolder>>, TError,{id: string;data: BodyType<Move>}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof moveFolder>>, TError,{id: string;data: BodyType<Move>}, TContext> => {
+
+const mutationKey = ['moveFolder'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof moveFolder>>, {id: string;data: BodyType<Move>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  moveFolder(id,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type MoveFolderMutationResult = NonNullable<Awaited<ReturnType<typeof moveFolder>>>
+    export type MoveFolderMutationBody = BodyType<Move>
+    export type MoveFolderMutationError = ErrorType<Problem>
+
+    /**
+ * @summary Move a folder and its subtree (EDIT_META on it, CREATE on the target; If-Match); inherited ACLs follow
+ */
+export const useMoveFolder = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof moveFolder>>, TError,{id: string;data: BodyType<Move>}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof moveFolder>>,
+        TError,
+        {id: string;data: BodyType<Move>},
+        TContext
+      > => {
+
+      const mutationOptions = getMoveFolderMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * @summary Restore a folder from the trash (DELETE); its parent must be live
+ */
+export const restoreFolder = (
+    id: string,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+      
+      
+      return apiFetch<Folder>(
+      {url: `/api/v1/folders/${id}/restore`, method: 'POST', signal
+    },
+      options);
+    }
+  
+
+
+export const getRestoreFolderMutationOptions = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof restoreFolder>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof restoreFolder>>, TError,{id: string}, TContext> => {
+
+const mutationKey = ['restoreFolder'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof restoreFolder>>, {id: string}> = (props) => {
+          const {id} = props ?? {};
+
+          return  restoreFolder(id,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RestoreFolderMutationResult = NonNullable<Awaited<ReturnType<typeof restoreFolder>>>
+    
+    export type RestoreFolderMutationError = ErrorType<Problem>
+
+    /**
+ * @summary Restore a folder from the trash (DELETE); its parent must be live
+ */
+export const useRestoreFolder = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof restoreFolder>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof restoreFolder>>,
+        TError,
+        {id: string},
+        TContext
+      > => {
+
+      const mutationOptions = getRestoreFolderMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    

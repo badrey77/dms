@@ -26,15 +26,20 @@ import type {
 
 import type {
   ActivityPage,
+  BreakGlass,
+  BreakGlassGrant,
   CancelCheckoutParams,
   Checkin,
   CheckinAccepted,
   Document,
+  DocumentListPage,
   DocumentLock,
   DocumentVersion,
   DocumentVersionsPage,
   ListDocumentActivityParams,
   ListDocumentVersionsParams,
+  ListDocumentsParams,
+  Move,
   Problem,
   UpdateDocument
 } from '../../model';
@@ -52,6 +57,160 @@ type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 
 /**
+ * @summary Documents the caller can read, filtered by status, trashedBy (me|userId: the trash), checkedOutBy=me or folderId
+ */
+export const listDocuments = (
+    params?: ListDocumentsParams,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+      
+      
+      return apiFetch<DocumentListPage>(
+      {url: `/api/v1/documents`, method: 'GET',
+        params, signal
+    },
+      options);
+    }
+  
+
+
+
+export const getListDocumentsQueryKey = (params?: ListDocumentsParams,) => {
+    return [
+    `/api/v1/documents`, ...(params ? [params]: [])
+    ] as const;
+    }
+
+    
+export const getListDocumentsQueryOptions = <TData = Awaited<ReturnType<typeof listDocuments>>, TError = ErrorType<Problem>>(params?: ListDocumentsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listDocuments>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListDocumentsQueryKey(params);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listDocuments>>> = ({ signal }) => listDocuments(params, requestOptions, signal);
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listDocuments>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListDocumentsQueryResult = NonNullable<Awaited<ReturnType<typeof listDocuments>>>
+export type ListDocumentsQueryError = ErrorType<Problem>
+
+
+export function useListDocuments<TData = Awaited<ReturnType<typeof listDocuments>>, TError = ErrorType<Problem>>(
+ params: undefined |  ListDocumentsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listDocuments>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listDocuments>>,
+          TError,
+          Awaited<ReturnType<typeof listDocuments>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListDocuments<TData = Awaited<ReturnType<typeof listDocuments>>, TError = ErrorType<Problem>>(
+ params?: ListDocumentsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listDocuments>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listDocuments>>,
+          TError,
+          Awaited<ReturnType<typeof listDocuments>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListDocuments<TData = Awaited<ReturnType<typeof listDocuments>>, TError = ErrorType<Problem>>(
+ params?: ListDocumentsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listDocuments>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Documents the caller can read, filtered by status, trashedBy (me|userId: the trash), checkedOutBy=me or folderId
+ */
+
+export function useListDocuments<TData = Awaited<ReturnType<typeof listDocuments>>, TError = ErrorType<Problem>>(
+ params?: ListDocumentsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listDocuments>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListDocumentsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * @summary Move a document to the trash (DELETE; If-Match); not records, legal holds or documents checked out by others
+ */
+export const deleteDocument = (
+    id: string,
+ options?: SecondParameter<typeof apiFetch>,) => {
+      
+      
+      return apiFetch<Document>(
+      {url: `/api/v1/documents/${id}`, method: 'DELETE'
+    },
+      options);
+    }
+  
+
+
+export const getDeleteDocumentMutationOptions = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteDocument>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteDocument>>, TError,{id: string}, TContext> => {
+
+const mutationKey = ['deleteDocument'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteDocument>>, {id: string}> = (props) => {
+          const {id} = props ?? {};
+
+          return  deleteDocument(id,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteDocumentMutationResult = NonNullable<Awaited<ReturnType<typeof deleteDocument>>>
+    
+    export type DeleteDocumentMutationError = ErrorType<Problem>
+
+    /**
+ * @summary Move a document to the trash (DELETE; If-Match); not records, legal holds or documents checked out by others
+ */
+export const useDeleteDocument = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteDocument>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteDocument>>,
+        TError,
+        {id: string},
+        TContext
+      > => {
+
+      const mutationOptions = getDeleteDocumentMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * @summary A document with rights, lock, status, processingStage and current version; ETag = row version
  */
 export const getDocument = (
@@ -308,6 +467,71 @@ export function useListDocumentActivity<TData = Awaited<ReturnType<typeof listDo
 
 
 /**
+ * @summary Time-boxed read access with a reason (permission acl.break_glass); audited with high severity
+ */
+export const breakGlassDocument = (
+    id: string,
+    breakGlass: BodyType<BreakGlass>,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+      
+      
+      return apiFetch<BreakGlassGrant>(
+      {url: `/api/v1/documents/${id}/break-glass`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: breakGlass, signal
+    },
+      options);
+    }
+  
+
+
+export const getBreakGlassDocumentMutationOptions = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof breakGlassDocument>>, TError,{id: string;data: BodyType<BreakGlass>}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof breakGlassDocument>>, TError,{id: string;data: BodyType<BreakGlass>}, TContext> => {
+
+const mutationKey = ['breakGlassDocument'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof breakGlassDocument>>, {id: string;data: BodyType<BreakGlass>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  breakGlassDocument(id,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type BreakGlassDocumentMutationResult = NonNullable<Awaited<ReturnType<typeof breakGlassDocument>>>
+    export type BreakGlassDocumentMutationBody = BodyType<BreakGlass>
+    export type BreakGlassDocumentMutationError = ErrorType<Problem>
+
+    /**
+ * @summary Time-boxed read access with a reason (permission acl.break_glass); audited with high severity
+ */
+export const useBreakGlassDocument = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof breakGlassDocument>>, TError,{id: string;data: BodyType<BreakGlass>}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof breakGlassDocument>>,
+        TError,
+        {id: string;data: BodyType<BreakGlass>},
+        TContext
+      > => {
+
+      const mutationOptions = getBreakGlassDocumentMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * @summary Check in (lock holder, If-Match). With uploadId → 202 + Location of the new_version ingest job; without → 200 Document, lock released
  */
 export const checkinDocument = (
@@ -494,6 +718,133 @@ export const useCheckoutDocument = <TError = ErrorType<Problem>,
       > => {
 
       const mutationOptions = getCheckoutDocumentMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * @summary Move a document (EDIT_META on it, CREATE on the target folder; If-Match); an inherited ACL follows
+ */
+export const moveDocument = (
+    id: string,
+    move: BodyType<Move>,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+      
+      
+      return apiFetch<Document>(
+      {url: `/api/v1/documents/${id}/move`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: move, signal
+    },
+      options);
+    }
+  
+
+
+export const getMoveDocumentMutationOptions = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof moveDocument>>, TError,{id: string;data: BodyType<Move>}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof moveDocument>>, TError,{id: string;data: BodyType<Move>}, TContext> => {
+
+const mutationKey = ['moveDocument'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof moveDocument>>, {id: string;data: BodyType<Move>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  moveDocument(id,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type MoveDocumentMutationResult = NonNullable<Awaited<ReturnType<typeof moveDocument>>>
+    export type MoveDocumentMutationBody = BodyType<Move>
+    export type MoveDocumentMutationError = ErrorType<Problem>
+
+    /**
+ * @summary Move a document (EDIT_META on it, CREATE on the target folder; If-Match); an inherited ACL follows
+ */
+export const useMoveDocument = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof moveDocument>>, TError,{id: string;data: BodyType<Move>}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof moveDocument>>,
+        TError,
+        {id: string;data: BodyType<Move>},
+        TContext
+      > => {
+
+      const mutationOptions = getMoveDocumentMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * @summary Restore a document from the trash to its previous status (DELETE)
+ */
+export const restoreDocument = (
+    id: string,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+      
+      
+      return apiFetch<Document>(
+      {url: `/api/v1/documents/${id}/restore`, method: 'POST', signal
+    },
+      options);
+    }
+  
+
+
+export const getRestoreDocumentMutationOptions = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof restoreDocument>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof restoreDocument>>, TError,{id: string}, TContext> => {
+
+const mutationKey = ['restoreDocument'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof restoreDocument>>, {id: string}> = (props) => {
+          const {id} = props ?? {};
+
+          return  restoreDocument(id,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RestoreDocumentMutationResult = NonNullable<Awaited<ReturnType<typeof restoreDocument>>>
+    
+    export type RestoreDocumentMutationError = ErrorType<Problem>
+
+    /**
+ * @summary Restore a document from the trash to its previous status (DELETE)
+ */
+export const useRestoreDocument = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof restoreDocument>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof restoreDocument>>,
+        TError,
+        {id: string},
+        TContext
+      > => {
+
+      const mutationOptions = getRestoreDocumentMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

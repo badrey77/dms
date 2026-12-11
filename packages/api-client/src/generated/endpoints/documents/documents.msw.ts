@@ -19,13 +19,19 @@ import type {
 
 import type {
   ActivityPage,
+  BreakGlassGrant,
   CheckinAccepted,
   Document,
+  DocumentListPage,
   DocumentLock,
   DocumentVersion,
   DocumentVersionsPage
 } from '../../model';
 
+
+export const getListDocumentsResponseMock = (overrideResponse: Partial< DocumentListPage > = {}): DocumentListPage => ({items: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({currentVersionNo: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.number.int({min: -9007199254740991, max: 9007199254740991}),null,]), undefined]), failureReason: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), undefined]), folderId: faker.string.uuid(), folderPath: faker.string.alpha({length: {min: 10, max: 20}}), id: faker.string.uuid(), kind: faker.helpers.arrayElement(['folder','document'] as const), legalHold: faker.helpers.arrayElement([faker.datatype.boolean(), undefined]), lock: faker.helpers.arrayElement([faker.helpers.arrayElement([{expiresAt: `${faker.date.past().toISOString().split('.')[0]}Z`, lockedAt: `${faker.date.past().toISOString().split('.')[0]}Z`, lockedBy: {displayName: faker.string.alpha({length: {min: 10, max: 20}}), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), id: faker.string.uuid()}},null,]), undefined]), mime: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), undefined]), name: faker.string.alpha({length: {min: 10, max: 20}}), pageCount: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.number.int({min: -9007199254740991, max: 9007199254740991}),null,]), undefined]), processingStage: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), undefined]), rights: faker.helpers.arrayElements(['readMeta','readContent','download','annotate','editMeta','editContent','create','delete','manageAcl','viewUnredacted','redact','startWorkflow','manageRecords'] as const), sizeBytes: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.number.int({min: -9007199254740991, max: 9007199254740991}),null,]), undefined]), status: faker.helpers.arrayElement([faker.helpers.arrayElement(['captured','processing','review','filed','in_workflow','active','retained','disposition_pending','disposed','failed','trashed'] as const), undefined]), trashedAt: faker.helpers.arrayElement([`${faker.date.past().toISOString().split('.')[0]}Z`,null,]), trashedBy: faker.helpers.arrayElement([{displayName: faker.string.alpha({length: {min: 10, max: 20}}), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), id: faker.string.uuid()},null,]), updatedAt: `${faker.date.past().toISOString().split('.')[0]}Z`})), nextCursor: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), ...overrideResponse})
+
+export const getDeleteDocumentResponseMock = (overrideResponse: Partial< Document > = {}): Document => ({createdAt: `${faker.date.past().toISOString().split('.')[0]}Z`, createdBy: {displayName: faker.string.alpha({length: {min: 10, max: 20}}), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), id: faker.string.uuid()}, currentVersion: faker.helpers.arrayElement([{comment: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), createdAt: `${faker.date.past().toISOString().split('.')[0]}Z`, createdBy: {displayName: faker.string.alpha({length: {min: 10, max: 20}}), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), id: faker.string.uuid()}, id: faker.string.uuid(), label: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), mime: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), originalFilename: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), pageCount: faker.helpers.arrayElement([faker.number.int({min: -9007199254740991, max: 9007199254740991}),null,]), sizeBytes: faker.helpers.arrayElement([faker.number.int({min: -9007199254740991, max: 9007199254740991}),null,]), source: faker.helpers.arrayElement(['ingest','checkin','restore'] as const), versionNo: faker.number.int({min: undefined, max: 9007199254740991})},null,]), failureReason: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), folderId: faker.string.uuid(), id: faker.string.uuid(), legalHold: faker.datatype.boolean(), lock: faker.helpers.arrayElement([{expiresAt: `${faker.date.past().toISOString().split('.')[0]}Z`, lockedAt: `${faker.date.past().toISOString().split('.')[0]}Z`, lockedBy: {displayName: faker.string.alpha({length: {min: 10, max: 20}}), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), id: faker.string.uuid()}},null,]), name: faker.string.alpha({length: {min: 10, max: 20}}), processingStage: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), rights: faker.helpers.arrayElements(['readMeta','readContent','download','annotate','editMeta','editContent','create','delete','manageAcl','viewUnredacted','redact','startWorkflow','manageRecords'] as const), rowVersion: faker.number.int({min: -9007199254740991, max: 9007199254740991}), status: faker.helpers.arrayElement(['captured','processing','review','filed','in_workflow','active','retained','disposition_pending','disposed','failed','trashed'] as const), updatedAt: `${faker.date.past().toISOString().split('.')[0]}Z`, ...overrideResponse})
 
 export const getGetDocumentResponseMock = (overrideResponse: Partial< Document > = {}): Document => ({createdAt: `${faker.date.past().toISOString().split('.')[0]}Z`, createdBy: {displayName: faker.string.alpha({length: {min: 10, max: 20}}), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), id: faker.string.uuid()}, currentVersion: faker.helpers.arrayElement([{comment: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), createdAt: `${faker.date.past().toISOString().split('.')[0]}Z`, createdBy: {displayName: faker.string.alpha({length: {min: 10, max: 20}}), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), id: faker.string.uuid()}, id: faker.string.uuid(), label: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), mime: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), originalFilename: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), pageCount: faker.helpers.arrayElement([faker.number.int({min: -9007199254740991, max: 9007199254740991}),null,]), sizeBytes: faker.helpers.arrayElement([faker.number.int({min: -9007199254740991, max: 9007199254740991}),null,]), source: faker.helpers.arrayElement(['ingest','checkin','restore'] as const), versionNo: faker.number.int({min: undefined, max: 9007199254740991})},null,]), failureReason: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), folderId: faker.string.uuid(), id: faker.string.uuid(), legalHold: faker.datatype.boolean(), lock: faker.helpers.arrayElement([{expiresAt: `${faker.date.past().toISOString().split('.')[0]}Z`, lockedAt: `${faker.date.past().toISOString().split('.')[0]}Z`, lockedBy: {displayName: faker.string.alpha({length: {min: 10, max: 20}}), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), id: faker.string.uuid()}},null,]), name: faker.string.alpha({length: {min: 10, max: 20}}), processingStage: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), rights: faker.helpers.arrayElements(['readMeta','readContent','download','annotate','editMeta','editContent','create','delete','manageAcl','viewUnredacted','redact','startWorkflow','manageRecords'] as const), rowVersion: faker.number.int({min: -9007199254740991, max: 9007199254740991}), status: faker.helpers.arrayElement(['captured','processing','review','filed','in_workflow','active','retained','disposition_pending','disposed','failed','trashed'] as const), updatedAt: `${faker.date.past().toISOString().split('.')[0]}Z`, ...overrideResponse})
 
@@ -35,14 +41,44 @@ export const getListDocumentActivityResponseMock = (overrideResponse: Partial< A
         [faker.string.alphanumeric(5)]: {}
       }, id: faker.string.alpha({length: {min: 10, max: 20}}), occurredAt: `${faker.date.past().toISOString().split('.')[0]}Z`, versionNo: faker.helpers.arrayElement([faker.number.int({min: -9007199254740991, max: 9007199254740991}),null,])})), nextCursor: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), ...overrideResponse})
 
+export const getBreakGlassDocumentResponseMock = (overrideResponse: Partial< BreakGlassGrant > = {}): BreakGlassGrant => ({documentId: faker.string.uuid(), expiresAt: `${faker.date.past().toISOString().split('.')[0]}Z`, reason: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
+
 export const getCheckinDocumentResponseMock = (overrideResponse: Partial< Document | CheckinAccepted > = {}): Document | CheckinAccepted => (faker.helpers.arrayElement([{createdAt: `${faker.date.past().toISOString().split('.')[0]}Z`, createdBy: {displayName: faker.string.alpha({length: {min: 10, max: 20}}), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), id: faker.string.uuid()}, currentVersion: faker.helpers.arrayElement([{comment: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), createdAt: `${faker.date.past().toISOString().split('.')[0]}Z`, createdBy: {displayName: faker.string.alpha({length: {min: 10, max: 20}}), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), id: faker.string.uuid()}, id: faker.string.uuid(), label: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), mime: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), originalFilename: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), pageCount: faker.helpers.arrayElement([faker.number.int({min: -9007199254740991, max: 9007199254740991}),null,]), sizeBytes: faker.helpers.arrayElement([faker.number.int({min: -9007199254740991, max: 9007199254740991}),null,]), source: faker.helpers.arrayElement(['ingest','checkin','restore'] as const), versionNo: faker.number.int({min: undefined, max: 9007199254740991})},null,]), failureReason: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), folderId: faker.string.uuid(), id: faker.string.uuid(), legalHold: faker.datatype.boolean(), lock: faker.helpers.arrayElement([{expiresAt: `${faker.date.past().toISOString().split('.')[0]}Z`, lockedAt: `${faker.date.past().toISOString().split('.')[0]}Z`, lockedBy: {displayName: faker.string.alpha({length: {min: 10, max: 20}}), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), id: faker.string.uuid()}},null,]), name: faker.string.alpha({length: {min: 10, max: 20}}), processingStage: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), rights: faker.helpers.arrayElements(['readMeta','readContent','download','annotate','editMeta','editContent','create','delete','manageAcl','viewUnredacted','redact','startWorkflow','manageRecords'] as const), rowVersion: faker.number.int({min: -9007199254740991, max: 9007199254740991}), status: faker.helpers.arrayElement(['captured','processing','review','filed','in_workflow','active','retained','disposition_pending','disposed','failed','trashed'] as const), updatedAt: `${faker.date.past().toISOString().split('.')[0]}Z`, ...overrideResponse}, {ingestJobId: faker.string.uuid(), location: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse}]))
 
 export const getCheckoutDocumentResponseMock = (overrideResponse: Partial< DocumentLock > = {}): DocumentLock => ({expiresAt: `${faker.date.past().toISOString().split('.')[0]}Z`, lockedAt: `${faker.date.past().toISOString().split('.')[0]}Z`, lockedBy: {displayName: faker.string.alpha({length: {min: 10, max: 20}}), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), id: faker.string.uuid()}, ...overrideResponse})
+
+export const getMoveDocumentResponseMock = (overrideResponse: Partial< Document > = {}): Document => ({createdAt: `${faker.date.past().toISOString().split('.')[0]}Z`, createdBy: {displayName: faker.string.alpha({length: {min: 10, max: 20}}), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), id: faker.string.uuid()}, currentVersion: faker.helpers.arrayElement([{comment: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), createdAt: `${faker.date.past().toISOString().split('.')[0]}Z`, createdBy: {displayName: faker.string.alpha({length: {min: 10, max: 20}}), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), id: faker.string.uuid()}, id: faker.string.uuid(), label: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), mime: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), originalFilename: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), pageCount: faker.helpers.arrayElement([faker.number.int({min: -9007199254740991, max: 9007199254740991}),null,]), sizeBytes: faker.helpers.arrayElement([faker.number.int({min: -9007199254740991, max: 9007199254740991}),null,]), source: faker.helpers.arrayElement(['ingest','checkin','restore'] as const), versionNo: faker.number.int({min: undefined, max: 9007199254740991})},null,]), failureReason: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), folderId: faker.string.uuid(), id: faker.string.uuid(), legalHold: faker.datatype.boolean(), lock: faker.helpers.arrayElement([{expiresAt: `${faker.date.past().toISOString().split('.')[0]}Z`, lockedAt: `${faker.date.past().toISOString().split('.')[0]}Z`, lockedBy: {displayName: faker.string.alpha({length: {min: 10, max: 20}}), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), id: faker.string.uuid()}},null,]), name: faker.string.alpha({length: {min: 10, max: 20}}), processingStage: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), rights: faker.helpers.arrayElements(['readMeta','readContent','download','annotate','editMeta','editContent','create','delete','manageAcl','viewUnredacted','redact','startWorkflow','manageRecords'] as const), rowVersion: faker.number.int({min: -9007199254740991, max: 9007199254740991}), status: faker.helpers.arrayElement(['captured','processing','review','filed','in_workflow','active','retained','disposition_pending','disposed','failed','trashed'] as const), updatedAt: `${faker.date.past().toISOString().split('.')[0]}Z`, ...overrideResponse})
+
+export const getRestoreDocumentResponseMock = (overrideResponse: Partial< Document > = {}): Document => ({createdAt: `${faker.date.past().toISOString().split('.')[0]}Z`, createdBy: {displayName: faker.string.alpha({length: {min: 10, max: 20}}), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), id: faker.string.uuid()}, currentVersion: faker.helpers.arrayElement([{comment: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), createdAt: `${faker.date.past().toISOString().split('.')[0]}Z`, createdBy: {displayName: faker.string.alpha({length: {min: 10, max: 20}}), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), id: faker.string.uuid()}, id: faker.string.uuid(), label: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), mime: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), originalFilename: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), pageCount: faker.helpers.arrayElement([faker.number.int({min: -9007199254740991, max: 9007199254740991}),null,]), sizeBytes: faker.helpers.arrayElement([faker.number.int({min: -9007199254740991, max: 9007199254740991}),null,]), source: faker.helpers.arrayElement(['ingest','checkin','restore'] as const), versionNo: faker.number.int({min: undefined, max: 9007199254740991})},null,]), failureReason: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), folderId: faker.string.uuid(), id: faker.string.uuid(), legalHold: faker.datatype.boolean(), lock: faker.helpers.arrayElement([{expiresAt: `${faker.date.past().toISOString().split('.')[0]}Z`, lockedAt: `${faker.date.past().toISOString().split('.')[0]}Z`, lockedBy: {displayName: faker.string.alpha({length: {min: 10, max: 20}}), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), id: faker.string.uuid()}},null,]), name: faker.string.alpha({length: {min: 10, max: 20}}), processingStage: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), rights: faker.helpers.arrayElements(['readMeta','readContent','download','annotate','editMeta','editContent','create','delete','manageAcl','viewUnredacted','redact','startWorkflow','manageRecords'] as const), rowVersion: faker.number.int({min: -9007199254740991, max: 9007199254740991}), status: faker.helpers.arrayElement(['captured','processing','review','filed','in_workflow','active','retained','disposition_pending','disposed','failed','trashed'] as const), updatedAt: `${faker.date.past().toISOString().split('.')[0]}Z`, ...overrideResponse})
 
 export const getListDocumentVersionsResponseMock = (overrideResponse: Partial< DocumentVersionsPage > = {}): DocumentVersionsPage => ({items: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({comment: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), createdAt: `${faker.date.past().toISOString().split('.')[0]}Z`, createdBy: {displayName: faker.string.alpha({length: {min: 10, max: 20}}), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), id: faker.string.uuid()}, id: faker.string.uuid(), label: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), mime: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), originalFilename: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), pageCount: faker.helpers.arrayElement([faker.number.int({min: -9007199254740991, max: 9007199254740991}),null,]), sizeBytes: faker.helpers.arrayElement([faker.number.int({min: -9007199254740991, max: 9007199254740991}),null,]), source: faker.helpers.arrayElement(['ingest','checkin','restore'] as const), versionNo: faker.number.int({min: undefined, max: 9007199254740991})})), nextCursor: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), ...overrideResponse})
 
 export const getGetDocumentVersionResponseMock = (overrideResponse: Partial< DocumentVersion > = {}): DocumentVersion => ({comment: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), createdAt: `${faker.date.past().toISOString().split('.')[0]}Z`, createdBy: {displayName: faker.string.alpha({length: {min: 10, max: 20}}), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), id: faker.string.uuid()}, id: faker.string.uuid(), label: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), mime: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), originalFilename: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), pageCount: faker.helpers.arrayElement([faker.number.int({min: -9007199254740991, max: 9007199254740991}),null,]), sizeBytes: faker.helpers.arrayElement([faker.number.int({min: -9007199254740991, max: 9007199254740991}),null,]), source: faker.helpers.arrayElement(['ingest','checkin','restore'] as const), versionNo: faker.number.int({min: undefined, max: 9007199254740991}), ...overrideResponse})
 
+
+export const getListDocumentsMockHandler = (overrideResponse?: DocumentListPage | ((info: Parameters<Parameters<typeof http.get>[1]>[0]) => Promise<DocumentListPage> | DocumentListPage), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v1/documents', async (info) => {
+  
+    return new HttpResponse(JSON.stringify(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getListDocumentsResponseMock()),
+      { status: 200,
+        headers: { 'Content-Type': 'application/json' }
+      })
+  }, options)
+}
+
+export const getDeleteDocumentMockHandler = (overrideResponse?: Document | ((info: Parameters<Parameters<typeof http.delete>[1]>[0]) => Promise<Document> | Document), options?: RequestHandlerOptions) => {
+  return http.delete('*/api/v1/documents/:id', async (info) => {
+  
+    return new HttpResponse(JSON.stringify(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getDeleteDocumentResponseMock()),
+      { status: 200,
+        headers: { 'Content-Type': 'application/json' }
+      })
+  }, options)
+}
 
 export const getGetDocumentMockHandler = (overrideResponse?: Document | ((info: Parameters<Parameters<typeof http.get>[1]>[0]) => Promise<Document> | Document), options?: RequestHandlerOptions) => {
   return http.get('*/api/v1/documents/:id', async (info) => {
@@ -75,6 +111,18 @@ export const getListDocumentActivityMockHandler = (overrideResponse?: ActivityPa
     ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
     : getListDocumentActivityResponseMock()),
       { status: 200,
+        headers: { 'Content-Type': 'application/json' }
+      })
+  }, options)
+}
+
+export const getBreakGlassDocumentMockHandler = (overrideResponse?: BreakGlassGrant | ((info: Parameters<Parameters<typeof http.post>[1]>[0]) => Promise<BreakGlassGrant> | BreakGlassGrant), options?: RequestHandlerOptions) => {
+  return http.post('*/api/v1/documents/:id/break-glass', async (info) => {
+  
+    return new HttpResponse(JSON.stringify(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getBreakGlassDocumentResponseMock()),
+      { status: 201,
         headers: { 'Content-Type': 'application/json' }
       })
   }, options)
@@ -114,6 +162,30 @@ export const getCheckoutDocumentMockHandler = (overrideResponse?: DocumentLock |
   }, options)
 }
 
+export const getMoveDocumentMockHandler = (overrideResponse?: Document | ((info: Parameters<Parameters<typeof http.post>[1]>[0]) => Promise<Document> | Document), options?: RequestHandlerOptions) => {
+  return http.post('*/api/v1/documents/:id/move', async (info) => {
+  
+    return new HttpResponse(JSON.stringify(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getMoveDocumentResponseMock()),
+      { status: 200,
+        headers: { 'Content-Type': 'application/json' }
+      })
+  }, options)
+}
+
+export const getRestoreDocumentMockHandler = (overrideResponse?: Document | ((info: Parameters<Parameters<typeof http.post>[1]>[0]) => Promise<Document> | Document), options?: RequestHandlerOptions) => {
+  return http.post('*/api/v1/documents/:id/restore', async (info) => {
+  
+    return new HttpResponse(JSON.stringify(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getRestoreDocumentResponseMock()),
+      { status: 200,
+        headers: { 'Content-Type': 'application/json' }
+      })
+  }, options)
+}
+
 export const getListDocumentVersionsMockHandler = (overrideResponse?: DocumentVersionsPage | ((info: Parameters<Parameters<typeof http.get>[1]>[0]) => Promise<DocumentVersionsPage> | DocumentVersionsPage), options?: RequestHandlerOptions) => {
   return http.get('*/api/v1/documents/:id/versions', async (info) => {
   
@@ -138,12 +210,17 @@ export const getGetDocumentVersionMockHandler = (overrideResponse?: DocumentVers
   }, options)
 }
 export const getDocumentsMock = () => [
+  getListDocumentsMockHandler(),
+  getDeleteDocumentMockHandler(),
   getGetDocumentMockHandler(),
   getRenameDocumentMockHandler(),
   getListDocumentActivityMockHandler(),
+  getBreakGlassDocumentMockHandler(),
   getCheckinDocumentMockHandler(),
   getCancelCheckoutMockHandler(),
   getCheckoutDocumentMockHandler(),
+  getMoveDocumentMockHandler(),
+  getRestoreDocumentMockHandler(),
   getListDocumentVersionsMockHandler(),
   getGetDocumentVersionMockHandler()
 ]
