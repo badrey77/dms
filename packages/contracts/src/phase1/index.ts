@@ -43,6 +43,8 @@ export const DocumentVersionSchema = z
     sizeBytes: z.number().int().nullable(),
     comment: z.string().nullable(),
     source: z.enum(['ingest', 'checkin', 'restore']),
+    /** For `source: "restore"`: the version this one copies (same blob). Null otherwise (T3.01). */
+    restoredFrom: z.number().int().positive().nullable(),
     createdAt: dateTime(),
     createdBy: UserSummarySchema,
   })

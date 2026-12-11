@@ -72,6 +72,8 @@ export const DocumentVersionCreated = defineEvent({
     source: z.enum(['ingest', 'checkin', 'restore']),
     ingestJobId: z.uuid().nullable(),
     rowVersion: z.number().int(),
+    /** Only for `source: "restore"` (T3.01): the version that was copied (same blob). */
+    restoredFromVersionNo: z.number().int().positive().optional(),
   }),
 });
 

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { PreferencesSchema } from './preferences.js';
 
 export const UserSummarySchema = z
   .object({
@@ -17,7 +18,7 @@ export const TenantSummarySchema = z
   .meta({ id: 'TenantSummary' });
 export type TenantSummary = z.infer<typeof TenantSummarySchema>;
 
-/** `GET /api/v1/me` (Phase 0: profile + tenant; roles, permissions and preferences arrive in Phase 1–2). */
+/** `GET /api/v1/me` (profile, tenant, groups, roles, permissions and preferences). */
 export const MeSchema = z
   .object({
     user: UserSummarySchema,
@@ -26,6 +27,8 @@ export const MeSchema = z
     roles: z.array(z.object({ id: z.uuid(), key: z.string(), name: z.string() })),
     /** D-16 permission keys, e.g. `admin.users`, `audit.read`. The UI gates admin navigation on them. */
     permissions: z.array(z.string()),
+    /** The user's preferences (T3.03), defaults filled in; same as `GET /me/preferences`. */
+    preferences: PreferencesSchema,
   })
   .meta({ id: 'Me' });
 export type Me = z.infer<typeof MeSchema>;
