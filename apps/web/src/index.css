@@ -1,2 +1,8 @@
 @import 'tailwindcss';
 @import '@dms/ui/theme.css';
+
+/* Viewer word overlay (T3.41): the text is transparent over the rendered page; only a selection shows. */
+.word-layer ::selection {
+  background: color-mix(in srgb, var(--color-primary) 35%, transparent);
+  color: transparent;
+}
