@@ -1,8 +1,9 @@
-# Phase 2 interfaces (CORE stream; for PIPE, UI and integration)
+# Phase 2 interfaces (CORE, PIPE and UI)
 
-Status: CURRENT, kept up to date while Phase 2 is built (CORE steps T2.01–T2.09, T2.90).
+Status: CURRENT after the Phase 2 integration (branch `phase-2`). §0–§10 are CORE (T2.01–T2.09, T2.90), §11 is
+PIPE (T2.20 and its side of T2.09), §12 is the web app (T2.40–T2.43).
 `packages/contracts/openapi.json` stays the contract for HTTP shapes; the Zod sources are in
-`packages/contracts/src/{acl,principals,admin,audit,file-operations,iam}.ts`.
+`packages/contracts/src/{acl,principals,admin,audit,file-operations,iam}.ts` and `ingest/ingest.ts`.
 
 ## 0. Coordination rules
 
@@ -101,8 +102,9 @@ parent's ACL, and so do its inheriting descendants (`acl.reassigned reason=move`
 | `GET /audit?actorId=&action=&resourceType=&resourceId=&documentId=&outcome=&from=&to=&cursor&limit` | `audit.read` | 200 `AuditPage`, newest first. `action` ending in `.` is a prefix. Items carry `sealSeq` (null until sealed). The query is audited `audit.queried` |
 | `GET /audit/verify` | `audit.read` | 200 `AuditVerify {ok, sealed, unsealed, headSeq, headHash, mismatch{seq,auditId,reason}\|null}` |
 
-Activity (`GET /documents/{id}/activity`) now also shows `document.moved`, `document.trashed`,
-`document.restored`, `acl.changed` (document ACL edits).
+Activity (`GET /documents/{id}/activity`) now also shows `document.moved` (details `{name, from, to, toName}`:
+folder ids and the target folder's name), `document.trashed`, `document.restored`, `acl.changed` (document ACL
+edits). `folder.moved` audits carry the same `toName`.
 
 ## 3. Authorization v1 (T2.03) — ports for PIPE
 
@@ -112,9 +114,9 @@ Activity (`GET /documents/{id}/activity`) now also shows `document.moved`, `docu
   ACL changes. `readableAclIds` is cached 60 s per tenant and principal set, flushed per tenant on `acl_cache`.
 - **`AuthorizationService.hasPermission(principal, permission)`** (sync, from the principal) and
   **`requirePermission(permission)`** (throws 403 `PERMISSION_REQUIRED`, denial audited).
-- **`PipeAccessPort.hasPermission?(trx, userId, permission)`** — new, optional, implemented by
-  `CorePipeAccessAdapter`. PIPE checks `'ingest.read'` (see other users' jobs: admin, auditor) and
-  `'ingest.admin'` (retry/cancel other users' jobs: admin). Existing methods unchanged.
+- **`PipeAccessPort.hasPermission(principal, permission)`** — required, implemented by `CorePipeAccessAdapter`
+  over `AuthorizationService.hasPermission`. PIPE checks `ingest.read` (see other users' jobs: admin, auditor) and
+  `ingest.admin` (retry/cancel other users' jobs: admin); `admin.pipeline` implies both (§11.2).
 - `DocumentAccessService.load/loadIn` and `FolderAccess.load` keep their signatures; the overlays now see
   `seesCapture` = permission `capture.review` (in-capture documents visible to reviewers, still subject to the ACL),
   and the break-glass grant.
@@ -182,8 +184,11 @@ Folders (both tenants): `Finance` (own ACL: group finance Owner, role admin Owne
 `pnpm test:isolation` (`tools/isolation/run.mjs`, against the demo stack after `pnpm demo:phase2`):
 enumerates every operation in `openapi.json`, calls each with acme ids (globex credentials on the globex host,
 and acme credentials on the globex host), and runs the check modules listed in `tools/isolation/checks/index.mjs`.
-**Extension point for PIPE:** add a module exporting `{ name, run(ctx) }` and append it to `CHECKS`; `ctx` gives
-`acme`/`globex` sessions, seeded ids, `psql(role, ...sql)`, `check(name, ok, detail)`.
+**Extension point:** add a module exporting `{ name, run(ctx) }` and append it to `CHECKS`; `ctx` gives
+`acme`/`globex` sessions, seeded ids, `psql(role, ...sql)`, `check(name, ok, detail)`. PIPE's module
+(`pipe.mjs`, §11.5) is bound by `checks/pipe-harness.mjs`, which builds PIPE's `ctx` (`sql` as `dms_api` with
+`app.tenant_id`, `listJobs` from `pgboss.job`, `tenants` with the session headers) and ingests its probe PDF into a
+throw-away `_isolation-<run>` folder per tenant that it trashes afterwards.
 
 ## 10. Known gaps
 
@@ -202,3 +207,315 @@ and acme credentials on the globex host), and runs the check modules listed in `
 - **Audit anchors** are written to a bucket created with Object Lock, but no retention is set on the objects yet.
 - **Isolation suite** covers the API operations of `openapi.json` and the database; WebSocket/SSE channels do not
   exist yet. Some operations reject the probe's body before looking the id up (reported as `WARN`, not a leak).
+
+## 11. PIPE: ingest operations (T2.20) and PIPE isolation checks (T2.09)
+
+Zod source of truth: `packages/contracts/src/ingest/ingest.ts`.
+
+### 11.1 HTTP endpoints (under `/api/v1`, errors are `application/problem+json`)
+
+| Method + path | Who | Success | Errors / notes |
+|---|---|---|---|
+| `GET /ingest?submittedBy=&status=&source=&batchId=&limit=&cursor=` | own jobs; others' with `ingest.read`, `ingest.admin` or `admin.pipeline` | 200 `IngestJobPage` `{items, nextCursor}`, newest first | `submittedBy` is `me` (default), `all`, or a user id. `all` or someone else's id without one of those → 403 `PERMISSION_REQUIRED`. Bad cursor → 400 |
+| `GET /ingest/{id}` | submitter, or `ingest.read` / `ingest.admin` / `admin.pipeline` | 200 `IngestJob` | 404 for anyone else and for other tenants |
+| `POST /ingest/{id}/retry?fromStage=` | submitter, or `ingest.admin` / `admin.pipeline` | **202** `IngestJob` (status `queued`), `Location: /api/v1/ingest/{id}` | **Idempotency-Key required** (CORE's `@Idempotent` store; a replay returns the first 202). 409 `INGEST_NOT_RETRYABLE` when `retryable` is false. 400 when `fromStage` is not in the profile or comes after the failed stage. 404 as for GET |
+| `POST /ingest/{id}/cancel` | submitter, or `ingest.admin` / `admin.pipeline` | 200 `IngestJob` (status `cancelled`) | Accepted for `queued`, `running`, `review` and `failed`. A second cancel returns 200 with the same job, and writes no second audit row. 409 `INGEST_NOT_CANCELLABLE` for `completed`. 404 as for GET. Idempotency-Key is optional |
+
+#### `IngestJob` fields added for "My uploads" (T2.43)
+
+All fields from Phase 1 are kept. These are added:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `filename` | string | File name of the primary item |
+| `failure` | `{code, message, stage, at}` or null | The last error. Set only when `status` is `failed` |
+| `retryable` | boolean | Retry would be accepted. The job is `failed`, its last code is in `MANUALLY_RETRYABLE_CODES` (`INTERNAL`, `STAGE_TIMEOUT`) or was marked retryable, and the job has attempts left (10 stage attempts per job, retries included) |
+| `cancellable` | boolean | Cancel would be accepted (`queued`, `running`, `review`, `failed`) |
+| `completedAt` | datetime or null | When the job became `completed`, `failed` or `cancelled` |
+
+Other fields "My uploads" uses: `status`, `stage`, `documentId`, `createdAt`, `updatedAt`, `errors[]` (history)
+and `runs[]` (timeline).
+
+**Malware (demo step 7).** An EICAR upload ends with `status: failed`,
+`failure: {code: 'MALWARE', stage: 'scan', message: 'malware detected: <signature>'}`, `retryable: false`
+and `documentId: null`. The file is in the quarantine volume (`tenants/<t>/quarantine/<uploadId>`). The UI shows
+"Failed: malware detected (quarantined)" and disables Retry. Suggested texts per `failure.code`:
+
+| Code | Text |
+|---|---|
+| `MALWARE` | Failed: malware detected (quarantined) |
+| `UNSUPPORTED_TYPE` | Failed: file type not supported |
+| `FILE_TOO_LARGE` | Failed: file too large |
+| `SIZE_MISMATCH` / `CHECKSUM_MISMATCH` | Failed: the upload was incomplete |
+| `CORRUPT_FILE` | Failed: the file is damaged |
+| `TARGET_NOT_FOUND` | Failed: the folder or document is no longer available |
+| `DOCUMENT_LOCKED` | Failed: the document is checked out by someone else |
+| `QUOTA_EXCEEDED` | Failed: storage quota exceeded |
+| `STAGE_TIMEOUT` / `INTERNAL` / `MAX_ATTEMPTS` | Failed: processing error |
+
+#### Semantics
+
+- **Retry.**
+  - The job goes back to `queued`, at `fromStage`; by default that is the stage that failed. `completedAt` is
+    cleared. `errors[]` keeps its history, and stage attempts keep counting.
+  - When the job has registered a document, PIPE asks CORE (`CoreIngestPort.requestTransition`) to move it to
+    `processing`. CORE allows this from `failed`. For `new_version` jobs it only sets `processingStage`.
+  - Re-running earlier stages is safe: `scan` is skipped when the blob is already clean, and `register` is
+    idempotent on the job id.
+  - Audited as `ingest.retried`, with `{fromStage, failedStage, code, submittedBy}`.
+- **Cancel.**
+  - The job becomes `cancelled`. A stage that is still running finishes its work, but its results are dropped:
+    the orchestrator treats deliveries for terminal jobs as stale.
+  - A document registered by a `minimal` job that had not failed yet is moved to `failed`, with reason
+    `CANCELLED`, through `requestTransition`.
+  - Audited as `ingest.cancelled`, with `{status (previous), stage, submittedBy}`.
+  - No outbox event is emitted. `ingest.cancelled` is not in the §3.4 catalogue; it is a candidate for later.
+
+### 11.2 Port: `PipeAccessPort.hasPermission` (reconciled at integration)
+
+`PipeAccessPort` (`packages/core/src/content/ports.ts`) has one required method for system permissions:
+
+```ts
+/** System permission check (D-16), tenant-scoped. CORE's authorization v1 owns the answer. */
+hasPermission(principal: Principal, permission: string): Promise<boolean>;
+```
+
+- `CorePipeAccessAdapter(folders, documents, authz?)` delegates to `AuthorizationService.hasPermission`
+  (authorization v1: the principal's groups and roles resolved by `PrincipalDirectory`, 60 s cache, `NOTIFY
+  acl_cache` invalidation). Without `authz` (hand-built test adapters) it reads `principal.permissions`.
+- The permissions are CORE's catalogue (`@dms/domain/iam`), exported for PIPE from `@dms/contracts`:
+  - `INGEST_READ_PERMISSIONS` = `ingest.read`, `ingest.admin`, `admin.pipeline`: see everyone's jobs (roles
+    admin and auditor);
+  - `INGEST_OPERATE_PERMISSIONS` = `ingest.admin`, `admin.pipeline`: retry and cancel everyone's jobs (role
+    admin);
+  - `INGEST_ADMIN_PERMISSION` = `admin.pipeline` (D-16, kept as an alias of the full ingest admin).
+
+### 11.3 Error codes (added to `packages/contracts/src/errors.ts`)
+
+- `INGEST_NOT_RETRYABLE` (409)
+- `INGEST_NOT_CANCELLABLE` (409)
+
+### 11.4 Audit actions
+
+- `ingest.retried` (resource `ingest_job`; the actor is the caller)
+- `ingest.cancelled` (resource `ingest_job`; the actor is the caller)
+
+### 11.5 Cross-tenant checks for `pnpm test:isolation` (T2.09)
+
+`tools/isolation/checks/pipe.mjs` exports `async function run(ctx)`, which returns `{name, ok, details}[]`.
+
+`ctx` is the contract between CORE's harness and this module. Every field is optional; a check whose inputs
+are missing reports `ok: true` with `details: 'skipped: …'`.
+
+```js
+{
+  sql: async (text, params, { tenantId } = {}) => rows,  // as dms_api; tenantId → set_config('app.tenant_id')
+  platformSql: async (text, params) => rows,             // as dms_platform (BYPASSRLS), for pgboss.* and outbox
+  s3: { headObject: async (bucket, key) => boolean },    // optional
+  tenants: {
+    acme:   { id, origin, host?, headers: { Authorization } | { Cookie, csrf header }, rootFolderId },
+    globex: { id, origin, host?, headers, rootFolderId },
+  },
+  fetch: globalThis.fetch,                               // defaults to the global fetch
+  fixturePdf: Buffer,                                    // optional; a small generated PDF by default
+}
+```
+
+The checks:
+
+1. Every `file_blob.storage_key`, `upload.staging_key` and `rendition` key in each tenant starts with
+   `tenants/<tenant id>/`, after the `staging/` or `derived/` prefix where one applies.
+2. A presigned upload target (`POST /uploads`) on each host only names that tenant's prefix.
+3. The same PDF ingested in acme and globex gives one `file_blob` row per tenant with the same sha256, and two
+   different storage keys, each under its own tenant prefix.
+4. Every pg-boss job in the `ingest.*` and `upload.*` queues has a `tenantId` in its envelope, and every
+   PIPE outbox event (`ingest.*` and `rendition.created`) has `tenant_id` set, matching `payload.tenantId` when
+   one is present.
+5. acme's upload, ingest-job and document content ids, fetched on the globex host with globex credentials, get
+   404 or 401, never 200 or 302. The ingest job ids are also tried with `POST …/retry` and `POST …/cancel`.
+
+In `pnpm test:isolation` this module runs through `checks/pipe-harness.mjs` (§9). The same rules run in-process in `apps/api/src/pipe.int.test.ts`, in the describe block "cross-tenant isolation, PIPE rules (T2.09)" (Testcontainers). T2.20 is covered there too, in "ingest operations (T2.20)".
+
+## 12. Web app (T2.40–T2.43)
+
+The screens use the generated `@dms/api-client` model for every wire shape; `packages/api-client/src/phase2/`
+keeps thin ETag-aware wrappers (`api.ts`) and UI-only helpers (`types.ts`: rights, presets, permission list,
+aliases such as `TrashedDocument = DocumentListItem`). The MSW mocks are in
+`packages/api-client/src/mocks/{identity,phase2}.ts`.
+
+### 12.0 Conventions used by the UI
+
+- ETag `W/"<rowVersion>"` and `If-Match` follow D-22. A 412 `VERSION_CONFLICT` opens a dialog: "…changed, reload?".
+- **403 `ACCOUNT_DISABLED`**, on any call, sets a global flag. The protected layout then shows the full page
+  "Your account is disabled" (Retry, Sign out). Code: `features/auth/accountState.ts`, `app/queryClient.ts`.
+- **403 `PERMISSION_REQUIRED`** on an admin route shows the 403 page.
+- The **13 rights** are sent as wire names, in bit order (`RIGHT_NAMES`). Presets exist in the UI only
+  (`RIGHT_PRESETS`): viewer, reader, contributor, editor, owner.
+- **Rights-driven actions** read `rights` on folders, children and documents:
+
+  | Action | Required right |
+  |---|---|
+  | New folder, Upload | `create` on the folder |
+  | Move to…, drag | `editMeta` on the item and `create` on the target |
+  | Delete | `delete` |
+  | Permissions… (edit) | `manageAcl`; otherwise the dialog is read-only |
+  | Download | `download` |
+  | Check out | `editContent` |
+
+  A Reader therefore sees Download but not Check out.
+- **Navigation:**
+  - Admin → Users needs `admin.users`.
+  - Admin → Roles needs `admin.roles`.
+  - Both come from `GET /me` `permissions`.
+  - My uploads (`/uploads`) and Trash (`/trash`) are shown to everyone.
+
+### 12.1 `GET /me` (CORE §2.2)
+
+`Me & { groups?: [{id,name}], roles?: [{id,key,name}], permissions?: string[] }` is read by `useAccess()`.
+Missing fields count as "no permissions".
+
+### 12.2 ACL and principals (CORE §2.1)
+
+The UI uses these endpoints:
+- `GET /{folders|documents}/{id}/acl` returns `ResourceAcl` plus an ETag.
+- `PUT /{folders|documents}/{id}/acl` takes `If-Match`.
+- `GET /{folders|documents}/{id}/effective-rights`.
+- `GET /principals?q=&limit=20`.
+
+`ResourceAcl` has these fields:
+
+| Field | Shape |
+|---|---|
+| `resource` | `{type, id, name}` |
+| `aclId` | |
+| `aclName` | |
+| `inherited` | |
+| `inheritedFrom` | `{type, id, name} \| null` |
+| `entries` | `[{principal, rights, preset}]` |
+| `rights` | the caller's rights |
+| `rowVersion` | |
+
+What the dialog sends with Save:
+
+| Situation | Body |
+|---|---|
+| Inheriting, unchanged | `{inherit: true}` |
+| Break | `{inherit: false, entries}`: the copied inherited entries as edited, never the bare `{inherit:false}` |
+| Restore | `{inherit: true}` |
+
+Dialog behaviour:
+- **Edit rights.** The dialog takes `manageAcl` from `ResourceAcl.rights` and falls back to `GET …/effective-rights`.
+- **Restore inheritance.** It is offered for any document, and for any folder except the root. The UI decides by
+  the presence of a parent, because CORE sends `inheritedFrom` only while the item inherits.
+- **Effective access panel.** It calls `effective-rights?principalType=user&principalId=` for a user entry.
+  Checking another principal needs `manageAcl`.
+- **Principal labels.** The principal picker shows `displayName` with `secondary`, such as an email or a role key.
+  An entry for `everyone` is labelled "All users".
+
+`entries[].principal` has the same `Principal` shape as `/principals` (generated model), and `id` is null for
+`everyone`.
+
+### 12.3 Move, trash, restore (CORE §2.3)
+
+The UI uses these endpoints:
+- `POST /{folders|documents}/{id}/move {targetFolderId}`, with `If-Match` from the row's `rowVersion` when known.
+- `DELETE /documents/{id}`, which returns 200 `Document`.
+- `DELETE /folders/{id}`, which returns 204.
+- `POST /documents/{id}/restore`.
+- `GET /documents?status=trashed&trashedBy=me`. Each row carries `folderId, folderPath, trashedAt, trashedBy` and
+  `rights`.
+
+Each failure shows a specific message (`ops.move.*`, `ops.trash.*`, `trash.errors.*` in `locales/*.json`):
+
+| Status and code | Meaning in the UI |
+|---|---|
+| 403 | You need edit on the item and add on the folder |
+| 404 | Gone or invisible |
+| 409 `DOCUMENT_LOCKED` | |
+| 409 `LEGAL_HOLD_ACTIVE` | |
+| 409 `NAME_CONFLICT` | |
+| 409 `INVALID_MOVE` | |
+| 409 `FOLDER_NOT_EMPTY` | |
+| 409 `INVALID_TRANSITION` | |
+| 409 `CONFLICT` | On restore: the original folder is in the trash |
+| 412 | |
+
+Any other code falls back to the problem `title`.
+
+Optimistic updates:
+- Rows leave the `/folders/{id}/children` caches at once and come back on failure. The source folder, the target
+  folder and the items are invalidated afterwards.
+- Restore removes the row from the Trash list optimistically.
+
+Drag-and-drop:
+- Grid rows carry the type `application/x-dms-items`, a JSON array of `{id, kind, name, rowVersion}`.
+- The rows can be dropped onto folders of the folder tree.
+- The "Move to…" dialog is the keyboard alternative (SC 2.5.7). It is a single-selection tree. Folders you cannot
+  pick stay focusable and expandable (`disabledBehavior="selection"`).
+
+Activity labels: `document.moved` ("Moved to {{path}}", from `details.toName`, the target folder's name; CORE's
+`details.to` is the folder id), `document.trashed`, `document.restored`, and `acl.changed`.
+
+### 12.4 Identity admin (CORE §2.2)
+
+| UI action | Endpoint |
+|---|---|
+| Users list and search | `GET /users?q=&status=` |
+| Deactivate and reactivate | `PATCH /users/{id} {status: "disabled" \| "active"}` (deactivate has a confirm dialog) |
+| Roles dialog, role members | `PUT /users/{id}/roles {roleIds}` (the complete set) |
+| Roles list | `GET /roles` (Role `{id,key,name,description,permissions,system,userCount}`) |
+| New role | `POST /roles {key,name,description,permissions}` (422 field errors on `key` and `name`; 409 `NAME_CONFLICT` shown on Key) |
+| Edit custom role | `PATCH /roles/{id}` |
+| Delete custom role | `DELETE /roles/{id}` |
+
+Further details:
+- System roles are read-only in the UI: there are no Edit or Delete buttons. CORE does allow renaming them, so the
+  UI is simply stricter here.
+- The permission checklist uses the static `PERMISSION_NAMES`, which matches the CORE catalogue including
+  `admin.acls`, `ingest.read` and `ingest.admin`.
+
+`GET /permissions` is not called yet. It could replace the static list, but labels come
+from `locales/*.json` `permissionNames.*` either way.
+
+The UI does not cover groups admin or named ACLs (`/groups`, `/acls`). They are not in the T2.42 scope.
+
+### 12.5 Ingest operations (PIPE §11)
+
+| Endpoint | Client |
+|---|---|
+| `GET /ingest?submittedBy=me&status=&cursor&limit` | `listMyIngestJobs` → `IngestJobPage` |
+| `POST /ingest/{id}/retry?fromStage=` | `retryIngestJob(id, {fromStage?, idempotencyKey?})`, always with an `Idempotency-Key`; 409 `INGEST_NOT_RETRYABLE` → `problems.INGEST_NOT_RETRYABLE` |
+| `POST /ingest/{id}/cancel` | `cancelIngestJob(id)`; 409 `INGEST_NOT_CANCELLABLE` → `problems.INGEST_NOT_CANCELLABLE` |
+
+Display rules:
+- The file column shows `job.filename` (falls back to the primary item's name).
+- Retry is shown for failed jobs and enabled only when `job.retryable` is true (`isRetryable`).
+- Cancel is shown when `job.cancellable` is true and the job is not `failed` (`isCancellable`): PIPE also
+  accepts cancelling a failed job, but the UI keeps it visible as failed.
+- The failure text is "Failed: " plus the message for `job.failure.code` (falls back to `errors.at(-1)`). For
+  `MALWARE` that gives "Failed: malware detected (quarantined)".
+- The list polls while any job is not final.
+
+### 12.6 Mock world (VITE_MOCK=1)
+
+The mock world is seeded with `localStorage dms.mock.sample=phase2`.
+
+Folders:
+- The root is "All users: Viewer" and "admin role: Owner".
+- Finance holds Invoices and Archive. Its ACL is the finance group as Owner, plus admin.
+- HR holds Policies. Its ACL is the hr group as Owner, plus admin.
+
+Documents:
+- `Budget-2027.pdf` and `Q4-report.pdf` in Finance.
+- `INV-4471.pdf` in Invoices.
+- `Employee-handbook.pdf` in HR.
+
+Users:
+- acme: alice (finance, hr), bob (hr), admin, ivan, maria (finance), rita (records-manager), audrey (auditor).
+- globex: gina (admin), gary.
+
+Other behaviour:
+- The signed-in user is `dms.mock.user.<slug>`. The mock login page at `/auth/login` lists every user.
+- The world persists in `localStorage` (`dms.mock.world.<key>`; disable with `dms.mock.persist=0`). This lets
+  sign-out and sign-in as another user keep the same data.
+- Tenants other than acme get their own id range, so an acme id is "Not found" on globex.
