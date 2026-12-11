@@ -290,6 +290,7 @@ export function PagesPane({
       className="flex-1 min-w-0 overflow-auto bg-canvas outline-none focus-visible:outline-2 focus-visible:outline-ink focus-visible:outline-offset-[-2px]"
       data-testid="page-scroller"
       data-render-mode={source.kind}
+      data-version={versionNo}
       data-rendered-pages={pages.join(',')}
     >
       <div className="relative" style={{ height: layout.totalHeight, width: '100%', minWidth: contentWidth }}>

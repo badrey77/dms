@@ -7,14 +7,35 @@ import { useTranslation } from 'react-i18next';
  * `Content-Disposition: attachment` makes the browser save the file. (Never client-side routed: it is an API URL.)
  */
 export function startDownload(url: string) {
+  if (import.meta.env.VITE_MOCK === '1') {
+    void mockDownload(url);
+    return;
+  }
+  clickLink(url, '');
+}
+
+function clickLink(href: string, filename: string) {
   const a = document.createElement('a');
-  a.href = url;
-  a.download = '';
+  a.href = href;
+  a.download = filename;
   a.rel = 'noopener';
   a.style.display = 'none';
   document.body.appendChild(a);
   a.click();
   a.remove();
+}
+
+/**
+ * Mock build only: browsers do not send `<a download>` requests through the MSW service worker, so fetch the file
+ * (through MSW, which also records the audit event) and save the blob under the server's filename.
+ */
+async function mockDownload(url: string) {
+  const res = await fetch(url, { credentials: 'same-origin' });
+  if (!res.ok) return;
+  const name = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') ?? '')?.[1] ?? 'download';
+  const href = URL.createObjectURL(await res.blob());
+  clickLink(href, decodeURIComponent(name));
+  setTimeout(() => URL.revokeObjectURL(href), 10_000);
 }
 
 export interface DownloadMenuProps {

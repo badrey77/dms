@@ -51,7 +51,10 @@ const TextPage = memo(function TextPage({
   const headingId = `text-page-${page}`;
   const body = (() => {
     if (query.isError) return <p className="m-0 text-danger text-sm">{t('viewer.text.loadFailed')}</p>;
-    if (!query.data) return <Skeleton lines={6} />;
+    if (!query.data) {
+      // Pulse only while fetching: sections far from the viewport wait without an endless animation.
+      return query.isFetching ? <Skeleton lines={6} /> : <div aria-hidden="true" className="h-24" />;
+    }
     const index = pageIndexOf(query.data);
     const lines = linesOf(index, query.data.words);
     if (lines.length === 0) return <p className="m-0 text-muted text-sm">{t('viewer.text.empty')}</p>;

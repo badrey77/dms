@@ -71,7 +71,7 @@ test('Phase 1 journey on mocks: folders, upload, viewer, check-out/in, versions,
   await expectNoAxeViolations(page, 'versions tab');
   await page.getByRole('link', { name: /^v1 ?, view this version$/ }).click();
   await expect(page.getByText('Viewing v1, not current')).toBeVisible();
-  await expect(page.getByRole('img', { name: /^Page 1 of 3,/ })).toHaveAttribute('src', /version=1/);
+  await expect(page.getByRole('region', { name: /^Pages of / })).toHaveAttribute('data-version', '1');
   await expectNoAxeViolations(page, 'old version');
 
   // Step 8: activity, newest first.
