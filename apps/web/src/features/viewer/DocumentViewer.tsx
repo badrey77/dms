@@ -74,6 +74,9 @@ export function DocumentViewer({
   const source: PageSource =
     pdf.status === 'ready' ? { kind: 'pdf', doc: pdf.doc } : isPdf && pdf.status === 'loading' ? { kind: 'loading' } : { kind: 'image' };
   const pageCount = pdf.status === 'ready' ? pdf.doc.numPages : versionPageCount;
+  // Thumbnails past page 3 are rendered on first request (PIPE T3.22) and the browser has 6 connections per host:
+  // the rail waits until the PDF is open (or the page images were chosen) so page 1 is not queued behind it.
+  const railReady = source.kind !== 'loading';
 
   const pagesRef = useRef<PagesPaneHandle>(null);
   const textRef = useRef<TextPaneHandle>(null);
@@ -308,15 +311,19 @@ export function DocumentViewer({
                       n === current ? 'border-ink' : 'border-transparent hover:border-control',
                     )}
                   >
-                    <img
-                      src={pageImageUrl(documentId, n, { size: 'thumb', version: versionNo })}
-                      alt=""
-                      loading="lazy"
-                      width={88}
-                      height={114}
-                      className="w-full h-auto border border-subtle bg-surface"
-                      style={{ transform: rotation ? `rotate(${rotation}deg)` : undefined }}
-                    />
+                    {railReady ? (
+                      <img
+                        src={pageImageUrl(documentId, n, { size: 'thumb', version: versionNo })}
+                        alt=""
+                        loading="lazy"
+                        width={88}
+                        height={114}
+                        className="w-full h-auto border border-subtle bg-surface"
+                        style={{ transform: rotation ? `rotate(${rotation}deg)` : undefined }}
+                      />
+                    ) : (
+                      <span className="block w-full aspect-[88/114] border border-subtle bg-surface" />
+                    )}
                     <span className="text-xs text-fg" aria-hidden="true">
                       {n}
                     </span>

@@ -14,6 +14,7 @@ COPY tooling/tsconfig/package.json tooling/tsconfig/
 COPY tooling/eslint-config/package.json tooling/eslint-config/
 COPY packages/ui/package.json packages/ui/
 COPY packages/api-client/package.json packages/api-client/
+COPY packages/viewer-core/package.json packages/viewer-core/
 COPY apps/web/package.json apps/web/
 RUN --mount=type=cache,id=pnpm,target=/pnpm/store,sharing=locked \
     pnpm install --frozen-lockfile --filter @dms/web... --ignore-scripts
@@ -21,6 +22,7 @@ RUN --mount=type=cache,id=pnpm,target=/pnpm/store,sharing=locked \
 COPY tooling/tsconfig tooling/tsconfig
 COPY packages/ui packages/ui
 COPY packages/api-client packages/api-client
+COPY packages/viewer-core packages/viewer-core
 COPY apps/web apps/web
 
 ARG VITE_MOCK=0
