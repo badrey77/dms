@@ -5,11 +5,12 @@ import { AuthorizationService } from './authorization.service.js';
 import { GroupSyncService } from './group-sync.service.js';
 import { IdentityAdminService } from './identity-admin.service.js';
 import { PrincipalDirectory } from './principal-directory.service.js';
+import { PreferencesService } from './preferences.service.js';
 import { PrincipalsService } from './principals.service.js';
 import { SessionsService } from './sessions.service.js';
 import { UsersService } from './users.service.js';
 
-const PROVIDERS = [UsersService, SessionsService, AuthorizationService, AclCache, PrincipalDirectory, GroupSyncService, PrincipalsService, IdentityAdminService];
+const PROVIDERS = [UsersService, SessionsService, AuthorizationService, AclCache, PrincipalDirectory, GroupSyncService, PrincipalsService, IdentityAdminService, PreferencesService];
 
 /** IAM context: users (JIT), BFF sessions, groups/roles, principal directory, authorization v1 (T2.01–T2.05). */
 @Module({

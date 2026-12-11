@@ -15,9 +15,12 @@ import {
   type DocumentListItem,
   type DocumentListPage,
   type DocumentListQuery,
+  type RecentDocument,
+  type RecentDocumentsPage,
+  type RecentDocumentsQuery,
 } from '@dms/contracts';
-import { AclReassigned, DocumentLocked, DocumentMoved, DocumentRenamed, DocumentUnlocked } from '@dms/contracts/events';
-import { applyDocumentOverlays, decide } from '@dms/domain/acl';
+import { AclReassigned, DocumentLocked, DocumentMoved, DocumentRenamed, DocumentUnlocked, DocumentVersionCreated } from '@dms/contracts/events';
+import { applyDocumentOverlays, decide, type PrincipalSet } from '@dms/domain/acl';
 import { IN_CAPTURE, TRASHABLE, canAddVersion, canEditMetadata } from '@dms/domain/lifecycle';
 import { Rights, toWireNames } from '@dms/domain/rights';
 import { sql, type Tx } from '@dms/db';
@@ -42,6 +45,7 @@ import { INGEST_SUBMISSION_PORT, type IngestSubmissionPort } from './ingest-subm
 import { FolderAccess } from './folder-access.js';
 import { displayPath } from './folder-paths.js';
 import { DocumentLifecycleService } from './lifecycle.service.js';
+import { VERSION_CONTENT_PORT, type VersionContentPort } from './version-content.port.js';
 
 /** Check-out lock lifetime (D-22): 7 days, then the lock is ignored and replaced by the next checkout. */
 export const LOCK_TTL_MS = 7 * 24 * 3600_000;
@@ -63,6 +67,7 @@ const VersionCursor = z.object({ n: z.number().int() });
 const ActivityCursor = z.object({ t: z.string(), id: z.uuid() });
 const TrashCursor = z.object({ t: z.string(), id: z.uuid() });
 const NameCursor = z.object({ n: z.string(), id: z.uuid() });
+const RecentCursor = z.object({ t: z.string(), id: z.uuid() });
 
 /** Documents: read API (T1.07), rename, versions and checkout / check-in (T1.09), activity (T1.03). */
 @Injectable()
@@ -77,6 +82,7 @@ export class DocumentsService {
     private readonly folders: FolderAccess,
     private readonly lifecycle: DocumentLifecycleService,
     private readonly authz: AuthorizationService,
+    @Inject(VERSION_CONTENT_PORT) private readonly versionContent: VersionContentPort,
     @Optional() @Inject(INGEST_SUBMISSION_PORT) private readonly ingest?: IngestSubmissionPort,
   ) {}
 
@@ -133,6 +139,73 @@ export class DocumentsService {
       const a = await this.access.loadIn(trx, id, Rights.READ_META, { version: n });
       const v = a.version!;
       return toVersionDto(v, await this.users.summaries(trx, [v.createdBy]));
+    });
+  }
+
+  /**
+   * `POST /documents/{id}/versions/{n}/restore` (T3.01): version n+1 pointing at the blob of version n, in one
+   * transaction (history is never altered). EDIT_CONTENT; If-Match; 409 DOCUMENT_LOCKED when someone else holds the
+   * checkout (the caller's own checkout is kept). Page and rendition rows are copied (same blob, same pages).
+   */
+  async restoreVersion(id: string, n: number, ifMatch: string | undefined, input: { comment?: string | undefined }): Promise<DocumentResult & { versionNo: number }> {
+    const me = this.ctx.requirePrincipal().userId;
+    return this.db.tx(async (trx) => {
+      const a = await this.access.loadIn(trx, id, Rights.READ_META, { forUpdate: true, ignoreLock: true, version: n });
+      if (a.lock && a.lock.lockedBy !== me) throw await this.lockedError(trx, a.lock);
+      await this.assertRights(a, Rights.EDIT_CONTENT);
+      checkIfMatch(ifMatch, a.document.rowVersion, 'document');
+      if (!canAddVersion(a.document.status) || a.document.isRecord) {
+        throw new AppError('INVALID_TRANSITION', `A document in status ${a.document.status} cannot get a new version`);
+      }
+      const from = a.version!;
+      const max = await trx
+        .selectFrom('document_version')
+        .select((eb) => eb.fn.max<number>('version_no').as('n'))
+        .where('document_id', '=', id)
+        .executeTakeFirst();
+      const versionNo = (max?.n ?? 0) + 1;
+      const versionId = newId();
+      const comment = input.comment?.trim() || `Restored from v${from.versionNo}`;
+      await trx
+        .insertInto('document_version')
+        .values({
+          tenant_id: sql<string>`app_current_tenant()`,
+          id: versionId,
+          document_id: id,
+          version_no: versionNo,
+          original_blob_sha256: from.originalBlobSha256,
+          mime: from.mime,
+          size_bytes: from.sizeBytes,
+          original_filename: from.originalFilename,
+          page_count: from.pageCount,
+          comment,
+          source: 'restore',
+          restored_from_version_no: from.versionNo,
+          created_by: me,
+        })
+        .execute();
+      await this.versionContent.copyDerived(trx, { fromVersionId: from.id, toVersionId: versionId });
+      const upd = await trx
+        .updateTable('document')
+        .set({ current_version_id: versionId, row_version: sql<number>`row_version + 1` })
+        .where('id', '=', id)
+        .returning('row_version')
+        .executeTakeFirstOrThrow();
+      await this.audit.record(trx, {
+        action: 'document.version_restored',
+        resourceType: 'document',
+        resourceId: id,
+        documentId: id,
+        versionNo,
+        details: { from: from.versionNo, comment },
+      });
+      await this.outbox.emit(trx, DocumentVersionCreated, {
+        aggregateId: id,
+        documentId: id,
+        payload: { documentId: id, versionId, versionNo, source: 'restore', ingestJobId: null, rowVersion: upd.row_version, restoredFromVersionNo: from.versionNo },
+      });
+      const result = await this.toResult(trx, await this.access.loadIn(trx, id, Rights.READ_META));
+      return { ...result, versionNo };
     });
   }
 
@@ -396,38 +469,7 @@ export class DocumentsService {
       const ps = this.authz.principalSetOf(principal);
       const readable = await this.authz.readableAclIds(trx, ps);
       const seesCapture = this.authz.hasPermission(principal, 'capture.review');
-      let query = trx
-        .selectFrom('document as d')
-        .innerJoin('folder as f', 'f.id', 'd.folder_id')
-        .leftJoin('document_version as v', (j) => j.onRef('v.id', '=', 'd.current_version_id'))
-        .leftJoin('document_lock as l', (j) => j.onRef('l.document_id', '=', 'd.id').on('l.expires_at', '>', sql<Date>`now()`))
-        .select((eb) => [
-          'd.id',
-          'd.name',
-          'd.folder_id',
-          'd.updated_at',
-          'd.acl_id',
-          'd.status',
-          'd.processing_stage',
-          'd.failure_reason',
-          'd.legal_hold',
-          'd.created_by',
-          'd.trashed_at',
-          'd.trashed_by',
-          'f.path as folder_path',
-          'v.version_no',
-          'v.mime',
-          'v.page_count',
-          'v.size_bytes',
-          'l.locked_by',
-          'l.locked_at',
-          'l.expires_at',
-          eb.fn<string>('lower', [eb.ref('d.name')]).as('sort_key'),
-        ])
-        .where('d.deleted_at', 'is', null)
-        .where(aclFilter('d.acl_id', readable))
-        .where(sql<SqlBool>`(${seesCapture} or d.status <> all(${sql.val([...IN_CAPTURE])}::doc_status[]) or d.created_by = ${principal.userId}::uuid)`)
-        .limit(q.limit + 1);
+      let query = listQuery(trx, principal.userId, readable, seesCapture).limit(q.limit + 1);
       query = status ? query.where('d.status', '=', status) : query.where('d.status', '<>', 'trashed');
       if (!trash) query = query.where('f.deleted_at', 'is', null);
       if (trashedBy) query = query.where('d.trashed_by', '=', trashedBy);
@@ -450,31 +492,7 @@ export class DocumentsService {
       }
       const rows = await query.execute();
       const pageRows = rows.slice(0, q.limit);
-      const masks = await this.authz.masksForAcls(trx, pageRows.map((r) => r.acl_id), ps);
-      const users = await this.users.summaries(trx, pageRows.flatMap((r) => [r.locked_by, r.trashed_by]));
-      const paths = await folderDisplayPaths(trx, pageRows.map((r) => r.folder_path));
-      const items: DocumentListItem[] = pageRows.map((r) => ({
-        kind: 'document',
-        id: r.id,
-        name: r.name,
-        updatedAt: r.updated_at.toISOString(),
-        rights: toWireNames(
-          applyDocumentOverlays(masks.get(r.acl_id) ?? 0, { status: r.status, createdBy: r.created_by, legalHold: r.legal_hold, lockedBy: r.locked_by, userId: principal.userId, seesCapture }),
-        ),
-        status: r.status,
-        processingStage: r.processing_stage,
-        failureReason: r.failure_reason,
-        lock: r.locked_by && r.locked_at && r.expires_at ? { lockedBy: users.get(r.locked_by)!, lockedAt: r.locked_at.toISOString(), expiresAt: r.expires_at.toISOString() } : null,
-        legalHold: r.legal_hold,
-        currentVersionNo: r.version_no,
-        mime: r.mime,
-        pageCount: r.page_count,
-        sizeBytes: r.size_bytes === null ? null : Number(r.size_bytes),
-        folderId: r.folder_id,
-        folderPath: paths.get(r.folder_path) ?? '/',
-        trashedAt: r.trashed_at?.toISOString() ?? null,
-        trashedBy: r.trashed_by ? (users.get(r.trashed_by) ?? null) : null,
-      }));
+      const items = await this.toListItems(trx, pageRows, ps, principal.userId, seesCapture);
       const last = pageRows.at(-1);
       let nextCursor: string | null = null;
       if (rows.length > q.limit && last) nextCursor = trash ? encodeCursor({ t: last.trashed_at!.toISOString(), id: last.id }) : encodeCursor({ n: last.sort_key, id: last.id });
@@ -482,7 +500,73 @@ export class DocumentsService {
     });
   }
 
+  /**
+   * `GET /me/recent-documents` (T3.02): the documents the caller viewed last, newest first, filtered by the
+   * caller's current rights (same visibility as `GET /documents`; trashed documents are left out).
+   */
+  async recent(q: RecentDocumentsQuery): Promise<RecentDocumentsPage> {
+    const principal = this.ctx.requirePrincipal();
+    return this.db.read(async (trx) => {
+      const ps = this.authz.principalSetOf(principal);
+      const readable = await this.authz.readableAclIds(trx, ps);
+      const seesCapture = this.authz.hasPermission(principal, 'capture.review');
+      let query = listQuery(trx, principal.userId, readable, seesCapture)
+        .innerJoin('recent_document as r', (j) => j.onRef('r.document_id', '=', 'd.id').on('r.user_id', '=', principal.userId))
+        .select(['r.id as recent_id', 'r.viewed_at', 'r.last_version_no'])
+        .where('d.status', '<>', 'trashed')
+        .where('f.deleted_at', 'is', null)
+        .orderBy('r.viewed_at', 'desc')
+        .orderBy('r.id', 'desc')
+        .limit(q.limit + 1);
+      if (q.cursor) {
+        const c = decodeCursor(q.cursor, RecentCursor);
+        if (!c) throw new AppError('VALIDATION_FAILED', 'Invalid cursor');
+        query = query.where((eb) => eb(eb.tuple(eb.ref('r.viewed_at'), eb.ref('r.id')), '<', eb.tuple(eb.val(new Date(c.t)), eb.val(c.id))));
+      }
+      const rows = await query.execute();
+      const pageRows = rows.slice(0, q.limit);
+      const items = await this.toListItems(trx, pageRows, ps, principal.userId, seesCapture);
+      const last = pageRows.at(-1);
+      return {
+        items: items.map((item, i): RecentDocument => {
+          const r = pageRows[i]!;
+          return { ...item, lastViewedAt: r.viewed_at.toISOString(), lastVersionNo: r.last_version_no };
+        }),
+        nextCursor: rows.length > q.limit && last ? encodeCursor({ t: last.viewed_at.toISOString(), id: last.recent_id }) : null,
+      };
+    });
+  }
+
   // ---- helpers ----
+
+  /** D-16 list rows (rights after overlays, lock holder, folder display path) for rows of {@link listQuery}. */
+  private async toListItems(trx: Tx, pageRows: ListRow[], ps: PrincipalSet, userId: string, seesCapture: boolean): Promise<DocumentListItem[]> {
+    const masks = await this.authz.masksForAcls(trx, pageRows.map((r) => r.acl_id), ps);
+    const users = await this.users.summaries(trx, pageRows.flatMap((r) => [r.locked_by, r.trashed_by]));
+    const paths = await folderDisplayPaths(trx, pageRows.map((r) => r.folder_path));
+    return pageRows.map((r) => ({
+      kind: 'document',
+      id: r.id,
+      name: r.name,
+      updatedAt: r.updated_at.toISOString(),
+      rights: toWireNames(
+        applyDocumentOverlays(masks.get(r.acl_id) ?? 0, { status: r.status, createdBy: r.created_by, legalHold: r.legal_hold, lockedBy: r.locked_by, userId, seesCapture }),
+      ),
+      status: r.status,
+      processingStage: r.processing_stage,
+      failureReason: r.failure_reason,
+      lock: r.locked_by && r.locked_at && r.expires_at ? { lockedBy: users.get(r.locked_by)!, lockedAt: r.locked_at.toISOString(), expiresAt: r.expires_at.toISOString() } : null,
+      legalHold: r.legal_hold,
+      currentVersionNo: r.version_no,
+      mime: r.mime,
+      pageCount: r.page_count,
+      sizeBytes: r.size_bytes === null ? null : Number(r.size_bytes),
+      folderId: r.folder_id,
+      folderPath: paths.get(r.folder_path) ?? '/',
+      trashedAt: r.trashed_at?.toISOString() ?? null,
+      trashedBy: r.trashed_by ? (users.get(r.trashed_by) ?? null) : null,
+    }));
+  }
 
   private async assertRights(a: DocumentAccess, required: number): Promise<void> {
     if (decide(a.mask, required) === 'allow') return;
@@ -568,6 +652,7 @@ export function toVersionDto(v: VersionRecord, users: Map<string, UserSummary>):
     sizeBytes: v.sizeBytes,
     comment: v.comment,
     source: v.source,
+    restoredFrom: v.restoredFrom,
     createdAt: v.createdAt.toISOString(),
     createdBy: userOrUnknown(users, v.createdBy),
   };
@@ -596,3 +681,43 @@ function pickDetails(raw: unknown): Record<string, unknown> {
   for (const k of ACTIVITY_DETAIL_KEYS) if (k in raw) out[k] = (raw as Record<string, unknown>)[k];
   return out;
 }
+
+/**
+ * Documents the user may see in lists (READ_META through the ACL; in-capture documents only for reviewers and
+ * their uploader), with the D-16 list columns. `GET /documents` and `GET /me/recent-documents` add their filters.
+ */
+function listQuery(trx: Tx, userId: string, readable: readonly string[], seesCapture: boolean) {
+  return trx
+    .selectFrom('document as d')
+    .innerJoin('folder as f', 'f.id', 'd.folder_id')
+    .leftJoin('document_version as v', (j) => j.onRef('v.id', '=', 'd.current_version_id'))
+    .leftJoin('document_lock as l', (j) => j.onRef('l.document_id', '=', 'd.id').on('l.expires_at', '>', sql<Date>`now()`))
+    .select((eb) => [
+      'd.id',
+      'd.name',
+      'd.folder_id',
+      'd.updated_at',
+      'd.acl_id',
+      'd.status',
+      'd.processing_stage',
+      'd.failure_reason',
+      'd.legal_hold',
+      'd.created_by',
+      'd.trashed_at',
+      'd.trashed_by',
+      'f.path as folder_path',
+      'v.version_no',
+      'v.mime',
+      'v.page_count',
+      'v.size_bytes',
+      'l.locked_by',
+      'l.locked_at',
+      'l.expires_at',
+      eb.fn<string>('lower', [eb.ref('d.name')]).as('sort_key'),
+    ])
+    .where('d.deleted_at', 'is', null)
+    .where(aclFilter('d.acl_id', readable))
+    .where(sql<SqlBool>`(${seesCapture} or d.status <> all(${sql.val([...IN_CAPTURE])}::doc_status[]) or d.created_by = ${userId}::uuid)`);
+}
+
+type ListRow = Awaited<ReturnType<ReturnType<typeof listQuery>['execute']>>[number];

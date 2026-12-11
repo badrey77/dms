@@ -8,6 +8,7 @@ import { RequestContext } from '../context/request-context.js';
 import { AuthorizationService } from '../iam/authorization.service.js';
 import { AppError } from '../platform/errors.js';
 import { TenantDb } from '../platform/database.js';
+import { RecentDocumentsService } from './recent-documents.service.js';
 
 export interface DocumentRecord {
   id: string;
@@ -41,6 +42,8 @@ export interface VersionRecord {
   pageCount: number | null;
   comment: string | null;
   source: 'ingest' | 'checkin' | 'restore';
+  /** For `source = 'restore'`: the version it copies (T3.01). */
+  restoredFrom: number | null;
   ingestJobId: string | null;
   createdBy: string | null;
   createdAt: Date;
@@ -92,6 +95,7 @@ export class DocumentAccessService {
     private readonly db: TenantDb,
     private readonly authz: AuthorizationService,
     private readonly audit: AuditService,
+    private readonly recents: RecentDocumentsService,
   ) {}
 
   /** In a new read-only transaction. */
@@ -139,14 +143,23 @@ export class DocumentAccessService {
     return { document, version, lock, mask, rights: toWireNames(mask) };
   }
 
-  /** Content view (pages, thumbnails, text): deduplicated `document.viewed` audit (D-11). */
-  recordView(access: DocumentAccess, details: Record<string, unknown> = {}): Promise<boolean> {
-    return this.audit.recordView({ documentId: access.document.id, versionNo: access.version?.versionNo ?? null, details });
+  /**
+   * Content view (pages, text, inline content): deduplicated `document.viewed` audit (D-11), and the user's
+   * recent documents (T3.02).
+   */
+  async recordView(access: DocumentAccess, details: Record<string, unknown> = {}): Promise<boolean> {
+    const versionNo = access.version?.versionNo ?? null;
+    const [recorded] = await Promise.all([
+      this.audit.recordView({ documentId: access.document.id, versionNo, details }),
+      this.recents.touch(access.document.id, versionNo),
+    ]);
+    return recorded;
   }
 
-  /** Every download is audited (`document.downloaded`). */
-  recordDownload(access: DocumentAccess, details: Record<string, unknown> = {}): Promise<void> {
-    return this.audit.recordStandalone({
+  /** Every download is audited (`document.downloaded`) and counts as a view for recent documents. */
+  async recordDownload(access: DocumentAccess, details: Record<string, unknown> = {}): Promise<void> {
+    await this.recents.touch(access.document.id, access.version?.versionNo ?? null);
+    await this.audit.recordStandalone({
       action: 'document.downloaded',
       resourceType: 'document',
       resourceId: access.document.id,
@@ -237,6 +250,7 @@ const VERSION_COLUMNS = [
   'page_count',
   'comment',
   'source',
+  'restored_from_version_no',
   'ingest_job_id',
   'created_by',
   'created_at',
@@ -265,6 +279,7 @@ export function toVersionRecord(r: {
   page_count: number | null;
   comment: string | null;
   source: string;
+  restored_from_version_no?: number | null;
   ingest_job_id: string | null;
   created_by: string | null;
   created_at: Date;
@@ -281,6 +296,7 @@ export function toVersionRecord(r: {
     pageCount: r.page_count,
     comment: r.comment,
     source: r.source as VersionRecord['source'],
+    restoredFrom: r.restored_from_version_no ?? null,
     ingestJobId: r.ingest_job_id,
     createdBy: r.created_by,
     createdAt: r.created_at,
