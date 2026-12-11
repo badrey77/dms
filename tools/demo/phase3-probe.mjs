@@ -8,11 +8,14 @@
  *  2. Restore as new (T3.01): 428 without If-Match; 201 with it -> v2 = v1 (restoredFrom 1), page 1 of v2 renders.
  *  3. Recent documents (T3.02): an inline view puts the document first; trashing it removes it; checkedOutBy=me.
  *  4. Preferences (T3.03): PATCH density compact -> GET and /me agree; 400 on an unknown key; reset to default.
+ *  5. Reading (PIPE T3.21-T3.23): the report's text layer has "revenue" 14 times (what Find counts), page text
+ *     of the restored version equals v1's, and renditions/normalized_pdf answers byte ranges (pdf.js).
  *
  * Exits non-zero when any check fails.
  */
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { ANNUAL_REPORT_PAGES, annualReport } from './fixtures/generate.mjs';
 import { api, ingestFile, raw, signIn, waitForIngest } from './session.mjs';
 
 const fixtures = fileURLToPath(new URL('./fixtures/', import.meta.url));
@@ -50,6 +53,10 @@ try {
   check('restore v1 -> 201, v2 restoredFrom 1, source restore', restored.status === 201 && cv?.versionNo === 2 && cv?.restoredFrom === 1 && cv?.source === 'restore', `status = ${restored.status}`);
   const page = await raw(maria, 'GET', `/api/v1/documents/${probeId}/pages/1?version=2&size=thumb`);
   check('page 1 of the restored version is served (pages copied)', page.status === 200 || page.status === 302, `status = ${page.status}`);
+  const [t1, t2] = await Promise.all([1, 2].map((v) => api(maria, 'GET', `/api/v1/documents/${probeId}/pages/1/text?version=${v}`)));
+  check('page text of the restored version equals v1 (text renditions copied)', t1.text.length > 0 && t2.text === t1.text && t2.words.length === t1.words.length, `${t2.words.length} words`);
+  const renditions = await api(maria, 'GET', `/api/v1/documents/${probeId}/renditions?version=2`);
+  check('the restored version lists ocr_text / ocr_words renditions', ['ocr_text', 'ocr_words'].every((k) => renditions.items.some((r) => r.kind === k)));
 
   // 3. Recent documents and checked out by me.
   await raw(maria, 'GET', `/api/v1/documents/${probeId}/content?disposition=inline`);
@@ -71,6 +78,24 @@ try {
   check('unknown preference key -> 400', bad.status === 400, `status = ${bad.status}`);
   const reset = await api(maria, 'PATCH', '/api/v1/me/preferences', { density: null });
   check('density null -> back to the default', reset.density === 'comfortable');
+
+  // 5. Reading: the report's text (what Find in document counts) and ranged PDF delivery.
+  if (report) {
+    const texts = [];
+    for (let n = 1; n <= ANNUAL_REPORT_PAGES; n += 20) {
+      const batch = Array.from({ length: Math.min(20, ANNUAL_REPORT_PAGES - n + 1) }, (_, i) => n + i);
+      texts.push(...(await Promise.all(batch.map((p) => api(alice, 'GET', `/api/v1/documents/${report.id}/pages/${p}/text`)))));
+    }
+    const hits = texts.reduce((sum, t) => sum + (t.text.match(/revenue/gi)?.length ?? 0), 0);
+    const pages = texts.filter((t) => /revenue/i.test(t.text)).length;
+    check(`"revenue" ${annualReport().revenueHits} times in the report's text layer`, hits === annualReport().revenueHits, `${hits} hits on ${pages} pages`);
+    const words = texts[0].words;
+    check('word boxes are fractions of the page', words.length > 0 && words.every((w) => w.x >= 0 && w.y >= 0 && w.x + w.w <= 1.0001 && w.y + w.h <= 1.0001));
+    const head = await raw(alice, 'GET', `/api/v1/documents/${report.id}/renditions/normalized_pdf`, undefined, { headers: { Range: 'bytes=0-65535' } });
+    check('renditions/normalized_pdf answers a byte range (206, Accept-Ranges)', head.status === 206 && head.headers['accept-ranges'] === 'bytes' && /^bytes 0-65535\/\d+$/.test(head.headers['content-range'] ?? ''), `status = ${head.status}, ${head.headers['content-range']}`);
+    const past = await raw(alice, 'GET', `/api/v1/documents/${report.id}/content?disposition=inline`, undefined, { headers: { Range: 'bytes=999999999-' } });
+    check('a range past the end -> 416', past.status === 416, `status = ${past.status}`);
+  }
 } catch (e) {
   check('probe ran', false, e instanceof Error ? e.message : String(e));
 }

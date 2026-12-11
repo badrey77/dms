@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext, type BrowserContext, type Page } from '@playwright/test';
+import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { expectNoAxeViolations, gotoBrowse } from '../support/phase1';
@@ -46,34 +46,61 @@ interface Found {
   currentVersionNo: number;
 }
 
+/**
+ * API call from inside the page (same origin, the session cookie and the CSRF cookie): Node's resolver behind
+ * `page.request` does not know `*.localhost`, Chromium does.
+ */
+async function apiCall(page: Page, method: string, path: string, body?: unknown): Promise<{ status: number; json: unknown }> {
+  return page.evaluate(
+    async ({ method, path, body }) => {
+      const csrf = /(?:^|; )dms_csrf=([^;]*)/.exec(document.cookie)?.[1];
+      const res = await fetch(path, {
+        method,
+        credentials: 'same-origin',
+        headers: { ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}), ...(csrf ? { 'X-CSRF-Token': decodeURIComponent(csrf) } : {}) },
+        body: body !== undefined ? JSON.stringify(body) : undefined,
+      });
+      const text = await res.text();
+      let json: unknown = null;
+      try {
+        json = text ? JSON.parse(text) : null;
+      } catch {
+        json = null;
+      }
+      return { status: res.status, json };
+    },
+    { method, path, body },
+  );
+}
+
 const matches = (name: string, m: string | RegExp) => (typeof m === 'string' ? name === m : m.test(name));
 
 /** Breadth-first walk of the folders alice can see until a document matches. */
-async function findDocument(api: APIRequestContext, match: string | RegExp): Promise<Found> {
-  const root = await api.get(`${acme}/api/v1/folders/root`);
-  expect(root.ok(), `GET /folders/root: ${root.status()}`).toBe(true);
-  const queue: string[] = [(await root.json()).id];
+async function findDocument(page: Page, match: string | RegExp): Promise<Found> {
+  const root = await apiCall(page, 'GET', '/api/v1/folders/root');
+  expect(root.status, 'GET /folders/root').toBe(200);
+  const queue: string[] = [(root.json as { id: string }).id];
   while (queue.length) {
     const id = queue.shift()!;
     let cursor: string | null = null;
     do {
-      const res = await api.get(`${acme}/api/v1/folders/${id}/children`, { params: { limit: 200, ...(cursor ? { cursor } : {}) } });
-      expect(res.ok(), `GET /folders/${id}/children: ${res.status()}`).toBe(true);
-      const page = (await res.json()) as { items: Child[]; nextCursor?: string | null };
-      for (const c of page.items) {
+      const res = await apiCall(page, 'GET', `/api/v1/folders/${id}/children?limit=200${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`);
+      expect(res.status, `GET /folders/${id}/children`).toBe(200);
+      const children = res.json as { items: Child[]; nextCursor?: string | null };
+      for (const c of children.items) {
         if (c.kind === 'folder') queue.push(c.id);
         else if (matches(c.name, match)) return { id: c.id, name: c.name, pageCount: c.pageCount ?? 0, currentVersionNo: c.currentVersionNo ?? 1 };
       }
-      cursor = page.nextCursor ?? null;
+      cursor = children.nextCursor ?? null;
     } while (cursor);
   }
   throw new Error(`No document matching ${String(match)} is visible to alice`);
 }
 
-async function pageText(api: APIRequestContext, docId: string, version: number, pageNo = 1) {
-  const res = await api.get(`${acme}/api/v1/documents/${docId}/pages/${pageNo}/text`, { params: { version } });
-  expect(res.ok(), `GET …/pages/${pageNo}/text?version=${version}: ${res.status()}`).toBe(true);
-  return ((await res.json()) as { text: string }).text;
+async function pageText(page: Page, docId: string, version: number, pageNo = 1) {
+  const res = await apiCall(page, 'GET', `/api/v1/documents/${docId}/pages/${pageNo}/text?version=${version}`);
+  expect(res.status, `GET …/pages/${pageNo}/text?version=${version}`).toBe(200);
+  return (res.json as { text: string }).text;
 }
 
 async function keycloakSignIn(page: Page) {
@@ -108,8 +135,8 @@ test.describe('Phase 3 demo', () => {
   });
 
   test('setup: find the Annual report and INV-4471 through the API', async () => {
-    report = await findDocument(a.request, REPORT_MATCH);
-    invoice = await findDocument(a.request, INVOICE_MATCH);
+    report = await findDocument(a, REPORT_MATCH);
+    invoice = await findDocument(a, INVOICE_MATCH);
     expect(report.pageCount, `${report.name} page count`).toBeGreaterThanOrEqual(100);
     expect(invoice.currentVersionNo, `${invoice.name} versions`).toBeGreaterThanOrEqual(2);
   });
@@ -140,17 +167,22 @@ test.describe('Phase 3 demo', () => {
   });
 
   test('step 5: INV-4471 → Versions → v1 → Restore as new version; the new version has v1\'s content', async () => {
-    const current = (await findDocument(a.request, invoice.name)).currentVersionNo;
+    const current = (await findDocument(a, invoice.name)).currentVersionNo;
     await a.goto(docUrl(invoice));
     await expect(a.getByTestId('current-version')).toHaveText(`v${current}`);
     await restoreV1(a, current + 1);
-    const [v1, restored, previous] = await Promise.all([
-      pageText(a.request, invoice.id, 1),
-      pageText(a.request, invoice.id, current + 1),
-      pageText(a.request, invoice.id, current),
-    ]);
+    // The whole text of each version (v1 and v2 differ on a later page: the corrected total).
+    const docText = async (version: number) => {
+      const res = await apiCall(a, 'GET', `/api/v1/documents/${invoice.id}/versions`);
+      const pages = (res.json as { items: { versionNo: number; pageCount: number | null }[] }).items.find((v) => v.versionNo === version)?.pageCount ?? 1;
+      const texts: string[] = [];
+      for (let n = 1; n <= pages; n++) texts.push(await pageText(a, invoice.id, version, n));
+      return texts.join('\f');
+    };
+    const [v1, restored, previous] = [await docText(1), await docText(current + 1), await docText(current)];
     expect(restored).toBe(v1);
-    console.log(`v${current + 1} text equals v1; differs from v${current}: ${restored !== previous}`);
+    if (current === 2) expect(restored, 'v1 and v2 have different text').not.toBe(previous);
+    console.log(`v${current + 1} text equals v1 (${v1.length} chars); differs from v${current}: ${restored !== previous}`);
   });
 
   test('step 6: check out INV-4471; Home lists recently viewed and checked out by me', async () => {
@@ -165,7 +197,12 @@ test.describe('Phase 3 demo', () => {
   });
 
   test('step 7: Preferences → Compact applies without a reload and persists after sign-out / sign-in', async () => {
+    // Start from Comfortable (a previous, interrupted run may have left Compact).
     await gotoBrowse(a);
+    expect((await apiCall(a, 'PATCH', '/api/v1/me/preferences', { density: null })).status, 'reset density').toBe(200);
+    await a.evaluate(() => localStorage.removeItem('dms.preferences'));
+    await a.reload();
+    await expect(a.locator('html')).toHaveAttribute('data-density', 'comfortable');
     const before = await firstRowHeight(a, 'Contents of Acme Corp');
     await chooseCompact(a);
     await gotoBrowse(a);
@@ -175,6 +212,8 @@ test.describe('Phase 3 demo', () => {
     await a.evaluate(() => localStorage.removeItem('dms.preferences'));
     await a.getByRole('button', { name: /, account menu$/ }).click();
     await a.getByRole('menuitem', { name: 'Sign out' }).click();
+    // The BFF ends the Keycloak session too and lands on its login form; only then is the session really gone.
+    await expect(a.locator('#username')).toBeVisible();
     await a.goto(acme + '/browse');
     await keycloakSignIn(a);
     await expect(a.locator('html')).toHaveAttribute('data-density', 'compact');
@@ -182,10 +221,7 @@ test.describe('Phase 3 demo', () => {
     expect(await firstRowHeight(a, 'Contents of Acme Corp')).toBe(after);
 
     // Back to Comfortable for the next run.
-    const res = await a.request.patch(`${acme}/api/v1/me/preferences`, {
-      data: { density: 'comfortable' },
-      headers: { 'X-CSRF-Token': (await context.cookies(acme)).find((c) => c.name === 'dms_csrf')?.value ?? '' },
-    });
-    expect(res.ok(), `PATCH /me/preferences: ${res.status()}`).toBe(true);
+    const res = await apiCall(a, 'PATCH', '/api/v1/me/preferences', { density: 'comfortable' });
+    expect(res.status, 'PATCH /me/preferences').toBe(200);
   });
 });
