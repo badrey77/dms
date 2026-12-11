@@ -173,23 +173,39 @@ describe('restore a version as new (T3.01)', () => {
     await acme.withTenant(async (trx) => {
       await trx
         .insertInto('page')
-        .values([1, 2, 3].map((n) => ({ tenant_id: acme.id, version_id: v1, page_no: n, width_pt: 595, height_pt: 842, image_blob_sha256: n === 1 ? SHA1 : null })))
+        .values(
+          [1, 2, 3].map((n) => ({
+            tenant_id: acme.id,
+            version_id: v1,
+            page_no: n,
+            width_pt: 595,
+            height_pt: 842,
+            image_blob_sha256: n === 1 ? SHA1 : null,
+            // PIPE's text layer (T3.21): the page pointer to its `ocr_text` blob.
+            text_blob_sha256: n === 1 ? SHA1 : null,
+          })),
+        )
         .execute();
+      const rendition = (kind: 'thumbnail' | 'ocr_text' | 'ocr_words', params: string, contentType: string) => ({
+        tenant_id: acme.id,
+        id: newId(),
+        version_id: v1,
+        page_no: 1,
+        kind,
+        blob_sha256: SHA1,
+        params_hash: params,
+        produced_by: 'test',
+        produced_by_version: '1',
+        content_type: contentType,
+        size_bytes: 10,
+      });
       await trx
         .insertInto('rendition')
-        .values({
-          tenant_id: acme.id,
-          id: newId(),
-          version_id: v1,
-          page_no: 1,
-          kind: 'thumbnail',
-          blob_sha256: SHA1,
-          params_hash: 'thumb',
-          produced_by: 'test',
-          produced_by_version: '1',
-          content_type: 'image/webp',
-          size_bytes: 10,
-        })
+        .values([
+          rendition('thumbnail', 'thumb', 'image/webp'),
+          rendition('ocr_text', 'text', 'text/plain; charset=utf-8'),
+          rendition('ocr_words', 'text', 'application/json'),
+        ])
         .execute();
     });
     await addVersion(doc);
@@ -234,8 +250,8 @@ describe('restore a version as new (T3.01)', () => {
     const v3 = await versionId(doc, 3);
     const db3 = await acme.withTenant(async (trx) => ({
       versions: await trx.selectFrom('document_version').select(['version_no', 'original_blob_sha256', 'restored_from_version_no']).where('document_id', '=', doc).orderBy('version_no').execute(),
-      pages: await trx.selectFrom('page').select(['page_no', 'image_blob_sha256']).where('version_id', '=', v3).orderBy('page_no').execute(),
-      renditions: await trx.selectFrom('rendition').select(['kind', 'page_no', 'blob_sha256']).where('version_id', '=', v3).execute(),
+      pages: await trx.selectFrom('page').select(['page_no', 'image_blob_sha256', 'text_blob_sha256']).where('version_id', '=', v3).orderBy('page_no').execute(),
+      renditions: await trx.selectFrom('rendition').select(['kind', 'page_no', 'blob_sha256']).where('version_id', '=', v3).orderBy('kind').execute(),
       audit: await trx.selectFrom('audit_event').select(['version_no', 'details', 'actor_id']).where('document_id', '=', doc).where('action', '=', 'document.version_restored').execute(),
       events: (await trx.selectFrom('outbox_event').select(['envelope']).where('type', '=', 'document.version_created').execute()).map((e) => e.envelope as { payload: Record<string, unknown> }),
     }));
@@ -245,11 +261,16 @@ describe('restore a version as new (T3.01)', () => {
       { version_no: 3, original_blob_sha256: SHA1, restored_from_version_no: 1 },
     ]);
     expect(db3.pages).toEqual([
-      { page_no: 1, image_blob_sha256: SHA1 },
-      { page_no: 2, image_blob_sha256: null },
-      { page_no: 3, image_blob_sha256: null },
+      { page_no: 1, image_blob_sha256: SHA1, text_blob_sha256: SHA1 },
+      { page_no: 2, image_blob_sha256: null, text_blob_sha256: null },
+      { page_no: 3, image_blob_sha256: null, text_blob_sha256: null },
     ]);
-    expect(db3.renditions).toEqual([{ kind: 'thumbnail', page_no: 1, blob_sha256: SHA1 }]);
+    // Page images and PIPE's text renditions follow, so the restored version has its text at once.
+    expect(db3.renditions).toEqual([
+      { kind: 'ocr_text', page_no: 1, blob_sha256: SHA1 },
+      { kind: 'ocr_words', page_no: 1, blob_sha256: SHA1 },
+      { kind: 'thumbnail', page_no: 1, blob_sha256: SHA1 },
+    ]);
     expect(db3.audit).toHaveLength(1);
     expect(db3.audit[0]).toMatchObject({ version_no: 3, actor_id: ids.alice, details: { from: 1, comment: 'Restored from v1' } });
     const restoreEvents = db3.events.filter((e) => (e.payload as { source: string }).source === 'restore');
@@ -302,7 +323,10 @@ describe('recent documents and checked out by me (T3.02)', () => {
     c = await ingest(hr, 'Recent C');
   });
 
-  const view = (who: string, d: string) => as(who).get(`/api/v1/documents/${d}/content?disposition=inline`).expect(302);
+  // An inline read is a view. Since PIPE T3.23 the API streams it (no 302); a range past the end answers 416 without
+  // touching object storage (these documents have no stored bytes) and is still audited as a view.
+  const view = (who: string, d: string) =>
+    as(who).get(`/api/v1/documents/${d}/content?disposition=inline`).set('Range', 'bytes=999999-').expect(416);
   const recent = async (who: string, q = '') => (await as(who).get(`/api/v1/me/recent-documents${q}`).expect(200)).body as { items: { id: string; lastViewedAt: string; lastVersionNo: number | null; folderPath: string; rights: string[] }[]; nextCursor: string | null };
 
   it('lists the documents the caller viewed or downloaded, newest first, with list fields', async () => {
