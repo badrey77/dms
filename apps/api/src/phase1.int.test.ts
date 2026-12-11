@@ -90,6 +90,10 @@ beforeAll(async () => {
     tokens[who] = await issuer.accessToken(`t-${t.slug}`, { subject: `${who}-sub`, name, email: `${who}@test` });
     ids[who] = (await as(who, t).get('/api/v1/me').expect(200)).body.user.id;
   }
+  // Phase 2 root ACL is "everyone: Viewer, admin: Owner": these Phase 1 scenarios need alice and bob to edit.
+  await acme.grantOnRoot({ type: 'user', id: ids.alice! }, 8191);
+  await acme.grantOnRoot({ type: 'user', id: ids.bob! }, 8191);
+  await globex.grantOnRoot({ type: 'user', id: ids.gina! }, 8191);
 });
 
 afterAll(async () => {

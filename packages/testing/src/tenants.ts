@@ -1,6 +1,6 @@
 import { Sealer } from '@dms/auth';
 import { newId } from '@dms/contracts';
-import { Db, type Tx } from '@dms/db';
+import { Db, sql, type Tx } from '@dms/db';
 import pg from 'pg';
 
 export interface TestTenant {
@@ -12,6 +12,10 @@ export interface TestTenant {
   rootFolderId: string;
   /** Run `fn` in this tenant's RLS context (dms_api). */
   withTenant<T>(fn: (trx: Tx) => Promise<T>, userId?: string): Promise<T>;
+  /** Add an entry to the root folder's ACL (Phase 2 root is "everyone: Viewer, admin: Owner"). */
+  grantOnRoot(principal: { type: 'user' | 'group' | 'role' | 'everyone'; id?: string | null }, mask: number): Promise<void>;
+  /** Give a user a role by key (`admin`, `auditor`, …). */
+  assignRole(userId: string, roleKey: string): Promise<void>;
 }
 
 export interface CreateTestTenantOptions {
@@ -28,6 +32,8 @@ export interface CreateTestTenantOptions {
   /** Must equal the app's SECRETS_KEY so the client secret ref resolves. */
   secretsKey: string;
   status?: 'active' | 'suspended' | 'provisioning';
+  /** `tenant.settings.adminEmail`: the user with this e-mail becomes admin at first login (T2.01). */
+  adminEmail?: string;
 }
 
 /**
@@ -44,8 +50,8 @@ export async function createTestTenant(o: CreateTestTenantOptions): Promise<Test
   try {
     await platform.query('begin');
     await platform.query(
-      `insert into tenant (id, slug, name, status, oidc_issuer, oidc_client_id, oidc_client_secret_ref) values ($1,$2,$3,$4,$5,$6,$7)`,
-      [id, o.slug, name, o.status ?? 'active', o.issuer, o.clientId ?? 'dms-web', secretRef],
+      `insert into tenant (id, slug, name, status, oidc_issuer, oidc_client_id, oidc_client_secret_ref, settings) values ($1,$2,$3,$4,$5,$6,$7,$8)`,
+      [id, o.slug, name, o.status ?? 'active', o.issuer, o.clientId ?? 'dms-web', secretRef, JSON.stringify(o.adminEmail ? { adminEmail: o.adminEmail } : {})],
     );
     await platform.query(`insert into tenant_domain (domain, tenant_id, kind, verified_at) values ($1, $2, 'subdomain', now())`, [domain, id]);
     await platform.query(`insert into tenant_quota (tenant_id) values ($1)`, [id]);
@@ -55,20 +61,19 @@ export async function createTestTenant(o: CreateTestTenantOptions): Promise<Test
   }
   const db = Db.connect({ connectionString: o.apiUrl, max: 1 });
   try {
+    // Same SQL as provisioning (T2.01): system roles, root ACL "everyone: Viewer, admin: Owner", root folder.
     const rootFolderId = await db.tx({ tenantId: id }, async (trx) => {
-      const aclId = newId();
-      const rootId = newId();
-      await trx.insertInto('acl').values({ tenant_id: id, id: aclId, name: 'Root' }).execute();
-      await trx
-        .insertInto('acl_entry')
-        .values({ tenant_id: id, id: newId(), acl_id: aclId, principal_type: 'everyone', principal_id: null, allow_mask: 8191 })
-        .execute();
-      await trx
-        .insertInto('folder')
-        .values({ tenant_id: id, id: rootId, parent_id: null, name, path: rootId.replaceAll('-', ''), acl_id: aclId })
-        .execute();
-      return rootId;
+      const r = await sql<{ id: string }>`select app_seed_tenant_root(${name}) as id`.execute(trx);
+      return r.rows[0]!.id;
     });
+    const withTenant = async <T>(fn: (trx: Tx) => Promise<T>, userId?: string): Promise<T> => {
+      const d = Db.connect({ connectionString: o.apiUrl, max: 1 });
+      try {
+        return await d.tx(userId ? { tenantId: id, userId } : { tenantId: id }, fn);
+      } finally {
+        await d.destroy();
+      }
+    };
     return {
       id,
       slug: o.slug,
@@ -76,14 +81,27 @@ export async function createTestTenant(o: CreateTestTenantOptions): Promise<Test
       domain,
       issuer: o.issuer,
       rootFolderId,
-      withTenant: async (fn, userId) => {
-        const d = Db.connect({ connectionString: o.apiUrl, max: 1 });
-        try {
-          return await d.tx(userId ? { tenantId: id, userId } : { tenantId: id }, fn);
-        } finally {
-          await d.destroy();
-        }
-      },
+      withTenant,
+      grantOnRoot: (principal, mask) =>
+        withTenant(async (trx) => {
+          const root = await trx.selectFrom('folder').select('acl_id').where('id', '=', rootFolderId).executeTakeFirstOrThrow();
+          await trx
+            .insertInto('acl_entry')
+            .values({ tenant_id: id, id: newId(), acl_id: root.acl_id, principal_type: principal.type, principal_id: principal.id ?? null, allow_mask: mask })
+            .execute();
+          await trx.updateTable('acl').set({ row_version: sql<number>`row_version + 1` }).where('id', '=', root.acl_id).execute();
+          await sql`select pg_notify('acl_cache', ${JSON.stringify({ tenantId: id, userId: null })})`.execute(trx);
+        }),
+      assignRole: (userId, roleKey) =>
+        withTenant(async (trx) => {
+          const role = await trx.selectFrom('role').select('id').where('key', '=', roleKey).executeTakeFirstOrThrow();
+          await trx
+            .insertInto('user_role')
+            .values({ tenant_id: id, id: newId(), user_id: userId, role_id: role.id })
+            .onConflict((c) => c.doNothing())
+            .execute();
+          await sql`select pg_notify('acl_cache', ${JSON.stringify({ tenantId: id, userId: null })})`.execute(trx);
+        }),
     };
   } finally {
     await db.destroy();

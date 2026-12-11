@@ -95,7 +95,7 @@ export class ResourceAclService {
         await dropOrphanAcl(trx, t.aclId);
       } else if (body.aclId) {
         const named = await trx.selectFrom('acl').select(['id', 'name']).where('id', '=', body.aclId).executeTakeFirst();
-        if (!named?.name) throw new AppError('VALIDATION_FAILED', 'aclId must be a named ACL', { errors: [{ path: 'aclId', message: 'not a named ACL' }] });
+        if (!named?.name || named.id === (await rootAclId(trx))) throw new AppError('VALIDATION_FAILED', 'aclId must be a named ACL', { errors: [{ path: 'aclId', message: 'not a named ACL' }] });
         if (named.id === t.aclId && !t.inherited) return this.view(trx, t);
         await this.reassign(trx, t, named.id, false, 'named_acl');
         if (!t.inherited) await dropOrphanAcl(trx, t.aclId);
@@ -117,7 +117,8 @@ export class ResourceAclService {
         }
       }
 
-      const after = await this.target(trx, kind, id, Rights.READ_META);
+      // The caller may have given away their own access: reload without an access check.
+      const after = await this.reload(trx, kind, id);
       const afterEntries = await this.entries(trx, after.aclId);
       await this.audit.record(trx, {
         action: 'acl.changed',
@@ -175,14 +176,21 @@ export class ResourceAclService {
 
   listNamed(): Promise<{ items: NamedAcl[] }> {
     return this.db.read(async (trx) => {
-      const rows = await trx.selectFrom('acl').select(['id', 'name', 'row_version', 'updated_at']).where('name', 'is not', null).orderBy('name').execute();
+      const root = await rootAclId(trx);
+      const rows = await trx
+        .selectFrom('acl')
+        .select(['id', 'name', 'row_version', 'updated_at'])
+        .where('name', 'is not', null)
+        .where('id', '<>', root)
+        .orderBy(sql`lower(name)`)
+        .execute();
       return { items: await Promise.all(rows.map((r) => this.namedView(trx, r))) };
     });
   }
 
   getNamed(id: string): Promise<NamedAcl> {
     return this.db.read(async (trx) => {
-      const r = await trx.selectFrom('acl').select(['id', 'name', 'row_version', 'updated_at']).where('id', '=', id).where('name', 'is not', null).executeTakeFirst();
+      const r = await trx.selectFrom('acl').select(['id', 'name', 'row_version', 'updated_at']).where('id', '=', id).where('name', 'is not', null).where('id', '<>', await rootAclId(trx)).executeTakeFirst();
       if (!r) throw new AppError('NOT_FOUND', 'Named ACL not found');
       return this.namedView(trx, r);
     });
@@ -201,7 +209,7 @@ export class ResourceAclService {
         return this.namedView(trx, r);
       });
     } catch (e) {
-      if (isUniqueViolation(e, 'acl_name_uq')) throw new AppError('NAME_CONFLICT', `An ACL named "${input.name}" already exists`);
+      if (isAclNameConflict(e)) throw new AppError('NAME_CONFLICT', `An ACL named "${input.name}" already exists`);
       throw e;
     }
   }
@@ -211,7 +219,14 @@ export class ResourceAclService {
     const tenantId = this.ctx.requireTenant().id;
     try {
       return await this.db.tx(async (trx) => {
-        const r = await trx.selectFrom('acl').select(['id', 'name', 'row_version', 'updated_at']).where('id', '=', id).where('name', 'is not', null).forUpdate().executeTakeFirst();
+        const r = await trx
+          .selectFrom('acl')
+          .select(['id', 'name', 'row_version', 'updated_at'])
+          .where('id', '=', id)
+          .where('name', 'is not', null)
+          .where('id', '<>', await rootAclId(trx))
+          .forUpdate()
+          .executeTakeFirst();
         if (!r) throw new AppError('NOT_FOUND', 'Named ACL not found');
         const ok = ifMatchSatisfied(ifMatch, r.row_version);
         if (ok === 'missing') throw new AppError('PRECONDITION_REQUIRED', 'Send If-Match with the ACL ETag');
@@ -233,7 +248,7 @@ export class ResourceAclService {
         return this.namedView(trx, updated);
       });
     } catch (e) {
-      if (isUniqueViolation(e, 'acl_name_uq')) throw new AppError('NAME_CONFLICT', `An ACL named "${input.name}" already exists`);
+      if (isAclNameConflict(e)) throw new AppError('NAME_CONFLICT', `An ACL named "${input.name}" already exists`);
       throw e;
     }
   }
@@ -261,6 +276,24 @@ export class ResourceAclService {
       mask: a.mask,
       rowVersion: a.document.rowVersion,
     };
+  }
+
+  private async reload(trx: Tx, kind: AclResourceKind, id: string): Promise<Target> {
+    const ps = this.authz.principalSetOf(this.ctx.requirePrincipal());
+    if (kind === 'folder') {
+      const f = await trx.selectFrom('folder').select(['id', 'name', 'acl_id', 'acl_inherited', 'path', 'parent_id', 'row_version']).where('id', '=', id).executeTakeFirstOrThrow();
+      const parentAclId = f.parent_id ? (await trx.selectFrom('folder').select('acl_id').where('id', '=', f.parent_id).executeTakeFirstOrThrow()).acl_id : null;
+      const mask = folderRights(await this.authz.maskForAcl(trx, f.acl_id, ps));
+      return { kind, id, name: f.name, aclId: f.acl_id, inherited: f.parent_id ? f.acl_inherited : false, path: f.path, isRoot: !f.parent_id, parentAclId, mask, rowVersion: f.row_version };
+    }
+    const d = await trx
+      .selectFrom('document as d')
+      .innerJoin('folder as f', 'f.id', 'd.folder_id')
+      .select(['d.name', 'd.acl_id', 'd.acl_inherited', 'd.row_version', 'f.path', 'f.acl_id as folder_acl_id'])
+      .where('d.id', '=', id)
+      .executeTakeFirstOrThrow();
+    const mask = await this.authz.maskForAcl(trx, d.acl_id, ps);
+    return { kind, id, name: d.name, aclId: d.acl_id, inherited: d.acl_inherited, path: d.path, isRoot: false, parentAclId: d.folder_acl_id, mask, rowVersion: d.row_version };
   }
 
   /** Point the resource (and, for folders, its inheriting subtree) at another ACL. */
@@ -369,6 +402,14 @@ export class ResourceAclService {
       updatedAt: r.updated_at.toISOString(),
     };
   }
+}
+
+async function rootAclId(trx: Tx): Promise<string> {
+  return (await trx.selectFrom('folder').select('acl_id').where('parent_id', 'is', null).executeTakeFirstOrThrow()).acl_id;
+}
+
+function isAclNameConflict(e: unknown): boolean {
+  return isUniqueViolation(e, 'acl_name_uq') || isUniqueViolation(e, 'acl_name_ci_uq');
 }
 
 async function aclRow(trx: Tx, id: string): Promise<AclRow> {

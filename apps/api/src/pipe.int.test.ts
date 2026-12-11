@@ -31,6 +31,7 @@ import {
   CorePipeAuditAdapter,
   CorePipeEventsAdapter,
   DocumentAccessService,
+  PrincipalDirectory,
   FolderAccess,
   ImagingError,
   INGEST_DLQ,
@@ -356,7 +357,7 @@ beforeAll(async () => {
   await app.init();
   core.real = {
     ingest: app.get(CoreIngestService),
-    access: new CorePipeAccessAdapter(app.get(FolderAccess), app.get(DocumentAccessService)),
+    access: new CorePipeAccessAdapter(app.get(FolderAccess), app.get(DocumentAccessService), app.get(PrincipalDirectory)),
     audit: new CorePipeAuditAdapter(app.get(AuditService)),
     events: new CorePipeEventsAdapter(),
   };
@@ -383,7 +384,12 @@ beforeAll(async () => {
   gToken = await issuer.accessToken('t-globex', { subject: 'gina-sub', name: 'Gina' });
   await alice().get('/api/v1/me').expect(200); // JIT-provisions the users (upload.created_by FK)
   bobId = (await as(acme, bobToken).get('/api/v1/me').expect(200)).body.user.id;
-  await as(globex, gToken).get('/api/v1/me').expect(200);
+  const aliceId = (await alice().get('/api/v1/me').expect(200)).body.user.id as string;
+  const ginaId = (await as(globex, gToken).get('/api/v1/me').expect(200)).body.user.id as string;
+  // Phase 2 root ACL is "everyone: Viewer, admin: Owner": the PIPE scenarios need alice, bob and gina to write.
+  await acme.grantOnRoot({ type: 'user', id: aliceId }, 8191);
+  await acme.grantOnRoot({ type: 'user', id: bobId }, 8191);
+  await globex.grantOnRoot({ type: 'user', id: ginaId }, 8191);
 }, 180_000);
 
 afterAll(async () => {
