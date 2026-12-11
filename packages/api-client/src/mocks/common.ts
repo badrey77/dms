@@ -3,7 +3,7 @@ import type { Problem } from '../generated/model';
 import { CSRF_COOKIE, readCookie } from '../http/fetcher';
 import { buildFolderStore, resolveMockTenant, type MockFolderNode, type MockTenant } from './data';
 import type { MockUser } from './identity';
-import { createWorld, type MockWorld } from './world';
+import { createWorld, type MockSample, type MockWorld } from './world';
 
 /** Shared plumbing of the mock handlers: tenant from hostname, session knobs, problem+json, per-tenant data. */
 
@@ -79,14 +79,14 @@ const reviver = (_k: string, v: unknown) =>
   v && typeof v === 'object' && '__map' in v ? new Map((v as { __map: [unknown, unknown][] }).__map) : v;
 const WORLD_KEY = (key: string) => `dms.mock.world.${key}`;
 
-function sampleKind(): boolean | 'phase2' {
+function sampleKind(): MockSample {
   const v = storage().getItem('dms.mock.sample');
-  return v === 'phase2' ? 'phase2' : v === '1';
+  return v === 'phase2' || v === 'phase3' ? v : v === '1';
 }
 
 /**
  * The tenant's data (folders, documents, ACLs, users, uploads, ingest jobs). `dms.mock.sample=1` seeds the Phase 1
- * sample set, `dms.mock.sample=phase2` the Phase 2 demo seed. Worlds are saved to localStorage after every request
+ * sample set, `dms.mock.sample=phase2` the Phase 2 demo seed, `phase3` the Phase 3 one. Worlds are saved to localStorage after every request
  * (`persistTouchedWorlds`) so they survive the full-page navigations of sign-out / sign-in as another user.
  */
 export function worldOf(tenant: MockTenant): MockWorld {

@@ -1,6 +1,7 @@
 import type { ActivityEntry, Document, DocumentVersion, IngestJob, Upload, UserSummary } from '../generated/model';
 import type { FolderChildItem, IngestErrorCode, StageName } from '../phase1/types';
 import { RIGHT_PRESETS, type Right } from '../phase2/types';
+import type { Preferences } from '../phase3/types';
 import type { MockFolderNode, MockTenant } from './data';
 import { buildDirectory, MOCK_IDS, principalKey, principalKeys, type MockDirectory, type MockUser, type StoredEntry } from './identity';
 
@@ -43,6 +44,8 @@ export interface MockDoc {
   sizeBytes?: number | null;
   /** Set while the document is in the trash. */
   trash?: { at: string; by: UserSummary; previousStatus: Document['status'] } | null;
+  /** versionNo → the version whose content it carries (a restored version points at its source; Phase 3). */
+  contentRev?: Record<number, number>;
 }
 
 export interface MockUpload {
@@ -79,6 +82,10 @@ export interface MockWorld {
   aclVersions: Map<string, number>;
   /** ACL ids, stable per explicit ACL (shared by the inheriting subtree). */
   aclIds: Map<string, string>;
+  /** Phase 3: user id → `{documentId, at}` views, newest first (feeds `GET /me/recent-documents`). */
+  views?: Map<string, Array<{ documentId: string; at: string }>>;
+  /** Phase 3: user id → preferences (`GET/PATCH /me/preferences`). */
+  preferences?: Map<string, Preferences>;
 }
 
 const iso = (ms = Date.now()) => new Date(ms).toISOString();
@@ -100,6 +107,28 @@ export function pageCountFor(contentType: string, filename: string): number {
 
 export function addActivity(world: MockWorld, md: MockDoc, action: string, actor: UserSummary | null, versionNo: number | null, details: Record<string, unknown> = {}) {
   md.activity.unshift({ id: newId(world), occurredAt: iso(), action, actor, versionNo, details });
+}
+
+/** The version whose content `versionNo` carries (itself unless it was restored from another one). */
+export function contentRevision(md: MockDoc, versionNo: number): number {
+  return md.contentRev?.[versionNo] ?? versionNo;
+}
+
+/**
+ * A view of a version (page 1 image, or the PDF opened inline): audits `document.viewed` once per user, version and
+ * minute (D-11 dedupe) and puts the document at the top of the user's recently viewed list.
+ */
+export function recordView(world: MockWorld, md: MockDoc, user: UserSummary, versionNo: number) {
+  const key = `${user.id}:${versionNo}`;
+  const last = md.lastViewed.get(key) ?? 0;
+  if (Date.now() - last > 60_000) {
+    md.lastViewed.set(key, Date.now());
+    addActivity(world, md, 'document.viewed', user, versionNo);
+  }
+  world.views ??= new Map();
+  const list = (world.views.get(user.id) ?? []).filter((v) => v.documentId !== md.doc.id);
+  list.unshift({ documentId: md.doc.id, at: iso() });
+  world.views.set(user.id, list.slice(0, 50));
 }
 
 function touch(md: MockDoc) {
@@ -440,7 +469,9 @@ function tenantIdOffset(slug: string): number {
   return (h + 1) * 0x10000000;
 }
 
-export function createWorld(tenant: MockTenant, folders: Map<string, MockFolderNode>, sample: boolean | 'phase2'): MockWorld {
+export type MockSample = boolean | 'phase2' | 'phase3';
+
+export function createWorld(tenant: MockTenant, folders: Map<string, MockFolderNode>, sample: MockSample): MockWorld {
   const world: MockWorld = {
     tenant,
     folders,
@@ -457,8 +488,9 @@ export function createWorld(tenant: MockTenant, folders: Map<string, MockFolderN
     aclVersions: new Map(),
     aclIds: new Map(),
   };
-  if (sample === 'phase2') {
+  if (sample === 'phase2' || sample === 'phase3') {
     seedPhase2(world);
+    if (sample === 'phase3') seedPhase3(world);
     return world;
   }
   // Phase 1 seed (D-31): "everyone: Owner" on the root.
@@ -569,4 +601,24 @@ function seedPhase2(world: MockWorld) {
     updatedAt: iso(at + 5000),
     completedAt: iso(at + 5000),
   });
+}
+
+/* ------------------------------------------------------------------ Phase 3 seed (T3.90) */
+
+/**
+ * Phase 3 demo seed (`dms.mock.sample=phase3`) on top of Phase 2: "Annual report.pdf" (120 pages, mentions
+ * "revenue") in Finance, and INV-4471.pdf with a second version (v1 and v2 differ in content).
+ */
+function seedPhase3(world: MockWorld) {
+  const finance = [...world.folders.values()].find((f) => f.path === '/Finance');
+  const first = world.dir.users[0]!.user;
+  const at = Date.parse('2026-12-03T09:00:00.000Z');
+  if (finance) {
+    createDoc(world, { folderId: finance.id, name: 'Annual report.pdf', contentType: 'application/pdf', createdBy: first, createdAtMs: at, pageCount: 120 });
+  }
+  const invoice = [...world.documents.values()].find((md) => md.doc.name === 'INV-4471.pdf');
+  if (invoice) {
+    const v2 = addVersion(world, invoice, { contentType: 'application/pdf', filename: 'INV-4471.pdf', comment: 'Corrected VAT', by: first });
+    v2.pageCount = 3;
+  }
 }
