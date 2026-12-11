@@ -13,6 +13,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { writeFixtures } from './fixtures/generate.mjs';
+import { PRESET, api, signIn } from './session.mjs';
 
 const PORT = process.env.DMS_EDGE_PORT ?? '8080';
 const fixtures = fileURLToPath(new URL('./fixtures/', import.meta.url));
@@ -25,6 +26,32 @@ const stack = spawnSync(process.execPath, [fileURLToPath(new URL('./phase0.mjs',
 if (stack.status !== 0) {
   console.error('\n\x1b[31mdemo:phase1 failed while bringing up the stack (see above).\x1b[0m');
   process.exit(stack.status ?? 1);
+}
+
+// Phase 2 roots are "everyone: Viewer, admin: Owner" (T2.01). The Phase 1 demo has alice create folders and
+// upload at the root, and bob edit: the admin gives both Editor on the root (through the ACL API, audited).
+step('Give alice and bob Editor on the acme root (admin, ACL API)');
+try {
+  const admin = await signIn('acme', 'admin');
+  const alice = await signIn('acme', 'alice');
+  const bob = await signIn('acme', 'bob');
+  const root = await api(admin, 'GET', '/api/v1/folders/root');
+  const roles = await api(admin, 'GET', '/api/v1/roles');
+  const adminRole = roles.items.find((r) => r.key === 'admin');
+  const acl = await api(admin, 'GET', `/api/v1/folders/${root.id}/acl`);
+  const keep = acl.entries
+    .filter((e) => !(e.principal.type === 'user' && [alice.me.user.id, bob.me.user.id].includes(e.principal.id)))
+    .map((e) => ({ principalType: e.principal.type, principalId: e.principal.id, rights: e.rights }));
+  if (!keep.some((e) => e.principalType === 'role' && e.principalId === adminRole.id)) keep.push({ principalType: 'role', principalId: adminRole.id, rights: PRESET.owner });
+  const etag = `W/"${acl.rowVersion}"`;
+  await api(admin, 'PUT', `/api/v1/folders/${root.id}/acl`, {
+    inherit: false,
+    entries: [...keep, ...[alice, bob].map((u) => ({ principalType: 'user', principalId: u.me.user.id, rights: PRESET.editor }))],
+  }, { headers: { 'If-Match': etag } });
+  console.log('  root ACL: everyone Viewer, admin Owner, alice Editor, bob Editor');
+} catch (e) {
+  console.error(`\n\x1b[31mdemo:phase1 failed while granting rights:\x1b[0m ${e instanceof Error ? e.message : e}`);
+  process.exit(1);
 }
 
 step('Write the demo fixtures (nothing is uploaded: the demo uploads them through the UI)');

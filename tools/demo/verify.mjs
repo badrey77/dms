@@ -15,23 +15,31 @@ if (!phase || !/^\d+$/.test(phase)) {
 }
 const root = fileURLToPath(new URL('../..', import.meta.url));
 const spec = fileURLToPath(new URL(`../../apps/web/e2e/demo/phase${phase}.demo.ts`, import.meta.url));
-if (!existsSync(spec)) {
-  console.error(`no demo script for phase ${phase} (${spec})`);
-  process.exit(2);
-}
 
 // pnpm is a .cmd shim on Windows, so it needs a shell; node (whose path may contain spaces) does not.
 const run = (cmd, args, env = {}, shell = false) =>
   spawnSync(cmd, args, { cwd: root, stdio: 'inherit', shell, env: { ...process.env, ...env } }).status ?? 1;
 
 let failed = 0;
-const probes = { 0: 'tools/demo/cross-tenant-probe.mjs', 1: 'tools/demo/cross-tenant-probe.mjs' };
-if (probes[phase]) {
-  console.log(`\n== Phase ${phase}: API and database probes`);
-  failed += run(process.execPath, [probes[phase]]) === 0 ? 0 : 1;
+const probes = {
+  0: ['tools/demo/cross-tenant-probe.mjs'],
+  1: ['tools/demo/cross-tenant-probe.mjs'],
+  // Phase 2: the isolation suite (T2.09) and the audit chain (T2.07).
+  2: ['tools/demo/cross-tenant-probe.mjs', 'tools/isolation/run.mjs', 'tools/demo/audit-verify.mjs'],
+};
+for (const probe of probes[phase] ?? []) {
+  console.log(`\n== Phase ${phase}: ${probe}`);
+  failed += run(process.execPath, [probe]) === 0 ? 0 : 1;
 }
-console.log(`\n== Phase ${phase}: browser demo (Playwright, headless Chromium)`);
-failed += run('pnpm', ['--filter', '@dms/web', 'exec', 'playwright', 'test', '-c', 'playwright.demo.config.ts'], { DMS_DEMO_PHASE: phase }, process.platform === 'win32') === 0 ? 0 : 1;
+if (!probes[phase] && !existsSync(spec)) {
+  console.error(`no demo script for phase ${phase} (${spec})`);
+  process.exit(2);
+}
+if (!existsSync(spec)) console.log(`\n== Phase ${phase}: no browser demo script yet (${spec}); probes only`);
+else {
+  console.log(`\n== Phase ${phase}: browser demo (Playwright, headless Chromium)`);
+  failed += run('pnpm', ['--filter', '@dms/web', 'exec', 'playwright', 'test', '-c', 'playwright.demo.config.ts'], { DMS_DEMO_PHASE: phase }, process.platform === 'win32') === 0 ? 0 : 1;
+}
 
 console.log(failed ? `\nPhase ${phase} demo: FAILED` : `\nPhase ${phase} demo: all steps verified`);
 process.exit(failed ? 1 : 0);

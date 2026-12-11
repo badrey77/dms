@@ -1,0 +1,109 @@
+#!/usr/bin/env node
+/**
+ * `pnpm test:isolation` (T2.09): tenant isolation suite against the running demo stack (`pnpm demo:phase2`).
+ *
+ * Signs in acme's admin and globex's admin (gina), collects acme ids through the API, then runs every check
+ * module of ./checks/index.mjs (CORE: every OpenAPI operation with acme ids, RLS coverage, tenant-prefixed object
+ * keys and presigned URLs, tenantId on outbox events and jobs, per-tenant dedup). PIPE (and later streams) add
+ * modules there. Exit code 1 when any check fails.
+ *
+ *   pnpm test:isolation               all checks
+ *   pnpm test:isolation api-operations rls-coverage     only these modules
+ *   pnpm test:isolation --verbose     print every passing check too
+ */
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { api, origin, raw, signIn } from '../demo/session.mjs';
+import { CHECKS } from './checks/index.mjs';
+
+const COMPOSE = ['compose', '-f', fileURLToPath(new URL('../../infra/docker-compose.yml', import.meta.url))];
+const verbose = process.argv.includes('--verbose');
+const only = process.argv.slice(2).filter((a) => !a.startsWith('-'));
+
+const results = [];
+function check(name, ok, detail) {
+  const status = ok === 'warn' ? 'WARN' : ok ? 'PASS' : 'FAIL';
+  results.push({ name, status, detail });
+  if (status !== 'PASS' || verbose) console.log(`${status}  ${name}${detail ? `  (${detail})` : ''}`);
+}
+
+/** Statements in one psql session in the postgres container as <user> (dev passwords = role names; postgres = superuser). */
+function psql(user, ...statements) {
+  const pw = user === 'postgres' ? 'postgres' : user;
+  const out = execFileSync(
+    'docker',
+    [...COMPOSE, 'exec', '-T', 'postgres', 'psql', `postgresql://${user}:${pw}@localhost:5432/dms`, '-v', 'ON_ERROR_STOP=1', '-tAq', ...statements.flatMap((x) => ['-c', x])],
+    { encoding: 'utf8' },
+  );
+  return out.trim().split(/\r?\n/).filter(Boolean);
+}
+
+async function collectIds(admin) {
+  const ids = { tenantId: null, users: [], groups: [], roles: [], folders: [], documents: [] };
+  const root = await api(admin, 'GET', '/api/v1/folders/root');
+  ids.folders.push(root.id);
+  const queue = [root.id];
+  while (queue.length && ids.documents.length < 20) {
+    const f = queue.shift();
+    const page = await api(admin, 'GET', `/api/v1/folders/${f}/children?limit=200`);
+    for (const i of page.items) {
+      if (i.kind === 'folder') {
+        ids.folders.push(i.id);
+        queue.push(i.id);
+      } else ids.documents.push(i.id);
+    }
+  }
+  ids.users = (await api(admin, 'GET', '/api/v1/users?limit=100')).items.map((u) => u.id);
+  ids.groups = (await api(admin, 'GET', '/api/v1/groups?limit=100')).items.map((g) => g.id);
+  ids.roles = (await api(admin, 'GET', '/api/v1/roles')).items.map((r) => r.id);
+  ids.aclId = (await api(admin, 'GET', `/api/v1/folders/${root.id}/acl`)).aclId;
+  const jobs = await api(admin, 'GET', '/api/v1/ingest?limit=5');
+  ids.ingestJobs = jobs.items.map((j) => j.id);
+  ids.uploads = jobs.items.flatMap((j) => j.items.map((i) => i.uploadId));
+  ids.rootName = root.name;
+  return ids;
+}
+
+try {
+  const openapi = JSON.parse(readFileSync(fileURLToPath(new URL('../../packages/contracts/openapi.json', import.meta.url)), 'utf8'));
+  console.log('Tenant isolation suite (T2.09)\n');
+  const acmeAdmin = await signIn('acme', 'admin');
+  const gina = await signIn('globex', 'gina', 'demo', 'globex-sso');
+  const acme = await collectIds(acmeAdmin);
+  acme.tenantId = psql('dms_platform', "select id from tenant where slug = 'acme'")[0];
+  const globexTenantId = psql('dms_platform', "select id from tenant where slug = 'globex'")[0];
+  if (!acme.documents.length) throw new Error('acme has no documents: run pnpm demo:phase2 first');
+  console.log(`acme: ${acme.folders.length} folders, ${acme.documents.length} documents, ${acme.users.length} users; tenant ${acme.tenantId}\n`);
+
+  const ctx = {
+    openapi,
+    origin,
+    api,
+    raw,
+    psql,
+    check,
+    acme: { session: acmeAdmin, ids: acme, tenantId: acme.tenantId },
+    globex: { session: gina, tenantId: globexTenantId },
+  };
+  for (const mod of CHECKS) {
+    if (only.length && !only.includes(mod.name)) continue;
+    console.log(`== ${mod.name}`);
+    const before = results.length;
+    try {
+      await mod.run(ctx);
+    } catch (e) {
+      check(`${mod.name}: module crashed`, false, e instanceof Error ? e.message : String(e));
+    }
+    const mine = results.slice(before);
+    console.log(`   ${mine.filter((r) => r.status === 'PASS').length} passed, ${mine.filter((r) => r.status === 'WARN').length} warnings, ${mine.filter((r) => r.status === 'FAIL').length} failed`);
+  }
+} catch (e) {
+  check('setup', false, e instanceof Error ? e.message : String(e));
+}
+
+const failed = results.filter((r) => r.status === 'FAIL').length;
+const warned = results.filter((r) => r.status === 'WARN').length;
+console.log(`\n${results.length - failed - warned} passed, ${warned} warnings, ${failed} failed`);
+console.log(failed ? 'Tenant isolation: FAILED' : 'Tenant isolation: OK');
+process.exit(failed ? 1 : 0);

@@ -117,21 +117,50 @@ export class KeycloakAdmin {
     await this.ok('POST', `/${encodeURIComponent(realm)}/identity-provider/instances`, { enabled: true, ...idp }, [409]);
   }
 
-  /** Create a local user if missing. Returns true when created. */
+  /**
+   * Create a local user if missing, and (T2.02) make sure it is in `u.groups` (top-level groups, created when
+   * missing; existing users get missing memberships added, never removed). Returns true when something changed.
+   */
   async ensureUser(realm: string, u: KcUser): Promise<boolean> {
     const r = encodeURIComponent(realm);
-    const existing = await this.json<{ id: string }[]>('GET', `/${r}/users?exact=true&username=${encodeURIComponent(u.username)}`);
-    if (existing.length) return false;
-    await this.ok('POST', `/${r}/users`, {
-      username: u.username,
-      email: u.email,
-      firstName: u.firstName,
-      lastName: u.lastName,
-      enabled: true,
-      emailVerified: true,
-      ...(u.groups ? { groups: u.groups } : {}),
-      ...(u.password ? { credentials: [{ type: 'password', value: u.password, temporary: false }] } : {}),
-    });
-    return true;
+    let existing = await this.json<{ id: string }[]>('GET', `/${r}/users?exact=true&username=${encodeURIComponent(u.username)}`);
+    let changed = false;
+    if (!existing.length) {
+      await this.ok('POST', `/${r}/users`, {
+        username: u.username,
+        email: u.email,
+        firstName: u.firstName,
+        lastName: u.lastName,
+        enabled: true,
+        emailVerified: true,
+        ...(u.password ? { credentials: [{ type: 'password', value: u.password, temporary: false }] } : {}),
+      });
+      changed = true;
+      existing = await this.json<{ id: string }[]>('GET', `/${r}/users?exact=true&username=${encodeURIComponent(u.username)}`);
+    }
+    const userId = existing[0]?.id;
+    if (!userId || !u.groups?.length) return changed;
+    const have = new Set((await this.json<{ name: string }[]>('GET', `/${r}/users/${userId}/groups`)).map((g) => g.name));
+    for (const g of u.groups) {
+      const name = g.replace(/^\/+/, '');
+      if (have.has(name)) continue;
+      const groupId = await this.ensureGroup(realm, name);
+      await this.ok('PUT', `/${r}/users/${userId}/groups/${groupId}`);
+      changed = true;
+    }
+    return changed;
+  }
+
+  /** A top-level group by name, created when missing. Returns its id. */
+  async ensureGroup(realm: string, name: string): Promise<string> {
+    const r = encodeURIComponent(realm);
+    const find = async () =>
+      (await this.json<{ id: string; name: string }[]>('GET', `/${r}/groups?search=${encodeURIComponent(name)}&exact=true`)).find((g) => g.name === name)?.id;
+    const found = await find();
+    if (found) return found;
+    await this.ok('POST', `/${r}/groups`, { name }, [409]);
+    const id = await find();
+    if (!id) throw new Error(`Keycloak group ${name} not found after create`);
+    return id;
   }
 }

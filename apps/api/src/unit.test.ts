@@ -48,4 +48,12 @@ describe('tenant:create arguments', () => {
       localUsers: [{ username: 'alice', firstName: 'Alice', lastName: 'Martin', email: 'alice@globex.test', password: 'demo' }],
     });
   });
+
+  it('parses Keycloak groups as the 4th --user field (T2.02)', () => {
+    const input = parseTenantCreateArgs(['acme', '--name', 'Acme Corp', '--user', 'alice:Alice Martin::finance, hr', '--user', 'bob']);
+    expect(input.localUsers).toEqual([
+      expect.objectContaining({ username: 'alice', email: 'alice@acme.test', groups: ['finance', 'hr'] }),
+      expect.not.objectContaining({ groups: expect.anything() }),
+    ]);
+  });
 });
