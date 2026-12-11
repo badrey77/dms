@@ -44,7 +44,7 @@ export async function breakInheritanceAndGrant(page: Page, docName: string, fold
 /** Step 4: the document opens read-only for a Reader: Download available, Check out hidden. */
 export async function expectReaderView(page: Page, docName: string) {
   await expect(page.getByRole('heading', { level: 1, name: docName })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Download' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Download', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Check out' })).toHaveCount(0);
 }
 

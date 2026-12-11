@@ -82,7 +82,7 @@ describe('permissions dialog (T2.40)', () => {
     as('bob');
     renderApp(docPath);
     expect(await screen.findByRole('heading', { level: 1, name: 'Budget-2027.pdf' })).toBeInTheDocument();
-    expect(await screen.findByRole('link', { name: 'Download' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Download' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Check out' })).not.toBeInTheDocument();
   });
 

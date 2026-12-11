@@ -42,6 +42,11 @@ export const routes: RouteObject[] = [
               { path: 'uploads', element: <MyUploadsPage /> },
               { path: 'trash', element: <TrashPage /> },
               {
+                // Preferences (U1, T3.43), from the avatar menu.
+                path: 'settings',
+                lazy: async () => ({ Component: (await import('../features/settings/PreferencesPage')).PreferencesPage }),
+              },
+              {
                 // Admin screens (T2.42) load on demand; each also checks the permission (403 page otherwise).
                 path: 'admin/users',
                 lazy: async () => ({ Component: (await import('../features/admin/AdminUsersPage')).AdminUsersPage }),

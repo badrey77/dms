@@ -27,13 +27,20 @@
     "menu": "Compte",
     "signOut": "Se déconnecter",
     "signingOut": "Déconnexion…",
-    "signOutFailed": "Impossible de se déconnecter. Réessayez."
+    "signOutFailed": "Impossible de se déconnecter. Réessayez.",
+    "preferences": "Préférences"
   },
   "home": {
     "title": "Accueil",
     "welcome": "Bienvenue, {{name}}",
     "intro": "Vous êtes connecté à l’espace de travail {{tenant}}.",
-    "browseCta": "Parcourir les documents"
+    "browseCta": "Parcourir les documents",
+    "recent": "Consultés récemment",
+    "recentEmpty": "Les documents que vous ouvrez apparaissent ici.",
+    "checkedOut": "Extraits par moi",
+    "checkedOutEmpty": "Vous n’avez aucun document extrait.",
+    "viewedAt": "Consulté",
+    "since": "Depuis"
   },
   "session": {
     "redirecting": "Redirection vers la connexion…",
@@ -280,7 +287,29 @@
     "pageCount_other": "{{count}} pages",
     "downloadVersion": "Télécharger la v{{n}}",
     "viewVersionSuffix": ", afficher cette version",
-    "moreActions": "Autres actions"
+    "moreActions": "Autres actions",
+    "view": {
+      "label": "Affichage",
+      "page": "Page",
+      "text": "Texte",
+      "both": "Les deux"
+    },
+    "find": {
+      "label": "Rechercher dans le document",
+      "placeholder": "Rechercher dans le document",
+      "searching": "Recherche… {{loaded}}/{{count}} pages",
+      "noMatches": "Aucun résultat",
+      "position": "{{current}} sur {{count}}",
+      "previous": "Résultat précédent",
+      "next": "Résultat suivant"
+    },
+    "text": {
+      "region": "Texte de {{name}}",
+      "pageHeading": "Page {{page}}",
+      "empty": "Aucun texte sur cette page.",
+      "loadFailed": "Le texte de cette page n’a pas pu être chargé.",
+      "lowConfidence": "Confiance OCR faible : le texte peut contenir des erreurs."
+    }
   },
   "activity": {
     "loading": "Chargement de l’activité",
@@ -307,7 +336,8 @@
       "document_moved": "Déplacé",
       "document_trashed": "Mis à la corbeille",
       "document_restored": "Restauré depuis la corbeille",
-      "acl_changed": "Autorisations modifiées"
+      "acl_changed": "Autorisations modifiées",
+      "document_version_restored": "Version restaurée"
     },
     "movedTo": "Déplacé vers {{path}}"
   },
@@ -608,5 +638,44 @@
       "deleted": "Rôle {{name}} supprimé",
       "deleteFailed": "Impossible de supprimer le rôle {{name}}"
     }
+  },
+  "preferences": {
+    "title": "Préférences",
+    "intro": "Ces réglages vous suivent sur tous vos appareils. Chaque changement est enregistré et appliqué immédiatement.",
+    "loading": "Chargement des préférences",
+    "saved": "Préférences enregistrées",
+    "saveFailed": "Impossible d’enregistrer vos préférences",
+    "density": {
+      "label": "Densité",
+      "description": "Hauteur des lignes et des contrôles dans les listes, tableaux et barres d’outils.",
+      "comfortable": "Confortable",
+      "comfortableHint": "Lignes de 40 px, contrôles de 36 px",
+      "compact": "Compacte",
+      "compactHint": "Lignes de 32 px, contrôles de 28 px"
+    },
+    "language": {
+      "label": "Langue",
+      "description": "Langue de l’application.",
+      "auto": "Celle du navigateur"
+    },
+    "defaultView": {
+      "label": "Affichage par défaut des documents",
+      "description": "Comment les documents s’ouvrent dans la visionneuse."
+    }
+  },
+  "versions": {
+    "restore": "Restaurer comme nouvelle version",
+    "restoredTag": "restaurée",
+    "restored": "v{{from}} restaurée en v{{to}}",
+    "confirmTitle": "Restaurer la v{{n}} comme nouvelle version ?",
+    "confirm": "Restaurer en v{{n}}",
+    "confirmBody": "Une v{{to}} est créée avec le contenu de la v{{from}}. Les versions précédentes sont conservées.",
+    "failed": "La version n’a pas été restaurée"
+  },
+  "download": {
+    "menu": "Télécharger",
+    "original": "Original",
+    "originalHint": "Fichier de la v{{n}}",
+    "version": "Version {{n}}"
   }
 }
