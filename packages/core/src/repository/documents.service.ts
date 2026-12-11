@@ -473,7 +473,19 @@ export class DocumentsService {
       query = status ? query.where('d.status', '=', status) : query.where('d.status', '<>', 'trashed');
       if (!trash) query = query.where('f.deleted_at', 'is', null);
       if (trashedBy) query = query.where('d.trashed_by', '=', trashedBy);
-      if (q.checkedOutBy === 'me') query = query.where('l.locked_by', '=', principal.userId);
+      if (q.checkedOutBy === 'me') {
+        // Two steps on purpose: the caller's locks first (document_lock_holder_idx, a few rows), then those
+        // documents by primary key. Under forced RLS the planner has no usable statistics and otherwise scans every
+        // document (T3.04: 3 s at 100k documents).
+        const locked = await trx
+          .selectFrom('document_lock')
+          .select('document_id')
+          .where('locked_by', '=', principal.userId)
+          .where('expires_at', '>', sql<Date>`now()`)
+          .execute();
+        if (!locked.length) return { items: [], nextCursor: null };
+        query = query.where(sql<SqlBool>`d.id = any(${sql.val(locked.map((l) => l.document_id))}::uuid[])`);
+      }
       if (q.folderId) query = query.where('d.folder_id', '=', q.folderId);
       if (trash) {
         query = query.orderBy('d.trashed_at', 'desc').orderBy('d.id', 'desc');
