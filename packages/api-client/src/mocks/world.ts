@@ -236,6 +236,7 @@ export function createJob(
   const job: IngestJob = {
     id: newId(world),
     status: 'queued',
+    filename: input.upload.filename,
     profile,
     source: input.source,
     stage: null,
@@ -251,8 +252,12 @@ export function createJob(
     runs: [],
     errors: [],
     result: null,
+    failure: null,
+    retryable: false,
+    cancellable: true,
     createdAt: iso(now),
     updatedAt: iso(now),
+    completedAt: null,
   };
   const mj: MockJob = {
     job,
@@ -285,6 +290,10 @@ function applyStage(world: MockWorld, mj: MockJob, stage: StageName, submitter: 
     job.errors.push(error);
     job.status = 'failed';
     job.stage = stage;
+    // T2.20: malware (and the other scan verdicts) is final: Retry disabled.
+    job.failure = { code: error.code, message: error.message, stage, at };
+    job.retryable = false;
+    job.completedAt = at;
     return;
   }
   job.runs.push(run);
@@ -342,6 +351,8 @@ export function tickJob(world: MockWorld, mj: MockJob, stageMs: number, submitte
     if (mj.applied >= job.stages.length) {
       job.status = 'completed';
       job.stage = job.stages.at(-1) ?? null;
+      job.cancellable = false;
+      job.completedAt ??= iso(now);
     } else {
       job.status = mj.applied === 0 && now - mj.createdMs < stageMs / 2 ? 'queued' : 'running';
       job.stage = job.stages[mj.applied] ?? null;

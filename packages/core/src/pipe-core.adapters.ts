@@ -1,6 +1,7 @@
 import { Injectable, Optional } from '@nestjs/common';
+import type { Principal } from '@dms/auth';
 import type { EventEnvelope } from '@dms/contracts';
-import { sql, type Tx } from '@dms/db';
+import type { Tx } from '@dms/db';
 import { OutboxWriter } from '@dms/events';
 import { AuditService } from './audit/audit.service.js';
 import type {
@@ -14,7 +15,8 @@ import type {
 import { AppError } from './platform/errors.js';
 import { DocumentAccessService, requiredMask, type DocumentAccess } from './repository/document-access.service.js';
 import { FolderAccess } from './repository/folder-access.js';
-import { PrincipalDirectory } from './iam/principal-directory.service.js';
+import { AuthorizationService } from './iam/authorization.service.js';
+import type { Permission } from '@dms/domain/iam';
 
 /**
  * The production bindings of PIPE's narrow ports (content/ports.ts) over the CORE services (integration of
@@ -28,16 +30,8 @@ export class CorePipeAccessAdapter implements PipeAccessPort {
   constructor(
     private readonly folders: FolderAccess,
     private readonly documents: DocumentAccessService,
-    @Optional() private readonly directory?: PrincipalDirectory,
+    @Optional() private readonly authz?: AuthorizationService,
   ) {}
-
-  async hasPermission(trx: Tx, userId: string, permission: string): Promise<boolean> {
-    const r = await sql<{ t: string }>`select app_current_tenant() as t`.execute(trx);
-    const tenantId = r.rows[0]?.t;
-    if (!tenantId || !this.directory) return false;
-    const attrs = await this.directory.load(trx, tenantId, userId);
-    return !!attrs && attrs.status === 'active' && (attrs.permissions as readonly string[]).includes(permission);
-  }
 
   async assertCanCreateInFolder(trx: Tx, _userId: string, folderId: string): Promise<void> {
     await this.folders.load(trx, folderId, requiredMask('create'));
@@ -74,6 +68,16 @@ export class CorePipeAccessAdapter implements PipeAccessPort {
 
   async recordDownload(_trx: Tx, ref: ContentVersionRef, details: Record<string, unknown>): Promise<void> {
     await this.documents.recordDownload(ref.access as DocumentAccess, details);
+  }
+
+  /**
+   * System permissions (D-16) through CORE's authorization v1 (T2.03): the principal's groups and roles are
+   * resolved by `PrincipalDirectory` (60 s cache, `NOTIFY acl_cache` invalidation) and checked by
+   * `AuthorizationService`. Without it (hand-built test adapters) the principal's own list is used.
+   */
+  async hasPermission(principal: Principal, permission: string): Promise<boolean> {
+    if (this.authz) return this.authz.hasPermission(principal, permission as Permission);
+    return principal.permissions.includes(permission);
   }
 }
 

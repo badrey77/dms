@@ -3,15 +3,14 @@ import { PROFILE_STAGES, newId, type IngestError, type StageName } from '@dms/co
 import { IngestCompleted, IngestFailed, createEvent } from '@dms/contracts/events';
 import type { TenantContext, Tx } from '@dms/db';
 import type { JobQueue } from '@dms/queue';
-import { loadJob, type IngestJobRow } from '../capture/ingest-jobs.js';
+import { MAX_JOB_ATTEMPTS, loadJob, type IngestJobRow } from '../capture/ingest-jobs.js';
 import type { PipeAuditPort, PipeEventsPort } from '../content/ports.js';
 import type { CoreIngestPort } from '../repository/core-ingest.port.js';
 import { StageError, classifyError } from './errors.js';
 import { STAGE_QUEUES, type StageJobPayload } from './queues.js';
 import { NotYetAvailableStage, type StageHandler, type StageOutcome } from './stage.js';
 
-/** Poison guard: stage attempts across the whole job, manual retries included (T1.23). */
-export const MAX_JOB_ATTEMPTS = 10;
+export { MAX_JOB_ATTEMPTS };
 
 const TERMINAL = new Set(['completed', 'failed', 'cancelled']);
 

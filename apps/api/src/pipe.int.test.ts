@@ -7,6 +7,9 @@
  * Covers: presigned and multipart ingest, stage chaining, replay (Idempotency-Key), duplicate deliveries,
  * a worker killed mid-stage, retryable sidecar failures, EICAR, a mislabelled file, a zip bomb, a pixel bomb,
  * on-demand page rendering, ETag/304, the 302 to the original, and tenant isolation.
+ * Phase 2: ingest operations (T2.20: My uploads list, retry, cancel, ingest admins) and PIPE's cross-tenant
+ * isolation rules (T2.09: tenant-prefixed keys and presigned URLs, per-tenant dedup, tenantId on jobs and
+ * outbox events, acme ids answered 404/401 on the globex host).
  */
 import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -31,7 +34,7 @@ import {
   CorePipeAuditAdapter,
   CorePipeEventsAdapter,
   DocumentAccessService,
-  PrincipalDirectory,
+  AuthorizationService,
   FolderAccess,
   ImagingError,
   INGEST_DLQ,
@@ -53,7 +56,8 @@ import {
   type RegisterFromIngestInput,
   type RequestTransitionInput,
 } from '@dms/core';
-import type { Tx } from '@dms/db';
+import type { Principal } from '@dms/auth';
+import { sql as kSql, type Tx } from '@dms/db';
 import { createLogger } from '@dms/observability';
 import { MemoryJobQueue, type MemoryJob, type ReceivedJob } from '@dms/queue';
 import { MemoryBlobStore, type TenantKey } from '@dms/storage';
@@ -201,6 +205,8 @@ class SpyCore implements CoreIngestPort, PipeAccessPort, PipeAuditPort, PipeEven
   audit: PipeAuditEntry[] = [];
   events: EventEnvelope[] = [];
   deniedUsers = new Set<string>();
+  /** Users granted `admin.pipeline` (CORE's roles land in parallel, T2.01-T2.03). */
+  admins = new Set<string>();
   pageCounts = new Map<string, number>();
 
   async registerFromIngest(trx: Tx, input: RegisterFromIngestInput) {
@@ -251,6 +257,10 @@ class SpyCore implements CoreIngestPort, PipeAccessPort, PipeAuditPort, PipeEven
   async recordDownload(trx: Tx, ref: ContentVersionRef, details: Record<string, unknown>) {
     await this.real.access.recordDownload(trx, ref, details);
     this.audit.push({ action: 'document.downloaded', actorId: null, resourceType: 'document', resourceId: ref.documentId, documentId: ref.documentId, details });
+  }
+  async hasPermission(principal: Principal, permission: string) {
+    if (permission === 'admin.pipeline' && this.admins.has(principal.userId)) return true;
+    return this.real.access.hasPermission(principal, permission);
   }
   async record(trx: Tx, entry: PipeAuditEntry) {
     await this.real.audit.record(trx, entry);
@@ -357,7 +367,7 @@ beforeAll(async () => {
   await app.init();
   core.real = {
     ingest: app.get(CoreIngestService),
-    access: new CorePipeAccessAdapter(app.get(FolderAccess), app.get(DocumentAccessService), app.get(PrincipalDirectory)),
+    access: new CorePipeAccessAdapter(app.get(FolderAccess), app.get(DocumentAccessService), app.get(AuthorizationService)),
     audit: new CorePipeAuditAdapter(app.get(AuditService)),
     events: new CorePipeEventsAdapter(),
   };
@@ -859,5 +869,335 @@ describe('check-in through IngestSubmissionPort (CORE T1.09)', () => {
       comment: 'v2',
       profile: 'new_version',
     });
+  });
+});
+
+// ---------------------------------------------------------------------------------------------- Phase 2
+
+const runsOf = (j: { runs: { stage: string; status: string }[] }) =>
+  j.runs.map((r) => `${r.stage}:${r.status}`);
+
+async function docStatus(documentId: string) {
+  return acme.withTenant(async (trx) =>
+    (
+      await trx
+        .selectFrom('document')
+        .select('status')
+        .where('id', '=', documentId)
+        .executeTakeFirstOrThrow()
+    ).status,
+  );
+}
+
+describe('ingest operations (T2.20)', () => {
+  let eicarJob: string;
+  let failedJob: string;
+
+  it('My uploads: an EICAR upload is listed as failed MALWARE, not retryable, with its file name', async () => {
+    const r = await alice()
+      .post('/api/v1/ingest')
+      .set('Idempotency-Key', randomUUID())
+      .field('targetFolderId', acme.rootFolderId)
+      .attach('file', EICAR, { filename: 'eicar.pdf', contentType: 'application/pdf' })
+      .expect(202);
+    eicarJob = r.body.id;
+    expect(r.body).toMatchObject({ filename: 'eicar.pdf', failure: null, cancellable: true, retryable: false });
+    await queue.drain();
+    const list = await alice().get('/api/v1/ingest?submittedBy=me&status=failed').expect(200);
+    const item = list.body.items.find((j: { id: string }) => j.id === eicarJob);
+    expect(item).toMatchObject({
+      status: 'failed',
+      filename: 'eicar.pdf',
+      stage: 'scan',
+      documentId: null,
+      retryable: false,
+      cancellable: true,
+      failure: { code: 'MALWARE', stage: 'scan', message: expect.stringContaining('Eicar') },
+      completedAt: expect.any(String),
+    });
+    expect(list.body.items.every((j: { status: string }) => j.status === 'failed')).toBe(true);
+  });
+
+  it('retrying malware is refused (409); retry needs an Idempotency-Key', async () => {
+    await alice().post(`/api/v1/ingest/${eicarJob}/retry`).expect(400);
+    const r = await alice()
+      .post(`/api/v1/ingest/${eicarJob}/retry`)
+      .set('Idempotency-Key', randomUUID())
+      .expect(409);
+    expect(r.body).toMatchObject({ code: 'INGEST_NOT_RETRYABLE', detail: expect.stringContaining('quarantined') });
+  });
+
+  it('a transient failure is retryable; retry re-queues the failed stage and the job completes', async () => {
+    const uploadId = await upload(
+      Buffer.concat([fixture('invoice-3p.pdf'), Buffer.from('\n%t2.20-retry')]),
+      'retry-me.pdf',
+      'application/pdf',
+    );
+    failedJob = (await ingest(uploadId)).id;
+    // A non-retryable internal fault (a bug, an outage outlasting the queue's retries): final for the queue.
+    imaging.failNext = { op: 'inspect', error: new AppError('CONFLICT', 'sidecar bug') };
+    await queue.drain();
+    let j = await job(failedJob);
+    expect(j).toMatchObject({
+      status: 'failed',
+      retryable: true,
+      failure: { code: 'INTERNAL', stage: 'normalize' },
+    });
+    expect(await docStatus(j.documentId)).toBe('failed');
+
+    // fromStage after the failed stage, or outside the profile → 400.
+    for (const bad of ['file', 'ocr']) {
+      await alice()
+        .post(`/api/v1/ingest/${failedJob}/retry?fromStage=${bad}`)
+        .set('Idempotency-Key', randomUUID())
+        .expect(400);
+    }
+    // Someone else (no admin.pipeline) and another tenant: 404.
+    await as(acme, bobToken).post(`/api/v1/ingest/${failedJob}/retry`).set('Idempotency-Key', randomUUID()).expect(404);
+    await as(globex, gToken).post(`/api/v1/ingest/${failedJob}/retry`).set('Idempotency-Key', randomUUID()).expect(404);
+
+    const key = randomUUID();
+    const sentBefore = queue.jobsOf('ingest.normalize').length;
+    const r = await alice().post(`/api/v1/ingest/${failedJob}/retry`).set('Idempotency-Key', key).expect(202);
+    expect(r.headers.location).toBe(`/api/v1/ingest/${failedJob}`);
+    expect(r.body).toMatchObject({ status: 'queued', stage: 'normalize', failure: null, retryable: false, completedAt: null });
+    const replay = await alice().post(`/api/v1/ingest/${failedJob}/retry`).set('Idempotency-Key', key).expect(202);
+    expect(replay.headers['idempotent-replayed']).toBe('true');
+    expect(queue.jobsOf('ingest.normalize').length).toBe(sentBefore + 1);
+    expect(queue.jobsOf('ingest.normalize').at(-1)?.data.tenantId).toBe(acme.id);
+    expect(await docStatus(j.documentId)).toBe('processing');
+
+    await queue.drain();
+    j = await job(failedJob);
+    expect(j).toMatchObject({ status: 'completed', retryable: false, cancellable: false });
+    expect(runsOf(j)).toEqual(['scan:done', 'register:done', 'normalize:failed', 'normalize:done', 'file:done']);
+    expect(j.errors).toHaveLength(1); // the history stays
+    expect(await docStatus(j.documentId)).toBe('active');
+    expect(core.audit).toContainEqual(
+      expect.objectContaining({
+        action: 'ingest.retried',
+        resourceId: failedJob,
+        details: expect.objectContaining({ fromStage: 'normalize', failedStage: 'normalize', code: 'INTERNAL' }),
+      }),
+    );
+    // A completed job is neither retryable nor cancellable.
+    await alice().post(`/api/v1/ingest/${failedJob}/retry`).set('Idempotency-Key', randomUUID()).expect(409);
+    const c = await alice().post(`/api/v1/ingest/${failedJob}/cancel`).expect(409);
+    expect(c.body.code).toBe('INGEST_NOT_CANCELLABLE');
+  });
+
+  it('retry from an earlier stage re-runs it safely (scan skips the clean blob, register replays)', async () => {
+    const uploadId = await upload(
+      Buffer.concat([fixture('invoice-3p.pdf'), Buffer.from('\n%t2.20-from-scan')]),
+      'from-scan.pdf',
+      'application/pdf',
+    );
+    const { id } = await ingest(uploadId);
+    imaging.failNext = { op: 'inspect', error: new AppError('CONFLICT', 'sidecar bug') };
+    await queue.drain();
+    const documentId = (await job(id)).documentId;
+    const docsBefore = core.docs.size;
+    await alice().post(`/api/v1/ingest/${id}/retry?fromStage=scan`).set('Idempotency-Key', randomUUID()).expect(202);
+    await queue.drain();
+    const j = await job(id);
+    expect(j).toMatchObject({ status: 'completed', documentId });
+    expect(runsOf(j).slice(3)).toEqual(['scan:skipped', 'register:done', 'normalize:done', 'file:done']);
+    expect(core.docs.size).toBe(docsBefore); // no second document
+  });
+
+  it('cancel a queued job: cancelled, audited once, its queued stage is dropped', async () => {
+    const { id } = await ingest(await upload(fixture('scan.png'), 'cancel-me.png', 'image/png'));
+    await as(acme, bobToken).post(`/api/v1/ingest/${id}/cancel`).expect(404);
+    const r = await alice().post(`/api/v1/ingest/${id}/cancel`).expect(200);
+    expect(r.body).toMatchObject({ status: 'cancelled', cancellable: false, retryable: false, completedAt: expect.any(String) });
+    await alice().post(`/api/v1/ingest/${id}/cancel`).expect(200); // idempotent
+    expect(core.audit.filter((a) => a.action === 'ingest.cancelled' && a.resourceId === id)).toHaveLength(1);
+    await queue.drain();
+    const j = await job(id);
+    expect(j.status).toBe('cancelled');
+    expect(j.runs).toHaveLength(0);
+    await alice().post(`/api/v1/ingest/${id}/retry`).set('Idempotency-Key', randomUUID()).expect(409);
+  });
+
+  it('cancel after register: the document fails (CANCELLED); the running stage result is dropped', async () => {
+    const { id } = await ingest(
+      await upload(Buffer.concat([fixture('poster.pdf'), Buffer.from('\n%cancel')]), 'cancel-2.pdf', 'application/pdf'),
+    );
+    for (const stage of ['scan', 'register'] as const)
+      await orchestrator.handle({ tenantId: acme.id, payload: { jobId: id, stage }, retryCount: 0, retryLimit: 4 });
+    const documentId = (await job(id)).documentId as string;
+    expect(await docStatus(documentId)).toBe('captured');
+    await alice().post(`/api/v1/ingest/${id}/cancel`).expect(200);
+    expect(await docStatus(documentId)).toBe('failed');
+    await queue.drain();
+    expect(runsOf(await job(id))).toEqual(['scan:done', 'register:done']);
+  });
+
+  it('admin.pipeline sees, lists, retries and cancels everyone’s jobs in its own tenant only', async () => {
+    const bob = as(acme, bobToken);
+    await bob.get('/api/v1/ingest?submittedBy=all').expect(403);
+    await bob.get(`/api/v1/ingest/${eicarJob}`).expect(404);
+    core.admins.add(bobId);
+    try {
+      const all = await bob.get('/api/v1/ingest?submittedBy=all&status=failed&limit=200').expect(200);
+      expect(all.body.items.map((j: { id: string }) => j.id)).toContain(eicarJob);
+      const aliceId = (await alice().get('/api/v1/me').expect(200)).body.user.id as string;
+      const hers = await bob.get(`/api/v1/ingest?submittedBy=${aliceId}&limit=200`).expect(200);
+      expect(hers.body.items.every((j: { submittedBy: string }) => j.submittedBy === aliceId)).toBe(true);
+      await bob.get(`/api/v1/ingest/${eicarJob}`).expect(200);
+      const mine = await bob.get('/api/v1/ingest').expect(200); // default: me
+      expect(mine.body.items.every((j: { submittedBy: string }) => j.submittedBy === bobId)).toBe(true);
+      const r = await bob.post(`/api/v1/ingest/${eicarJob}/cancel`).expect(200);
+      expect(r.body.status).toBe('cancelled');
+      expect(core.audit).toContainEqual(
+        expect.objectContaining({ action: 'ingest.cancelled', resourceId: eicarJob, actorId: bobId }),
+      );
+    } finally {
+      core.admins.delete(bobId);
+    }
+  });
+});
+
+describe('cross-tenant isolation, PIPE rules (T2.09)', () => {
+  const g = () => as(globex, gToken);
+  const tenantPrefix = (key: string) => /(?:^|\/)tenants\/([0-9a-f-]{36})\//.exec(key)?.[1];
+
+  it('the same PDF in both tenants gives two file_blob rows and two objects under separate prefixes', async () => {
+    const pdf = Buffer.concat([fixture('invoice-3p.pdf'), Buffer.from('\n%both-tenants')]);
+    await ingest(await upload(pdf, 'shared.pdf', 'application/pdf'));
+    const gj = await g()
+      .post('/api/v1/ingest')
+      .set('Idempotency-Key', randomUUID())
+      .field('targetFolderId', globex.rootFolderId)
+      .attach('file', pdf, { filename: 'shared.pdf', contentType: 'application/pdf' })
+      .expect(202);
+    await queue.drain();
+    expect((await g().get(`/api/v1/ingest/${gj.body.id}`).expect(200)).body.status).toBe('completed');
+    const blobOf = (t: TestTenant) =>
+      t.withTenant((trx) =>
+        trx.selectFrom('file_blob').select(['tenant_id', 'storage_key']).where('sha256', '=', sha(pdf)).execute(),
+      );
+    const [a, b] = [await blobOf(acme), await blobOf(globex)];
+    expect(a).toHaveLength(1);
+    expect(b).toHaveLength(1);
+    expect(a[0]!.storage_key).not.toBe(b[0]!.storage_key);
+    expect(tenantPrefix(a[0]!.storage_key)).toBe(acme.id);
+    expect(tenantPrefix(b[0]!.storage_key)).toBe(globex.id);
+    for (const key of [a[0]!.storage_key, b[0]!.storage_key])
+      expect(await store.head({ bucket: 'dms-primary', key: key as TenantKey })).not.toBeNull();
+  });
+
+  it('every object key of a tenant (blobs, renditions, staging) is under its own prefix', async () => {
+    for (const t of [acme, globex]) {
+      const keys = await t.withTenant(async (trx) => [
+        ...(await trx.selectFrom('file_blob').select('storage_key as k').execute()),
+        ...(await trx.selectFrom('upload').select('staging_key as k').execute()),
+      ]);
+      expect(keys.length).toBeGreaterThan(0);
+      expect(keys.filter((r) => tenantPrefix(r.k) !== t.id)).toEqual([]);
+    }
+  });
+
+  it('presigned upload URLs only cover the caller’s tenant prefix', async () => {
+    for (const [t, token] of [
+      [acme, aliceToken],
+      [globex, gToken],
+    ] as const) {
+      const r = await as(t, token)
+        .post('/api/v1/uploads')
+        .set('Idempotency-Key', randomUUID())
+        .send({ filename: 'p.pdf', size: 10, contentType: 'application/pdf' })
+        .expect(201);
+      const url = decodeURIComponent(r.body.target.request.url as string);
+      expect(tenantPrefix(url)).toBe(t.id);
+      expect(url).not.toContain(t === acme ? globex.id : acme.id);
+    }
+  });
+
+  it('tenantId is on every PIPE job and outbox event', async () => {
+    const pipeJobs = queue.jobs.filter((j) => /^(ingest|upload)\./.test(j.queue));
+    expect(pipeJobs.length).toBeGreaterThan(0);
+    expect(pipeJobs.filter((j) => !j.data.tenantId || ![acme.id, globex.id].includes(j.data.tenantId))).toEqual([]);
+    const pipeEvents = core.events.filter((e) => /^(ingest|rendition)\./.test(e.type));
+    expect(pipeEvents.some((e) => e.tenantId === globex.id)).toBe(true);
+    expect(pipeEvents.filter((e) => !e.tenantId || ![acme.id, globex.id].includes(e.tenantId))).toEqual([]);
+    for (const t of [acme, globex]) {
+      const rows = await t.withTenant((trx) =>
+        trx
+          .selectFrom('outbox_event')
+          .select(['tenant_id', 'envelope'])
+          .where('type', 'in', ['ingest.completed', 'ingest.failed', 'rendition.created'])
+          .execute(),
+      );
+      expect(rows.length).toBeGreaterThan(0);
+      for (const r of rows) {
+        expect(r.tenant_id).toBe(t.id);
+        expect((r.envelope as { tenantId: string }).tenantId).toBe(t.id);
+      }
+    }
+  });
+
+  it('acme upload, ingest and content ids answer 404 (or 401) on the globex host, never data', async () => {
+    const uploadId = await upload(fixture('scan.png'), 'probe.png', 'image/png');
+    const { id: jobId } = await ingest(uploadId);
+    await queue.drain();
+    const { documentId } = await job(jobId);
+    const probes: [string, string][] = [
+      ['get', `/api/v1/uploads/${uploadId}`],
+      ['post', `/api/v1/uploads/${uploadId}/complete`],
+      ['get', `/api/v1/ingest/${jobId}`],
+      ['post', `/api/v1/ingest/${jobId}/retry`],
+      ['post', `/api/v1/ingest/${jobId}/cancel`],
+      ['get', `/api/v1/documents/${documentId}/content`],
+      ['get', `/api/v1/documents/${documentId}/content?disposition=attachment`],
+      ['get', `/api/v1/documents/${documentId}/pages/1`],
+      ['get', `/api/v1/documents/${documentId}/thumbnail`],
+      ['get', `/api/v1/documents/${documentId}/renditions`],
+    ];
+    const leaks: string[] = [];
+    for (const [method, url] of probes) {
+      // globex credentials on the globex host, and acme credentials on the globex host.
+      for (const token of [gToken, aliceToken]) {
+        const req = method === 'get' ? as(globex, token).get(url) : as(globex, token).post(url).set('Idempotency-Key', randomUUID()).send({});
+        const r = await req;
+        if (![401, 404].includes(r.status)) leaks.push(`${method.toUpperCase()} ${url} → ${r.status}`);
+      }
+    }
+    expect(leaks).toEqual([]);
+    expect((await job(jobId)).status).toBe('completed'); // nothing was cancelled from globex
+  });
+});
+
+describe('tools/isolation/checks/pipe.mjs (the module pnpm test:isolation imports)', () => {
+  it('passes every check against the in-process API', async () => {
+    const server = app.getHttpServer();
+    if (!server.listening) await new Promise<void>((r) => server.listen(0, '127.0.0.1', () => r()));
+    const port = (server.address() as { port: number }).port;
+    const tenant = (t: TestTenant, token: string) => ({
+      id: t.id,
+      origin: `http://127.0.0.1:${port}`,
+      host: `${t.domain}:8080`,
+      headers: { Authorization: `Bearer ${token}` },
+      rootFolderId: t.rootFolderId,
+    });
+    const byId = new Map([acme, globex].map((t) => [t.id, t]));
+    const mod = (await import(new URL('../../../tools/isolation/checks/pipe.mjs', import.meta.url).href)) as {
+      run: (ctx: unknown) => Promise<{ name: string; ok: boolean; details: string }[]>;
+    };
+    const results = await mod.run({
+      tenants: { acme: tenant(acme, aliceToken), globex: tenant(globex, gToken) },
+      sql: (text: string, params: unknown[], { tenantId }: { tenantId: string }) => {
+        const parts = text.split(/\$\d+/);
+        const order = [...text.matchAll(/\$(\d+)/g)].map((m) => Number(m[1]) - 1);
+        const strings = Object.assign([...parts], { raw: [...parts] }) as unknown as TemplateStringsArray;
+        return byId.get(tenantId)!.withTenant(async (trx) => (await kSql(strings, ...order.map((i) => params[i])).execute(trx)).rows);
+      },
+      listJobs: async () => queue.jobs.map((j) => ({ queue: j.queue, tenantId: j.data.tenantId })),
+      s3: { headObject: async (bucket: string, key: string) => (await store.head({ bucket, key: key as TenantKey })) !== null },
+      settle: () => queue.drain(),
+      timeoutMs: 20_000,
+    });
+    expect(results.length).toBe(6);
+    expect(results.filter((r) => !r.ok || r.details.startsWith('skipped'))).toEqual([]);
   });
 });

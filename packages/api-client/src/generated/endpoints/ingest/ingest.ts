@@ -30,7 +30,8 @@ import type {
   IngestJob,
   IngestJobPage,
   ListIngestJobsParams,
-  Problem
+  Problem,
+  RetryIngestJobParams
 } from '../../model';
 
 import { apiFetch } from '../../../http/fetcher';
@@ -46,7 +47,7 @@ type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 
 /**
- * @summary The caller’s ingest jobs, newest first; cursor paginated
+ * @summary Ingest jobs, newest first; cursor paginated. Own jobs by default ("My uploads"); submittedBy=all or another user needs admin.pipeline
  */
 export const listIngestJobs = (
     params?: ListIngestJobsParams,
@@ -118,7 +119,7 @@ export function useListIngestJobs<TData = Awaited<ReturnType<typeof listIngestJo
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * @summary The caller’s ingest jobs, newest first; cursor paginated
+ * @summary Ingest jobs, newest first; cursor paginated. Own jobs by default ("My uploads"); submittedBy=all or another user needs admin.pipeline
  */
 
 export function useListIngestJobs<TData = Awaited<ReturnType<typeof listIngestJobs>>, TError = ErrorType<Problem>>(
@@ -202,7 +203,7 @@ export const useCreateIngestJob = <TError = ErrorType<Problem>,
       return useMutation(mutationOptions, queryClient);
     }
     /**
- * @summary An ingest job with its stage runs and errors (submitter only)
+ * @summary An ingest job with its stage runs and errors (submitter or admin.pipeline)
  */
 export const getIngestJob = (
     id: string,
@@ -273,7 +274,7 @@ export function useGetIngestJob<TData = Awaited<ReturnType<typeof getIngestJob>>
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * @summary An ingest job with its stage runs and errors (submitter only)
+ * @summary An ingest job with its stage runs and errors (submitter or admin.pipeline)
  */
 
 export function useGetIngestJob<TData = Awaited<ReturnType<typeof getIngestJob>>, TError = ErrorType<Problem>>(
@@ -293,3 +294,130 @@ export function useGetIngestJob<TData = Awaited<ReturnType<typeof getIngestJob>>
 
 
 
+/**
+ * @summary Cancel a queued, running, in-review or failed job (a cancelled job is returned as is)
+ */
+export const cancelIngestJob = (
+    id: string,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+      
+      
+      return apiFetch<IngestJob>(
+      {url: `/api/v1/ingest/${id}/cancel`, method: 'POST', signal
+    },
+      options);
+    }
+  
+
+
+export const getCancelIngestJobMutationOptions = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cancelIngestJob>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof cancelIngestJob>>, TError,{id: string}, TContext> => {
+
+const mutationKey = ['cancelIngestJob'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof cancelIngestJob>>, {id: string}> = (props) => {
+          const {id} = props ?? {};
+
+          return  cancelIngestJob(id,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CancelIngestJobMutationResult = NonNullable<Awaited<ReturnType<typeof cancelIngestJob>>>
+    
+    export type CancelIngestJobMutationError = ErrorType<Problem>
+
+    /**
+ * @summary Cancel a queued, running, in-review or failed job (a cancelled job is returned as is)
+ */
+export const useCancelIngestJob = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cancelIngestJob>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof cancelIngestJob>>,
+        TError,
+        {id: string},
+        TContext
+      > => {
+
+      const mutationOptions = getCancelIngestJobMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * @summary Retry a failed job from the stage that failed (or an earlier fromStage). Only when the job is retryable; never for malware
+ */
+export const retryIngestJob = (
+    id: string,
+    params?: RetryIngestJobParams,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+      
+      
+      return apiFetch<IngestJob>(
+      {url: `/api/v1/ingest/${id}/retry`, method: 'POST',
+        params, signal
+    },
+      options);
+    }
+  
+
+
+export const getRetryIngestJobMutationOptions = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof retryIngestJob>>, TError,{id: string;params?: RetryIngestJobParams}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof retryIngestJob>>, TError,{id: string;params?: RetryIngestJobParams}, TContext> => {
+
+const mutationKey = ['retryIngestJob'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof retryIngestJob>>, {id: string;params?: RetryIngestJobParams}> = (props) => {
+          const {id,params} = props ?? {};
+
+          return  retryIngestJob(id,params,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RetryIngestJobMutationResult = NonNullable<Awaited<ReturnType<typeof retryIngestJob>>>
+    
+    export type RetryIngestJobMutationError = ErrorType<Problem>
+
+    /**
+ * @summary Retry a failed job from the stage that failed (or an earlier fromStage). Only when the job is retryable; never for malware
+ */
+export const useRetryIngestJob = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof retryIngestJob>>, TError,{id: string;params?: RetryIngestJobParams}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof retryIngestJob>>,
+        TError,
+        {id: string;params?: RetryIngestJobParams},
+        TContext
+      > => {
+
+      const mutationOptions = getRetryIngestJobMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    

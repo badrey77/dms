@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import type { Principal } from '@dms/auth';
 import type { EventEnvelope } from '@dms/contracts';
 import type { Tx } from '@dms/db';
 import { AppError } from '../platform/errors.js';
@@ -55,10 +56,12 @@ export interface PipeAccessPort {
   /** `document.downloaded` (CORE `DocumentAccessService.recordDownload`). */
   recordDownload(trx: Tx, ref: ContentVersionRef, details: Record<string, unknown>): Promise<void>;
   /**
-   * Phase 2 (D-16): does the user hold a system permission through a role, e.g. `ingest.read` / `ingest.admin`?
-   * Optional so older adapters stay valid; CORE's adapter implements it. Never grants content access.
+   * Phase 2 (T2.20): a tenant-scoped system permission (D-16) of the caller, e.g. `ingest.read` to see and
+   * `ingest.admin` / `admin.pipeline` to retry and cancel everyone's ingest jobs. CORE's authorization v1 (T2.03,
+   * `AuthorizationService.hasPermission`: roles resolved by `PrincipalDirectory`, 60 s cache, NOTIFY
+   * invalidation) owns the answer. Never grants content access.
    */
-  hasPermission?(trx: Tx, userId: string, permission: string): Promise<boolean>;
+  hasPermission(principal: Principal, permission: string): Promise<boolean>;
 }
 
 export interface PipeAuditEntry {
@@ -106,6 +109,9 @@ export class UnwiredPipeAccessPort implements PipeAccessPort {
   }
   async recordDownload(): Promise<void> {
     throw unwired('DocumentAccessService.recordDownload');
+  }
+  async hasPermission(): Promise<boolean> {
+    throw unwired('Authorization (system permissions)');
   }
 }
 

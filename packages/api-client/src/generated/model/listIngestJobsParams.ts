@@ -9,7 +9,7 @@ import type { ListIngestJobsStatus } from './listIngestJobsStatus';
 import type { ListIngestJobsSource } from './listIngestJobsSource';
 
 export type ListIngestJobsParams = {
-submittedBy?: 'me' | string;
+submittedBy?: 'me' | 'all' | string;
 status?: ListIngestJobsStatus;
 source?: ListIngestJobsSource;
 /**
