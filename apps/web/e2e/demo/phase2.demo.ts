@@ -42,12 +42,19 @@ async function keycloakSignIn(page: Page, username: string, password: string) {
   await page.locator('#kc-login').click();
 }
 
-/** Signs `user` in through the tenant's realm once and stores the session. */
+/**
+ * Signs `user` in through the tenant's realm once and stores the session. globex users are brokered: they sign in
+ * through the "Globex SSO" button (realm ext-globex), as in the Phase 0 demo.
+ */
 async function saveSession(browser: Browser, origin: string, tenant: string, user: string) {
   const context = await browser.newContext();
   const page = await context.newPage();
   await page.goto(origin + '/');
   await expect(page).toHaveURL(new RegExp(`/realms/t-${tenant}/`));
+  if (tenant === 'globex') {
+    await page.getByRole('link', { name: /Globex SSO/ }).click();
+    await expect(page).toHaveURL(/\/realms\/ext-globex\//);
+  }
   await keycloakSignIn(page, user, 'demo');
   await expect(page).toHaveURL(new RegExp(`^${origin}/`));
   await context.storageState({ path: statePath(tenant, user) });
