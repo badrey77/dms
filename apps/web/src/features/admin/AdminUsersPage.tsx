@@ -1,12 +1,11 @@
 import {
   adminUsersQueryKey,
-  deactivateUser,
   isApiError,
   listAdminUsers,
   listRoles,
-  reactivateUser,
   rolesQueryKey,
   setUserRoles,
+  setUserStatus,
   type AdminUser,
 } from '@dms/api-client';
 import {
@@ -33,17 +32,17 @@ import { useAccess } from '../auth/access';
 import { useSession } from '../auth/session';
 import { ForbiddenPage } from '../errors/ErrorPages';
 
-/** Roles dialog: the user's role set as checkboxes; saves `PUT /admin/users/{id}/roles`. */
+/** Roles dialog: the user's role set as checkboxes; saves `PUT /users/{id}/roles {roleIds}`. */
 function UserRolesDialog({ user, onClose }: { user: AdminUser; onClose: () => void }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const { toast } = useToast();
   const roles = useQuery({ queryKey: rolesQueryKey, queryFn: ({ signal }) => listRoles(signal) });
-  const [selected, setSelected] = useState<Set<string>>(() => new Set(user.roles));
+  const [selected, setSelected] = useState<Set<string>>(() => new Set(user.roles.map((r) => r.id)));
   const save = useMutation({
     mutationFn: () => setUserRoles(user.id, [...selected]),
     onSuccess: async () => {
-      await Promise.all([qc.invalidateQueries({ queryKey: ['/api/v1/admin/users'] }), qc.invalidateQueries({ queryKey: rolesQueryKey })]);
+      await Promise.all([qc.invalidateQueries({ queryKey: ['/api/v1/users'] }), qc.invalidateQueries({ queryKey: rolesQueryKey })]);
       toast({ tone: 'success', title: t('admin.users.rolesSaved', { name: user.displayName }) });
       onClose();
     },
@@ -64,13 +63,13 @@ function UserRolesDialog({ user, onClose }: { user: AdminUser; onClose: () => vo
             <legend className="text-sm font-semibold text-ink mb-2">{t('admin.users.rolesLegend')}</legend>
             {roles.data?.items.map((r) => (
               <Checkbox
-                key={r.key}
-                isSelected={selected.has(r.key)}
+                key={r.id}
+                isSelected={selected.has(r.id)}
                 onChange={(on) =>
                   setSelected((s) => {
                     const next = new Set(s);
-                    if (on) next.add(r.key);
-                    else next.delete(r.key);
+                    if (on) next.add(r.id);
+                    else next.delete(r.id);
                     return next;
                   })
                 }
@@ -100,8 +99,8 @@ function UserRolesDialog({ user, onClose }: { user: AdminUser; onClose: () => vo
 }
 
 /**
- * Admin → Users (A1, T2.42): search, roles, deactivate / reactivate. A deactivated user's next call answers 403
- * USER_DEACTIVATED, which their app turns into "Your account is disabled".
+ * Admin → Users (A1, T2.42): search, roles, deactivate / reactivate (`PATCH /users/{id} {status}`). A disabled
+ * user's next call answers 403 ACCOUNT_DISABLED, which their app turns into "Your account is disabled".
  */
 export function AdminUsersPage() {
   const { t, i18n } = useTranslation();
@@ -124,10 +123,10 @@ export function AdminUsersPage() {
   const date = useMemo(() => new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium' }), [i18n.language]);
 
   const status = useMutation({
-    mutationFn: ({ user, active }: { user: AdminUser; active: boolean }) => (active ? reactivateUser(user.id) : deactivateUser(user.id)),
+    mutationFn: ({ user, active }: { user: AdminUser; active: boolean }) => setUserStatus(user.id, active ? 'active' : 'disabled'),
     onSuccess: (_d, { user, active }) => toast({ tone: 'success', title: t(active ? 'admin.users.reactivated' : 'admin.users.deactivated', { name: user.displayName }) }),
     onError: (e, { user }) => toast({ tone: 'danger', title: t('admin.users.statusFailed', { name: user.displayName }), description: problemMessage(e, t) }),
-    onSettled: () => qc.invalidateQueries({ queryKey: ['/api/v1/admin/users'] }),
+    onSettled: () => qc.invalidateQueries({ queryKey: ['/api/v1/users'] }),
   });
 
   const columns = useMemo<DataTableColumn<AdminUser>[]>(
@@ -140,7 +139,7 @@ export function AdminUsersPage() {
         cell: (u) => (
           <span className="flex flex-col">
             <span className="font-medium">{u.displayName}</span>
-            <span className="text-xs text-muted">{u.email ?? u.username}</span>
+            <span className="text-xs text-muted">{u.email}</span>
           </span>
         ),
       },
@@ -152,8 +151,8 @@ export function AdminUsersPage() {
           u.roles.length ? (
             <span className="inline-flex flex-wrap gap-1">
               {u.roles.map((r) => (
-                <StatusPill key={r} className="normal-case">
-                  {r}
+                <StatusPill key={r.id} className="normal-case">
+                  {r.name}
                 </StatusPill>
               ))}
             </span>

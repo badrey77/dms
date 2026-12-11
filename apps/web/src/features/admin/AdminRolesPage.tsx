@@ -131,23 +131,25 @@ function RoleEditorDialog({ role, onClose }: { role: Role | null; onClose: () =>
   );
 }
 
-/** Members of a role: add a user (assign the role) or remove one (`PUT /admin/users/{id}/roles`). */
+/** Members of a role: add a user (assign the role) or remove one (`PUT /users/{id}/roles {roleIds}`). */
 function RoleMembersDialog({ role, onClose }: { role: Role; onClose: () => void }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const { toast } = useToast();
   const users = useQuery({ queryKey: adminUsersQueryKey(''), queryFn: ({ signal }) => listAdminUsers({}, signal) });
   const [pick, setPick] = useState<string | null>(null);
-  const members = (users.data?.items ?? []).filter((u) => u.roles.includes(role.key));
-  const others = (users.data?.items ?? []).filter((u) => !u.roles.includes(role.key) && u.status === 'active');
+  const has = (u: { roles: Array<{ id: string }> }) => u.roles.some((r) => r.id === role.id);
+  const members = (users.data?.items ?? []).filter(has);
+  const others = (users.data?.items ?? []).filter((u) => !has(u) && u.status === 'active');
   const change = useMutation({
     mutationFn: ({ userId, add }: { userId: string; add: boolean }) => {
       const u = users.data!.items.find((x) => x.id === userId)!;
-      return setUserRoles(u.id, add ? [...u.roles, role.key] : u.roles.filter((r) => r !== role.key));
+      const ids = u.roles.map((r) => r.id);
+      return setUserRoles(u.id, add ? [...ids, role.id] : ids.filter((r) => r !== role.id));
     },
     onSuccess: async (u, { add }) => {
       setPick(null);
-      await Promise.all([qc.invalidateQueries({ queryKey: ['/api/v1/admin/users'] }), qc.invalidateQueries({ queryKey: rolesQueryKey })]);
+      await Promise.all([qc.invalidateQueries({ queryKey: ['/api/v1/users'] }), qc.invalidateQueries({ queryKey: rolesQueryKey })]);
       toast({ tone: 'success', title: t(add ? 'admin.roles.memberAdded' : 'admin.roles.memberRemoved', { name: u.displayName, role: role.name }) });
     },
   });
@@ -258,7 +260,7 @@ export function AdminRolesPage() {
         sortValue: (r) => r.permissions.length,
         cell: (r) => <span className="text-fg">{r.permissions.length ? r.permissions.map((p) => t(`permissionNames.${p.replace('.', '_')}`, { defaultValue: p })).join(', ') : '—'}</span>,
       },
-      { id: 'members', header: t('admin.roles.columnMembers'), sortValue: (r) => r.memberCount, align: 'end', cell: (r) => r.memberCount },
+      { id: 'members', header: t('admin.roles.columnMembers'), sortValue: (r) => r.userCount, align: 'end', cell: (r) => r.userCount },
       {
         id: 'actions',
         header: t('admin.columnActions'),
@@ -336,7 +338,7 @@ export function AdminRolesPage() {
           onOpenChange={(o) => !o && setDialog(null)}
           onConfirm={() => remove.mutate(dialog.role)}
         >
-          {t('admin.roles.deleteBody', { count: dialog.role.memberCount })}
+          {t('admin.roles.deleteBody', { count: dialog.role.userCount })}
         </AlertDialog>
       )}
     </>

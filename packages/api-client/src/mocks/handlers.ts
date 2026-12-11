@@ -16,7 +16,8 @@ import {
   worldOf,
 } from './common';
 import { ancestorsOf } from './data';
-import { permissionsOf, roleKeysOf } from './identity';
+import { groupRefsOf, permissionsOf, roleRefsOf } from './identity';
+import type { MeWithAccess } from '../phase2/types';
 import { ctx, folderPlain, folderRights, notFoundFolder, phase1Handlers } from './phase1';
 import { phase2Handlers } from './phase2';
 import { childrenOf, etagOf, rightsFor } from './world';
@@ -72,11 +73,12 @@ const phase0Handlers: HttpHandler[] = [
     const { tenant } = result;
     const u = currentUser(tenant);
     const dir = worldOf(tenant).dir;
-    // Phase 2: + roles (keys) and permissions (D-16).
-    const me: Me & { roles: string[]; permissions: string[] } = {
+    // Phase 2 (CORE): + groups, roles [{id,key,name}] and permissions (D-16).
+    const me: MeWithAccess = {
       user: u.user,
       tenant: { slug: tenant.slug, name: tenant.name },
-      roles: roleKeysOf(dir, u),
+      groups: groupRefsOf(dir, u),
+      roles: roleRefsOf(dir, u),
       permissions: permissionsOf(dir, u),
     };
     return HttpResponse.json(me);

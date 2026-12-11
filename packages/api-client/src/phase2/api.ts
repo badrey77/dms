@@ -21,6 +21,7 @@ import type {
   RolesPage,
   TrashedDocumentsPage,
   UpdateRoleRequest,
+  UserStatus,
 } from './types';
 
 export type ResourceKind = 'folder' | 'document';
@@ -82,9 +83,9 @@ export function moveItem(kind: ResourceKind, id: string, body: MoveRequest, etag
   return apiFetch<Document | Folder>({ url: `${base(kind, id)}/move`, method: 'POST', data: body, headers: ifMatch(etag) });
 }
 
-/** `DELETE /{folders|documents}/{id}` → 204: the document goes to the trash; folders must be empty (D-22). */
+/** `DELETE /{folders|documents}/{id}` (If-Match): a document → 200 Document (`trashed`); an empty folder → 204. */
 export function trashItem(kind: ResourceKind, id: string, etag?: string | null) {
-  return apiFetch<void>({ url: base(kind, id), method: 'DELETE', headers: ifMatch(etag) });
+  return apiFetch<Document | void>({ url: base(kind, id), method: 'DELETE', headers: ifMatch(etag) });
 }
 
 /** `POST /documents/{id}/restore` → 200 Document, back in its folder with its previous status. */
@@ -105,39 +106,39 @@ export const trashQueryKey = ['/api/v1/documents', { status: 'trashed', trashedB
 
 /* ------------------------------------------------------------------ identity admin (T2.05) */
 
-export function listAdminUsers(params: { q?: string; cursor?: string; limit?: number } = {}, signal?: AbortSignal) {
-  return apiFetch<AdminUsersPage>({ url: '/api/v1/admin/users', method: 'GET', params: { limit: 100, ...params }, signal });
+/** `GET /users?q=` (`admin.users`). */
+export function listAdminUsers(params: { q?: string; status?: UserStatus; cursor?: string; limit?: number } = {}, signal?: AbortSignal) {
+  return apiFetch<AdminUsersPage>({ url: '/api/v1/users', method: 'GET', params: { limit: 100, ...params }, signal });
 }
-export const adminUsersQueryKey = (q = '') => ['/api/v1/admin/users', q] as const;
+export const adminUsersQueryKey = (q = '') => ['/api/v1/users', q] as const;
 
-export function deactivateUser(id: string) {
-  return apiFetch<AdminUser>({ url: `/api/v1/admin/users/${encodeURIComponent(id)}/deactivate`, method: 'POST' });
-}
-
-export function reactivateUser(id: string) {
-  return apiFetch<AdminUser>({ url: `/api/v1/admin/users/${encodeURIComponent(id)}/reactivate`, method: 'POST' });
+/** `PATCH /users/{id} {status}`: `disabled` blocks the user at once (403 `ACCOUNT_DISABLED`), `active` restores. */
+export function setUserStatus(id: string, status: UserStatus) {
+  return apiFetch<AdminUser>({ url: `/api/v1/users/${encodeURIComponent(id)}`, method: 'PATCH', data: { status } });
 }
 
-/** `PUT /admin/users/{id}/roles {roles: <role keys>}` replaces the user's role set. */
-export function setUserRoles(id: string, roles: string[]) {
-  return apiFetch<AdminUser>({ url: `/api/v1/admin/users/${encodeURIComponent(id)}/roles`, method: 'PUT', data: { roles } });
+/** `PUT /users/{id}/roles {roleIds}`: the complete role set. */
+export function setUserRoles(id: string, roleIds: string[]) {
+  return apiFetch<AdminUser>({ url: `/api/v1/users/${encodeURIComponent(id)}/roles`, method: 'PUT', data: { roleIds } });
 }
 
+/** `GET /roles` (`admin.users` or `admin.roles`). */
 export function listRoles(signal?: AbortSignal) {
-  return apiFetch<RolesPage>({ url: '/api/v1/admin/roles', method: 'GET', signal });
+  return apiFetch<RolesPage>({ url: '/api/v1/roles', method: 'GET', signal });
 }
-export const rolesQueryKey = ['/api/v1/admin/roles'] as const;
+export const rolesQueryKey = ['/api/v1/roles'] as const;
 
 export function createRole(body: CreateRoleRequest) {
-  return apiFetch<Role>({ url: '/api/v1/admin/roles', method: 'POST', data: body });
+  return apiFetch<Role>({ url: '/api/v1/roles', method: 'POST', data: body });
 }
 
+/** System roles: name and description only (permissions → 409). */
 export function updateRole(id: string, body: UpdateRoleRequest) {
-  return apiFetch<Role>({ url: `/api/v1/admin/roles/${encodeURIComponent(id)}`, method: 'PATCH', data: body });
+  return apiFetch<Role>({ url: `/api/v1/roles/${encodeURIComponent(id)}`, method: 'PATCH', data: body });
 }
 
 export function deleteRole(id: string) {
-  return apiFetch<void>({ url: `/api/v1/admin/roles/${encodeURIComponent(id)}`, method: 'DELETE' });
+  return apiFetch<void>({ url: `/api/v1/roles/${encodeURIComponent(id)}`, method: 'DELETE' });
 }
 
 /* ------------------------------------------------------------------ ingest operations (T2.20) */

@@ -1,10 +1,10 @@
 import type { UserSummary } from '../generated/model';
-import type { AdminUser, Permission, PrincipalType, Right, Role } from '../phase2/types';
+import type { AdminUser, GroupRef, Permission, PrincipalType, Right, Role, RoleRef } from '../phase2/types';
 import { PERMISSION_NAMES } from '../phase2/types';
 
 /**
  * Mock identity directory per tenant, mirroring the Phase 2 demo seed (MASTER_PLAN §4.0 demo users):
- *   acme:   admin (admin role), alice (finance), bob (hr), ivan (no roles), maria (finance), rita (records-manager),
+ *   acme:   admin (admin role), alice (finance, hr), bob (hr), ivan (no roles), maria (finance), rita (records-manager),
  *           audrey (auditor)
  *   globex: gina (admin role), gary
  * The signed-in mock user is chosen on the mock login page (localStorage `dms.mock.user.<slug>` = username).
@@ -17,7 +17,7 @@ export interface MockUser {
   groups: string[];
   /** Role ids. */
   roles: string[];
-  status: 'active' | 'deactivated';
+  status: 'active' | 'disabled';
   lastLoginAt: string | null;
 }
 
@@ -63,8 +63,9 @@ function systemRoles(): Role[] {
       name: 'Administrator',
       description: 'Manages users, roles, templates and the pipeline. Does not bypass document permissions.',
       system: true,
-      permissions: ALL_PERMISSIONS.filter((p) => p !== 'records.dispose_approve'),
-      memberCount: 0,
+      // CORE SYSTEM_ROLES (phase2-interfaces.md §1).
+      permissions: ALL_PERMISSIONS.filter((p) => !p.startsWith('records.') && p !== 'audit.export'),
+      userCount: 0,
     },
     {
       id: MOCK_IDS.roleIndexer,
@@ -73,7 +74,7 @@ function systemRoles(): Role[] {
       description: 'Works the review queue.',
       system: true,
       permissions: ['capture.review'],
-      memberCount: 0,
+      userCount: 0,
     },
     {
       id: MOCK_IDS.roleRecords,
@@ -82,7 +83,7 @@ function systemRoles(): Role[] {
       description: 'Retention schedules, legal holds and dispositions.',
       system: true,
       permissions: ['records.manage', 'records.legal_hold', 'records.dispose_approve'],
-      memberCount: 0,
+      userCount: 0,
     },
     {
       id: MOCK_IDS.roleAuditor,
@@ -90,8 +91,8 @@ function systemRoles(): Role[] {
       name: 'Auditor',
       description: 'Reads and exports the audit log.',
       system: true,
-      permissions: ['audit.read', 'audit.export'],
-      memberCount: 0,
+      permissions: ['audit.read', 'audit.export', 'ingest.read'],
+      userCount: 0,
     },
   ];
 }
@@ -129,7 +130,7 @@ export function buildDirectory(slug: string): MockDirectory {
     groups,
     roles: systemRoles(),
     users: [
-      person(MOCK_IDS.alice, 'alice', 'Alice Martin', 'acme.test', [MOCK_IDS.groupFinance]),
+      person(MOCK_IDS.alice, 'alice', 'Alice Martin', 'acme.test', [MOCK_IDS.groupFinance, MOCK_IDS.groupHr]),
       person(MOCK_IDS.bob, 'bob', 'Bob Brown', 'acme.test', [MOCK_IDS.groupHr]),
       person(MOCK_IDS.admin, 'admin', 'Ada Admin', 'acme.test', [], [MOCK_IDS.roleAdmin]),
       person(MOCK_IDS.ivan, 'ivan', 'Ivan Indexer', 'acme.test'),
@@ -153,31 +154,40 @@ export function permissionsOf(dir: MockDirectory, u: MockUser): string[] {
   return [...set];
 }
 
-export function roleKeysOf(dir: MockDirectory, u: MockUser): string[] {
-  return u.roles.map((rid) => dir.roles.find((r) => r.id === rid)?.key).filter((k): k is string => !!k);
+export function roleRefsOf(dir: MockDirectory, u: MockUser): RoleRef[] {
+  return u.roles.flatMap((rid) => {
+    const r = dir.roles.find((x) => x.id === rid);
+    return r ? [{ id: r.id, key: r.key, name: r.name }] : [];
+  });
+}
+
+export function groupRefsOf(dir: MockDirectory, u: MockUser): GroupRef[] {
+  return u.groups.map((g) => ({ id: g, name: dir.groups.find((x) => x.id === g)?.name ?? g }));
 }
 
 export function toAdminUser(dir: MockDirectory, u: MockUser): AdminUser {
   return {
     id: u.user.id,
     displayName: u.user.displayName,
-    email: u.user.email,
-    username: u.username,
+    email: u.user.email ?? null,
     status: u.status,
-    roles: roleKeysOf(dir, u),
-    groups: u.groups.map((g) => ({ id: g, name: dir.groups.find((x) => x.id === g)?.name ?? g })),
+    roles: roleRefsOf(dir, u),
+    groups: groupRefsOf(dir, u),
+    permissions: permissionsOf(dir, u),
     lastLoginAt: u.lastLoginAt,
+    createdAt: '2026-11-01T08:00:00.000Z',
+    deactivatedAt: null,
   };
 }
 
-export function withMemberCounts(dir: MockDirectory): Role[] {
-  return dir.roles.map((r) => ({ ...r, memberCount: dir.users.filter((u) => u.roles.includes(r.id)).length }));
+export function withUserCounts(dir: MockDirectory): Role[] {
+  return dir.roles.map((r) => ({ ...r, userCount: dir.users.filter((u) => u.roles.includes(r.id)).length }));
 }
 
 export type StoredEntry = { type: PrincipalType; id: string | null; rights: Right[] };
 
 export function principalName(dir: MockDirectory, type: PrincipalType, id: string | null): string {
-  if (type === 'everyone') return 'Everyone';
+  if (type === 'everyone') return 'All users';
   if (type === 'user') return dir.users.find((u) => u.user.id === id)?.user.displayName ?? 'Unknown user';
   if (type === 'group') return dir.groups.find((g) => g.id === id)?.name ?? 'Unknown group';
   return dir.roles.find((r) => r.id === id)?.name ?? 'Unknown role';

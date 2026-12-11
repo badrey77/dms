@@ -113,7 +113,7 @@ function AddPrincipal({ exclude, onAdd }: { exclude: Set<string>; onAdd: (p: Pri
           <Option id={i.key} textValue={principalLabel(i.p, t)}>
             <span className="flex flex-col">
               <span>{principalLabel(i.p, t)}</span>
-              {i.p.email && <span className="text-xs text-muted">{i.p.email}</span>}
+              {i.p.secondary && <span className="text-xs text-muted">{i.p.secondary}</span>}
             </span>
           </Option>
         )}
@@ -181,7 +181,7 @@ export function PermissionsDialog({ kind, id, name, parentId, onClose }: Permiss
   const { toast } = useToast();
   const acl = useQuery({ queryKey: aclQueryKey(kind, id), queryFn: ({ signal }) => getAcl(kind, id, signal), staleTime: 0 });
   const mine = useQuery({ queryKey: ['effective-rights', kind, id, 'me'], queryFn: ({ signal }) => getEffectiveRights(kind, id, undefined, signal) });
-  const canManage = mine.data?.rights.includes('manageAcl') ?? false;
+  const canManage = (acl.data?.data.rights ?? mine.data?.rights)?.includes('manageAcl') ?? false;
   const [draft, setDraft] = useState<Draft | null>(null);
   const [conflict, setConflict] = useState(false);
   const rows = useMemo(() => rightRows(t), [t]);
@@ -237,7 +237,9 @@ export function PermissionsDialog({ kind, id, name, parentId, onClose }: Permiss
   }
 
   const data = acl.data?.data;
+  // CORE sends `inheritedFrom` only while inheriting; on an own ACL the restore target is "the parent folder".
   const source = data?.inheritedFrom;
+  const canRestore = kind === 'document' || !!parentId;
   const dirty = !!data && !!draft && !sameDraft(draft, fromAcl(data));
   const readOnly = !canManage || !draft || draft.inherit;
   const entries = draft?.inherit && data && !data.inherited ? [] : (draft?.entries ?? []);
@@ -307,9 +309,9 @@ export function PermissionsDialog({ kind, id, name, parentId, onClose }: Permiss
               }
             >
               {data && !data.inherited
-                ? t('permissions.restorePending', { name: source?.name ?? '' })
+                ? t('permissions.restorePending')
                 : canManage
-                  ? t('permissions.inheritedBody', { path: source?.path ?? '/' })
+                  ? t('permissions.inheritedBody', { name: source?.name ?? '' })
                   : t('permissions.readOnlyBody')}
             </Banner>
           ) : (
@@ -317,15 +319,15 @@ export function PermissionsDialog({ kind, id, name, parentId, onClose }: Permiss
               tone={data?.inherited ? 'warning' : 'info'}
               title={data?.inherited ? t('permissions.breakingTitle') : t('permissions.ownTitle')}
               actions={
-                canManage && source ? (
+                canManage && canRestore ? (
                   <Button onPress={() => setDraft({ inherit: true, entries: data?.inherited ? draft.entries : [] })}>{t('permissions.restore')}</Button>
                 ) : undefined
               }
             >
               {data?.inherited
                 ? t('permissions.breakingBody', { name: source?.name ?? '' })
-                : source
-                  ? t('permissions.ownBody', { name: source.name })
+                : canRestore
+                  ? t('permissions.ownBody')
                   : t('permissions.rootBody')}
               {!canManage && ` ${t('permissions.readOnlyBody')}`}
             </Banner>

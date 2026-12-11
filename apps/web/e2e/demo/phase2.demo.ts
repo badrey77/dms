@@ -20,10 +20,10 @@ import {
  * stack: `pnpm demo:phase2`, then `pnpm demo:verify 2`. Steps 8–9 (audit verify, audit API) are terminal and API
  * checks run by the CORE stream's verifier, not the browser.
  *
- * Seed expected from T2.90: groups finance (alice) and hr (bob); folders Finance and HR with ingested documents;
- * ivan without roles; admin (acme) and gina (globex admin); password "demo". The Finance document is the first
- * document listed in Finance, unless DMS_DEMO_FINANCE_DOC names it. Each user signs in once through Keycloak and
- * keeps a browser context, like the separate browsers of the script.
+ * Seed from T2.90 (phase2-interfaces.md §8): groups finance (alice, maria) and hr (alice, bob); Finance/Invoices 2026
+ * with invoice-acme.pdf and invoice-acme-v2.pdf; HR/Contracts; ivan without roles; admin (acme) and gina (globex
+ * admin); password "demo". The Finance document is invoice-acme.pdf (override with DMS_DEMO_FINANCE_DOC). Each
+ * user signs in once through Keycloak and keeps a browser context, like the separate browsers of the script.
  */
 const PORT = process.env.DMS_EDGE_PORT ?? '8080';
 const acme = `http://acme.localhost:${PORT}`;
@@ -32,6 +32,9 @@ const fixture = (name: string) => fileURLToPath(new URL(`../../../../tools/demo/
 const authDir = fileURLToPath(new URL('../../test-results-demo/.auth/', import.meta.url));
 const statePath = (tenant: string, user: string) => `${authDir}${tenant}-${user}.json`;
 const MOVE_TARGET = 'Moved by demo';
+const INVOICES = 'Invoices 2026';
+const FINANCE_DOC = process.env.DMS_DEMO_FINANCE_DOC ?? 'invoice-acme.pdf';
+const SECOND_DOC = 'invoice-acme-v2.pdf';
 
 async function keycloakSignIn(page: Page, username: string, password: string) {
   await page.locator('#username').fill(username);
@@ -49,14 +52,6 @@ async function saveSession(browser: Browser, origin: string, tenant: string, use
   await expect(page).toHaveURL(new RegExp(`^${origin}/`));
   await context.storageState({ path: statePath(tenant, user) });
   await context.close();
-}
-
-/** Lists the document rows of a folder's grid (names), in display order. */
-async function documentNames(page: Page, folderName: string): Promise<string[]> {
-  const g = grid(page, folderName);
-  await expect(g.getByRole('row').nth(1)).toBeVisible();
-  const rows = g.getByRole('row').filter({ hasText: 'Document' });
-  return (await rows.getByRole('rowheader').allTextContents()).map((s) => s.trim());
 }
 
 test.describe.configure({ mode: 'serial' });
@@ -89,10 +84,9 @@ test.describe('Phase 2 demo', () => {
   test('setup: alice notes the Finance document URL', async () => {
     await a.goto(acme + '/browse');
     await openRow(a, 'Acme Corp', 'Finance');
-    await expect(a.getByRole('heading', { level: 1, name: 'Finance' })).toBeVisible();
-    financeDoc = process.env.DMS_DEMO_FINANCE_DOC ?? (await documentNames(a, 'Finance'))[0]!;
-    expect(financeDoc, 'a document in Finance').toBeTruthy();
-    await openRow(a, 'Finance', financeDoc);
+    await openRow(a, 'Finance', INVOICES);
+    financeDoc = FINANCE_DOC;
+    await openRow(a, INVOICES, financeDoc);
     await expect(a.getByRole('heading', { level: 1, name: financeDoc })).toBeVisible();
     financeUrl = a.url();
   });
@@ -124,20 +118,25 @@ test.describe('Phase 2 demo', () => {
     await a.goto(acme + '/browse');
     await openRow(a, 'Acme Corp', 'Finance');
     if ((await row(grid(a, 'Finance'), MOVE_TARGET).count()) === 0) await createFolder(a, 'Finance', MOVE_TARGET);
-    const docs = (await documentNames(a, 'Finance')).filter((n) => n !== financeDoc);
-    expect(docs.length, 'two more Finance documents to move').toBeGreaterThanOrEqual(1);
-    const moved = docs[0]!;
-    await moveWithDialog(a, 'Finance', moved, ['Finance', MOVE_TARGET]);
-    if (docs[1]) await dragOntoTreeFolder(a, 'Finance', docs[1], MOVE_TARGET);
-
+    await openRow(a, 'Finance', INVOICES);
+    const moved = SECOND_DOC;
+    // Keyboard dialog: Invoices 2026 → Finance/Moved by demo; then drag it back onto "Invoices 2026" in the tree.
+    await moveWithDialog(a, INVOICES, moved, ['Finance', MOVE_TARGET]);
+    await gotoBrowse(a);
+    await openRow(a, 'Acme Corp', 'Finance');
     await openRow(a, 'Finance', MOVE_TARGET);
-    await trashDocument(a, MOVE_TARGET, moved);
+    await dragOntoTreeFolder(a, MOVE_TARGET, moved, INVOICES, 'Finance');
+
+    await gotoBrowse(a);
+    await openRow(a, 'Acme Corp', 'Finance');
+    await openRow(a, 'Finance', INVOICES);
+    await trashDocument(a, INVOICES, moved);
     await restoreFromTrash(a, moved);
 
     await gotoBrowse(a);
     await openRow(a, 'Acme Corp', 'Finance');
-    await openRow(a, 'Finance', MOVE_TARGET);
-    await openRow(a, MOVE_TARGET, moved);
+    await openRow(a, 'Finance', INVOICES);
+    await openRow(a, INVOICES, moved);
     const actions = await activityActions(a);
     expect(inOrder(actions, ['Restored from trash', 'Moved to trash', 'Moved']), actions.join(', ')).toBe(true);
   });
@@ -155,7 +154,8 @@ test.describe('Phase 2 demo', () => {
   test('step 7: alice uploads eicar.pdf; My uploads: "Failed: malware detected (quarantined)", Retry disabled', async () => {
     await a.goto(acme + '/browse');
     await openRow(a, 'Acme Corp', 'Finance');
-    const dialog = await uploadThroughDialog(a, 'Finance', [fixture('eicar.pdf')], /Finished: 0 added, 1 failed\./);
+    await openRow(a, 'Finance', INVOICES);
+    const dialog = await uploadThroughDialog(a, INVOICES, [fixture('eicar.pdf')], /Finished: 0 added, 1 failed\./);
     await dialog.getByRole('button', { name: 'Close' }).click();
     await expectMalwareInMyUploads(a, 'eicar.pdf');
   });

@@ -152,13 +152,13 @@ export function resetMockData() {
 export const unauthenticated = () => problem(401, 'UNAUTHENTICATED', 'Authentication required', 'Sign in to continue.');
 
 export const userDeactivated = () =>
-  problem(403, 'USER_DEACTIVATED', 'Account disabled', 'Your account has been disabled. Contact your administrator.');
+  problem(403, 'ACCOUNT_DISABLED', 'Account disabled', 'Your account has been disabled. Contact your administrator.');
 
-/** Resolves tenant + session for /api/v1/* requests; a deactivated user gets 403 `USER_DEACTIVATED` (T2.05). */
+/** Resolves tenant + session for /api/v1/* requests; a disabled user gets 403 `ACCOUNT_DISABLED` (T2.05). */
 export function authed(request: Request): TenantResult {
   const result = tenantFor(request);
   if ('error' in result) return result;
   if (!isMockSignedIn(result.tenant.slug)) return { error: unauthenticated() };
-  if (currentUser(result.tenant).status === 'deactivated') return { error: userDeactivated() };
+  if (currentUser(result.tenant).status === 'disabled') return { error: userDeactivated() };
   return result;
 }

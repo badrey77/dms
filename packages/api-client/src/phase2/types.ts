@@ -1,8 +1,7 @@
 /**
- * Hand-written Phase 2 types (ACL, principals, move/trash, admin, ingest operations). CORE and PIPE build these
- * endpoints in parallel; until `openapi.json` carries them, the UI codes against the shapes below. Every
- * assumption is listed in docs/planning/phase2-interfaces-ui.md; integration replaces these with the generated
- * model where the names match.
+ * Hand-written Phase 2 types (ACL, principals, move/trash, admin, ingest operations), aligned with CORE's
+ * docs/planning/phase2-interfaces.md (branch phase2-core). Until the generated model carries them, the UI codes
+ * against these shapes; the differences and assumptions are listed in docs/planning/phase2-interfaces-ui.md.
  */
 import type { Document, IngestJob, Me, UserSummary } from '../generated/model';
 
@@ -59,46 +58,58 @@ export interface Principal {
   type: PrincipalType;
   id: string | null;
   displayName: string;
-  /** Users only. */
-  email?: string | null;
+  /** Email for users, role key for roles, group source for groups (CORE `secondary`). */
+  secondary?: string | null;
+  status?: string | null;
 }
 
 export interface AclEntry {
   principal: Principal;
   /** Allow rights (v1 is allow-only, D-02). */
   rights: Right[];
+  /** Server-computed preset name, or null when custom (the UI recomputes it from `rights`). */
+  preset?: string | null;
 }
 
-/** Where an inherited ACL comes from: the nearest ancestor folder with its own ACL. */
-export interface AclSource {
+export interface ResourceRef {
+  type: 'folder' | 'document';
   id: string;
   name: string;
-  path: string;
 }
 
-/** `GET /{folders|documents}/{id}/acl` (+ `ETag` = `W/"<rowVersion>"` of the resource). */
+/** `GET /{folders|documents}/{id}/acl` (+ `ETag: W/"<rowVersion>"` of the ACL). */
 export interface ResourceAcl {
-  resourceType: 'folder' | 'document';
-  resourceId: string;
+  resource: ResourceRef;
   /** Effective ACL id (shared by every inheriting resource). */
   aclId: string;
+  /** Set for a named (shared) ACL. */
+  aclName?: string | null;
   inherited: boolean;
-  /** Set when `inherited`; also on a broken ACL, the folder that `Restore inheritance` would point back to. */
-  inheritedFrom: AclSource | null;
+  /** The folder whose ACL applies when `inherited` (null on the root and on an own ACL). */
+  inheritedFrom: ResourceRef | null;
   entries: AclEntry[];
+  /** The caller's effective rights on the resource. */
+  rights?: Right[];
   rowVersion: number;
 }
 
-/** `PUT /{folders|documents}/{id}/acl` body (If-Match required). `inherit: true` restores inheritance (entries ignored). */
+/**
+ * `PUT /{folders|documents}/{id}/acl` body (If-Match required): `{inherit: true}` restores inheritance;
+ * `{inherit: false, entries}` sets an own ACL of exactly these entries (the UI always sends them when breaking,
+ * pre-filled with the copied inherited entries). 400 `VALIDATION_FAILED` when no entry keeps `manageAcl`.
+ */
 export interface PutAclRequest {
   inherit: boolean;
   entries?: Array<{ principalType: PrincipalType; principalId: string | null; rights: Right[] }>;
+  aclId?: string;
 }
 
 /** `GET /{folders|documents}/{id}/effective-rights?principalType=&principalId=` (default: the caller). */
 export interface EffectiveRights {
   principal: Principal;
   rights: Right[];
+  /** Rights from the ACL alone, before overlays (lock, legal hold…). */
+  aclRights?: Right[];
 }
 
 export interface PrincipalsPage {
@@ -107,10 +118,11 @@ export interface PrincipalsPage {
 
 /* ------------------------------------------------------------------ me (Phase 2 additions) */
 
-/** System permissions (D-16), tenant-scoped. */
+/** System permissions (D-16 + CORE Phase 2 catalogue, `GET /permissions`), tenant-scoped. */
 export const PERMISSION_NAMES = [
   'admin.users',
   'admin.roles',
+  'admin.acls',
   'admin.templates',
   'admin.volumes',
   'admin.pipeline',
@@ -122,13 +134,26 @@ export const PERMISSION_NAMES = [
   'audit.read',
   'audit.export',
   'acl.break_glass',
+  'ingest.read',
+  'ingest.admin',
 ] as const;
 export type Permission = (typeof PERMISSION_NAMES)[number];
 
-/** `GET /me` with Phase 2's roles and permissions (MASTER_PLAN §3.5: profile, roles, permissions, preferences). */
+export interface RoleRef {
+  id: string;
+  key: string;
+  name: string;
+}
+
+export interface GroupRef {
+  id: string;
+  name: string;
+}
+
+/** `GET /me` with Phase 2's groups, roles and permissions. */
 export type MeWithAccess = Me & {
-  /** Role keys, e.g. `admin`, `indexer`. */
-  roles?: string[];
+  groups?: GroupRef[];
+  roles?: RoleRef[];
   permissions?: string[];
 };
 
@@ -153,18 +178,20 @@ export interface TrashedDocumentsPage {
 
 /* ------------------------------------------------------------------ identity admin (T2.05) */
 
-export type UserStatus = 'active' | 'deactivated';
+/** CORE: `active` | `disabled` (`PATCH /users/{id} {status}`). */
+export type UserStatus = 'active' | 'disabled';
 
 export interface AdminUser {
   id: string;
   displayName: string;
   email: string | null;
-  username?: string | null;
   status: UserStatus;
-  /** Role keys. */
-  roles: string[];
-  groups: Array<{ id: string; name: string }>;
+  roles: RoleRef[];
+  groups: GroupRef[];
+  permissions?: string[];
   lastLoginAt: string | null;
+  createdAt?: string;
+  deactivatedAt?: string | null;
   rowVersion?: number;
 }
 
@@ -182,7 +209,7 @@ export interface Role {
   /** System roles cannot be deleted or renamed; their permissions are fixed. */
   system: boolean;
   permissions: string[];
-  memberCount: number;
+  userCount: number;
   rowVersion?: number;
 }
 

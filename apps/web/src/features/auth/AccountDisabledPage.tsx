@@ -6,7 +6,7 @@ import { usePageTitle } from '../../app/usePageTitle';
 import { markAccountDisabled } from './accountState';
 import { useSignOut } from './useSignOut';
 
-/** Full-page state for a deactivated account (403 USER_DEACTIVATED on any call). */
+/** Full-page state for a deactivated account (403 ACCOUNT_DISABLED on any call). */
 export function AccountDisabledPage() {
   const { t } = useTranslation();
   const qc = useQueryClient();
@@ -19,7 +19,7 @@ export function AccountDisabledPage() {
         icon="user-off"
         title={t('account.disabledTitle')}
         description={t('account.disabledBody')}
-        code="USER_DEACTIVATED"
+        code="ACCOUNT_DISABLED"
         actions={
           <>
             <Button

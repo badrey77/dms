@@ -220,16 +220,13 @@
     "FORBIDDEN": "You do not have permission to do this.",
     "ACL_DENIED": "You do not have permission to do this.",
     "NOT_IMPLEMENTED": "This feature is not available yet on this server.",
-    "USER_DEACTIVATED": "Your account is disabled.",
-    "PERMISSION_DENIED": "You do not have permission to do this.",
     "LEGAL_HOLD_ACTIVE": "This document is under legal hold.",
     "FOLDER_NOT_EMPTY": "Only empty folders can be deleted.",
     "INVALID_MOVE": "A folder cannot be moved into itself or one of its subfolders.",
     "NOT_RETRYABLE": "This upload failed permanently and cannot be retried.",
-    "SYSTEM_ROLE": "System roles cannot be changed or deleted.",
-    "CANNOT_DEACTIVATE_SELF": "You cannot deactivate your own account.",
-    "CANNOT_REMOVE_OWN_ADMIN": "You cannot remove your own admin role.",
-    "INVALID_TRANSITION": "This is not possible in the item's current state."
+    "INVALID_TRANSITION": "This is not possible in the item's current state.",
+    "ACCOUNT_DISABLED": "Your account is disabled.",
+    "PERMISSION_REQUIRED": "You do not have permission to do this."
   },
   "viewer": {
     "loading": "Loading document",
@@ -309,7 +306,7 @@
       "document_moved": "Moved",
       "document_trashed": "Moved to trash",
       "document_restored": "Restored from trash",
-      "document_acl_changed": "Permissions changed"
+      "acl_changed": "Permissions changed"
     },
     "movedTo": "Moved to {{path}}"
   },
@@ -339,7 +336,7 @@
     "openFolder": "Folder permissions…",
     "title": "Permissions: {{name}}",
     "loading": "Loading permissions",
-    "everyone": "Everyone",
+    "everyone": "All users",
     "you": "{{name}} (you)",
     "principal": {
       "group": "{{name}} (group)",
@@ -362,16 +359,16 @@
     "conflictBody": "Someone else changed the permissions of “{{name}}” after you opened them. Reload to see the current permissions, then make your change again.",
     "inheritedFrom": "Inherited from {{name}}",
     "inherited": "Inherited permissions",
-    "inheritedBody": "These entries come from the folder {{path}}. To give this item its own permissions, break inheritance.",
+    "inheritedBody": "These entries come from the folder {{name}}. To give this item its own permissions, break inheritance.",
     "readOnlyBody": "You can see who has access, but only people allowed to change permissions can edit them.",
     "break": "Break inheritance",
     "breakingTitle": "Inheritance will be broken when you save",
     "breakingBody": "The entries inherited from {{name}} were copied. Edit them; later changes on {{name}} will no longer apply here.",
     "ownTitle": "Permissions set on this item",
-    "ownBody": "This item does not follow {{name}}. Restore inheritance to use the folder's permissions again.",
+    "ownBody": "This item does not follow its folder’s permissions. Restore inheritance to use them again.",
     "rootBody": "The top folder always has its own permissions.",
     "restore": "Restore inheritance",
-    "restorePending": "When you save, this item will use the permissions of {{name}} again and its own entries are removed.",
+    "restorePending": "When you save, this item will use its parent folder’s permissions again and its own entries are removed.",
     "matrix": "Who can do what",
     "matrixInherited": "Who can do what (inherited from {{name}})",
     "right": "Right",
@@ -484,8 +481,8 @@
     "errors": {
       "FORBIDDEN": "You do not have permission to restore this document.",
       "NOT_FOUND": "This document is no longer in the trash.",
-      "TARGET_NOT_FOUND": "Its original folder no longer exists.",
-      "NAME_CONFLICT": "Its folder already has an item with this name."
+      "NAME_CONFLICT": "Its folder already has an item with this name.",
+      "CONFLICT": "Its original folder is in the trash or no longer exists. Restore the folder first."
     }
   },
   "uploads": {
@@ -531,7 +528,10 @@
     "records_dispose_approve": "Approve dispositions",
     "audit_read": "Read the audit log",
     "audit_export": "Export the audit log",
-    "acl_break_glass": "Emergency access (break-glass)"
+    "acl_break_glass": "Emergency access (break-glass)",
+    "admin_acls": "Manage shared permissions",
+    "ingest_read": "See everyone’s uploads",
+    "ingest_admin": "Retry or cancel anyone’s uploads"
   },
   "admin": {
     "save": "Save",
@@ -549,7 +549,7 @@
       "noRoles": "No roles",
       "status": {
         "active": "Active",
-        "deactivated": "Deactivated"
+        "disabled": "Disabled"
       },
       "roles": "Roles…",
       "rolesFor": "Roles of {{name}}…",

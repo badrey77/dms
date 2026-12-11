@@ -20,13 +20,12 @@ import {
   normalizeRights,
   presetOf,
   putAcl,
-  reactivateUser,
   restoreDocument,
   retryIngestJob,
   searchPrincipals,
   setUserRoles,
   createRole,
-  deactivateUser,
+  setUserStatus,
   deleteRole,
   trashItem,
 } from './index';
@@ -138,8 +137,10 @@ describe('Phase 2 mocks: per-user rights (demo seed)', () => {
     const root = await getRootFolder();
     const finance = await folderByName(root.id, 'Finance');
     const archive = await folderByName(finance.id, 'Archive');
-    const hr = await status(folderByName(root.id, 'HR'));
-    expect(hr).toBe(-1); // not visible to alice
+    // alice is in finance and hr (CORE demo seed); maria (finance only) does not see HR.
+    as('maria');
+    expect(await status(folderByName(root.id, 'HR'))).toBe(-1);
+    as('alice');
     const q4 = (await listFolderChildren(finance.id)).items.find((i) => i.name === 'Q4-report.pdf')!;
     await moveItem('document', q4.id, { targetFolderId: archive.id });
     expect((await listFolderChildren(archive.id)).items.map((i) => i.name)).toContain('Q4-report.pdf');
@@ -161,37 +162,38 @@ describe('Phase 2 mocks: per-user rights (demo seed)', () => {
 });
 
 describe('Phase 2 mocks: admin', () => {
-  it('only admins list users; deactivation makes every call 403 USER_DEACTIVATED', async () => {
+  it('only admins list users; disabling makes every call 403 ACCOUNT_DISABLED', async () => {
     as('alice');
     expect(await status(listAdminUsers())).toBe(403);
     expect((await getMeWithAccess()).permissions).toEqual([]);
 
     as('admin');
     const me = await getMeWithAccess();
-    expect(me.roles).toEqual(['admin']);
+    expect(me.roles?.map((r) => r.key)).toEqual(['admin']);
     expect(me.permissions).toContain('admin.users');
     const users = await listAdminUsers();
-    expect(users.items.map((u) => u.username)).toContain('bob');
-    await deactivateUser(MOCK_IDS.bob);
-    expect(await status(deactivateUser(MOCK_IDS.admin))).toBe(409);
+    expect(users.items.map((u) => u.displayName)).toContain('Bob Brown');
+    await setUserStatus(MOCK_IDS.bob, 'disabled');
+    expect(await status(setUserStatus(MOCK_IDS.admin, 'disabled'))).toBe(409);
 
     as('bob');
     const err = await getRootFolder().catch((e: unknown) => e);
     expect(err).toBeInstanceOf(ApiError);
-    expect((err as ApiError).code).toBe('USER_DEACTIVATED');
+    expect((err as ApiError).code).toBe('ACCOUNT_DISABLED');
 
     as('admin');
-    await reactivateUser(MOCK_IDS.bob);
+    await setUserStatus(MOCK_IDS.bob, 'active');
     as('bob');
     expect(await status(getRootFolder())).toBe(200);
   });
 
   it('roles: assign indexer to ivan; custom role CRUD; system roles are protected', async () => {
     as('admin');
-    const updated = await setUserRoles(MOCK_IDS.ivan, ['indexer']);
-    expect(updated.roles).toEqual(['indexer']);
+    const indexer = (await listRoles()).items.find((r) => r.key === 'indexer')!;
+    const updated = await setUserRoles(MOCK_IDS.ivan, [indexer.id]);
+    expect(updated.roles.map((r) => r.key)).toEqual(['indexer']);
     const roles = await listRoles();
-    expect(roles.items.find((r) => r.key === 'indexer')?.memberCount).toBe(1);
+    expect(roles.items.find((r) => r.key === 'indexer')?.userCount).toBe(1);
     const role = await createRole({ key: 'scanner', name: 'Scanner', permissions: ['capture.review'] });
     expect(await status(createRole({ key: 'scanner', name: 'Again', permissions: [] }))).toBe(409);
     expect(await status(deleteRole(roles.items.find((r) => r.key === 'admin')!.id))).toBe(409);

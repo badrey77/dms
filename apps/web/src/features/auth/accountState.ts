@@ -3,16 +3,16 @@ import { useSyncExternalStore } from 'react';
 
 /**
  * "Your account is disabled" (T2.42): an administrator deactivated the signed-in user, so every API call answers
- * 403 `USER_DEACTIVATED`. The query client flags it here and the protected layout swaps the app for a full-page
+ * 403 `ACCOUNT_DISABLED`. The query client flags it here and the protected layout swaps the app for a full-page
  * message (the next click after deactivation shows it).
  */
 let disabled = false;
 const listeners = new Set<() => void>();
 
-export const USER_DEACTIVATED = 'USER_DEACTIVATED';
+export const ACCOUNT_DISABLED = 'ACCOUNT_DISABLED';
 
 export function isDeactivationError(error: unknown): boolean {
-  return error instanceof ApiError && error.status === 403 && error.code === USER_DEACTIVATED;
+  return error instanceof ApiError && error.status === 403 && error.code === ACCOUNT_DISABLED;
 }
 
 export function markAccountDisabled(value = true) {

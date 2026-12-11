@@ -220,16 +220,13 @@
     "FORBIDDEN": "Vous n’avez pas l’autorisation de faire ceci.",
     "ACL_DENIED": "Vous n’avez pas l’autorisation de faire ceci.",
     "NOT_IMPLEMENTED": "Cette fonction n’est pas encore disponible sur ce serveur.",
-    "USER_DEACTIVATED": "Votre compte est désactivé.",
-    "PERMISSION_DENIED": "Vous n’avez pas le droit de faire cela.",
     "LEGAL_HOLD_ACTIVE": "Ce document est sous conservation légale.",
     "FOLDER_NOT_EMPTY": "Seuls les dossiers vides peuvent être supprimés.",
     "INVALID_MOVE": "Un dossier ne peut pas être déplacé dans lui-même ou dans l’un de ses sous-dossiers.",
     "NOT_RETRYABLE": "Cet envoi a échoué définitivement et ne peut pas être relancé.",
-    "SYSTEM_ROLE": "Les rôles système ne peuvent être ni modifiés ni supprimés.",
-    "CANNOT_DEACTIVATE_SELF": "Vous ne pouvez pas désactiver votre propre compte.",
-    "CANNOT_REMOVE_OWN_ADMIN": "Vous ne pouvez pas retirer votre propre rôle d’administrateur.",
-    "INVALID_TRANSITION": "Impossible dans l’état actuel de l’élément."
+    "INVALID_TRANSITION": "Impossible dans l’état actuel de l’élément.",
+    "ACCOUNT_DISABLED": "Votre compte est désactivé.",
+    "PERMISSION_REQUIRED": "Vous n’avez pas le droit de faire cela."
   },
   "viewer": {
     "loading": "Chargement du document",
@@ -309,7 +306,7 @@
       "document_moved": "Déplacé",
       "document_trashed": "Mis à la corbeille",
       "document_restored": "Restauré depuis la corbeille",
-      "document_acl_changed": "Autorisations modifiées"
+      "acl_changed": "Autorisations modifiées"
     },
     "movedTo": "Déplacé vers {{path}}"
   },
@@ -339,7 +336,7 @@
     "openFolder": "Autorisations du dossier…",
     "title": "Autorisations : {{name}}",
     "loading": "Chargement des autorisations",
-    "everyone": "Tout le monde",
+    "everyone": "Tous les utilisateurs",
     "you": "{{name}} (vous)",
     "principal": {
       "group": "{{name}} (groupe)",
@@ -362,16 +359,16 @@
     "conflictBody": "Quelqu’un a modifié les autorisations de « {{name}} » après leur ouverture. Rechargez pour voir les autorisations actuelles, puis refaites votre modification.",
     "inheritedFrom": "Hérité de {{name}}",
     "inherited": "Autorisations héritées",
-    "inheritedBody": "Ces entrées viennent du dossier {{path}}. Pour donner à cet élément ses propres autorisations, rompez l’héritage.",
+    "inheritedBody": "Ces entrées viennent du dossier {{name}}. Pour donner à cet élément ses propres autorisations, rompez l’héritage.",
     "readOnlyBody": "Vous voyez qui a accès, mais seules les personnes autorisées à modifier les autorisations peuvent les changer.",
     "break": "Rompre l’héritage",
     "breakingTitle": "L’héritage sera rompu à l’enregistrement",
     "breakingBody": "Les entrées héritées de {{name}} ont été copiées. Modifiez-les ; les changements futurs sur {{name}} ne s’appliqueront plus ici.",
     "ownTitle": "Autorisations propres à cet élément",
-    "ownBody": "Cet élément ne suit pas {{name}}. Rétablissez l’héritage pour reprendre les autorisations du dossier.",
+    "ownBody": "Cet élément ne suit pas les autorisations de son dossier. Rétablissez l’héritage pour les reprendre.",
     "rootBody": "Le dossier racine a toujours ses propres autorisations.",
     "restore": "Rétablir l’héritage",
-    "restorePending": "À l’enregistrement, cet élément reprendra les autorisations de {{name}} et ses propres entrées seront supprimées.",
+    "restorePending": "À l’enregistrement, cet élément reprendra les autorisations de son dossier parent et ses propres entrées seront supprimées.",
     "matrix": "Qui peut faire quoi",
     "matrixInherited": "Qui peut faire quoi (hérité de {{name}})",
     "right": "Droit",
@@ -484,8 +481,8 @@
     "errors": {
       "FORBIDDEN": "Vous n’avez pas le droit de restaurer ce document.",
       "NOT_FOUND": "Ce document n’est plus dans la corbeille.",
-      "TARGET_NOT_FOUND": "Son dossier d’origine n’existe plus.",
-      "NAME_CONFLICT": "Son dossier contient déjà un élément de ce nom."
+      "NAME_CONFLICT": "Son dossier contient déjà un élément de ce nom.",
+      "CONFLICT": "Son dossier d’origine est dans la corbeille ou n’existe plus. Restaurez d’abord le dossier."
     }
   },
   "uploads": {
@@ -531,7 +528,10 @@
     "records_dispose_approve": "Approuver les éliminations",
     "audit_read": "Lire le journal d’audit",
     "audit_export": "Exporter le journal d’audit",
-    "acl_break_glass": "Accès d’urgence (bris de glace)"
+    "acl_break_glass": "Accès d’urgence (bris de glace)",
+    "admin_acls": "Gérer les autorisations partagées",
+    "ingest_read": "Voir les envois de tous",
+    "ingest_admin": "Relancer ou annuler les envois de tous"
   },
   "admin": {
     "save": "Enregistrer",
@@ -549,7 +549,7 @@
       "noRoles": "Aucun rôle",
       "status": {
         "active": "Actif",
-        "deactivated": "Désactivé"
+        "disabled": "Désactivé"
       },
       "roles": "Rôles…",
       "rolesFor": "Rôles de {{name}}…",

@@ -5,7 +5,7 @@ import { redirectToLogin } from '../features/auth/session';
 
 /**
  * Any 401 from the API means the session is gone: re-authenticate and come back to the same URL (T0.43).
- * A 403 `USER_DEACTIVATED` means an administrator disabled the account: show "Your account is disabled" (T2.42).
+ * A 403 `ACCOUNT_DISABLED` means an administrator disabled the account: show "Your account is disabled" (T2.42).
  */
 function onApiError(error: unknown) {
   if (error instanceof ApiError && error.status === 401) redirectToLogin();
