@@ -2879,7 +2879,8 @@
               {
                 "type": "null"
               }
-            ]
+            ],
+            "description": "Mean OCR confidence; null for the text layer"
           },
           "pageNo": {
             "maximum": 9007199254740991,
@@ -2896,38 +2897,13 @@
           "text": {
             "type": "string"
           },
+          "truncated": {
+            "description": "The page hit the extraction caps (10 000 words / 100 000 characters)",
+            "type": "boolean"
+          },
           "words": {
             "items": {
-              "properties": {
-                "c": {
-                  "maximum": 1,
-                  "minimum": 0,
-                  "type": "number"
-                },
-                "h": {
-                  "type": "number"
-                },
-                "t": {
-                  "type": "string"
-                },
-                "w": {
-                  "type": "number"
-                },
-                "x": {
-                  "type": "number"
-                },
-                "y": {
-                  "type": "number"
-                }
-              },
-              "required": [
-                "t",
-                "x",
-                "y",
-                "w",
-                "h"
-              ],
-              "type": "object"
+              "$ref": "#/components/schemas/WordBox"
             },
             "type": "array"
           }
@@ -2937,7 +2913,8 @@
           "text",
           "words",
           "confidence",
-          "source"
+          "source",
+          "truncated"
         ],
         "type": "object"
       },
@@ -4116,6 +4093,53 @@
           "defaultMode",
           "thumbnails",
           "zoom"
+        ],
+        "type": "object"
+      },
+      "WordBox": {
+        "properties": {
+          "c": {
+            "description": "OCR confidence; absent for the text layer",
+            "maximum": 1,
+            "minimum": 0,
+            "type": "number"
+          },
+          "h": {
+            "description": "Height / page height",
+            "maximum": 1,
+            "minimum": 0,
+            "type": "number"
+          },
+          "t": {
+            "description": "The word; never empty, no whitespace",
+            "minLength": 1,
+            "type": "string"
+          },
+          "w": {
+            "description": "Width / page width",
+            "maximum": 1,
+            "minimum": 0,
+            "type": "number"
+          },
+          "x": {
+            "description": "Left edge / page width",
+            "maximum": 1,
+            "minimum": 0,
+            "type": "number"
+          },
+          "y": {
+            "description": "Top edge / page height",
+            "maximum": 1,
+            "minimum": 0,
+            "type": "number"
+          }
+        },
+        "required": [
+          "t",
+          "x",
+          "y",
+          "w",
+          "h"
         ],
         "type": "object"
       }
@@ -5764,11 +5788,109 @@
               ],
               "type": "string"
             }
+          },
+          {
+            "description": "inline only: the ETag the client holds",
+            "in": "header",
+            "name": "If-Range",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "inline only: `bytes=start-end`, one range",
+            "in": "header",
+            "name": "Range",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
+          "200": {
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The whole file (no Range header, or an If-Range that no longer matches)",
+            "headers": {
+              "Accept-Ranges": {
+                "schema": {
+                  "enum": [
+                    "bytes"
+                  ],
+                  "type": "string"
+                }
+              },
+              "Content-Disposition": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Length": {
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "ETag": {
+                "description": "Strong validator: the quoted sha256 of the bytes",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "206": {
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "One byte range (`Range: bytes=start-end`)",
+            "headers": {
+              "Accept-Ranges": {
+                "schema": {
+                  "enum": [
+                    "bytes"
+                  ],
+                  "type": "string"
+                }
+              },
+              "Content-Disposition": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Length": {
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "Content-Range": {
+                "description": "`bytes start-end/size`",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "ETag": {
+                "description": "Strong validator: the quoted sha256 of the bytes",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "302": {
-            "description": "Redirect to the presigned URL",
+            "description": "disposition=attachment: redirect to the presigned URL",
             "headers": {
               "Location": {
                 "schema": {
@@ -5817,9 +5939,19 @@
               }
             },
             "description": "Not found, or no READ_META right (NOT_FOUND, TENANT_NOT_FOUND)"
+          },
+          "416": {
+            "description": "Range not satisfiable (`Content-Range: bytes */size`)",
+            "headers": {
+              "Content-Range": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
           }
         },
-        "summary": "Original file: 302 to a 60 s presigned URL (inline needs READ_CONTENT, attachment needs DOWNLOAD)",
+        "summary": "Original file. disposition=inline (READ_CONTENT): streamed with HTTP Range support for pdf.js (200/206/416). disposition=attachment (DOWNLOAD, the default): 302 to a 60 s presigned URL. Both are audited.",
         "tags": [
           "content"
         ]
@@ -6191,6 +6323,17 @@
               "minimum": 1,
               "type": "integer"
             }
+          },
+          {
+            "description": "Version number; default current",
+            "in": "query",
+            "name": "version",
+            "required": false,
+            "schema": {
+              "maximum": 9007199254740991,
+              "minimum": 1,
+              "type": "integer"
+            }
           }
         ],
         "responses": {
@@ -6244,7 +6387,7 @@
             },
             "description": "Not found, or no READ_META right (NOT_FOUND, TENANT_NOT_FOUND)"
           },
-          "501": {
+          "503": {
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -6252,10 +6395,10 @@
                 }
               }
             },
-            "description": "Not implemented yet (NOT_IMPLEMENTED)"
+            "description": "Problem"
           }
         },
-        "summary": "OCR text and word boxes of a page (Phase B3)",
+        "summary": "Text and word boxes of a page (normalised 0..1 to the displayed page, origin top-left). Text layer today (source=text_layer), OCR later. 503 while the document has no pages yet",
         "tags": [
           "content"
         ]
@@ -6339,6 +6482,199 @@
           }
         },
         "summary": "Renditions of a version (page images, thumbnails, normalized PDF)",
+        "tags": [
+          "content"
+        ]
+      }
+    },
+    "/api/v1/documents/{id}/renditions/{kind}": {
+      "get": {
+        "operationId": "getDocumentRendition",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "enum": [
+                "normalized_pdf"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Version number; default current",
+            "in": "query",
+            "name": "version",
+            "required": false,
+            "schema": {
+              "maximum": 9007199254740991,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The ETag the client holds",
+            "in": "header",
+            "name": "If-Range",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "`bytes=start-end`, one range",
+            "in": "header",
+            "name": "Range",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The whole file (no Range header, or an If-Range that no longer matches)",
+            "headers": {
+              "Accept-Ranges": {
+                "schema": {
+                  "enum": [
+                    "bytes"
+                  ],
+                  "type": "string"
+                }
+              },
+              "Content-Disposition": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Length": {
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "ETag": {
+                "description": "Strong validator: the quoted sha256 of the bytes",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "206": {
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "One byte range (`Range: bytes=start-end`)",
+            "headers": {
+              "Accept-Ranges": {
+                "schema": {
+                  "enum": [
+                    "bytes"
+                  ],
+                  "type": "string"
+                }
+              },
+              "Content-Disposition": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Length": {
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "Content-Range": {
+                "description": "`bytes start-end/size`",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "ETag": {
+                "description": "Strong validator: the quoted sha256 of the bytes",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid request (VALIDATION_FAILED)"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not authenticated (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden (ACL_DENIED, FORBIDDEN, CSRF_TOKEN_INVALID, TENANT_SUSPENDED)"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not found, or no READ_META right (NOT_FOUND, TENANT_NOT_FOUND)"
+          },
+          "416": {
+            "description": "Range not satisfiable (`Content-Range: bytes */size`)",
+            "headers": {
+              "Content-Range": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "summary": "A document-level rendition streamed with HTTP Range support: normalized_pdf is the PDF pdf.js reads (the converted PDF of an image; the original of a PDF). 404 when the version has none",
         "tags": [
           "content"
         ]

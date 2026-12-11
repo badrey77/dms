@@ -17,6 +17,7 @@ import { IMAGING_PORT, ImagingClient, type ImagingPort } from './content/imaging
 import { PIPE_ACCESS_PORT, PIPE_AUDIT_PORT, PIPE_EVENTS_PORT } from './content/ports.js';
 import { CorePipeAccessAdapter, CorePipeAuditAdapter, CorePipeEventsAdapter } from './pipe-core.adapters.js';
 import { RenditionService } from './content/rendition.service.js';
+import { TextLayerService } from './content/text-layer.service.js';
 import { BLOB_STORE, MALWARE_SCANNER, PIPE_JOB_QUEUE } from './content/tokens.js';
 import { UploadExpiry } from './content/upload-expiry.js';
 import { UploadsService } from './content/uploads.service.js';
@@ -180,6 +181,7 @@ export class PipeModule {
       VolumeRegistry,
       ContentService,
       RenditionService,
+      TextLayerService,
       UploadsService,
       ContentReadService,
       UploadExpiry,

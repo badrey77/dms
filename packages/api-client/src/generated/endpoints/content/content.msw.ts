@@ -23,21 +23,27 @@ import type {
 } from '../../model';
 
 
+export const getGetDocumentContentResponseMock = (): Blob | Blob => (faker.helpers.arrayElement([new Blob(faker.helpers.arrayElements(faker.word.words(10).split(' '))), new Blob(faker.helpers.arrayElements(faker.word.words(10).split(' ')))]))
+
 export const getGetDocumentPageResponseMock = (): Blob => (new Blob(faker.helpers.arrayElements(faker.word.words(10).split(' '))))
 
-export const getGetDocumentPageTextResponseMock = (overrideResponse: Partial< PageText > = {}): PageText => ({confidence: faker.helpers.arrayElement([faker.number.float({min: 0, max: 1, fractionDigits: 2}),null,]), pageNo: faker.number.int({min: 1, max: 9007199254740991}), source: faker.helpers.arrayElement(['text_layer','ocr'] as const), text: faker.string.alpha({length: {min: 10, max: 20}}), words: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({c: faker.helpers.arrayElement([faker.number.float({min: 0, max: 1, fractionDigits: 2}), undefined]), h: faker.number.float({min: undefined, max: undefined, fractionDigits: 2}), t: faker.string.alpha({length: {min: 10, max: 20}}), w: faker.number.float({min: undefined, max: undefined, fractionDigits: 2}), x: faker.number.float({min: undefined, max: undefined, fractionDigits: 2}), y: faker.number.float({min: undefined, max: undefined, fractionDigits: 2})})), ...overrideResponse})
+export const getGetDocumentPageTextResponseMock = (overrideResponse: Partial< PageText > = {}): PageText => ({confidence: faker.helpers.arrayElement([faker.number.float({min: 0, max: 1, fractionDigits: 2}),null,]), pageNo: faker.number.int({min: 1, max: 9007199254740991}), source: faker.helpers.arrayElement(['text_layer','ocr'] as const), text: faker.string.alpha({length: {min: 10, max: 20}}), truncated: faker.datatype.boolean(), words: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({c: faker.helpers.arrayElement([faker.number.float({min: 0, max: 1, fractionDigits: 2}), undefined]), h: faker.number.float({min: 0, max: 1, fractionDigits: 2}), t: faker.string.alpha({length: {min: 1, max: 20}}), w: faker.number.float({min: 0, max: 1, fractionDigits: 2}), x: faker.number.float({min: 0, max: 1, fractionDigits: 2}), y: faker.number.float({min: 0, max: 1, fractionDigits: 2})})), ...overrideResponse})
 
 export const getListDocumentRenditionsResponseMock = (overrideResponse: Partial< RenditionList > = {}): RenditionList => ({items: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({contentType: faker.string.alpha({length: {min: 10, max: 20}}), createdAt: `${faker.date.past().toISOString().split('.')[0]}Z`, id: faker.string.uuid(), kind: faker.helpers.arrayElement(['normalized_pdf','searchable_pdf','page_image','thumbnail','ocr_text','ocr_words','email_body_pdf','redacted_pdf','redacted_page_image','preview'] as const), pageNo: faker.helpers.arrayElement([faker.number.int({min: 1, max: 9007199254740991}),null,]), size: faker.number.int({min: 0, max: 9007199254740991}), versionNo: faker.number.int({min: 1, max: 9007199254740991})})), ...overrideResponse})
+
+export const getGetDocumentRenditionResponseMock = (): Blob | Blob => (faker.helpers.arrayElement([new Blob(faker.helpers.arrayElements(faker.word.words(10).split(' '))), new Blob(faker.helpers.arrayElements(faker.word.words(10).split(' ')))]))
 
 export const getGetDocumentThumbnailResponseMock = (): Blob => (new Blob(faker.helpers.arrayElements(faker.word.words(10).split(' '))))
 
 
-export const getGetDocumentContentMockHandler = (overrideResponse?: unknown | ((info: Parameters<Parameters<typeof http.get>[1]>[0]) => Promise<unknown> | unknown), options?: RequestHandlerOptions) => {
+export const getGetDocumentContentMockHandler = (overrideResponse?: Blob | Blob | ((info: Parameters<Parameters<typeof http.get>[1]>[0]) => Promise<Blob | Blob> | Blob | Blob), options?: RequestHandlerOptions) => {
   return http.get('*/api/v1/documents/:id/content', async (info) => {
-  if (typeof overrideResponse === 'function') {await overrideResponse(info); }
-    return new HttpResponse(null,
+  
+    return new HttpResponse(JSON.stringify(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getGetDocumentContentResponseMock()),
       { status: 200,
-        
+        headers: { 'Content-Type': 'application/json' }
       })
   }, options)
 }
@@ -78,6 +84,18 @@ export const getListDocumentRenditionsMockHandler = (overrideResponse?: Renditio
   }, options)
 }
 
+export const getGetDocumentRenditionMockHandler = (overrideResponse?: Blob | Blob | ((info: Parameters<Parameters<typeof http.get>[1]>[0]) => Promise<Blob | Blob> | Blob | Blob), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v1/documents/:id/renditions/:kind', async (info) => {
+  
+    return new HttpResponse(JSON.stringify(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getGetDocumentRenditionResponseMock()),
+      { status: 200,
+        headers: { 'Content-Type': 'application/json' }
+      })
+  }, options)
+}
+
 export const getGetDocumentThumbnailMockHandler = (overrideResponse?: Blob | ((info: Parameters<Parameters<typeof http.get>[1]>[0]) => Promise<Blob> | Blob), options?: RequestHandlerOptions) => {
   return http.get('*/api/v1/documents/:id/thumbnail', async (info) => {
   
@@ -94,5 +112,6 @@ export const getContentMock = () => [
   getGetDocumentPageMockHandler(),
   getGetDocumentPageTextMockHandler(),
   getListDocumentRenditionsMockHandler(),
+  getGetDocumentRenditionMockHandler(),
   getGetDocumentThumbnailMockHandler()
 ]

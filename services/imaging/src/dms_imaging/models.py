@@ -98,6 +98,46 @@ class ToPdfResponse(_Model):
     engine: EngineInfo
 
 
+class TextLayerRequest(_Model):
+    """The embedded text layer of pages (PDF): words with boxes normalised to the displayed page."""
+
+    source: ObjectRef
+    #: 1-based page numbers; omitted = all pages (bounded by settings).
+    pages: list[Annotated[int, Field(ge=1)]] | None = Field(default=None, max_length=5000)
+
+
+Unit = Annotated[float, Field(ge=0, le=1)]
+
+
+class TextWord(_Model):
+    """A word; `x`/`y` is its top-left corner and `w`/`h` its size, as fractions of the displayed page
+    (origin top-left, page rotation applied)."""
+
+    t: Annotated[str, Field(min_length=1)]
+    x: Unit
+    y: Unit
+    w: Unit
+    h: Unit
+
+
+class TextLayerPage(_Model):
+    pageNo: Annotated[int, Field(ge=1)]
+    #: False for raster pages and PDF pages without embedded text (candidates for OCR).
+    hasTextLayer: bool
+    #: `words[].t` joined in order: " " within a line, "\n" where a new line starts.
+    text: str
+    words: list[TextWord]
+    #: True when the page hit the word or character cap.
+    truncated: bool
+
+
+class TextLayerResponse(_Model):
+    format: Literal["pdf", "tiff", "jpeg", "png"]
+    pageCount: Annotated[int, Field(ge=0)]
+    pages: list[TextLayerPage]
+    engine: EngineInfo
+
+
 #: Models with a committed JSON Schema in `schemas/` (file stem -> model).
 CONTRACT_MODELS: dict[str, type[BaseModel]] = {
     "inspect-request": InspectRequest,
@@ -106,4 +146,6 @@ CONTRACT_MODELS: dict[str, type[BaseModel]] = {
     "render-response": RenderResponse,
     "to-pdf-request": ToPdfRequest,
     "to-pdf-response": ToPdfResponse,
+    "text-layer-request": TextLayerRequest,
+    "text-layer-response": TextLayerResponse,
 }

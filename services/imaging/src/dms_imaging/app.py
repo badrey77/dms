@@ -1,4 +1,4 @@
-"""FastAPI application: /healthz, /inspect, /render, /to-pdf (T1.27)."""
+"""FastAPI application: /healthz, /inspect, /render, /to-pdf (T1.27), /text-layer (T3.20)."""
 
 from __future__ import annotations
 
@@ -25,6 +25,10 @@ from .models import (
     RenderedPage,
     RenderRequest,
     RenderResponse,
+    TextLayerPage,
+    TextLayerRequest,
+    TextLayerResponse,
+    TextWord,
     ToPdfRequest,
     ToPdfResponse,
 )
@@ -235,6 +239,36 @@ def create_app(settings: Settings | None = None, store: ObjectStore | None = Non
                 data = doc.to_pdf()
                 stored = put_cas(get_store(), req.output.bucket, req.output.keyPrefix, data, "application/pdf")
                 return ToPdfResponse(key=stored.key, sha256=stored.sha256, bytes=stored.bytes, pageCount=doc.page_count, engine=_engine())
+
+        return await run(work)
+
+    @app.post("/text-layer", response_model=TextLayerResponse)
+    async def text_layer(req: TextLayerRequest) -> TextLayerResponse:
+        cap = settings.max_text_pages_per_request
+        if req.pages is not None and len(req.pages) > cap:
+            raise ProblemError(422, "LIMIT_EXCEEDED", "Too many pages requested", f"at most {cap} pages per request")
+        # wait_for() stops waiting at the budget but cannot stop the worker thread: the loop checks the
+        # same deadline between pages so an abandoned request stops working too.
+        deadline = time.monotonic() + settings.request_timeout_seconds
+
+        def work() -> TextLayerResponse:
+            tmp, doc = open_source(req.source)
+            with tmp, doc:
+                out: list[TextLayerPage] = []
+                for page_no in eng.iter_pages(req.pages, doc.page_count, cap):
+                    if time.monotonic() > deadline:
+                        raise TimeoutError("text layer budget exceeded")
+                    t = doc.text_layer(page_no, settings.max_words_per_page, settings.max_text_chars_per_page)
+                    out.append(
+                        TextLayerPage(
+                            pageNo=page_no,
+                            hasTextLayer=t.has_text_layer,
+                            text=t.text,
+                            words=[TextWord(t=w.t, x=w.x, y=w.y, w=w.w, h=w.h) for w in t.words],
+                            truncated=t.truncated,
+                        )
+                    )
+                return TextLayerResponse(format=doc.format, pageCount=doc.page_count, pages=out, engine=_engine())
 
         return await run(work)
 

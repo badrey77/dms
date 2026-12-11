@@ -7,9 +7,10 @@
  */
 import type { PageTextConfidence } from './pageTextConfidence';
 import type { PageTextSource } from './pageTextSource';
-import type { PageTextWordsItem } from './pageTextWordsItem';
+import type { WordBox } from './wordBox';
 
 export interface PageText {
+  /** Mean OCR confidence; null for the text layer */
   confidence: PageTextConfidence;
   /**
    * @minimum 1
@@ -18,5 +19,7 @@ export interface PageText {
   pageNo: number;
   source: PageTextSource;
   text: string;
-  words: PageTextWordsItem[];
+  /** The page hit the extraction caps (10 000 words / 100 000 characters) */
+  truncated: boolean;
+  words: WordBox[];
 }

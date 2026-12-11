@@ -6,4 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 
+/**
+ * Mean OCR confidence; null for the text layer
+ */
 export type PageTextConfidence = number | null;

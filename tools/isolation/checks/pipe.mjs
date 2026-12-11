@@ -16,14 +16,14 @@
  *   settle()                          called while waiting for ingest jobs (in-process tests drain a queue)
  *   timeoutMs                         how long to wait for an ingest job (default 90 s)
  *
- * Contract: docs/planning/phase2-interfaces.md §11.5.
+ * Contract: docs/planning/phase2-interfaces.md §11.5 (Phase 3 additions: docs/planning/phase3-interfaces-pipe.md §6).
  */
 import http from 'node:http';
 import https from 'node:https';
 import { createHash, randomUUID } from 'node:crypto';
 
 const PIPE_QUEUE = /^(ingest|upload)\./;
-const PIPE_EVENTS = ['ingest.completed', 'ingest.failed', 'rendition.created'];
+const PIPE_EVENTS = ['ingest.completed', 'ingest.failed', 'rendition.created', 'document.text_extracted'];
 const prefixOf = (key) => /(?:^|\/)tenants\/([0-9a-f-]{36})\//.exec(key ?? '')?.[1];
 
 /** Default HTTP client: no fetch, because Node cannot resolve *.localhost everywhere. */
@@ -287,6 +287,10 @@ export async function run(ctx = {}) {
         ['POST', `/api/v1/ingest/${jobId}/cancel`],
         ['GET', `/api/v1/documents/${documentId}/content`],
         ['GET', `/api/v1/documents/${documentId}/content?disposition=attachment`],
+        // Phase 3 (T3.23): the ranged inline stream, the normalized PDF and the page text.
+        ['GET', `/api/v1/documents/${documentId}/content?disposition=inline`],
+        ['GET', `/api/v1/documents/${documentId}/renditions/normalized_pdf`],
+        ['GET', `/api/v1/documents/${documentId}/pages/1/text`],
         ['GET', `/api/v1/documents/${documentId}/pages/1`],
         ['GET', `/api/v1/documents/${documentId}/thumbnail`],
         ['GET', `/api/v1/documents/${documentId}/renditions`],

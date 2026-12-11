@@ -1,0 +1,143 @@
+{
+  "$defs": {
+    "EngineInfo": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "version": {
+          "title": "Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "version"
+      ],
+      "title": "EngineInfo",
+      "type": "object"
+    },
+    "TextLayerPage": {
+      "additionalProperties": false,
+      "properties": {
+        "hasTextLayer": {
+          "title": "Hastextlayer",
+          "type": "boolean"
+        },
+        "pageNo": {
+          "minimum": 1,
+          "title": "Pageno",
+          "type": "integer"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        },
+        "truncated": {
+          "title": "Truncated",
+          "type": "boolean"
+        },
+        "words": {
+          "items": {
+            "$ref": "#/$defs/TextWord"
+          },
+          "title": "Words",
+          "type": "array"
+        }
+      },
+      "required": [
+        "pageNo",
+        "hasTextLayer",
+        "text",
+        "words",
+        "truncated"
+      ],
+      "title": "TextLayerPage",
+      "type": "object"
+    },
+    "TextWord": {
+      "additionalProperties": false,
+      "description": "A word; `x`/`y` is its top-left corner and `w`/`h` its size, as fractions of the displayed page\n(origin top-left, page rotation applied).",
+      "properties": {
+        "h": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "H",
+          "type": "number"
+        },
+        "t": {
+          "minLength": 1,
+          "title": "T",
+          "type": "string"
+        },
+        "w": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "W",
+          "type": "number"
+        },
+        "x": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "X",
+          "type": "number"
+        },
+        "y": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Y",
+          "type": "number"
+        }
+      },
+      "required": [
+        "t",
+        "x",
+        "y",
+        "w",
+        "h"
+      ],
+      "title": "TextWord",
+      "type": "object"
+    }
+  },
+  "$id": "https://dms.local/schemas/imaging/text-layer-response.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "engine": {
+      "$ref": "#/$defs/EngineInfo"
+    },
+    "format": {
+      "enum": [
+        "pdf",
+        "tiff",
+        "jpeg",
+        "png"
+      ],
+      "title": "Format",
+      "type": "string"
+    },
+    "pageCount": {
+      "minimum": 0,
+      "title": "Pagecount",
+      "type": "integer"
+    },
+    "pages": {
+      "items": {
+        "$ref": "#/$defs/TextLayerPage"
+      },
+      "title": "Pages",
+      "type": "array"
+    }
+  },
+  "required": [
+    "format",
+    "pageCount",
+    "pages",
+    "engine"
+  ],
+  "title": "TextLayerResponse",
+  "type": "object"
+}

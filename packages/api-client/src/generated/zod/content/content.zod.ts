@@ -9,7 +9,7 @@ import * as zod from 'zod';
 
 
 /**
- * @summary Original file: 302 to a 60 s presigned URL (inline needs READ_CONTENT, attachment needs DOWNLOAD)
+ * @summary Original file. disposition=inline (READ_CONTENT): streamed with HTTP Range support for pdf.js (200/206/416). disposition=attachment (DOWNLOAD, the default): 302 to a 60 s presigned URL. Both are audited.
  */
 export const getDocumentContentPathIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 
@@ -25,6 +25,11 @@ export const getDocumentContentQueryDispositionDefault = "attachment";
 export const getDocumentContentQueryParams = zod.object({
   "version": zod.number().min(1).max(getDocumentContentQueryVersionMax).optional(),
   "disposition": zod.enum(['inline', 'attachment']).default(getDocumentContentQueryDispositionDefault)
+})
+
+export const getDocumentContentHeader = zod.object({
+  "If-Range": zod.string().optional().describe('inline only: the ETag the client holds'),
+  "Range": zod.string().optional().describe('inline only: `bytes=start-end`, one range')
 })
 
 /**
@@ -50,7 +55,7 @@ export const getDocumentPageQueryParams = zod.object({
 })
 
 /**
- * @summary OCR text and word boxes of a page (Phase B3)
+ * @summary Text and word boxes of a page (normalised 0..1 to the displayed page, origin top-left). Text layer today (source=text_layer), OCR later. 503 while the document has no pages yet
  */
 export const getDocumentPageTextPathIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const getDocumentPageTextPathNMax = 9007199254740991;
@@ -62,6 +67,14 @@ export const getDocumentPageTextParams = zod.object({
   "n": zod.number().min(1).max(getDocumentPageTextPathNMax).describe('1-based page number')
 })
 
+export const getDocumentPageTextQueryVersionMax = 9007199254740991;
+
+
+
+export const getDocumentPageTextQueryParams = zod.object({
+  "version": zod.number().min(1).max(getDocumentPageTextQueryVersionMax).optional().describe('Version number; default current')
+})
+
 export const getDocumentPageTextResponseConfidenceMinOne = 0;
 export const getDocumentPageTextResponseConfidenceMaxOne = 1;
 
@@ -70,20 +83,34 @@ export const getDocumentPageTextResponsePageNoMax = 9007199254740991;
 export const getDocumentPageTextResponseWordsItemCMin = 0;
 export const getDocumentPageTextResponseWordsItemCMax = 1;
 
+export const getDocumentPageTextResponseWordsItemHMin = 0;
+export const getDocumentPageTextResponseWordsItemHMax = 1;
+
+
+export const getDocumentPageTextResponseWordsItemWMin = 0;
+export const getDocumentPageTextResponseWordsItemWMax = 1;
+
+export const getDocumentPageTextResponseWordsItemXMin = 0;
+export const getDocumentPageTextResponseWordsItemXMax = 1;
+
+export const getDocumentPageTextResponseWordsItemYMin = 0;
+export const getDocumentPageTextResponseWordsItemYMax = 1;
+
 
 
 export const getDocumentPageTextResponse = zod.object({
-  "confidence": zod.union([zod.number().min(getDocumentPageTextResponseConfidenceMinOne).max(getDocumentPageTextResponseConfidenceMaxOne),zod.null()]),
+  "confidence": zod.union([zod.number().min(getDocumentPageTextResponseConfidenceMinOne).max(getDocumentPageTextResponseConfidenceMaxOne),zod.null()]).describe('Mean OCR confidence; null for the text layer'),
   "pageNo": zod.number().min(1).max(getDocumentPageTextResponsePageNoMax),
   "source": zod.enum(['text_layer', 'ocr']),
   "text": zod.string(),
+  "truncated": zod.boolean().describe('The page hit the extraction caps (10 000 words \/ 100 000 characters)'),
   "words": zod.array(zod.object({
-  "c": zod.number().min(getDocumentPageTextResponseWordsItemCMin).max(getDocumentPageTextResponseWordsItemCMax).optional(),
-  "h": zod.number(),
-  "t": zod.string(),
-  "w": zod.number(),
-  "x": zod.number(),
-  "y": zod.number()
+  "c": zod.number().min(getDocumentPageTextResponseWordsItemCMin).max(getDocumentPageTextResponseWordsItemCMax).optional().describe('OCR confidence; absent for the text layer'),
+  "h": zod.number().min(getDocumentPageTextResponseWordsItemHMin).max(getDocumentPageTextResponseWordsItemHMax).describe('Height \/ page height'),
+  "t": zod.string().min(1).describe('The word; never empty, no whitespace'),
+  "w": zod.number().min(getDocumentPageTextResponseWordsItemWMin).max(getDocumentPageTextResponseWordsItemWMax).describe('Width \/ page width'),
+  "x": zod.number().min(getDocumentPageTextResponseWordsItemXMin).max(getDocumentPageTextResponseWordsItemXMax).describe('Left edge \/ page width'),
+  "y": zod.number().min(getDocumentPageTextResponseWordsItemYMin).max(getDocumentPageTextResponseWordsItemYMax).describe('Top edge \/ page height')
 }))
 })
 
@@ -126,6 +153,30 @@ export const listDocumentRenditionsResponse = zod.object({
   "size": zod.number().min(listDocumentRenditionsResponseItemsItemSizeMin).max(listDocumentRenditionsResponseItemsItemSizeMax),
   "versionNo": zod.number().min(1).max(listDocumentRenditionsResponseItemsItemVersionNoMax)
 }))
+})
+
+/**
+ * @summary A document-level rendition streamed with HTTP Range support: normalized_pdf is the PDF pdf.js reads (the converted PDF of an image; the original of a PDF). 404 when the version has none
+ */
+export const getDocumentRenditionPathIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+
+
+export const getDocumentRenditionParams = zod.object({
+  "id": zod.string().uuid().regex(getDocumentRenditionPathIdRegExp),
+  "kind": zod.enum(['normalized_pdf'])
+})
+
+export const getDocumentRenditionQueryVersionMax = 9007199254740991;
+
+
+
+export const getDocumentRenditionQueryParams = zod.object({
+  "version": zod.number().min(1).max(getDocumentRenditionQueryVersionMax).optional().describe('Version number; default current')
+})
+
+export const getDocumentRenditionHeader = zod.object({
+  "If-Range": zod.string().optional().describe('The ETag the client holds'),
+  "Range": zod.string().optional().describe('`bytes=start-end`, one range')
 })
 
 /**

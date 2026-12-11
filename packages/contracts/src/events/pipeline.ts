@@ -45,4 +45,22 @@ export const RenditionCreated = defineEvent({
   }),
 });
 
-export const PIPE_EVENTS = [IngestCompleted, IngestFailed, RenditionCreated] as const;
+/**
+ * The text of a version's pages was extracted (T3.21: the PDF text layer in `normalize`; Phase 8: OCR). Emitted
+ * once per run that recorded new text (a re-run that finds everything recorded emits nothing). `pageNos` lists the
+ * pages that have text; pages without (scans) are absent. Consumer: search (`search_page` rebuild, Phase 5), which
+ * reads the text through `ContentService` (`page.text_blob_sha256`).
+ */
+export const DocumentTextExtracted = defineEvent({
+  type: 'document.text_extracted',
+  version: 1,
+  aggregateType: 'document_version',
+  payload: z.object({
+    versionId: z.uuid(),
+    source: z.enum(['text_layer', 'ocr']),
+    pageCount: z.number().int().min(0),
+    pageNos: z.array(z.number().int().positive()),
+  }),
+});
+
+export const PIPE_EVENTS = [IngestCompleted, IngestFailed, RenditionCreated, DocumentTextExtracted] as const;

@@ -26,6 +26,14 @@ export interface NewRendition {
   heightPx?: number | null;
 }
 
+/** A rendition's identity (D-15): unique per version, kind, page (null = document-level) and params hash. */
+export interface RenditionIdentity {
+  versionId: string;
+  kind: RenditionKind;
+  pageNo: number | null;
+  paramsHash: string;
+}
+
 export interface RenditionRecord extends NewRendition {
   id: string;
   createdAt: Date;
@@ -118,6 +126,116 @@ export class ContentService {
       .where('page_no', '=', pageNo)
       .where('image_blob_sha256', 'is', null)
       .execute();
+  }
+
+  /**
+   * Points the page at its text blob (D-15 convenience pointer, §3.3: the single place a page's text lives).
+   * First writer wins, like the image pointer: a replay of the same extraction changes nothing.
+   */
+  async setPageText(trx: Tx, versionId: string, pageNo: number, sha256: string): Promise<void> {
+    await trx
+      .updateTable('page')
+      .set({ text_blob_sha256: sha256 })
+      .where('version_id', '=', versionId)
+      .where('page_no', '=', pageNo)
+      .where('text_blob_sha256', 'is', null)
+      .execute();
+  }
+
+  async findPage(trx: Tx, versionId: string, pageNo: number): Promise<PageRecord | undefined> {
+    const r = await trx
+      .selectFrom('page')
+      .selectAll()
+      .where('version_id', '=', versionId)
+      .where('page_no', '=', pageNo)
+      .executeTakeFirst();
+    return (
+      r && {
+        pageNo: r.page_no,
+        widthPt: r.width_pt,
+        heightPt: r.height_pt,
+        imageBlobSha256: r.image_blob_sha256,
+        textBlobSha256: r.text_blob_sha256,
+      }
+    );
+  }
+
+  /** Batch form of {@link registerBlob} (no read-back): one statement for many renditions' blobs. */
+  async registerBlobs(trx: Tx, tenantId: string, blobs: BlobRecord[]): Promise<void> {
+    const unique = [...new Map(blobs.map((b) => [b.sha256, b])).values()];
+    for (let i = 0; i < unique.length; i += 500) {
+      await trx
+        .insertInto('file_blob')
+        .values(
+          unique.slice(i, i + 500).map((blob) => ({
+            tenant_id: tenantId,
+            sha256: blob.sha256,
+            volume_id: blob.volumeId,
+            storage_key: blob.storageKey,
+            size_bytes: blob.sizeBytes,
+            mime: blob.mime,
+            scan_status: blob.scanStatus,
+            scan_engine_version: blob.scanEngineVersion,
+            scanned_at: blob.scanStatus === 'clean' ? new Date() : null,
+          })),
+        )
+        .onConflict((oc) => oc.columns(['tenant_id', 'sha256']).doNothing())
+        .execute();
+    }
+  }
+
+  /** Batch form of {@link addRendition}: inserts the absent ones, returns those this call created. */
+  async addRenditions(
+    trx: Tx,
+    tenantId: string,
+    rows: NewRendition[],
+  ): Promise<{ kind: RenditionKind; pageNo: number | null }[]> {
+    const created: { kind: RenditionKind; pageNo: number | null }[] = [];
+    for (let i = 0; i < rows.length; i += 500) {
+      const values = rows.slice(i, i + 500).map(
+        (r) =>
+          sql`(${tenantId}, ${newId()}, ${r.versionId}, ${r.pageNo}, ${r.kind}, ${r.blobSha256}, ${r.paramsHash},
+               ${r.producedBy}, ${r.producedByVersion}, ${r.contentType}, ${r.sizeBytes}, ${r.widthPx ?? null}, ${r.heightPx ?? null})`,
+      );
+      const res = await sql<{ kind: RenditionKind; page_no: number | null }>`
+        insert into rendition (tenant_id, id, version_id, page_no, kind, blob_sha256, params_hash, produced_by,
+                               produced_by_version, content_type, size_bytes, width_px, height_px)
+        values ${sql.join(values)}
+        on conflict (tenant_id, version_id, kind, coalesce(page_no, 0), params_hash) do nothing
+        returning kind, page_no`.execute(trx);
+      created.push(...res.rows.map((r) => ({ kind: r.kind, pageNo: r.page_no })));
+    }
+    return created;
+  }
+
+  /**
+   * Single-flight claim of a rendition that is about to be produced (T3.22, `rendition_claim`). True when this
+   * caller holds the claim: it was free, or its previous holder's lease expired. Commit before producing.
+   */
+  async claimRendition(
+    trx: Tx,
+    tenantId: string,
+    id: RenditionIdentity,
+    leaseMs: number,
+    holder: string,
+  ): Promise<boolean> {
+    const res = await sql<{ id: string }>`
+      insert into rendition_claim (tenant_id, version_id, kind, page_no, params_hash, claimed_by, expires_at)
+      values (${tenantId}, ${id.versionId}, ${id.kind}, ${id.pageNo ?? 0}, ${id.paramsHash}, ${holder},
+              now() + make_interval(secs => ${leaseMs / 1000}))
+      on conflict (tenant_id, version_id, kind, page_no, params_hash) do update
+        set claimed_by = excluded.claimed_by, expires_at = excluded.expires_at, created_at = now()
+        where rendition_claim.expires_at < now()
+      returning id`.execute(trx);
+    return res.rows.length === 1;
+  }
+
+  /** Ends a claim (the holder finished or gave up); waiters then see the rendition, or claim it themselves. */
+  async releaseRenditionClaim(trx: Tx, id: RenditionIdentity, holder: string): Promise<void> {
+    await sql`
+      delete from rendition_claim
+       where version_id = ${id.versionId} and kind = ${id.kind} and page_no = ${id.pageNo ?? 0}
+         and params_hash = ${id.paramsHash} and claimed_by = ${holder}`.execute(trx);
   }
 
   async pages(trx: Tx, versionId: string): Promise<PageRecord[]> {

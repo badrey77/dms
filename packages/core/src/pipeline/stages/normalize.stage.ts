@@ -2,25 +2,35 @@ import { Inject, Injectable } from '@nestjs/common';
 import { RenditionCreated, createEvent } from '@dms/contracts/events';
 import { loadItems } from '../../capture/ingest-jobs.js';
 import { ContentService } from '../../content/content.service.js';
-import { IMAGING_PORT, type ImagingPort } from '../../content/imaging.client.js';
+import { IMAGING_PORT, ImagingError, type ImagingPort } from '../../content/imaging.client.js';
 import { PIPE_EVENTS_PORT, type PipeEventsPort } from '../../content/ports.js';
 import { RenditionService } from '../../content/rendition.service.js';
 import { NORMALIZED_PDF_PARAMS_HASH, PDF } from '../../content/renditions.js';
+import { TextLayerService, type TextLayerResult } from '../../content/text-layer.service.js';
 import { VolumeRegistry } from '../../content/volume-registry.js';
 import { CORE_INGEST_PORT, type CoreIngestPort } from '../../repository/core-ingest.port.js';
 import { StageError } from '../errors.js';
 import type { StageContext, StageHandler, StageOutcome } from '../stage.js';
 
-/** Pages rendered eagerly (`view` + `thumb`); later pages are rendered on first request (T1.26). */
-export const EAGER_PAGES = 50;
+/**
+ * Pages rendered eagerly (`view` + `thumb`); the others are rendered on first request, single-flight
+ * (`RenditionService.getOrCreate`, T3.22). The viewer draws PDFs with pdf.js from the original (T3.23), so
+ * page images past the first screen are rarely needed.
+ */
+export const EAGER_PAGES = 3;
 
 /**
- * `normalize` v1 (T1.26, D-04 stage 3) for PDF, TIFF, JPEG, PNG: page count and sizes (`page` rows), `view`
- * page images and thumbnails for the first {@link EAGER_PAGES} pages, and a `normalized_pdf` for images.
+ * `normalize` (T1.26, T3.21; D-04 stage 3) for PDF, TIFF, JPEG, PNG:
+ * - page count and sizes (`page` rows);
+ * - `view` page images and thumbnails for the first {@link EAGER_PAGES} pages;
+ * - a `normalized_pdf` for images;
+ * - the text layer of every page (`ocr_text` + `ocr_words`, `page.text_blob_sha256`), then
+ *   `document.text_extracted`. A text layer pdfium cannot read does not fail the document (it is logged in the
+ *   stage output); a retryable sidecar error retries the stage.
  * The orchestrator moves the document `captured → processing` when this stage starts.
  *
  * Deterministic re-runs: sidecar outputs are content-addressed and every row is insert-if-absent, so a replay
- * writes nothing new.
+ * writes nothing new and emits no event.
  */
 @Injectable()
 export class NormalizeStage implements StageHandler {
@@ -30,6 +40,7 @@ export class NormalizeStage implements StageHandler {
     private readonly content: ContentService,
     private readonly renditions: RenditionService,
     private readonly volumes: VolumeRegistry,
+    private readonly textLayer: TextLayerService,
     @Inject(IMAGING_PORT) private readonly imaging: ImagingPort,
     @Inject(PIPE_EVENTS_PORT) private readonly events: PipeEventsPort,
     @Inject(CORE_INGEST_PORT) private readonly core: CoreIngestPort,
@@ -62,6 +73,8 @@ export class NormalizeStage implements StageHandler {
     const eager = Array.from({ length: Math.min(EAGER_PAGES, info.pageCount) }, (_, i) => i + 1);
     const view = await this.renditions.render(source, derived, tenantId, eager, 'view', opts);
     const thumb = await this.renditions.render(source, derived, tenantId, eager, 'thumb', opts);
+    const { text, textError } = await this.extractText(source, info, opts);
+    const storedText = text ? await this.textLayer.storeBlobs(derived, tenantId, text.pages) : [];
 
     return {
       output: {
@@ -69,6 +82,8 @@ export class NormalizeStage implements StageHandler {
         format: info.format,
         eagerPages: eager.length,
         normalizedPdf: pdf?.sha256 ?? null,
+        textPages: storedText.filter((p) => p.hasText).length,
+        ...(textError && { textLayerError: textError }),
       },
       commit: async (trx) => {
         await this.content.upsertPages(
@@ -153,9 +168,43 @@ export class NormalizeStage implements StageHandler {
               [],
             );
         }
-        return { renditionsCreated: createdView.length + createdThumb.length + (pdf ? 1 : 0) };
+        const createdText = text
+          ? await this.textLayer.record(trx, tenantId, derived, versionId, storedText, text.engine)
+          : [];
+        await this.textLayer.emitExtracted(trx, {
+          tenantId,
+          userId: job.createdBy,
+          documentId: job.documentId,
+          versionId,
+          pageCount: info.pageCount,
+          created: createdText,
+          stored: storedText,
+        });
+        return {
+          renditionsCreated:
+            createdView.length + createdThumb.length + (pdf ? 1 : 0) + createdText.length * 2,
+        };
       },
     };
+  }
+
+  /** The text layer; a permanent sidecar refusal (unreadable text, caps) leaves the document without text. */
+  private async extractText(
+    source: { bucket: string; key: string },
+    info: { format: 'pdf' | 'tiff' | 'jpeg' | 'png'; pageCount: number; engine: { version: string } },
+    opts: { traceparent?: string; signal?: AbortSignal },
+  ): Promise<{ text?: TextLayerResult; textError?: string }> {
+    try {
+      return {
+        text: await this.textLayer.extract(source, info.format, info.pageCount, {
+          ...opts,
+          engine: info.engine.version,
+        }),
+      };
+    } catch (e) {
+      if (e instanceof ImagingError && !e.retryable) return { textError: `${e.code}: ${e.message}` };
+      throw e;
+    }
   }
 
   private async emit(

@@ -32,6 +32,11 @@ class Settings:
     max_source_bytes: int = 1024 * 1024 * 1024
     #: Per-request processing budget.
     request_timeout_seconds: int = 60
+    #: Max pages a single /text-layer call may ask for (text is cheap; the caller batches larger documents).
+    max_text_pages_per_request: int = 200
+    #: Text layer caps per page: words and characters beyond them are dropped (`truncated: true`).
+    max_words_per_page: int = 10_000
+    max_text_chars_per_page: int = 100_000
 
     @classmethod
     def from_env(cls, env: dict[str, str] | None = None) -> "Settings":
@@ -44,4 +49,7 @@ class Settings:
             max_render_pixels=_int(e, "IMAGING_MAX_RENDER_PIXELS", cls.max_render_pixels),
             max_source_bytes=_int(e, "IMAGING_MAX_SOURCE_BYTES", cls.max_source_bytes),
             request_timeout_seconds=_int(e, "IMAGING_REQUEST_TIMEOUT_SECONDS", cls.request_timeout_seconds),
+            max_text_pages_per_request=_int(e, "IMAGING_MAX_TEXT_PAGES_PER_REQUEST", cls.max_text_pages_per_request),
+            max_words_per_page=_int(e, "IMAGING_MAX_WORDS_PER_PAGE", cls.max_words_per_page),
+            max_text_chars_per_page=_int(e, "IMAGING_MAX_TEXT_CHARS_PER_PAGE", cls.max_text_chars_per_page),
         )

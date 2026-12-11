@@ -4,9 +4,11 @@ import type { Env } from '@dms/config';
 import {
   InspectResponse,
   RenderResponse,
+  TextLayerResponse,
   ToPdfResponse,
   type InspectRequest,
   type RenderRequest,
+  type TextLayerRequest,
   type ToPdfRequest,
 } from '@dms/contracts';
 import { ENV } from '../platform/tokens.js';
@@ -31,6 +33,8 @@ export interface ImagingPort {
   inspect(req: InspectRequest, opts?: CallOptions): Promise<InspectResponse>;
   render(req: RenderRequest, opts?: CallOptions): Promise<RenderResponse>;
   toPdf(req: ToPdfRequest, opts?: CallOptions): Promise<ToPdfResponse>;
+  /** Embedded text layer of pages (T3.20), returned inline; nothing is stored by the sidecar. */
+  textLayer(req: TextLayerRequest, opts?: CallOptions): Promise<TextLayerResponse>;
 }
 
 export interface CallOptions {
@@ -61,6 +65,10 @@ export class ImagingClient implements ImagingPort {
 
   toPdf(req: ToPdfRequest, opts?: CallOptions): Promise<ToPdfResponse> {
     return this.call('/to-pdf', req, ToPdfResponse, opts);
+  }
+
+  textLayer(req: TextLayerRequest, opts?: CallOptions): Promise<TextLayerResponse> {
+    return this.call('/text-layer', req, TextLayerResponse, opts);
   }
 
   private async call<T>(

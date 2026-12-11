@@ -201,6 +201,31 @@ class Document:
         # thumbnail(): shrink-on-load, EXIF auto-rotation, never upscales with size=down.
         return pyvips.Image.thumbnail(self.path + option, target_w, height=target_h, size="down")
 
+    # ---- text layer ----
+
+    def text_layer(self, page_no: int, max_words: int, max_chars: int) -> "PageTextLayer":
+        """The embedded text of a page as words with boxes normalised to the displayed page (0..1, origin
+        top-left, after /Rotate), in pdfium's reading order. Raster sources have no text layer (OCR is a later
+        stage) and return an empty result."""
+        if not 1 <= page_no <= self.page_count:
+            raise LimitExceeded(f"page {page_no} out of range 1..{self.page_count}")
+        if self.format != "pdf":
+            return PageTextLayer(has_text_layer=False, words=(), text="", truncated=False)
+        assert self._pdf is not None
+        page = self._pdf[page_no - 1]
+        try:
+            textpage = page.get_textpage()
+            try:
+                return _extract_words(page, textpage, max_words, max_chars)
+            finally:
+                textpage.close()
+        except (LimitExceeded, CorruptFile):
+            raise
+        except pdfium.PdfiumError as e:
+            raise CorruptFile(f"page {page_no}: unreadable text layer: {e}") from e
+        finally:
+            page.close()
+
     # ---- images to PDF ----
 
     def to_pdf(self) -> bytes:
@@ -258,6 +283,113 @@ def _fixed_creation_date(pdf: bytes) -> bytes:
         return out
 
     return _FILE_ID.sub(pin_id, pdf)
+
+
+@dataclass(frozen=True)
+class Word:
+    #: The word's text (never empty, no whitespace).
+    t: str
+    #: Box on the displayed page, normalised: 0..1, origin top-left.
+    x: float
+    y: float
+    w: float
+    h: float
+
+
+@dataclass(frozen=True)
+class PageTextLayer:
+    has_text_layer: bool
+    words: tuple[Word, ...]
+    #: The words joined: " " between words of a line, "\n" where a new line starts (so `text` and `words` map
+    #: one to one, in order).
+    text: str
+    #: True when the page hit the word or character cap and the rest was dropped.
+    truncated: bool
+
+
+#: Device size for FPDF_PageToDevice: page coordinates -> displayed page (rotation, crop box), 1e-6 precision.
+_DEVICE = 1_000_000
+#: Decimals kept in normalised boxes (1e-5 of an A4 page is under 0.01 pt): stable output, small JSON.
+_BOX_DECIMALS = 5
+
+
+def _extract_words(page: "pdfium.PdfPage", textpage: "pdfium.PdfTextPage", max_words: int, max_chars: int) -> PageTextLayer:
+    import ctypes
+
+    import pypdfium2.raw as raw
+
+    dx, dy = ctypes.c_int(), ctypes.c_int()
+
+    def to_unit(px: float, py: float) -> tuple[float, float]:
+        raw.FPDF_PageToDevice(page, 0, 0, _DEVICE, _DEVICE, 0, px, py, ctypes.byref(dx), ctypes.byref(dy))
+        return dx.value / _DEVICE, dy.value / _DEVICE
+
+    n = textpage.count_chars()
+    words: list[Word] = []
+    parts: list[str] = []
+    chars_used = 0
+    truncated = False
+    cur: list[str] = []
+    box: list[float] | None = None  # l, b, r, t in page space
+    new_line = False
+
+    def flush() -> None:
+        nonlocal cur, box, new_line, chars_used, truncated
+        if not cur:
+            return
+        word = "".join(cur)
+        cur = []
+        if truncated:
+            return
+        if len(words) >= max_words or chars_used + len(word) + 1 > max_chars:
+            truncated = True
+            return
+        assert box is not None
+        x0, y0 = to_unit(box[0], box[1])
+        x1, y1 = to_unit(box[2], box[3])
+        left, right = _clamp(min(x0, x1)), _clamp(max(x0, x1))
+        top, bottom = _clamp(min(y0, y1)), _clamp(max(y0, y1))
+        if words:
+            parts.append("\n" if new_line else " ")
+        parts.append(word)
+        chars_used += len(word) + 1
+        words.append(
+            Word(
+                t=word,
+                x=round(left, _BOX_DECIMALS),
+                y=round(top, _BOX_DECIMALS),
+                w=round(right - left, _BOX_DECIMALS),
+                h=round(bottom - top, _BOX_DECIMALS),
+            )
+        )
+        box = None
+        new_line = False
+
+    for i in range(n):
+        code = raw.FPDFText_GetUnicode(textpage, i)
+        ch = chr(code) if 0 < code < 0x110000 else ""
+        if ch in ("\r", "\n"):
+            flush()
+            new_line = bool(words)
+            continue
+        # Whitespace and pdfium's markers (0xFFFE soft hyphen at line ends, 0xFFFF / NUL) end a word.
+        if not ch or ch.isspace() or code in (0xFFFE, 0xFFFF) or not ch.isprintable():
+            flush()
+            continue
+        left, bottom, right, top = textpage.get_charbox(i, loose=True)
+        if right > left and top > bottom:
+            box = [left, bottom, right, top] if box is None else [min(box[0], left), min(box[1], bottom), max(box[2], right), max(box[3], top)]
+        elif box is None:
+            continue  # a printable glyph without a box (rare, generated): nothing to show or highlight
+        cur.append(ch)
+        if truncated:
+            break
+    flush()
+    return PageTextLayer(has_text_layer=n > 0, words=tuple(words), text="".join(parts), truncated=truncated)
+
+
+def _clamp(v: float) -> float:
+    return 0.0 if v < 0 else 1.0 if v > 1 else v
 
 
 def iter_pages(requested: list[int] | None, page_count: int, cap: int) -> Iterator[int]:

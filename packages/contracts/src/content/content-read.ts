@@ -5,10 +5,13 @@
  *   GET /api/v1/documents/{id}/pages/{n}?version=&size=thumb|view|zoom
  *       -> 200 image/webp, streamed, `Cache-Control: private`, view audited
  *   GET /api/v1/documents/{id}/thumbnail?version=      -> 200 image/webp
- *   GET /api/v1/documents/{id}/content?version=&disposition=inline|attachment
+ *   GET /api/v1/documents/{id}/content?version=&disposition=inline
+ *       -> 200/206 streamed with HTTP Range (pdf.js); READ_CONTENT; view audited (T3.23)
+ *   GET /api/v1/documents/{id}/content?version=&disposition=attachment
  *       -> 302 to a presigned URL (60 s); DOWNLOAD right; audited
  *   GET /api/v1/documents/{id}/renditions?version=     -> 200 RenditionList
- *   GET /api/v1/documents/{id}/pages/{n}/text?version= -> 200 PageText (text layer: Phase 3)
+ *   GET /api/v1/documents/{id}/renditions/{kind}?version= -> 200/206 document-level rendition (normalized_pdf)
+ *   GET /api/v1/documents/{id}/pages/{n}/text?version= -> 200 PageText (text layer: T3.23)
  */
 import { z } from 'zod';
 
@@ -47,6 +50,24 @@ export const GetContentQuery = z.object({
 });
 export type GetContentQuery = z.infer<typeof GetContentQuery>;
 
+export const GetPageTextQuery = z.object({
+  version: VersionNo.optional().describe('Version number; default current'),
+});
+export type GetPageTextQuery = z.infer<typeof GetPageTextQuery>;
+
+/** Document-level renditions served by `GET /documents/{id}/renditions/{kind}` (pdf.js input for images). */
+export const StreamableRenditionKind = z.enum(['normalized_pdf']);
+export type StreamableRenditionKind = z.infer<typeof StreamableRenditionKind>;
+
+export const RenditionKindParams = z.object({
+  id: z.string().uuid(),
+  kind: StreamableRenditionKind,
+});
+
+export const GetRenditionQuery = z.object({
+  version: VersionNo.optional().describe('Version number; default current'),
+});
+
 export const RenditionKind = z.enum([
   'normalized_pdf',
   'searchable_pdf',
@@ -82,23 +103,37 @@ export const RenditionList = z
   .meta({ id: 'RenditionList' });
 export type RenditionList = z.infer<typeof RenditionList>;
 
-/** Word box in page-relative coordinates (0..1) with confidence (MASTER_PLAN §3.5). */
-export const WordBox = z.object({
-  t: z.string(),
-  x: z.number(),
-  y: z.number(),
-  w: z.number(),
-  h: z.number(),
-  c: z.number().min(0).max(1).optional(),
-});
+/**
+ * A word (MASTER_PLAN §3.5): `x`,`y` is its top-left corner and `w`,`h` its size, as fractions (0..1) of the
+ * displayed page: origin at the top-left, page rotation applied, the same frame as the rendered page images
+ * and pdf.js viewports. Multiply by the rendered width/height to get pixels. `c` is the OCR confidence
+ * (absent for the text layer).
+ */
+export const WordBox = z
+  .object({
+    t: z.string().min(1).describe('The word; never empty, no whitespace'),
+    x: z.number().min(0).max(1).describe('Left edge / page width'),
+    y: z.number().min(0).max(1).describe('Top edge / page height'),
+    w: z.number().min(0).max(1).describe('Width / page width'),
+    h: z.number().min(0).max(1).describe('Height / page height'),
+    c: z.number().min(0).max(1).optional().describe('OCR confidence; absent for the text layer'),
+  })
+  .meta({ id: 'WordBox' });
+export type WordBox = z.infer<typeof WordBox>;
 
+/**
+ * Text of one page (T3.23). `text` is `words[].t` joined in order with " " inside a line and "\n" where a new
+ * line starts, so the i-th word starts after the i-th separator: a match found in `text` maps to word boxes.
+ * A page without text (a scan before OCR) has `text: ""` and `words: []`.
+ */
 export const PageText = z
   .object({
     pageNo: z.number().int().min(1),
     text: z.string(),
     words: z.array(WordBox),
-    confidence: z.number().min(0).max(1).nullable(),
+    confidence: z.number().min(0).max(1).nullable().describe('Mean OCR confidence; null for the text layer'),
     source: z.enum(['text_layer', 'ocr']),
+    truncated: z.boolean().describe('The page hit the extraction caps (10 000 words / 100 000 characters)'),
   })
   .meta({ id: 'PageText' });
 export type PageText = z.infer<typeof PageText>;
