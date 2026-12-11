@@ -17,6 +17,8 @@ import {
   AppError,
   DatabaseService,
   ENV,
+  GroupSyncService,
+  PrincipalDirectory,
   RequestContext,
   SecretRefs,
   SessionsService,
@@ -60,6 +62,8 @@ export class AuthService {
     private readonly users: UsersService,
     private readonly sessions: SessionsService,
     private readonly secrets: SecretRefs,
+    private readonly groupSync: GroupSyncService,
+    private readonly directory: PrincipalDirectory,
   ) {
     this.cookies = new AuthCookies(env.COOKIE_SECURE);
     this.#loginSealer = new Sealer(env.SECRETS_KEY, 'login-state');
@@ -104,7 +108,9 @@ export class AuthService {
     if (result.identity.issuer !== settings.issuer) throw new AppError('UNAUTHENTICATED', 'Token issuer mismatch');
     const { token, session } = await this.database.db.tx({ tenantId: tenant.id }, async (trx) => {
       const user = await this.users.upsertFromIdentity(trx, tenant.id, result.identity);
-      if (user.status !== 'active') throw new AppError('FORBIDDEN', 'This account is disabled');
+      if (user.status !== 'active') throw new AppError('ACCOUNT_DISABLED', 'This account is deactivated; contact your administrator');
+      if (result.tokens.groups) await this.groupSync.syncFromClaims(trx, tenant.id, user.id, result.tokens.groups);
+      await this.groupSync.ensureBootstrapAdmin(trx, tenant.id, user, tenant.adminEmail);
       return this.sessions.create(trx, { tenantId: tenant.id, userId: user.id, tokens: result.tokens, userAgent: req.headers['user-agent'] });
     });
     const maxAge = session.absoluteExpiresAt.getTime() - Date.now();
@@ -176,23 +182,27 @@ export class AuthService {
     const cached = (req as Request & { dmsSession?: ResolvedSession | null }).dmsSession;
     if (cached !== undefined) return cached;
     const token = req.cookies?.[this.cookies.session] as string | undefined;
-    let out: ResolvedSession | null = null;
+    let out: ResolvedSession | { disabled: true } | null = null;
     if (token) {
       out = await this.database.db.tx({ tenantId: tenant.id }, async (trx) => {
         let s = await this.sessions.findByToken(trx, token);
         if (!s || s.tenantId !== tenant.id) return null;
         const user = await this.users.findById(trx, s.userId);
-        if (!user || user.status !== 'active') {
+        if (!user) {
           await this.sessions.delete(trx, s.id);
           return null;
         }
+        // T2.05: a deactivated user keeps the session (reactivation restores access) but every call is 403.
+        if (user.status !== 'active') return { disabled: true as const };
         if (s.accessExpiresAt && s.accessExpiresAt.getTime() <= Date.now() + 10_000) {
           if (!s.refreshToken) {
             await this.sessions.delete(trx, s.id);
             return null;
           }
           try {
-            s = await this.sessions.updateTokens(trx, s, await this.#oidc.refresh(this.oidcSettings(tenant), s.refreshToken));
+            const tokens = await this.#oidc.refresh(this.oidcSettings(tenant), s.refreshToken);
+            s = await this.sessions.updateTokens(trx, s, tokens);
+            if (tokens.groups) await this.groupSync.syncFromClaims(trx, tenant.id, user.id, tokens.groups);
           } catch (e) {
             this.#log.log(`session refresh failed (${(e as Error).message}); signing out`);
             await this.sessions.delete(trx, s.id);
@@ -200,6 +210,7 @@ export class AuthService {
           }
         }
         s = await this.sessions.touch(trx, s);
+        const attrs = await this.directory.load(trx, tenant.id, user.id);
         return {
           session: s,
           user,
@@ -210,12 +221,16 @@ export class AuthService {
             email: user.email,
             via: 'session' as const,
             sessionId: s.id,
-            groupIds: [],
-            roleIds: [],
-            permissions: [],
+            groupIds: attrs?.groupIds ?? [],
+            roleIds: attrs?.roleIds ?? [],
+            permissions: [...(attrs?.permissions ?? [])],
           },
         };
       });
+    }
+    if (out && 'disabled' in out) {
+      (req as Request & { dmsSession?: ResolvedSession | null }).dmsSession = null;
+      throw new AppError('ACCOUNT_DISABLED', 'This account is deactivated; contact your administrator');
     }
     (req as Request & { dmsSession?: ResolvedSession | null }).dmsSession = out;
     return out;
@@ -233,22 +248,35 @@ export class AuthService {
     const identity = claimsToIdentity(claims as Record<string, unknown>);
     const key = `${tenant.id}|${identity.subject}`;
     let user = this.#bearerUsers.get(key);
+    const claimGroups = Array.isArray((claims as Record<string, unknown>).groups)
+      ? ((claims as Record<string, unknown>).groups as unknown[]).filter((g): g is string => typeof g === 'string')
+      : null;
     if (!user || user.until < Date.now()) {
-      const u = await this.database.db.tx({ tenantId: tenant.id }, (trx) => this.users.upsertFromIdentity(trx, tenant.id, identity));
+      const u = await this.database.db.tx({ tenantId: tenant.id }, async (trx) => {
+        const rec = await this.users.upsertFromIdentity(trx, tenant.id, identity);
+        if (rec.status === 'active') {
+          if (claimGroups) await this.groupSync.syncFromClaims(trx, tenant.id, rec.id, claimGroups);
+          await this.groupSync.ensureBootstrapAdmin(trx, tenant.id, rec, tenant.adminEmail);
+        }
+        return rec;
+      });
       user = { until: Date.now() + 60_000, user: u };
       this.#bearerUsers.set(key, user);
       if (this.#bearerUsers.size > 10_000) this.#bearerUsers.clear();
     }
-    if (user.user.status !== 'active') return null;
+    const userId = user.user.id;
+    const attrs = await this.database.db.tx({ tenantId: tenant.id }, (trx) => this.directory.load(trx, tenant.id, userId));
+    if (!attrs) return null;
+    if (attrs.status !== 'active') throw new AppError('ACCOUNT_DISABLED', 'This account is deactivated; contact your administrator');
     return {
       tenantId: tenant.id,
       userId: user.user.id,
       displayName: user.user.displayName,
       email: user.user.email,
       via: 'bearer',
-      groupIds: [],
-      roleIds: [],
-      permissions: [],
+      groupIds: attrs.groupIds,
+      roleIds: attrs.roleIds,
+      permissions: [...attrs.permissions],
     };
   }
 }

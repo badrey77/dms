@@ -34,7 +34,9 @@ export interface Acl {
   created_at: Generated<Timestamp>;
   id: string;
   name: string | null;
+  row_version: Generated<number>;
   tenant_id: string;
+  updated_at: Generated<Timestamp>;
 }
 
 export interface AclEntry {
@@ -66,6 +68,27 @@ export interface AuditEvent {
   version_no: number | null;
 }
 
+export interface AuditSeal {
+  audit_id: string;
+  audit_occurred_at: Timestamp;
+  hash: string;
+  id: string;
+  prev_hash: string;
+  sealed_at: Generated<Timestamp>;
+  seq: Int8;
+  tenant_id: string;
+}
+
+export interface BreakGlassGrant {
+  document_id: string;
+  expires_at: Timestamp;
+  granted_at: Generated<Timestamp>;
+  id: string;
+  reason: string;
+  tenant_id: string;
+  user_id: string;
+}
+
 export interface Document {
   acl_id: string;
   acl_inherited: Generated<boolean>;
@@ -85,6 +108,8 @@ export interface Document {
   row_version: Generated<number>;
   status: DocStatus;
   tenant_id: string;
+  trashed_at: Timestamp | null;
+  trashed_by: string | null;
   updated_at: Generated<Timestamp>;
 }
 
@@ -136,6 +161,7 @@ export interface Folder {
   created_at: Generated<Timestamp>;
   created_by: string | null;
   deleted_at: Timestamp | null;
+  deleted_by: string | null;
   id: string;
   name: string;
   parent_id: string | null;
@@ -143,6 +169,26 @@ export interface Folder {
   row_version: Generated<number>;
   tenant_id: string;
   updated_at: Generated<Timestamp>;
+}
+
+export interface Group {
+  created_at: Generated<Timestamp>;
+  description: string | null;
+  external_id: string | null;
+  id: string;
+  name: string;
+  row_version: Generated<number>;
+  source: Generated<string>;
+  tenant_id: string;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface GroupMember {
+  added_at: Generated<Timestamp>;
+  group_id: string;
+  id: string;
+  tenant_id: string;
+  user_id: string;
 }
 
 export interface IdempotencyKey {
@@ -283,6 +329,19 @@ export interface Rendition {
   width_px: number | null;
 }
 
+export interface Role {
+  created_at: Generated<Timestamp>;
+  description: string | null;
+  id: string;
+  key: string;
+  name: string;
+  permissions: Generated<string[]>;
+  row_version: Generated<number>;
+  system: Generated<boolean>;
+  tenant_id: string;
+  updated_at: Generated<Timestamp>;
+}
+
 export interface Tenant {
   created_at: Generated<Timestamp>;
   id: string;
@@ -372,15 +431,27 @@ export interface Upload {
 
 export interface User {
   created_at: Generated<Timestamp>;
+  deactivated_at: Timestamp | null;
+  deactivated_by: string | null;
   display_name: string;
   email: string | null;
   id: string;
   last_login_at: Timestamp | null;
   oidc_issuer: string;
   oidc_subject: string;
+  row_version: Generated<number>;
   status: Generated<string>;
   tenant_id: string;
   updated_at: Generated<Timestamp>;
+}
+
+export interface UserRole {
+  granted_at: Generated<Timestamp>;
+  granted_by: string | null;
+  id: string;
+  role_id: string;
+  tenant_id: string;
+  user_id: string;
 }
 
 export interface Volume {
@@ -426,11 +497,15 @@ export interface DB {
   acl: Acl;
   acl_entry: AclEntry;
   audit_event: AuditEvent;
+  audit_seal: AuditSeal;
+  break_glass_grant: BreakGlassGrant;
   document: Document;
   document_lock: DocumentLock;
   document_version: DocumentVersion;
   file_blob: FileBlob;
   folder: Folder;
+  group: Group;
+  group_member: GroupMember;
   idempotency_key: IdempotencyKey;
   ingest_batch: IngestBatch;
   ingest_item: IngestItem;
@@ -440,6 +515,7 @@ export interface DB {
   page: Page;
   platform_audit_event: PlatformAuditEvent;
   rendition: Rendition;
+  role: Role;
   tenant: Tenant;
   tenant_domain: TenantDomain;
   tenant_idp: TenantIdp;
@@ -448,6 +524,7 @@ export interface DB {
   tenant_volume: TenantVolume;
   upload: Upload;
   user: User;
+  user_role: UserRole;
   volume: Volume;
   volume_info: VolumeInfo;
   web_session: WebSession;

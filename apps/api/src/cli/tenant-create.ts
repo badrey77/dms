@@ -1,13 +1,13 @@
 /**
  * `pnpm tenant:create <slug> --name <name> [--admin-email <email>] [--idp oidc:<issuer> --idp-client-id <id>
- *   --idp-client-secret <secret> [--idp-alias <alias>] [--idp-name <label>]] [--user <username>[:<First Last>[:<email>]]]...
+ *   --idp-client-secret <secret> [--idp-alias <alias>] [--idp-name <label>]] [--user <username>[:<First Last>[:<email>[:<group,group>]]]]...
  *   [--password <pw>]`
  *
  * Idempotent tenant provisioning (T0.14, D-39 steps 1, 2, 4; KMS skipped in dev). Re-running is a no-op.
  *
  * Examples (Phase 0 demo):
  *   pnpm tenant:create acme --name "Acme Corp" --admin-email admin@acme.test \
- *     --user "alice:Alice Martin" --user "bob:Bob Brown" --user "admin:Ada Admin" --password demo
+ *     --user "alice:Alice Martin::finance,hr" --user "bob:Bob Brown::hr" --user "admin:Ada Admin" --password demo
  *   pnpm tenant:create globex --name "Globex Inc" --admin-email gina@globex.example \
  *     --idp oidc:http://auth.localhost:8180/realms/ext-globex --idp-client-id t-globex-broker \
  *     --idp-client-secret globex-broker-secret --idp-alias globex-sso --idp-name "Globex SSO"
@@ -22,7 +22,7 @@ import { CoreModule, ProvisioningService, type KcUser, type ProvisionTenantInput
 function usage(msg?: string): never {
   if (msg) console.error(`error: ${msg}\n`);
   console.error(
-    'usage: pnpm tenant:create <slug> --name <name> [--admin-email <email>] [--idp oidc:<issuer> --idp-client-id <id> --idp-client-secret <secret> [--idp-alias <alias>] [--idp-name <label>]] [--user <username>[:<First Last>[:<email>]]]... [--password <pw>]',
+    'usage: pnpm tenant:create <slug> --name <name> [--admin-email <email>] [--idp oidc:<issuer> --idp-client-id <id> --idp-client-secret <secret> [--idp-alias <alias>] [--idp-name <label>]] [--user <username>[:<First Last>[:<email>[:<group,group>]]]]... [--password <pw>]',
   );
   process.exit(2);
 }
@@ -62,14 +62,15 @@ export function parseTenantCreateArgs(argv: string[]): ProvisionTenantInput {
   }
   if (values.user?.length) {
     input.localUsers = values.user.map((spec): KcUser => {
-      const [username, full, email] = spec.split(':');
+      const [username, full, email, groups] = spec.split(':');
       if (!username) usage(`bad --user ${spec}`);
       const [firstName, ...rest] = (full ?? username).split(' ');
       return {
         username,
         firstName: firstName ?? username,
         lastName: rest.join(' ') || slug,
-        email: email ?? `${username}@${slug}.test`,
+        email: email || `${username}@${slug}.test`,
+        ...(groups ? { groups: groups.split(',').map((g) => g.trim()).filter(Boolean) } : {}),
         ...(values.password ? { password: values.password } : {}),
       };
     });

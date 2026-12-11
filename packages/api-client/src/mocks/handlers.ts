@@ -64,7 +64,7 @@ const phase0Handlers: HttpHandler[] = [
     const result = authed(request);
     if ('error' in result) return result.error;
     const { tenant } = result;
-    const me: Me = { user: tenant.user, tenant: { slug: tenant.slug, name: tenant.name } };
+    const me: Me = { user: tenant.user, tenant: { slug: tenant.slug, name: tenant.name }, groups: [], roles: [], permissions: [] };
     return HttpResponse.json(me);
   }),
 

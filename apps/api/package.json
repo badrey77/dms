@@ -15,6 +15,7 @@
     "tenant:create": "node dist/cli/tenant-create.js"
   },
   "devDependencies": {
+    "@dms/domain": "workspace:^",
     "@dms/queue": "workspace:^",
     "@dms/testing": "workspace:^",
     "@nestjs/testing": "^11",

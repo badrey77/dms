@@ -4,6 +4,7 @@ import { NestFactory } from '@nestjs/core';
 import { loadConfig } from '@dms/config';
 import { CoreModule, DatabaseService, PipeModule, TenantDirectory } from '@dms/core';
 import { loadWorkerConfig } from './config.js';
+import { AuditJobs } from './jobs/audit.job.js';
 import { PipelineJobs } from './jobs/pipeline.job.js';
 import { WorkerMetrics } from './ops/metrics.js';
 import { WorkerModule, createWorkerQueue } from './worker.module.js';
@@ -27,7 +28,7 @@ async function bootstrap(): Promise<void> {
       metrics,
       queue,
       imports: [CoreModule.forRoot({ env, mode: 'standalone' }), PipeModule.forRoot({ env, queue })],
-      providers: [PipelineJobs],
+      providers: [PipelineJobs, AuditJobs],
       runnerProvider: { useFactory: (database: DatabaseService) => database.db, inject: [DatabaseService] },
       tenantsProvider: { useExisting: TenantDirectory },
     }),

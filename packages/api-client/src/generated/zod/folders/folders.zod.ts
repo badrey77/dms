@@ -43,6 +43,20 @@ export const getRootFolderResponse = zod.object({
 })
 
 /**
+ * @summary Move an empty folder to the trash (DELETE; If-Match); 409 FOLDER_NOT_EMPTY
+ */
+export const deleteFolderPathIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+
+
+export const deleteFolderParams = zod.object({
+  "id": zod.string().uuid().regex(deleteFolderPathIdRegExp)
+})
+
+export const deleteFolderHeader = zod.object({
+  "If-Match": zod.string().describe('ETag of the folder, W\/\"<rowVersion>\"')
+})
+
+/**
  * @summary A folder with its ancestors (root first); ETag = its row version
  */
 export const getFolderPathIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
@@ -189,5 +203,72 @@ export const listFolderChildrenResponse = zod.object({
   "updatedAt": zod.string().datetime({}).regex(listFolderChildrenResponseItemsItemUpdatedAtRegExp)
 })),
   "nextCursor": zod.string().nullable()
+})
+
+/**
+ * @summary Move a folder and its subtree (EDIT_META on it, CREATE on the target; If-Match); inherited ACLs follow
+ */
+export const moveFolderPathIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+
+
+export const moveFolderParams = zod.object({
+  "id": zod.string().uuid().regex(moveFolderPathIdRegExp)
+})
+
+export const moveFolderHeader = zod.object({
+  "If-Match": zod.string().describe('ETag of the folder, W\/\"<rowVersion>\"')
+})
+
+export const moveFolderBodyTargetFolderIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+
+
+export const moveFolderBody = zod.object({
+  "targetFolderId": zod.string().uuid().regex(moveFolderBodyTargetFolderIdRegExp)
+})
+
+export const moveFolderResponseCreatedAtRegExp = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$');
+export const moveFolderResponseIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const moveFolderResponseParentIdRegExpOne = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const moveFolderResponseRowVersionMin = -9007199254740991;
+export const moveFolderResponseRowVersionMax = 9007199254740991;
+
+
+
+export const moveFolderResponse = zod.object({
+  "createdAt": zod.string().datetime({}).regex(moveFolderResponseCreatedAtRegExp),
+  "id": zod.string().uuid().regex(moveFolderResponseIdRegExp),
+  "name": zod.string(),
+  "parentId": zod.union([zod.string().uuid().regex(moveFolderResponseParentIdRegExpOne),zod.null()]),
+  "path": zod.string(),
+  "rights": zod.array(zod.enum(['readMeta', 'readContent', 'download', 'annotate', 'editMeta', 'editContent', 'create', 'delete', 'manageAcl', 'viewUnredacted', 'redact', 'startWorkflow', 'manageRecords'])),
+  "rowVersion": zod.number().min(moveFolderResponseRowVersionMin).max(moveFolderResponseRowVersionMax)
+})
+
+/**
+ * @summary Restore a folder from the trash (DELETE); its parent must be live
+ */
+export const restoreFolderPathIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+
+
+export const restoreFolderParams = zod.object({
+  "id": zod.string().uuid().regex(restoreFolderPathIdRegExp)
+})
+
+export const restoreFolderResponseCreatedAtRegExp = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$');
+export const restoreFolderResponseIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const restoreFolderResponseParentIdRegExpOne = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const restoreFolderResponseRowVersionMin = -9007199254740991;
+export const restoreFolderResponseRowVersionMax = 9007199254740991;
+
+
+
+export const restoreFolderResponse = zod.object({
+  "createdAt": zod.string().datetime({}).regex(restoreFolderResponseCreatedAtRegExp),
+  "id": zod.string().uuid().regex(restoreFolderResponseIdRegExp),
+  "name": zod.string(),
+  "parentId": zod.union([zod.string().uuid().regex(restoreFolderResponseParentIdRegExpOne),zod.null()]),
+  "path": zod.string(),
+  "rights": zod.array(zod.enum(['readMeta', 'readContent', 'download', 'annotate', 'editMeta', 'editContent', 'create', 'delete', 'manageAcl', 'viewUnredacted', 'redact', 'startWorkflow', 'manageRecords'])),
+  "rowVersion": zod.number().min(restoreFolderResponseRowVersionMin).max(restoreFolderResponseRowVersionMax)
 })
 

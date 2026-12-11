@@ -19,6 +19,9 @@ import { AuditInterceptor } from './http/audited.js';
 import { HttpMetricsInterceptor, METRICS, MetricsController } from './http/metrics.js';
 import { ProblemFilter } from './http/problem.filter.js';
 import { MeController } from './me/me.controller.js';
+import { AclController } from './acl/acl.controller.js';
+import { IdentityAdminController } from './admin/identity-admin.controller.js';
+import { AuditController } from './audit/audit.controller.js';
 import { TenantResolutionMiddleware } from './tenancy/tenant-resolution.middleware.js';
 
 export interface AppModuleOptions {
@@ -39,6 +42,9 @@ export const API_CONTROLLERS = [
   AuthController,
   MeController,
   FoldersController,
+  AclController,
+  IdentityAdminController,
+  AuditController,
   DocumentsController,
   ContentController,
   UploadsController,

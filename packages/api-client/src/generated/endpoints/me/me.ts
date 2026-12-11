@@ -38,7 +38,7 @@ type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 
 /**
- * @summary The signed-in user and the current tenant
+ * @summary The signed-in user, the current tenant, and the user’s groups, roles and permissions
  */
 export const getMe = (
     
@@ -109,7 +109,7 @@ export function useGetMe<TData = Awaited<ReturnType<typeof getMe>>, TError = Err
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * @summary The signed-in user and the current tenant
+ * @summary The signed-in user, the current tenant, and the user’s groups, roles and permissions
  */
 
 export function useGetMe<TData = Awaited<ReturnType<typeof getMe>>, TError = ErrorType<Problem>>(

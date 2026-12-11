@@ -1,8 +1,8 @@
 # Phase 1 demo: first document
 
-A thin end-to-end slice through the real path: upload, ingest (`minimal` profile), viewer, versions, audit. The
-seeded ACL is permissive (everyone in the tenant is Owner on the root); authorization is nevertheless enforced on
-every request. The demo runs in **acme**.
+A thin end-to-end slice through the real path: upload, ingest (`minimal` profile), viewer, versions, audit. Since
+Phase 2 the root ACL is "everyone: Viewer, admin: Owner"; `demo:phase1` has the admin give alice and bob Editor on
+the root (through the ACL API), so the steps below work unchanged. Authorization is enforced on every request. The demo runs in **acme**.
 
 Automated version: `pnpm demo:verify 1` (the cross-tenant probe, extended to the Phase 1 tables, then steps 2–10 in
 headless Chromium: `apps/web/e2e/demo/phase1.demo.ts`). Run it on a freshly reset stack: the script uses fixed names.

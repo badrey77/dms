@@ -1,0 +1,123 @@
+/**
+ * Every operation of packages/contracts/openapi.json, called with acme's ids:
+ *  - with globex's admin session on the globex host → 404 (or 401), never a 2xx/3xx;
+ *  - with acme's admin session on the globex host → 401 (a session is bound to its tenant);
+ *  - list/search operations (no path id) may answer 200 but must not contain any acme id or name.
+ */
+import { randomUUID } from 'node:crypto';
+
+/** Creation routes without any tenant-scoped input: calling them would only create globex data. */
+const SKIP = new Set(['createGroup', 'createRole', 'createUpload', 'logout', 'login', 'authCallback']);
+const PUBLIC = new Set(['getLiveness', 'getReadiness', 'login', 'authCallback', 'getSession']);
+
+function pick(ids) {
+  const folder = ids.folders[1] ?? ids.folders[0];
+  return {
+    acls: ids.aclId,
+    documents: ids.documents[0],
+    folders: folder,
+    groups: ids.groups[0] ?? randomUUID(),
+    ingest: ids.ingestJobs[0] ?? randomUUID(),
+    roles: ids.roles[0],
+    uploads: ids.uploads[0] ?? randomUUID(),
+    users: ids.users[0],
+  };
+}
+
+function bodyFor(opId, ids) {
+  const folder = ids.folders[1] ?? ids.folders[0];
+  const user = ids.users[0];
+  const b = {
+    renameDocument: { name: 'probe.pdf' },
+    renameFolder: { name: 'probe' },
+    putDocumentAcl: { inherit: true },
+    putFolderAcl: { inherit: true },
+    breakGlassDocument: { reason: 'tenant isolation probe' },
+    checkinDocument: { comment: 'probe' },
+    moveDocument: { targetFolderId: folder },
+    moveFolder: { targetFolderId: folder },
+    updateGroup: { name: 'probe' },
+    setGroupMembers: { userIds: [user] },
+    updateRole: { name: 'probe' },
+    updateUser: { status: 'active' },
+    setUserRoles: { roleIds: ids.roles.slice(0, 1) },
+    updateNamedAcl: { name: 'probe' },
+    completeUpload: {},
+    createFolder: { parentId: folder, name: `probe-${randomUUID().slice(0, 8)}` },
+    createIngestJob: { uploadIds: ids.uploads.length ? ids.uploads.slice(0, 1) : [randomUUID()], targetFolderId: folder },
+    createNamedAcl: { name: `probe-${randomUUID().slice(0, 8)}`, entries: [{ principalType: 'user', principalId: user, rights: ['readMeta'] }] },
+  };
+  return b[opId];
+}
+
+function queryFor(params, ids) {
+  const folder = ids.folders[1] ?? ids.folders[0];
+  const map = {
+    folderId: folder,
+    documentId: ids.documents[0],
+    resourceId: ids.documents[0],
+    principalId: ids.users[0],
+    principalType: 'user',
+    actorId: ids.users[0],
+    submittedBy: ids.users[0],
+    trashedBy: ids.users[0],
+    groupId: ids.groups[0],
+    roleId: ids.roles[0],
+  };
+  const q = new URLSearchParams();
+  for (const p of params) if (p.in === 'query' && map[p.name]) q.set(p.name, map[p.name]);
+  const s = q.toString();
+  return s ? `?${s}` : '';
+}
+
+function leaks(body, ctx) {
+  const ids = ctx.acme.ids;
+  const needles = [ctx.acme.tenantId, ...ids.folders, ...ids.documents, ...ids.users, ...ids.groups, ...ids.roles, ids.aclId, ids.rootName, '@acme.test'].filter(Boolean);
+  return needles.filter((n) => body.includes(n));
+}
+
+export default {
+  name: 'api-operations',
+  async run(ctx) {
+    const ids = ctx.acme.ids;
+    const byPrefix = pick(ids);
+    for (const [path, item] of Object.entries(ctx.openapi.paths)) {
+      for (const [method, op] of Object.entries(item)) {
+        const opId = op.operationId ?? `${method} ${path}`;
+        if (SKIP.has(opId)) continue;
+        const params = op.parameters ?? [];
+        const hasPathId = params.some((p) => p.in === 'path');
+        const seg = path.split('/')[3];
+        const url =
+          path
+            .replace('{id}', byPrefix[seg] ?? randomUUID())
+            .replace('{n}', '1') + queryFor(params, ids);
+        const needsBody = !!op.requestBody;
+        const body = needsBody ? (bodyFor(opId, ids) ?? {}) : undefined;
+        if (needsBody && !bodyFor(opId, ids) && !hasPathId) continue; // nothing tenant-scoped to send
+        const headers = { 'If-Match': 'W/"1"', 'Idempotency-Key': randomUUID() };
+        const M = method.toUpperCase();
+
+        // 1. globex admin, globex host, acme ids
+        if (!PUBLIC.has(opId)) {
+          const r = await ctx.raw(ctx.globex.session, M, url, body, { headers });
+          const name = `globex admin  ${M} ${path}`;
+          if (r.status < 400 || r.status >= 500) {
+            const leaked = r.status < 400 ? leaks(r.body, ctx) : [];
+            if (r.status >= 500) ctx.check(name, false, `${r.status} server error`);
+            else if (hasPathId) ctx.check(name, false, `${r.status} with an acme id${leaked.length ? `; leaked ${leaked.length} acme values` : ''}`);
+            else if (M !== 'GET') ctx.check(name, false, `${r.status}: request with acme ids accepted`);
+            else ctx.check(name, leaked.length === 0, leaked.length ? `200 contains acme data: ${leaked.slice(0, 3).join(', ')}` : '200, no acme data');
+          } else if (r.status === 404 || r.status === 401) ctx.check(name, true, String(r.status));
+          else ctx.check(name, 'warn', `${r.status} ${r.json?.code ?? ''} (not 404: rejected before the lookup)`);
+        }
+
+        // 2. acme admin's session, globex host
+        if (path.startsWith('/api/')) {
+          const r = await ctx.raw(ctx.acme.session, M, url, body, { headers, host: ctx.origin('globex') });
+          ctx.check(`acme session on globex  ${M} ${path}`, r.status === 401, String(r.status));
+        }
+      }
+    }
+  },
+};

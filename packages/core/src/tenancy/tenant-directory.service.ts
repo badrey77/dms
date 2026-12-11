@@ -54,7 +54,7 @@ export class TenantDirectory {
       trx
         .selectFrom('tenant_domain as d')
         .innerJoin('tenant as t', 't.id', 'd.tenant_id')
-        .select(['t.id', 't.slug', 't.name', 't.status', 't.oidc_issuer', 't.oidc_client_id', 't.oidc_client_secret_ref'])
+        .select(['t.id', 't.slug', 't.name', 't.status', 't.oidc_issuer', 't.oidc_client_id', 't.oidc_client_secret_ref', 't.settings'])
         .where('d.domain', '=', domain)
         .executeTakeFirst(),
     );
@@ -69,7 +69,7 @@ export class TenantDirectory {
     const row = await this.platform.platformTx((trx) =>
       trx
         .selectFrom('tenant as t')
-        .select(['t.id', 't.slug', 't.name', 't.status', 't.oidc_issuer', 't.oidc_client_id', 't.oidc_client_secret_ref'])
+        .select(['t.id', 't.slug', 't.name', 't.status', 't.oidc_issuer', 't.oidc_client_id', 't.oidc_client_secret_ref', 't.settings'])
         .where('t.slug', '=', slug)
         .executeTakeFirst(),
     );
@@ -78,13 +78,26 @@ export class TenantDirectory {
 
   /**
    * Ids of the tenants that run work (`active`). Implements @dms/queue's `ActiveTenantProvider`
-   * (platform cron fan-out, D-34); not cached, cron ticks are rare.
+   * (platform cron fan-out, D-34); not cached (one small platform query per tick).
    */
   async listActiveTenantIds(): Promise<string[]> {
     const rows = await this.platform.platformTx((trx) =>
       trx.selectFrom('tenant').select('id').where('status', '=', 'active').orderBy('id').execute(),
     );
     return rows.map((r) => r.id);
+  }
+
+  /** Active tenants with their settings (CLIs such as `audit:verify`). */
+  async listActive(): Promise<ResolvedTenant[]> {
+    const rows = await this.platform.platformTx((trx) =>
+      trx
+        .selectFrom('tenant as t')
+        .select(['t.id', 't.slug', 't.name', 't.status', 't.oidc_issuer', 't.oidc_client_id', 't.oidc_client_secret_ref', 't.settings'])
+        .where('t.status', '=', 'active')
+        .orderBy('t.slug')
+        .execute(),
+    );
+    return rows.map(toResolved);
   }
 
   /** Drop cached entries (after provisioning, suspension, domain changes). */
@@ -101,7 +114,10 @@ function toResolved(row: {
   oidc_issuer: string | null;
   oidc_client_id: string | null;
   oidc_client_secret_ref: string | null;
+  settings?: unknown;
 }): ResolvedTenant {
+  const settings = (row.settings && typeof row.settings === 'object' ? row.settings : {}) as Record<string, unknown>;
+  const adminEmail = typeof settings.adminEmail === 'string' && settings.adminEmail ? settings.adminEmail.toLowerCase() : null;
   return {
     id: row.id,
     slug: row.slug,
@@ -111,5 +127,6 @@ function toResolved(row: {
       row.oidc_issuer && row.oidc_client_id && row.oidc_client_secret_ref
         ? { issuer: row.oidc_issuer, clientId: row.oidc_client_id, clientSecretRef: row.oidc_client_secret_ref }
         : null,
+    adminEmail,
   };
 }

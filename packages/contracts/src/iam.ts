@@ -22,6 +22,10 @@ export const MeSchema = z
   .object({
     user: UserSummarySchema,
     tenant: TenantSummarySchema,
+    groups: z.array(z.object({ id: z.uuid(), name: z.string() })),
+    roles: z.array(z.object({ id: z.uuid(), key: z.string(), name: z.string() })),
+    /** D-16 permission keys, e.g. `admin.users`, `audit.read`. The UI gates admin navigation on them. */
+    permissions: z.array(z.string()),
   })
   .meta({ id: 'Me' });
 export type Me = z.infer<typeof MeSchema>;

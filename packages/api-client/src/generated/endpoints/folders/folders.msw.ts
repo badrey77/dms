@@ -34,6 +34,10 @@ export const getRenameFolderResponseMock = (overrideResponse: Partial< Folder > 
 
 export const getListFolderChildrenResponseMock = (overrideResponse: Partial< FolderChildrenPage > = {}): FolderChildrenPage => ({items: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({currentVersionNo: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.number.int({min: -9007199254740991, max: 9007199254740991}),null,]), undefined]), failureReason: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), undefined]), id: faker.string.uuid(), kind: faker.helpers.arrayElement(['folder','document'] as const), legalHold: faker.helpers.arrayElement([faker.datatype.boolean(), undefined]), lock: faker.helpers.arrayElement([faker.helpers.arrayElement([{expiresAt: `${faker.date.past().toISOString().split('.')[0]}Z`, lockedAt: `${faker.date.past().toISOString().split('.')[0]}Z`, lockedBy: {displayName: faker.string.alpha({length: {min: 10, max: 20}}), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), id: faker.string.uuid()}},null,]), undefined]), mime: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), undefined]), name: faker.string.alpha({length: {min: 10, max: 20}}), pageCount: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.number.int({min: -9007199254740991, max: 9007199254740991}),null,]), undefined]), processingStage: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), undefined]), rights: faker.helpers.arrayElements(['readMeta','readContent','download','annotate','editMeta','editContent','create','delete','manageAcl','viewUnredacted','redact','startWorkflow','manageRecords'] as const), sizeBytes: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.number.int({min: -9007199254740991, max: 9007199254740991}),null,]), undefined]), status: faker.helpers.arrayElement([faker.helpers.arrayElement(['captured','processing','review','filed','in_workflow','active','retained','disposition_pending','disposed','failed','trashed'] as const), undefined]), updatedAt: `${faker.date.past().toISOString().split('.')[0]}Z`})), nextCursor: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), ...overrideResponse})
 
+export const getMoveFolderResponseMock = (overrideResponse: Partial< Folder > = {}): Folder => ({createdAt: `${faker.date.past().toISOString().split('.')[0]}Z`, id: faker.string.uuid(), name: faker.string.alpha({length: {min: 10, max: 20}}), parentId: faker.helpers.arrayElement([faker.string.uuid(),null,]), path: faker.string.alpha({length: {min: 10, max: 20}}), rights: faker.helpers.arrayElements(['readMeta','readContent','download','annotate','editMeta','editContent','create','delete','manageAcl','viewUnredacted','redact','startWorkflow','manageRecords'] as const), rowVersion: faker.number.int({min: -9007199254740991, max: 9007199254740991}), ...overrideResponse})
+
+export const getRestoreFolderResponseMock = (overrideResponse: Partial< Folder > = {}): Folder => ({createdAt: `${faker.date.past().toISOString().split('.')[0]}Z`, id: faker.string.uuid(), name: faker.string.alpha({length: {min: 10, max: 20}}), parentId: faker.helpers.arrayElement([faker.string.uuid(),null,]), path: faker.string.alpha({length: {min: 10, max: 20}}), rights: faker.helpers.arrayElements(['readMeta','readContent','download','annotate','editMeta','editContent','create','delete','manageAcl','viewUnredacted','redact','startWorkflow','manageRecords'] as const), rowVersion: faker.number.int({min: -9007199254740991, max: 9007199254740991}), ...overrideResponse})
+
 
 export const getCreateFolderMockHandler = (overrideResponse?: Folder | ((info: Parameters<Parameters<typeof http.post>[1]>[0]) => Promise<Folder> | Folder), options?: RequestHandlerOptions) => {
   return http.post('*/api/v1/folders', async (info) => {
@@ -55,6 +59,16 @@ export const getGetRootFolderMockHandler = (overrideResponse?: Folder | ((info: 
     : getGetRootFolderResponseMock()),
       { status: 200,
         headers: { 'Content-Type': 'application/json' }
+      })
+  }, options)
+}
+
+export const getDeleteFolderMockHandler = (overrideResponse?: void | ((info: Parameters<Parameters<typeof http.delete>[1]>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
+  return http.delete('*/api/v1/folders/:id', async (info) => {
+  if (typeof overrideResponse === 'function') {await overrideResponse(info); }
+    return new HttpResponse(null,
+      { status: 204,
+        
       })
   }, options)
 }
@@ -94,10 +108,37 @@ export const getListFolderChildrenMockHandler = (overrideResponse?: FolderChildr
       })
   }, options)
 }
+
+export const getMoveFolderMockHandler = (overrideResponse?: Folder | ((info: Parameters<Parameters<typeof http.post>[1]>[0]) => Promise<Folder> | Folder), options?: RequestHandlerOptions) => {
+  return http.post('*/api/v1/folders/:id/move', async (info) => {
+  
+    return new HttpResponse(JSON.stringify(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getMoveFolderResponseMock()),
+      { status: 200,
+        headers: { 'Content-Type': 'application/json' }
+      })
+  }, options)
+}
+
+export const getRestoreFolderMockHandler = (overrideResponse?: Folder | ((info: Parameters<Parameters<typeof http.post>[1]>[0]) => Promise<Folder> | Folder), options?: RequestHandlerOptions) => {
+  return http.post('*/api/v1/folders/:id/restore', async (info) => {
+  
+    return new HttpResponse(JSON.stringify(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getRestoreFolderResponseMock()),
+      { status: 200,
+        headers: { 'Content-Type': 'application/json' }
+      })
+  }, options)
+}
 export const getFoldersMock = () => [
   getCreateFolderMockHandler(),
   getGetRootFolderMockHandler(),
+  getDeleteFolderMockHandler(),
   getGetFolderMockHandler(),
   getRenameFolderMockHandler(),
-  getListFolderChildrenMockHandler()
+  getListFolderChildrenMockHandler(),
+  getMoveFolderMockHandler(),
+  getRestoreFolderMockHandler()
 ]

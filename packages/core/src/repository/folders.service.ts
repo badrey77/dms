@@ -11,8 +11,8 @@ import {
   type FolderWithAncestors,
   type PageQuery,
 } from '@dms/contracts';
-import { FolderCreated, FolderRenamed } from '@dms/contracts/events';
-import { applyDocumentOverlays, folderRights } from '@dms/domain/acl';
+import { AclReassigned, FolderCreated, FolderMoved, FolderRenamed, FolderRestored, FolderTrashed } from '@dms/contracts/events';
+import { applyDocumentOverlays, folderRights, isSameOrDescendantPath } from '@dms/domain/acl';
 import { IN_CAPTURE } from '@dms/domain/lifecycle';
 import { ALL_RIGHTS, Rights, toWireNames } from '@dms/domain/rights';
 import { sql, type Tx } from '@dms/db';
@@ -24,8 +24,10 @@ import { UsersService } from '../iam/users.service.js';
 import { AppError } from '../platform/errors.js';
 import { TenantDb } from '../platform/database.js';
 import { OutboxService } from '../platform/outbox.service.js';
-import { FolderAccess, type FolderRow } from './folder-access.js';
-import { childPath, displayPath, pathLabel } from './folder-paths.js';
+import { FOLDER_COLUMNS, FolderAccess, type FolderRow } from './folder-access.js';
+import { repointInheritingSubtree } from './acl-inheritance.js';
+import { checkIfMatch } from './documents.service.js';
+import { childPath, displayPath } from './folder-paths.js';
 
 /** All rights (Owner preset, 13 bits). Phase 1 seeds "everyone: Owner on Root" (D-31). */
 export const OWNER_MASK = ALL_RIGHTS;
@@ -107,6 +109,7 @@ export class FoldersService {
       }
       const ps = this.authz.principalSetOf(principal);
       const readable = await this.authz.readableAclIds(trx, ps);
+      const seesCapture = this.authz.hasPermission(principal, 'capture.review');
       const items: FolderChild[] = [];
       let next: ChildCursorT | null = null;
 
@@ -164,7 +167,7 @@ export class FoldersService {
           .where('d.deleted_at', 'is', null)
           .where('d.status', '<>', 'trashed')
           .where(aclFilter('d.acl_id', readable))
-          .where(sql<SqlBool>`(d.status <> all(${sql.val([...IN_CAPTURE])}::doc_status[]) or d.created_by = ${principal.userId}::uuid)`)
+          .where(sql<SqlBool>`(${seesCapture} or d.status <> all(${sql.val([...IN_CAPTURE])}::doc_status[]) or d.created_by = ${principal.userId}::uuid)`)
           .orderBy((eb) => eb.fn('lower', [eb.ref('d.name')]))
           .orderBy('d.id')
           .limit(room + 1);
@@ -182,6 +185,7 @@ export class FoldersService {
             legalHold: r.legal_hold,
             lockedBy: r.locked_by,
             userId: principal.userId,
+            seesCapture,
           });
           items.push({
             kind: 'document',
@@ -236,7 +240,7 @@ export class FoldersService {
             acl_inherited: true,
             created_by: principal.userId,
           })
-          .returning(['id', 'parent_id', 'name', 'path', 'acl_id', 'row_version', 'created_at', 'updated_at'])
+          .returning(FOLDER_COLUMNS)
           .executeTakeFirstOrThrow();
         await this.audit.record(trx, { action: 'folder.created', resourceType: 'folder', resourceId: id, details: { name, parentId: parent.id } });
         await this.outbox.emit(trx, FolderCreated, { aggregateId: id, payload: { folderId: id, parentId: parent.id, name, rowVersion: row.row_version } });
@@ -265,7 +269,7 @@ export class FoldersService {
           .updateTable('folder')
           .set({ name, row_version: sql<number>`row_version + 1` })
           .where('id', '=', id)
-          .returning(['id', 'parent_id', 'name', 'path', 'acl_id', 'row_version', 'created_at', 'updated_at'])
+          .returning(FOLDER_COLUMNS)
           .executeTakeFirstOrThrow();
         await this.audit.record(trx, { action: 'folder.renamed', resourceType: 'folder', resourceId: id, details: { name, oldName: f.name } });
         await this.outbox.emit(trx, FolderRenamed, { aggregateId: id, payload: { folderId: id, name, oldName: f.name, rowVersion: row.row_version } });
@@ -287,25 +291,116 @@ export class FoldersService {
     return rows.map((r) => r.name);
   }
 
+  /** `POST /folders/{id}/move` (T2.06): EDIT_META on the folder, CREATE on the target; subtree re-path. */
+  async move(id: string, ifMatch: string | undefined, targetFolderId: string): Promise<FolderResult> {
+    try {
+      return await this.db.tx(async (trx) => {
+        const { folder: f, mask } = await this.access.load(trx, id, Rights.EDIT_META, { forUpdate: true });
+        checkIfMatch(ifMatch, f.row_version, 'folder');
+        if (!f.parent_id) throw new AppError('INVALID_MOVE', 'The root folder cannot be moved');
+        const { folder: target } = await this.access.load(trx, targetFolderId, Rights.CREATE, { forUpdate: true });
+        if (isSameOrDescendantPath(target.path, f.path)) throw new AppError('INVALID_MOVE', 'A folder cannot be moved into itself or one of its subfolders');
+        if (target.id === f.parent_id) return { folder: toFolder(f, await this.pathNames(trx, f.path), mask), etag: f.row_version };
+        await assertNameFree(trx, target.id, f.name, f.id);
+        const newPath = childPath(target.path, f.id);
+        const moved = await sql`
+          update folder set path = case when path = ${f.path}::ltree then ${newPath}::ltree
+                                        else ${newPath}::ltree || subpath(path, nlevel(${f.path}::ltree)) end
+           where path <@ ${f.path}::ltree`.execute(trx);
+        const subtreeFolders = Number(moved.numAffectedRows ?? 0n);
+        let aclId = f.acl_id;
+        if (f.acl_inherited && f.acl_id !== target.acl_id) {
+          aclId = target.acl_id;
+          await trx.updateTable('folder').set({ acl_id: aclId }).where('id', '=', f.id).execute();
+          const r = await repointInheritingSubtree(trx, newPath, f.acl_id, aclId);
+          await this.outbox.emit(trx, AclReassigned, {
+            aggregateId: aclId,
+            payload: { resourceType: 'folder', resourceId: f.id, fromAclId: f.acl_id, toAclId: aclId, reason: 'move', folders: r.folders + 1, documents: r.documents },
+          });
+        }
+        const row = await trx
+          .updateTable('folder')
+          .set({ parent_id: target.id, row_version: sql<number>`row_version + 1` })
+          .where('id', '=', id)
+          .returning(FOLDER_COLUMNS)
+          .executeTakeFirstOrThrow();
+        await this.audit.record(trx, {
+          action: 'folder.moved',
+          resourceType: 'folder',
+          resourceId: id,
+          details: { name: f.name, from: f.parent_id, to: target.id, subtreeFolders, aclFollowed: aclId !== f.acl_id },
+        });
+        await this.outbox.emit(trx, FolderMoved, {
+          aggregateId: id,
+          payload: { folderId: id, fromParentId: f.parent_id, toParentId: target.id, subtreeFolders, rowVersion: row.row_version },
+        });
+        const newMask = (await this.access.masks(trx, [row.acl_id])).get(row.acl_id) ?? 0;
+        return { folder: toFolder(row, await this.pathNames(trx, row.path), newMask), etag: row.row_version };
+      });
+    } catch (e) {
+      if (isUniqueViolation(e, 'folder_name_uq')) throw new AppError('NAME_CONFLICT', 'A folder with this name already exists in the target');
+      throw e;
+    }
+  }
+
+  /** `DELETE /folders/{id}` (T2.06, D-22): DELETE right; empty folders only (trashed documents do not count). */
+  async trash(id: string, ifMatch: string | undefined): Promise<void> {
+    const me = this.ctx.requirePrincipal().userId;
+    await this.db.tx(async (trx) => {
+      const { folder: f } = await this.access.load(trx, id, Rights.DELETE, { forUpdate: true });
+      checkIfMatch(ifMatch, f.row_version, 'folder');
+      if (!f.parent_id) throw new AppError('CONFLICT', 'The root folder cannot be deleted');
+      const child = await trx.selectFrom('folder').select('id').where('parent_id', '=', id).where('deleted_at', 'is', null).executeTakeFirst();
+      const doc = await trx.selectFrom('document').select('id').where('folder_id', '=', id).where('deleted_at', 'is', null).where('status', '<>', 'trashed').executeTakeFirst();
+      if (child || doc) throw new AppError('FOLDER_NOT_EMPTY', 'Only empty folders can be deleted; move or delete what is inside first');
+      const row = await trx
+        .updateTable('folder')
+        .set({ deleted_at: sql<Date>`now()`, deleted_by: me, row_version: sql<number>`row_version + 1` })
+        .where('id', '=', id)
+        .returning('row_version')
+        .executeTakeFirstOrThrow();
+      await this.audit.record(trx, { action: 'folder.trashed', resourceType: 'folder', resourceId: id, details: { name: f.name, parentId: f.parent_id } });
+      await this.outbox.emit(trx, FolderTrashed, { aggregateId: id, payload: { folderId: id, parentId: f.parent_id, rowVersion: row.row_version } });
+    });
+  }
+
+  /** `POST /folders/{id}/restore` (T2.06): DELETE right; the parent must be live and the name free. */
+  async restore(id: string): Promise<FolderResult> {
+    try {
+      return await this.db.tx(async (trx) => {
+        const { folder: f, mask } = await this.access.load(trx, id, Rights.DELETE, { forUpdate: true, includeDeleted: true });
+        if (!f.deleted_at) return { folder: toFolder(f, await this.pathNames(trx, f.path), mask), etag: f.row_version };
+        const parent = await trx.selectFrom('folder').select(['id', 'deleted_at']).where('id', '=', f.parent_id!).executeTakeFirst();
+        if (!parent || parent.deleted_at) throw new AppError('CONFLICT', 'Restore the parent folder first');
+        await assertNameFree(trx, parent.id, f.name, f.id);
+        const row = await trx
+          .updateTable('folder')
+          .set({ deleted_at: null, deleted_by: null, row_version: sql<number>`row_version + 1` })
+          .where('id', '=', id)
+          .returning(FOLDER_COLUMNS)
+          .executeTakeFirstOrThrow();
+        await this.audit.record(trx, { action: 'folder.restored', resourceType: 'folder', resourceId: id, details: { name: f.name, parentId: parent.id } });
+        await this.outbox.emit(trx, FolderRestored, { aggregateId: id, payload: { folderId: id, parentId: parent.id, rowVersion: row.row_version } });
+        return { folder: toFolder(row, await this.pathNames(trx, row.path), mask), etag: row.row_version };
+      });
+    } catch (e) {
+      if (isUniqueViolation(e, 'folder_name_uq')) throw new AppError('NAME_CONFLICT', 'A folder with this name exists again; rename it first');
+      throw e;
+    }
+  }
+
   /**
-   * Seed the tenant root (D-39 step 4), idempotent: root ACL "everyone: Owner" + root folder named after the
-   * tenant. Runs inside the caller's tenant transaction.
+   * Seed the tenant root (D-39 step 4, T2.01), idempotent: system roles, root ACL "everyone: Viewer, admin: Owner"
+   * and the root folder named after the tenant (SQL `app_seed_tenant_root`). Runs in the tenant's transaction.
    */
-  static async seedRoot(trx: Tx, tenantId: string, rootName: string): Promise<{ rootId: string; created: boolean }> {
+  static async seedRoot(trx: Tx, _tenantId: string, rootName: string): Promise<{ rootId: string; created: boolean }> {
     const existing = await trx.selectFrom('folder').select('id').where('parent_id', 'is', null).executeTakeFirst();
-    if (existing) return { rootId: existing.id, created: false };
-    const aclId = newId();
-    const rootId = newId();
-    await trx.insertInto('acl').values({ tenant_id: tenantId, id: aclId, name: 'Root' }).execute();
-    await trx
-      .insertInto('acl_entry')
-      .values({ tenant_id: tenantId, id: newId(), acl_id: aclId, principal_type: 'everyone', principal_id: null, allow_mask: OWNER_MASK })
-      .execute();
-    await trx
-      .insertInto('folder')
-      .values({ tenant_id: tenantId, id: rootId, parent_id: null, name: rootName, path: pathLabel(rootId), acl_id: aclId })
-      .execute();
-    return { rootId, created: true };
+    if (existing) {
+      await sql`select app_seed_tenant_iam()`.execute(trx);
+      return { rootId: existing.id, created: false };
+    }
+    const r = await sql<{ id: string }>`select app_seed_tenant_root(${rootName}) as id`.execute(trx);
+    return { rootId: r.rows[0]!.id, created: true };
   }
 }
 
@@ -327,7 +422,7 @@ function nameConflict(name: string): AppError {
 function folderQuery(trx: Tx) {
   return trx
     .selectFrom('folder')
-    .select(['id', 'parent_id', 'name', 'path', 'acl_id', 'row_version', 'created_at', 'updated_at'])
+    .select(FOLDER_COLUMNS)
     .where('deleted_at', 'is', null);
 }
 

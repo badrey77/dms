@@ -123,3 +123,32 @@ export function decide(mask: number, required: number): AccessDecision {
 }
 
 export { ALL_RIGHTS };
+
+/** Stable cache key of a principal set (D-28: `readable_acl_ids` cached per principal set). */
+export function principalSetKey(p: PrincipalSet): string {
+  return `${p.userId}|${[...p.groupIds].sort().join(',')}|${[...p.roleIds].sort().join(',')}`;
+}
+
+/**
+ * Break-glass overlay (D-16): a holder of `acl.break_glass` with an unexpired, reasoned grant on the document gets
+ * read access (READ_META, READ_CONTENT, DOWNLOAD) on top of the ACL. Applied before the status overlays.
+ */
+export const BREAK_GLASS_MASK = Rights.READ_META | Rights.READ_CONTENT | Rights.DOWNLOAD;
+
+export function withBreakGlass(base: number, granted: boolean): number {
+  return normalizeMask(granted ? base | BREAK_GLASS_MASK : base);
+}
+
+/**
+ * Folder moves (T2.06): `path` is the ltree of ancestor ids including self. A folder cannot move into itself or
+ * one of its descendants.
+ */
+export function isSameOrDescendantPath(candidate: string, ancestor: string): boolean {
+  return candidate === ancestor || candidate.startsWith(`${ancestor}.`);
+}
+
+/** The new path of a node under a moved subtree: `oldRoot` is replaced by `newRoot`. */
+export function repath(path: string, oldRoot: string, newRoot: string): string {
+  if (!isSameOrDescendantPath(path, oldRoot)) throw new Error(`${path} is not under ${oldRoot}`);
+  return newRoot + path.slice(oldRoot.length);
+}

@@ -26,6 +26,11 @@
       "@dms/source": "./src/lifecycle.ts",
       "types": "./dist/lifecycle.d.ts",
       "default": "./dist/lifecycle.js"
+    },
+    "./iam": {
+      "@dms/source": "./src/iam.ts",
+      "types": "./dist/iam.d.ts",
+      "default": "./dist/iam.js"
     }
   },
   "scripts": {

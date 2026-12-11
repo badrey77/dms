@@ -1,6 +1,6 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import type { EventEnvelope } from '@dms/contracts';
-import type { Tx } from '@dms/db';
+import { sql, type Tx } from '@dms/db';
 import { OutboxWriter } from '@dms/events';
 import { AuditService } from './audit/audit.service.js';
 import type {
@@ -14,6 +14,7 @@ import type {
 import { AppError } from './platform/errors.js';
 import { DocumentAccessService, requiredMask, type DocumentAccess } from './repository/document-access.service.js';
 import { FolderAccess } from './repository/folder-access.js';
+import { PrincipalDirectory } from './iam/principal-directory.service.js';
 
 /**
  * The production bindings of PIPE's narrow ports (content/ports.ts) over the CORE services (integration of
@@ -27,7 +28,16 @@ export class CorePipeAccessAdapter implements PipeAccessPort {
   constructor(
     private readonly folders: FolderAccess,
     private readonly documents: DocumentAccessService,
+    @Optional() private readonly directory?: PrincipalDirectory,
   ) {}
+
+  async hasPermission(trx: Tx, userId: string, permission: string): Promise<boolean> {
+    const r = await sql<{ t: string }>`select app_current_tenant() as t`.execute(trx);
+    const tenantId = r.rows[0]?.t;
+    if (!tenantId || !this.directory) return false;
+    const attrs = await this.directory.load(trx, tenantId, userId);
+    return !!attrs && attrs.status === 'active' && (attrs.permissions as readonly string[]).includes(permission);
+  }
 
   async assertCanCreateInFolder(trx: Tx, _userId: string, folderId: string): Promise<void> {
     await this.folders.load(trx, folderId, requiredMask('create'));

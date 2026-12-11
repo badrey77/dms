@@ -39,14 +39,15 @@ function portFree(port) {
   });
 }
 
+// [username, display name, Keycloak groups (sent in the `groups` claim, synced at login: T2.02)]
 const ACME_USERS = [
-  ['admin', 'Ada Admin'],
-  ['alice', 'Alice Martin'],
-  ['bob', 'Bob Brown'],
-  ['ivan', 'Ivan Indexer'],
-  ['maria', 'Maria Manager'],
-  ['rita', 'Rita Records'],
-  ['audrey', 'Audrey Auditor'],
+  ['admin', 'Ada Admin', ''],
+  ['alice', 'Alice Martin', 'finance,hr'],
+  ['bob', 'Bob Brown', 'hr'],
+  ['ivan', 'Ivan Indexer', ''],
+  ['maria', 'Maria Manager', 'finance'],
+  ['rita', 'Rita Records', ''],
+  ['audrey', 'Audrey Auditor', ''],
 ];
 
 function provision(args) {
@@ -113,7 +114,7 @@ try {
     'Acme Corp',
     '--admin-email',
     'admin@acme.test',
-    ...ACME_USERS.flatMap(([u, n]) => ['--user', `${u}:${n}`]),
+    ...ACME_USERS.flatMap(([u, n, g]) => ['--user', g ? `${u}:${n}::${g}` : `${u}:${n}`]),
     '--password',
     'demo',
   ]);

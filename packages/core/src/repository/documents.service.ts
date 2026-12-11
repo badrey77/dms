@@ -12,14 +12,19 @@ import {
   type DocumentVersion,
   type PageQuery,
   type UserSummary,
+  type DocumentListItem,
+  type DocumentListPage,
+  type DocumentListQuery,
 } from '@dms/contracts';
-import { DocumentLocked, DocumentRenamed, DocumentUnlocked } from '@dms/contracts/events';
-import { decide } from '@dms/domain/acl';
-import { canAddVersion, canEditMetadata } from '@dms/domain/lifecycle';
+import { AclReassigned, DocumentLocked, DocumentMoved, DocumentRenamed, DocumentUnlocked } from '@dms/contracts/events';
+import { applyDocumentOverlays, decide } from '@dms/domain/acl';
+import { IN_CAPTURE, TRASHABLE, canAddVersion, canEditMetadata } from '@dms/domain/lifecycle';
 import { Rights, toWireNames } from '@dms/domain/rights';
 import { sql, type Tx } from '@dms/db';
+import type { SqlBool } from 'kysely';
 import { AuditService } from '../audit/audit.service.js';
 import { RequestContext } from '../context/request-context.js';
+import { AuthorizationService, aclFilter } from '../iam/authorization.service.js';
 import { UsersService } from '../iam/users.service.js';
 import { AppError } from '../platform/errors.js';
 import { TenantDb } from '../platform/database.js';
@@ -34,6 +39,9 @@ import {
   type VersionRecord,
 } from './document-access.service.js';
 import { INGEST_SUBMISSION_PORT, type IngestSubmissionPort } from './ingest-submission.port.js';
+import { FolderAccess } from './folder-access.js';
+import { displayPath } from './folder-paths.js';
+import { DocumentLifecycleService } from './lifecycle.service.js';
 
 /** Check-out lock lifetime (D-22): 7 days, then the lock is ignored and replaced by the next checkout. */
 export const LOCK_TTL_MS = 7 * 24 * 3600_000;
@@ -53,6 +61,8 @@ export type CheckinOutcome = { kind: 'accepted'; ingestJobId: string; location: 
 
 const VersionCursor = z.object({ n: z.number().int() });
 const ActivityCursor = z.object({ t: z.string(), id: z.uuid() });
+const TrashCursor = z.object({ t: z.string(), id: z.uuid() });
+const NameCursor = z.object({ n: z.string(), id: z.uuid() });
 
 /** Documents: read API (T1.07), rename, versions and checkout / check-in (T1.09), activity (T1.03). */
 @Injectable()
@@ -64,6 +74,9 @@ export class DocumentsService {
     private readonly users: UsersService,
     private readonly audit: AuditService,
     private readonly outbox: OutboxService,
+    private readonly folders: FolderAccess,
+    private readonly lifecycle: DocumentLifecycleService,
+    private readonly authz: AuthorizationService,
     @Optional() @Inject(INGEST_SUBMISSION_PORT) private readonly ingest?: IngestSubmissionPort,
   ) {}
 
@@ -270,6 +283,205 @@ export class DocumentsService {
     });
   }
 
+  /** `POST /documents/{id}/move` (T2.06): EDIT_META on the document, CREATE on the target folder. */
+  async move(id: string, ifMatch: string | undefined, targetFolderId: string): Promise<DocumentResult> {
+    return this.db.tx(async (trx) => {
+      const a = await this.access.loadIn(trx, id, Rights.EDIT_META, { forUpdate: true });
+      checkIfMatch(ifMatch, a.document.rowVersion, 'document');
+      if (a.document.status === 'trashed' || IN_CAPTURE.includes(a.document.status)) {
+        throw new AppError('INVALID_TRANSITION', `A document in status ${a.document.status} cannot be moved`);
+      }
+      const { folder: target } = await this.folders.load(trx, targetFolderId, Rights.CREATE);
+      if (target.id === a.document.folderId) return this.toResult(trx, a);
+      const follow = a.document.aclInherited && a.document.aclId !== target.acl_id;
+      const row = await trx
+        .updateTable('document')
+        .set({ folder_id: target.id, ...(follow ? { acl_id: target.acl_id } : {}), row_version: sql<number>`row_version + 1` })
+        .where('id', '=', id)
+        .returning('row_version')
+        .executeTakeFirstOrThrow();
+      if (follow) {
+        await this.outbox.emit(trx, AclReassigned, {
+          aggregateId: target.acl_id,
+          payload: { resourceType: 'document', resourceId: id, fromAclId: a.document.aclId, toAclId: target.acl_id, reason: 'move', folders: 0, documents: 1 },
+        });
+      }
+      const from = a.document.folderId;
+      await this.audit.record(trx, { action: 'document.moved', resourceType: 'document', resourceId: id, documentId: id, details: { name: a.document.name, from, to: target.id } });
+      await this.outbox.emit(trx, DocumentMoved, { aggregateId: id, documentId: id, payload: { documentId: id, fromFolderId: from, toFolderId: target.id, rowVersion: row.row_version } });
+      return this.toResult(trx, await this.access.loadIn(trx, id, Rights.READ_META));
+    });
+  }
+
+  /**
+   * `DELETE /documents/{id}` (T2.06, CONC §3 guards): DELETE right, not a record, no legal hold, not checked out by
+   * someone else, status trashable. The caller's own lock is released. Returns the trashed document.
+   */
+  async trash(id: string, ifMatch: string | undefined): Promise<DocumentResult> {
+    const me = this.ctx.requirePrincipal().userId;
+    return this.db.tx(async (trx) => {
+      const a = await this.access.loadIn(trx, id, Rights.READ_META, { forUpdate: true, ignoreLock: true, version: 'none' });
+      checkIfMatch(ifMatch, a.document.rowVersion, 'document');
+      if (a.document.status === 'trashed') return this.toResult(trx, await this.access.loadIn(trx, id, Rights.READ_META));
+      if (a.lock && a.lock.lockedBy !== me) throw await this.lockedError(trx, a.lock);
+      if (a.document.legalHold) throw new AppError('LEGAL_HOLD_ACTIVE', 'A legal hold is active on this document');
+      if (a.document.isRecord) throw new AppError('INVALID_TRANSITION', 'Records cannot be deleted');
+      await this.assertRights(a, Rights.DELETE);
+      if (!TRASHABLE.includes(a.document.status)) {
+        throw new AppError('INVALID_TRANSITION', `A document in status ${a.document.status} cannot be deleted`, { from: a.document.status, to: 'trashed' });
+      }
+      if (a.lock) await trx.deleteFrom('document_lock').where('document_id', '=', id).execute();
+      await this.lifecycle.transition(trx, id, 'trashed', { details: { name: a.document.name } });
+      await trx.updateTable('document').set({ trashed_at: sql<Date>`now()`, trashed_by: me }).where('id', '=', id).execute();
+      return this.toResult(trx, await this.access.loadIn(trx, id, Rights.READ_META));
+    });
+  }
+
+  /** `POST /documents/{id}/restore` (T2.06): DELETE right; back to the status it had; its folder must be live. */
+  async restore(id: string): Promise<DocumentResult> {
+    return this.db.tx(async (trx) => {
+      const a = await this.access.loadIn(trx, id, Rights.READ_META, { forUpdate: true });
+      if (a.document.status !== 'trashed') return this.toResult(trx, a);
+      await this.assertRights(a, Rights.DELETE);
+      const extra = await trx
+        .selectFrom('document as d')
+        .innerJoin('folder as f', 'f.id', 'd.folder_id')
+        .select(['d.previous_status', 'f.deleted_at'])
+        .where('d.id', '=', id)
+        .executeTakeFirstOrThrow();
+      if (extra.deleted_at) throw new AppError('CONFLICT', 'Its folder is in the trash: restore the folder first');
+      const to = extra.previous_status && TRASHABLE.includes(extra.previous_status) ? extra.previous_status : 'active';
+      await this.lifecycle.transition(trx, id, to, { details: { name: a.document.name } });
+      await trx.updateTable('document').set({ trashed_at: null, trashed_by: null }).where('id', '=', id).execute();
+      return this.toResult(trx, await this.access.loadIn(trx, id, Rights.READ_META));
+    });
+  }
+
+  /** `POST /documents/{id}/break-glass` (D-16): `acl.break_glass` holders read one document for a while, with a reason. */
+  async breakGlass(id: string, input: { reason: string; minutes: number }): Promise<{ documentId: string; expiresAt: string; reason: string }> {
+    const principal = await this.authz.requirePermission('acl.break_glass', { type: 'document', id });
+    return this.db.tx(async (trx) => {
+      const doc = await trx.selectFrom('document').select('id').where('id', '=', id).where('deleted_at', 'is', null).executeTakeFirst();
+      if (!doc) throw new AppError('NOT_FOUND', 'Document not found');
+      const expiresAt = new Date(Date.now() + input.minutes * 60_000);
+      await trx
+        .insertInto('break_glass_grant')
+        .values({ tenant_id: sql<string>`app_current_tenant()`, id: newId(), user_id: principal.userId, document_id: id, reason: input.reason, expires_at: expiresAt })
+        .execute();
+      await this.audit.record(trx, {
+        action: 'document.break_glass',
+        resourceType: 'document',
+        resourceId: id,
+        documentId: id,
+        details: { severity: 'high', reason: input.reason, minutes: input.minutes, expiresAt: expiresAt.toISOString() },
+      });
+      return { documentId: id, expiresAt: expiresAt.toISOString(), reason: input.reason };
+    });
+  }
+
+  /**
+   * `GET /documents` (T2.06): ACL-filtered documents with D-16 list fields. `trashedBy` (me or a user id, the latter
+   * needs `admin.users`) lists the trash, newest first; otherwise by name. `checkedOutBy=me`, `folderId`, `status`.
+   */
+  async list(q: DocumentListQuery): Promise<DocumentListPage> {
+    const principal = this.ctx.requirePrincipal();
+    let trashedBy: string | null = null;
+    if (q.trashedBy) {
+      trashedBy = q.trashedBy === 'me' ? principal.userId : q.trashedBy;
+      if (trashedBy !== principal.userId) await this.authz.requirePermission('admin.users', { type: 'document' });
+    }
+    const status = trashedBy ? 'trashed' : (q.status ?? null);
+    const trash = status === 'trashed';
+    return this.db.read(async (trx) => {
+      const ps = this.authz.principalSetOf(principal);
+      const readable = await this.authz.readableAclIds(trx, ps);
+      const seesCapture = this.authz.hasPermission(principal, 'capture.review');
+      let query = trx
+        .selectFrom('document as d')
+        .innerJoin('folder as f', 'f.id', 'd.folder_id')
+        .leftJoin('document_version as v', (j) => j.onRef('v.id', '=', 'd.current_version_id'))
+        .leftJoin('document_lock as l', (j) => j.onRef('l.document_id', '=', 'd.id').on('l.expires_at', '>', sql<Date>`now()`))
+        .select((eb) => [
+          'd.id',
+          'd.name',
+          'd.folder_id',
+          'd.updated_at',
+          'd.acl_id',
+          'd.status',
+          'd.processing_stage',
+          'd.failure_reason',
+          'd.legal_hold',
+          'd.created_by',
+          'd.trashed_at',
+          'd.trashed_by',
+          'f.path as folder_path',
+          'v.version_no',
+          'v.mime',
+          'v.page_count',
+          'v.size_bytes',
+          'l.locked_by',
+          'l.locked_at',
+          'l.expires_at',
+          eb.fn<string>('lower', [eb.ref('d.name')]).as('sort_key'),
+        ])
+        .where('d.deleted_at', 'is', null)
+        .where(aclFilter('d.acl_id', readable))
+        .where(sql<SqlBool>`(${seesCapture} or d.status <> all(${sql.val([...IN_CAPTURE])}::doc_status[]) or d.created_by = ${principal.userId}::uuid)`)
+        .limit(q.limit + 1);
+      query = status ? query.where('d.status', '=', status) : query.where('d.status', '<>', 'trashed');
+      if (!trash) query = query.where('f.deleted_at', 'is', null);
+      if (trashedBy) query = query.where('d.trashed_by', '=', trashedBy);
+      if (q.checkedOutBy === 'me') query = query.where('l.locked_by', '=', principal.userId);
+      if (q.folderId) query = query.where('d.folder_id', '=', q.folderId);
+      if (trash) {
+        query = query.orderBy('d.trashed_at', 'desc').orderBy('d.id', 'desc');
+        if (q.cursor) {
+          const c = decodeCursor(q.cursor, TrashCursor);
+          if (!c) throw new AppError('VALIDATION_FAILED', 'Invalid cursor');
+          query = query.where((eb) => eb(eb.tuple(eb.ref('d.trashed_at'), eb.ref('d.id')), '<', eb.tuple(eb.val(new Date(c.t)), eb.val(c.id))));
+        }
+      } else {
+        query = query.orderBy((eb) => eb.fn('lower', [eb.ref('d.name')])).orderBy('d.id');
+        if (q.cursor) {
+          const c = decodeCursor(q.cursor, NameCursor);
+          if (!c) throw new AppError('VALIDATION_FAILED', 'Invalid cursor');
+          query = query.where((eb) => eb(eb.tuple(eb.fn<string>('lower', [eb.ref('d.name')]), eb.ref('d.id')), '>', eb.tuple(c.n, c.id)));
+        }
+      }
+      const rows = await query.execute();
+      const pageRows = rows.slice(0, q.limit);
+      const masks = await this.authz.masksForAcls(trx, pageRows.map((r) => r.acl_id), ps);
+      const users = await this.users.summaries(trx, pageRows.flatMap((r) => [r.locked_by, r.trashed_by]));
+      const paths = await folderDisplayPaths(trx, pageRows.map((r) => r.folder_path));
+      const items: DocumentListItem[] = pageRows.map((r) => ({
+        kind: 'document',
+        id: r.id,
+        name: r.name,
+        updatedAt: r.updated_at.toISOString(),
+        rights: toWireNames(
+          applyDocumentOverlays(masks.get(r.acl_id) ?? 0, { status: r.status, createdBy: r.created_by, legalHold: r.legal_hold, lockedBy: r.locked_by, userId: principal.userId, seesCapture }),
+        ),
+        status: r.status,
+        processingStage: r.processing_stage,
+        failureReason: r.failure_reason,
+        lock: r.locked_by && r.locked_at && r.expires_at ? { lockedBy: users.get(r.locked_by)!, lockedAt: r.locked_at.toISOString(), expiresAt: r.expires_at.toISOString() } : null,
+        legalHold: r.legal_hold,
+        currentVersionNo: r.version_no,
+        mime: r.mime,
+        pageCount: r.page_count,
+        sizeBytes: r.size_bytes === null ? null : Number(r.size_bytes),
+        folderId: r.folder_id,
+        folderPath: paths.get(r.folder_path) ?? '/',
+        trashedAt: r.trashed_at?.toISOString() ?? null,
+        trashedBy: r.trashed_by ? (users.get(r.trashed_by) ?? null) : null,
+      }));
+      const last = pageRows.at(-1);
+      let nextCursor: string | null = null;
+      if (rows.length > q.limit && last) nextCursor = trash ? encodeCursor({ t: last.trashed_at!.toISOString(), id: last.id }) : encodeCursor({ n: last.sort_key, id: last.id });
+      return { items, nextCursor };
+    });
+  }
+
   // ---- helpers ----
 
   private async assertRights(a: DocumentAccess, required: number): Promise<void> {
@@ -363,6 +575,19 @@ export function toVersionDto(v: VersionRecord, users: Map<string, UserSummary>):
 
 function toLockDto(l: LockRecord, users: Map<string, UserSummary>): DocumentLock {
   return { lockedBy: userOrUnknown(users, l.lockedBy), lockedAt: l.lockedAt.toISOString(), expiresAt: l.expiresAt.toISOString() };
+}
+
+/** Display paths (`/Acme Corp/Finance`) for folder ltree paths, with one query for all their labels. */
+export async function folderDisplayPaths(trx: Tx, paths: readonly string[]): Promise<Map<string, string>> {
+  const unique = [...new Set(paths)];
+  const labels = [...new Set(unique.flatMap((p) => p.split('.')))];
+  const out = new Map<string, string>();
+  if (!labels.length) return out;
+  const ids = labels.map((l) => `${l.slice(0, 8)}-${l.slice(8, 12)}-${l.slice(12, 16)}-${l.slice(16, 20)}-${l.slice(20)}`);
+  const rows = await trx.selectFrom('folder').select(['id', 'name']).where('id', 'in', ids).execute();
+  const names = new Map(rows.map((r) => [r.id.replaceAll('-', ''), r.name]));
+  for (const p of unique) out.set(p, displayPath(p.split('.').map((l) => names.get(l) ?? '?')));
+  return out;
 }
 
 function pickDetails(raw: unknown): Record<string, unknown> {
