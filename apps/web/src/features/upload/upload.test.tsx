@@ -59,7 +59,7 @@ describe('upload dialog (T1.42)', () => {
     const dialog = screen.getByRole('dialog', { name: 'Upload to Acme Corp' });
     await user.upload(fileInput(dialog), [pdf('eicar.pdf')]);
     await user.click(within(dialog).getByRole('button', { name: 'Upload 1 file' }));
-    expect(await within(dialog).findByText('Failed: malware detected')).toBeInTheDocument();
+    expect(await within(dialog).findByText('Failed: malware detected (quarantined)')).toBeInTheDocument();
     expect(within(dialog).getByText('Finished: 0 added, 1 failed.')).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Close' }));
     expect(screen.getByRole('heading', { name: 'This folder is empty' })).toBeInTheDocument();

@@ -15,7 +15,12 @@
   "nav": {
     "main": "Main",
     "home": "Home",
-    "browse": "Browse"
+    "browse": "Browse",
+    "uploads": "My uploads",
+    "trash": "Trash",
+    "admin": "Admin",
+    "adminUsers": "Users",
+    "adminRoles": "Roles"
   },
   "user": {
     "menuSuffix": ", account menu",
@@ -46,7 +51,8 @@
     "title": "Mock sign-in",
     "body": "The app is running on mock data (VITE_MOCK=1). In a real deployment this address redirects to the workspace's identity provider.",
     "signInAs": "Sign in as {{name}}",
-    "unknownWorkspace": "No mock workspace exists for this host."
+    "unknownWorkspace": "No mock workspace exists for this host.",
+    "usersLabel": "Sign in as one of the demo users"
   },
   "errors": {
     "notFoundTitle": "Page not found",
@@ -98,7 +104,9 @@
     "chooseColumns": "Choose columns",
     "selectedCount_one": "{{count}} selected",
     "selectedCount_other": "{{count}} selected",
-    "failureReason": "Failure reason"
+    "failureReason": "Failure reason",
+    "moreActions": "More actions",
+    "emptyReadOnly": "There is nothing here yet. You can view this folder but not add to it."
   },
   "items": {
     "cancel": "Cancel",
@@ -183,7 +191,7 @@
   "ingest": {
     "failedGeneric": "processing failed",
     "errors": {
-      "MALWARE": "malware detected",
+      "MALWARE": "malware detected (quarantined)",
       "UNSUPPORTED_TYPE": "this file type is not supported",
       "FILE_TOO_LARGE": "the file is too large",
       "QUOTA_EXCEEDED": "the workspace storage quota is exceeded",
@@ -197,7 +205,8 @@
       "STAGE_TIMEOUT": "processing timed out",
       "MAX_ATTEMPTS": "processing failed after several attempts",
       "INTERNAL": "an internal error occurred"
-    }
+    },
+    "failedWith": "Failed: {{reason}}"
   },
   "problems": {
     "NETWORK": "The server could not be reached. Check your connection and try again.",
@@ -210,7 +219,17 @@
     "FILE_TOO_LARGE": "The file is too large.",
     "FORBIDDEN": "You do not have permission to do this.",
     "ACL_DENIED": "You do not have permission to do this.",
-    "NOT_IMPLEMENTED": "This feature is not available yet on this server."
+    "NOT_IMPLEMENTED": "This feature is not available yet on this server.",
+    "USER_DEACTIVATED": "Your account is disabled.",
+    "PERMISSION_DENIED": "You do not have permission to do this.",
+    "LEGAL_HOLD_ACTIVE": "This document is under legal hold.",
+    "FOLDER_NOT_EMPTY": "Only empty folders can be deleted.",
+    "INVALID_MOVE": "A folder cannot be moved into itself or one of its subfolders.",
+    "NOT_RETRYABLE": "This upload failed permanently and cannot be retried.",
+    "SYSTEM_ROLE": "System roles cannot be changed or deleted.",
+    "CANNOT_DEACTIVATE_SELF": "You cannot deactivate your own account.",
+    "CANNOT_REMOVE_OWN_ADMIN": "You cannot remove your own admin role.",
+    "INVALID_TRANSITION": "This is not possible in the item's current state."
   },
   "viewer": {
     "loading": "Loading document",
@@ -262,7 +281,8 @@
     "pageCount_one": "{{count}} page",
     "pageCount_other": "{{count}} pages",
     "downloadVersion": "Download v{{n}}",
-    "viewVersionSuffix": ", view this version"
+    "viewVersionSuffix": ", view this version",
+    "moreActions": "More actions"
   },
   "activity": {
     "loading": "Loading activity",
@@ -285,8 +305,13 @@
       "document_activated": "Activated",
       "document_processing_failed": "Processing failed",
       "document_lock_forced": "Checkout released by an administrator",
-      "document_version_processing_failed": "New version failed processing"
-    }
+      "document_version_processing_failed": "New version failed processing",
+      "document_moved": "Moved",
+      "document_trashed": "Moved to trash",
+      "document_restored": "Restored from trash",
+      "document_acl_changed": "Permissions changed"
+    },
+    "movedTo": "Moved to {{path}}"
   },
   "checkin": {
     "title": "Check in “{{name}}”",
@@ -303,5 +328,284 @@
     "failedTitle": "Check-in failed",
     "failed": "Failed: {{reason}}",
     "conflict": "This document changed since you opened it. Close this dialog, reload, and try again."
+  },
+  "account": {
+    "disabledTitle": "Your account is disabled",
+    "disabledBody": "An administrator has disabled your account, so you can no longer use this workspace. Contact your administrator if you think this is a mistake."
+  },
+  "permissions": {
+    "open": "Permissions…",
+    "openFor": "Permissions of “{{name}}”…",
+    "openFolder": "Folder permissions…",
+    "title": "Permissions: {{name}}",
+    "loading": "Loading permissions",
+    "everyone": "Everyone",
+    "you": "{{name}} (you)",
+    "principal": {
+      "group": "{{name}} (group)",
+      "role": "{{name}} (role)"
+    },
+    "addTitle": "Add people, groups or roles",
+    "addLabel": "Person, group or role",
+    "addPlaceholder": "Type a name or email",
+    "noMatches": "No matches",
+    "typeToSearch": "Type to search",
+    "preset": "Access",
+    "presetFor": "Access for {{name}}",
+    "add": "Add",
+    "remove": "Remove {{name}}",
+    "effectiveTitle": "Effective access",
+    "effectiveFor": "Check access for",
+    "effectiveHint": "Effective access combines the entries for the person, their groups and roles, and Everyone. It shows saved permissions.",
+    "saved": "Permissions of “{{name}}” saved",
+    "conflictTitle": "These permissions changed, reload?",
+    "conflictBody": "Someone else changed the permissions of “{{name}}” after you opened them. Reload to see the current permissions, then make your change again.",
+    "inheritedFrom": "Inherited from {{name}}",
+    "inherited": "Inherited permissions",
+    "inheritedBody": "These entries come from the folder {{path}}. To give this item its own permissions, break inheritance.",
+    "readOnlyBody": "You can see who has access, but only people allowed to change permissions can edit them.",
+    "break": "Break inheritance",
+    "breakingTitle": "Inheritance will be broken when you save",
+    "breakingBody": "The entries inherited from {{name}} were copied. Edit them; later changes on {{name}} will no longer apply here.",
+    "ownTitle": "Permissions set on this item",
+    "ownBody": "This item does not follow {{name}}. Restore inheritance to use the folder's permissions again.",
+    "rootBody": "The top folder always has its own permissions.",
+    "restore": "Restore inheritance",
+    "restorePending": "When you save, this item will use the permissions of {{name}} again and its own entries are removed.",
+    "matrix": "Who can do what",
+    "matrixInherited": "Who can do what (inherited from {{name}})",
+    "right": "Right",
+    "granted": "Granted",
+    "notGranted": "Not granted",
+    "cell": "{{right}} for {{name}}",
+    "noEntries": "No one has access yet. Add a person, group or role.",
+    "save": "Save permissions"
+  },
+  "rights": {
+    "none": "No access",
+    "groups": {
+      "read": "Read",
+      "edit": "Edit",
+      "manage": "Manage"
+    },
+    "names": {
+      "readMeta": "See in lists",
+      "readContent": "View pages",
+      "download": "Download",
+      "annotate": "Annotate",
+      "editMeta": "Edit name and metadata",
+      "editContent": "Check out and add versions",
+      "create": "Add items",
+      "delete": "Delete",
+      "manageAcl": "Change permissions",
+      "viewUnredacted": "View unredacted",
+      "redact": "Redact",
+      "startWorkflow": "Start workflows",
+      "manageRecords": "Manage records"
+    },
+    "help": {
+      "readMeta": "Find it in folders and search, read its details",
+      "readContent": "Open the pages in the viewer",
+      "download": "Download the original file",
+      "annotate": "Add notes and highlights",
+      "editMeta": "Rename, move, edit metadata",
+      "editContent": "Check out and check in new versions",
+      "create": "Add documents and subfolders (folders)",
+      "delete": "Move to the trash and restore",
+      "manageAcl": "Change these permissions",
+      "viewUnredacted": "See the original behind redactions",
+      "redact": "Mark redactions",
+      "startWorkflow": "Start approval workflows",
+      "manageRecords": "Declare records, set retention"
+    },
+    "presets": {
+      "viewer": "Viewer",
+      "reader": "Reader",
+      "contributor": "Contributor",
+      "editor": "Editor",
+      "owner": "Owner",
+      "custom": "Custom"
+    }
+  },
+  "ops": {
+    "items_one": "{{count}} item",
+    "items_other": "{{count}} items",
+    "move": {
+      "action": "Move to…",
+      "dialogTitle": "Move “{{name}}” to…",
+      "dialogTitleMany": "Move {{count}} items to…",
+      "help": "Choose a folder: arrow keys move, Right and Left open and close folders, Enter or Space selects. Folders you cannot add to are dimmed.",
+      "treeLabel": "Destination folders",
+      "selected": "Destination: {{name}}",
+      "nothingSelected": "No folder chosen yet.",
+      "submit": "Move here",
+      "done": "Moved {{what}} to {{target}}",
+      "failedTitle": "Could not move “{{name}}”",
+      "FORBIDDEN": "You do not have permission to move “{{name}}” to {{target}}. You need to edit the item and to add items to the folder.",
+      "NOT_FOUND": "“{{name}}” or the destination folder no longer exists, or you cannot see it.",
+      "DOCUMENT_LOCKED": "“{{name}}” is checked out by someone else. It can be moved once it is checked in.",
+      "LEGAL_HOLD_ACTIVE": "“{{name}}” is under legal hold and cannot be moved.",
+      "NAME_CONFLICT": "{{target}} already has a folder named “{{name}}”.",
+      "INVALID_MOVE": "A folder cannot be moved into itself or one of its subfolders.",
+      "VERSION_CONFLICT": "“{{name}}” changed since you loaded this page. Reload and try again."
+    },
+    "trash": {
+      "action": "Delete",
+      "confirmTitle": "Delete “{{name}}”?",
+      "confirmTitleMany": "Delete {{count}} items?",
+      "confirm": "Move to trash",
+      "confirmBody": "Documents go to your Trash, where you can restore them.",
+      "foldersMustBeEmpty": "Folders can only be deleted when they are empty.",
+      "done": "Moved {{what}} to the trash",
+      "failedTitle": "Could not delete “{{name}}”",
+      "FORBIDDEN": "You do not have permission to delete “{{name}}”.",
+      "NOT_FOUND": "“{{name}}” no longer exists, or you cannot see it.",
+      "DOCUMENT_LOCKED": "“{{name}}” is checked out by someone else. It can be deleted once it is checked in.",
+      "LEGAL_HOLD_ACTIVE": "“{{name}}” is under legal hold and cannot be deleted.",
+      "FOLDER_NOT_EMPTY": "“{{name}}” is not empty. Move or delete its contents first.",
+      "INVALID_TRANSITION": "“{{name}}” is still being processed. Try again when it is ready.",
+      "VERSION_CONFLICT": "“{{name}}” changed since you loaded this page. Reload and try again."
+    }
+  },
+  "trash": {
+    "title": "Trash",
+    "intro": "Documents you deleted. Restore puts a document back in its folder.",
+    "loading": "Loading the trash",
+    "emptyTitle": "The trash is empty",
+    "emptyBody": "Documents you delete appear here until they are purged.",
+    "columnName": "Name",
+    "columnLocation": "Original location",
+    "columnDeleted": "Deleted",
+    "columnActions": "Actions",
+    "restore": "Restore",
+    "restoreItem": "Restore {{name}}",
+    "restored": "“{{name}}” restored to {{path}}",
+    "restoreFailed": "Could not restore “{{name}}”",
+    "errors": {
+      "FORBIDDEN": "You do not have permission to restore this document.",
+      "NOT_FOUND": "This document is no longer in the trash.",
+      "TARGET_NOT_FOUND": "Its original folder no longer exists.",
+      "NAME_CONFLICT": "Its folder already has an item with this name."
+    }
+  },
+  "uploads": {
+    "title": "My uploads",
+    "filter": "Show",
+    "filters": {
+      "all": "All uploads",
+      "running": "In progress",
+      "failed": "Failed",
+      "completed": "Added",
+      "cancelled": "Cancelled"
+    },
+    "loading": "Loading your uploads",
+    "emptyTitle": "No uploads here",
+    "emptyBody": "Files you upload are listed here with their progress and any failure.",
+    "columnFile": "File",
+    "columnStatus": "Status",
+    "columnSubmitted": "Submitted",
+    "columnActions": "Actions",
+    "queued": "Queued",
+    "completed": "Added",
+    "cancelled": "Cancelled",
+    "notRetryable": "Permanent failure: retrying would fail again.",
+    "retry": "Retry",
+    "retryItem": "Retry {{name}}",
+    "cancel": "Cancel",
+    "cancelItem": "Cancel {{name}}",
+    "retried": "Retrying “{{name}}”",
+    "cancelledToast": "Upload of “{{name}}” cancelled",
+    "retryFailed": "Could not retry “{{name}}”",
+    "cancelFailed": "Could not cancel “{{name}}”"
+  },
+  "permissionNames": {
+    "admin_users": "Manage users",
+    "admin_roles": "Manage roles",
+    "admin_templates": "Manage templates",
+    "admin_volumes": "Manage storage volumes",
+    "admin_pipeline": "Manage the pipeline",
+    "admin_workflows": "Manage workflows",
+    "capture_review": "Review captured documents",
+    "records_manage": "Manage records",
+    "records_legal_hold": "Manage legal holds",
+    "records_dispose_approve": "Approve dispositions",
+    "audit_read": "Read the audit log",
+    "audit_export": "Export the audit log",
+    "acl_break_glass": "Emergency access (break-glass)"
+  },
+  "admin": {
+    "save": "Save",
+    "columnActions": "Actions",
+    "users": {
+      "title": "Users",
+      "loading": "Loading users",
+      "search": "Search users",
+      "noMatch": "No user matches this search.",
+      "columnName": "Name",
+      "columnGroups": "Groups",
+      "columnRoles": "Roles",
+      "columnStatus": "Status",
+      "columnLastLogin": "Last sign-in",
+      "noRoles": "No roles",
+      "status": {
+        "active": "Active",
+        "deactivated": "Deactivated"
+      },
+      "roles": "Roles…",
+      "rolesFor": "Roles of {{name}}…",
+      "rolesTitle": "Roles of {{name}}",
+      "rolesLegend": "Roles",
+      "rolesSaved": "Roles of {{name}} saved",
+      "deactivate": "Deactivate",
+      "deactivateUser": "Deactivate {{name}}",
+      "deactivateTitle": "Deactivate {{name}}?",
+      "deactivateBody": "{{name}} will be blocked at once: their next action shows “Your account is disabled”. You can reactivate the account later.",
+      "reactivate": "Reactivate",
+      "reactivateUser": "Reactivate {{name}}",
+      "deactivated": "{{name}} deactivated",
+      "reactivated": "{{name}} reactivated",
+      "statusFailed": "Could not change the account of {{name}}"
+    },
+    "roles": {
+      "title": "Roles",
+      "intro": "Roles grant system permissions (administration, review, records, audit). They never give access to documents: that comes from folder and document permissions.",
+      "loading": "Loading roles",
+      "new": "New role",
+      "newTitle": "New role",
+      "editTitle": "Edit role {{name}}",
+      "key": "Key",
+      "keyHelp": "Lowercase letters, digits and hyphens, e.g. scanner. It cannot change later.",
+      "name": "Name",
+      "description": "Description",
+      "permissions": "Permissions",
+      "create": "Create role",
+      "created": "Role {{name}} created",
+      "updated": "Role {{name}} saved",
+      "columnName": "Role",
+      "columnDescription": "Description",
+      "columnPermissions": "Permissions",
+      "columnMembers": "Members",
+      "system": "System",
+      "members": "Members…",
+      "membersFor": "Members of {{name}}…",
+      "membersTitle": "Members of {{name}}",
+      "membersList": "Members of {{name}}",
+      "noMembers": "No one has this role yet.",
+      "addMember": "Add a user",
+      "chooseUser": "Choose a user",
+      "add": "Add",
+      "removeMember": "Remove {{name}} from {{role}}",
+      "memberAdded": "{{name}} now has the {{role}} role",
+      "memberRemoved": "{{name}} no longer has the {{role}} role",
+      "edit": "Edit…",
+      "editRole": "Edit {{name}}",
+      "delete": "Delete",
+      "deleteRole": "Delete {{name}}",
+      "deleteTitle": "Delete the role {{name}}?",
+      "deleteBody_one": "{{count}} user loses this role.",
+      "deleteBody_other": "{{count}} users lose this role.",
+      "deleted": "Role {{name}} deleted",
+      "deleteFailed": "Could not delete the role {{name}}"
+    }
   }
 }

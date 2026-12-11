@@ -15,7 +15,12 @@
   "nav": {
     "main": "Principal",
     "home": "Accueil",
-    "browse": "Parcourir"
+    "browse": "Parcourir",
+    "uploads": "Mes envois",
+    "trash": "Corbeille",
+    "admin": "Administration",
+    "adminUsers": "Utilisateurs",
+    "adminRoles": "Rôles"
   },
   "user": {
     "menuSuffix": ", menu du compte",
@@ -46,7 +51,8 @@
     "title": "Connexion simulée",
     "body": "L’application utilise des données simulées (VITE_MOCK=1). En production, cette adresse redirige vers le fournisseur d’identité de l’espace de travail.",
     "signInAs": "Se connecter en tant que {{name}}",
-    "unknownWorkspace": "Aucun espace de travail simulé pour cet hôte."
+    "unknownWorkspace": "Aucun espace de travail simulé pour cet hôte.",
+    "usersLabel": "Se connecter avec un utilisateur de démonstration"
   },
   "errors": {
     "notFoundTitle": "Page introuvable",
@@ -98,7 +104,9 @@
     "chooseColumns": "Choisir les colonnes",
     "selectedCount_one": "{{count}} sélectionné",
     "selectedCount_other": "{{count}} sélectionnés",
-    "failureReason": "Motif de l’échec"
+    "failureReason": "Motif de l’échec",
+    "moreActions": "Autres actions",
+    "emptyReadOnly": "Ce dossier est vide. Vous pouvez le consulter mais pas y ajouter d’éléments."
   },
   "items": {
     "cancel": "Annuler",
@@ -183,7 +191,7 @@
   "ingest": {
     "failedGeneric": "le traitement a échoué",
     "errors": {
-      "MALWARE": "logiciel malveillant détecté",
+      "MALWARE": "logiciel malveillant détecté (mis en quarantaine)",
       "UNSUPPORTED_TYPE": "ce type de fichier n’est pas pris en charge",
       "FILE_TOO_LARGE": "le fichier est trop volumineux",
       "QUOTA_EXCEEDED": "le quota de stockage de l’espace est dépassé",
@@ -197,7 +205,8 @@
       "STAGE_TIMEOUT": "le traitement a expiré",
       "MAX_ATTEMPTS": "le traitement a échoué après plusieurs tentatives",
       "INTERNAL": "une erreur interne s’est produite"
-    }
+    },
+    "failedWith": "Échec : {{reason}}"
   },
   "problems": {
     "NETWORK": "Le serveur est injoignable. Vérifiez votre connexion et réessayez.",
@@ -210,7 +219,17 @@
     "FILE_TOO_LARGE": "Le fichier est trop volumineux.",
     "FORBIDDEN": "Vous n’avez pas l’autorisation de faire ceci.",
     "ACL_DENIED": "Vous n’avez pas l’autorisation de faire ceci.",
-    "NOT_IMPLEMENTED": "Cette fonction n’est pas encore disponible sur ce serveur."
+    "NOT_IMPLEMENTED": "Cette fonction n’est pas encore disponible sur ce serveur.",
+    "USER_DEACTIVATED": "Votre compte est désactivé.",
+    "PERMISSION_DENIED": "Vous n’avez pas le droit de faire cela.",
+    "LEGAL_HOLD_ACTIVE": "Ce document est sous conservation légale.",
+    "FOLDER_NOT_EMPTY": "Seuls les dossiers vides peuvent être supprimés.",
+    "INVALID_MOVE": "Un dossier ne peut pas être déplacé dans lui-même ou dans l’un de ses sous-dossiers.",
+    "NOT_RETRYABLE": "Cet envoi a échoué définitivement et ne peut pas être relancé.",
+    "SYSTEM_ROLE": "Les rôles système ne peuvent être ni modifiés ni supprimés.",
+    "CANNOT_DEACTIVATE_SELF": "Vous ne pouvez pas désactiver votre propre compte.",
+    "CANNOT_REMOVE_OWN_ADMIN": "Vous ne pouvez pas retirer votre propre rôle d’administrateur.",
+    "INVALID_TRANSITION": "Impossible dans l’état actuel de l’élément."
   },
   "viewer": {
     "loading": "Chargement du document",
@@ -262,7 +281,8 @@
     "pageCount_one": "{{count}} page",
     "pageCount_other": "{{count}} pages",
     "downloadVersion": "Télécharger la v{{n}}",
-    "viewVersionSuffix": ", afficher cette version"
+    "viewVersionSuffix": ", afficher cette version",
+    "moreActions": "Autres actions"
   },
   "activity": {
     "loading": "Chargement de l’activité",
@@ -285,8 +305,13 @@
       "document_activated": "Activé",
       "document_processing_failed": "Échec du traitement",
       "document_lock_forced": "Extraction libérée par un administrateur",
-      "document_version_processing_failed": "Échec du traitement de la nouvelle version"
-    }
+      "document_version_processing_failed": "Échec du traitement de la nouvelle version",
+      "document_moved": "Déplacé",
+      "document_trashed": "Mis à la corbeille",
+      "document_restored": "Restauré depuis la corbeille",
+      "document_acl_changed": "Autorisations modifiées"
+    },
+    "movedTo": "Déplacé vers {{path}}"
   },
   "checkin": {
     "title": "Archiver « {{name}} »",
@@ -303,5 +328,284 @@
     "failedTitle": "Échec de l’archivage",
     "failed": "Échec : {{reason}}",
     "conflict": "Ce document a changé depuis son ouverture. Fermez cette fenêtre, rechargez et réessayez."
+  },
+  "account": {
+    "disabledTitle": "Votre compte est désactivé",
+    "disabledBody": "Un administrateur a désactivé votre compte : vous ne pouvez plus utiliser cet espace. Contactez votre administrateur si vous pensez qu’il s’agit d’une erreur."
+  },
+  "permissions": {
+    "open": "Autorisations…",
+    "openFor": "Autorisations de « {{name}} »…",
+    "openFolder": "Autorisations du dossier…",
+    "title": "Autorisations : {{name}}",
+    "loading": "Chargement des autorisations",
+    "everyone": "Tout le monde",
+    "you": "{{name}} (vous)",
+    "principal": {
+      "group": "{{name}} (groupe)",
+      "role": "{{name}} (rôle)"
+    },
+    "addTitle": "Ajouter des personnes, groupes ou rôles",
+    "addLabel": "Personne, groupe ou rôle",
+    "addPlaceholder": "Saisissez un nom ou une adresse",
+    "noMatches": "Aucun résultat",
+    "typeToSearch": "Saisissez pour rechercher",
+    "preset": "Accès",
+    "presetFor": "Accès de {{name}}",
+    "add": "Ajouter",
+    "remove": "Retirer {{name}}",
+    "effectiveTitle": "Accès effectif",
+    "effectiveFor": "Vérifier l’accès de",
+    "effectiveHint": "L’accès effectif cumule les entrées de la personne, de ses groupes et rôles, et de « Tout le monde ». Il reflète les autorisations enregistrées.",
+    "saved": "Autorisations de « {{name}} » enregistrées",
+    "conflictTitle": "Ces autorisations ont changé, recharger ?",
+    "conflictBody": "Quelqu’un a modifié les autorisations de « {{name}} » après leur ouverture. Rechargez pour voir les autorisations actuelles, puis refaites votre modification.",
+    "inheritedFrom": "Hérité de {{name}}",
+    "inherited": "Autorisations héritées",
+    "inheritedBody": "Ces entrées viennent du dossier {{path}}. Pour donner à cet élément ses propres autorisations, rompez l’héritage.",
+    "readOnlyBody": "Vous voyez qui a accès, mais seules les personnes autorisées à modifier les autorisations peuvent les changer.",
+    "break": "Rompre l’héritage",
+    "breakingTitle": "L’héritage sera rompu à l’enregistrement",
+    "breakingBody": "Les entrées héritées de {{name}} ont été copiées. Modifiez-les ; les changements futurs sur {{name}} ne s’appliqueront plus ici.",
+    "ownTitle": "Autorisations propres à cet élément",
+    "ownBody": "Cet élément ne suit pas {{name}}. Rétablissez l’héritage pour reprendre les autorisations du dossier.",
+    "rootBody": "Le dossier racine a toujours ses propres autorisations.",
+    "restore": "Rétablir l’héritage",
+    "restorePending": "À l’enregistrement, cet élément reprendra les autorisations de {{name}} et ses propres entrées seront supprimées.",
+    "matrix": "Qui peut faire quoi",
+    "matrixInherited": "Qui peut faire quoi (hérité de {{name}})",
+    "right": "Droit",
+    "granted": "Accordé",
+    "notGranted": "Non accordé",
+    "cell": "{{right}} pour {{name}}",
+    "noEntries": "Personne n’a encore accès. Ajoutez une personne, un groupe ou un rôle.",
+    "save": "Enregistrer les autorisations"
+  },
+  "rights": {
+    "none": "Aucun accès",
+    "groups": {
+      "read": "Lecture",
+      "edit": "Modification",
+      "manage": "Gestion"
+    },
+    "names": {
+      "readMeta": "Voir dans les listes",
+      "readContent": "Voir les pages",
+      "download": "Télécharger",
+      "annotate": "Annoter",
+      "editMeta": "Modifier le nom et les métadonnées",
+      "editContent": "Extraire et ajouter des versions",
+      "create": "Ajouter des éléments",
+      "delete": "Supprimer",
+      "manageAcl": "Modifier les autorisations",
+      "viewUnredacted": "Voir sans caviardage",
+      "redact": "Caviarder",
+      "startWorkflow": "Lancer des circuits",
+      "manageRecords": "Gérer l’archivage"
+    },
+    "help": {
+      "readMeta": "Le trouver dans les dossiers et la recherche, lire ses détails",
+      "readContent": "Ouvrir les pages dans la visionneuse",
+      "download": "Télécharger le fichier d’origine",
+      "annotate": "Ajouter des notes et surlignages",
+      "editMeta": "Renommer, déplacer, modifier les métadonnées",
+      "editContent": "Extraire et réintégrer de nouvelles versions",
+      "create": "Ajouter des documents et sous-dossiers (dossiers)",
+      "delete": "Mettre à la corbeille et restaurer",
+      "manageAcl": "Modifier ces autorisations",
+      "viewUnredacted": "Voir l’original sous le caviardage",
+      "redact": "Marquer des caviardages",
+      "startWorkflow": "Lancer des circuits d’approbation",
+      "manageRecords": "Déclarer des archives, fixer la conservation"
+    },
+    "presets": {
+      "viewer": "Consultation",
+      "reader": "Lecteur",
+      "contributor": "Contributeur",
+      "editor": "Éditeur",
+      "owner": "Propriétaire",
+      "custom": "Personnalisé"
+    }
+  },
+  "ops": {
+    "items_one": "{{count}} élément",
+    "items_other": "{{count}} éléments",
+    "move": {
+      "action": "Déplacer vers…",
+      "dialogTitle": "Déplacer « {{name}} » vers…",
+      "dialogTitleMany": "Déplacer {{count}} éléments vers…",
+      "help": "Choisissez un dossier : les flèches se déplacent, Droite et Gauche ouvrent et ferment les dossiers, Entrée ou Espace sélectionne. Les dossiers où vous ne pouvez rien ajouter sont estompés.",
+      "treeLabel": "Dossiers de destination",
+      "selected": "Destination : {{name}}",
+      "nothingSelected": "Aucun dossier choisi.",
+      "submit": "Déplacer ici",
+      "done": "{{what}} déplacé vers {{target}}",
+      "failedTitle": "Impossible de déplacer « {{name}} »",
+      "FORBIDDEN": "Vous n’avez pas le droit de déplacer « {{name}} » vers {{target}}. Il faut pouvoir modifier l’élément et ajouter des éléments au dossier.",
+      "NOT_FOUND": "« {{name}} » ou le dossier de destination n’existe plus, ou vous ne pouvez pas le voir.",
+      "DOCUMENT_LOCKED": "« {{name}} » est extrait par quelqu’un d’autre. Il pourra être déplacé une fois réintégré.",
+      "LEGAL_HOLD_ACTIVE": "« {{name}} » est sous conservation légale et ne peut pas être déplacé.",
+      "NAME_CONFLICT": "{{target}} contient déjà un dossier nommé « {{name}} ».",
+      "INVALID_MOVE": "Un dossier ne peut pas être déplacé dans lui-même ou dans l’un de ses sous-dossiers.",
+      "VERSION_CONFLICT": "« {{name}} » a changé depuis le chargement de la page. Rechargez et réessayez."
+    },
+    "trash": {
+      "action": "Supprimer",
+      "confirmTitle": "Supprimer « {{name}} » ?",
+      "confirmTitleMany": "Supprimer {{count}} éléments ?",
+      "confirm": "Mettre à la corbeille",
+      "confirmBody": "Les documents vont dans votre corbeille, d’où vous pouvez les restaurer.",
+      "foldersMustBeEmpty": "Un dossier ne peut être supprimé que s’il est vide.",
+      "done": "{{what}} mis à la corbeille",
+      "failedTitle": "Impossible de supprimer « {{name}} »",
+      "FORBIDDEN": "Vous n’avez pas le droit de supprimer « {{name}} ».",
+      "NOT_FOUND": "« {{name}} » n’existe plus, ou vous ne pouvez pas le voir.",
+      "DOCUMENT_LOCKED": "« {{name}} » est extrait par quelqu’un d’autre. Il pourra être supprimé une fois réintégré.",
+      "LEGAL_HOLD_ACTIVE": "« {{name}} » est sous conservation légale et ne peut pas être supprimé.",
+      "FOLDER_NOT_EMPTY": "« {{name}} » n’est pas vide. Déplacez ou supprimez d’abord son contenu.",
+      "INVALID_TRANSITION": "« {{name}} » est encore en cours de traitement. Réessayez quand il sera prêt.",
+      "VERSION_CONFLICT": "« {{name}} » a changé depuis le chargement de la page. Rechargez et réessayez."
+    }
+  },
+  "trash": {
+    "title": "Corbeille",
+    "intro": "Les documents que vous avez supprimés. « Restaurer » remet un document dans son dossier.",
+    "loading": "Chargement de la corbeille",
+    "emptyTitle": "La corbeille est vide",
+    "emptyBody": "Les documents supprimés apparaissent ici jusqu’à leur purge.",
+    "columnName": "Nom",
+    "columnLocation": "Emplacement d’origine",
+    "columnDeleted": "Supprimé le",
+    "columnActions": "Actions",
+    "restore": "Restaurer",
+    "restoreItem": "Restaurer {{name}}",
+    "restored": "« {{name}} » restauré dans {{path}}",
+    "restoreFailed": "Impossible de restaurer « {{name}} »",
+    "errors": {
+      "FORBIDDEN": "Vous n’avez pas le droit de restaurer ce document.",
+      "NOT_FOUND": "Ce document n’est plus dans la corbeille.",
+      "TARGET_NOT_FOUND": "Son dossier d’origine n’existe plus.",
+      "NAME_CONFLICT": "Son dossier contient déjà un élément de ce nom."
+    }
+  },
+  "uploads": {
+    "title": "Mes envois",
+    "filter": "Afficher",
+    "filters": {
+      "all": "Tous les envois",
+      "running": "En cours",
+      "failed": "En échec",
+      "completed": "Ajoutés",
+      "cancelled": "Annulés"
+    },
+    "loading": "Chargement de vos envois",
+    "emptyTitle": "Aucun envoi ici",
+    "emptyBody": "Les fichiers envoyés apparaissent ici avec leur progression et leurs éventuels échecs.",
+    "columnFile": "Fichier",
+    "columnStatus": "État",
+    "columnSubmitted": "Envoyé le",
+    "columnActions": "Actions",
+    "queued": "En attente",
+    "completed": "Ajouté",
+    "cancelled": "Annulé",
+    "notRetryable": "Échec définitif : une nouvelle tentative échouerait aussi.",
+    "retry": "Réessayer",
+    "retryItem": "Réessayer {{name}}",
+    "cancel": "Annuler",
+    "cancelItem": "Annuler {{name}}",
+    "retried": "Nouvelle tentative pour « {{name}} »",
+    "cancelledToast": "Envoi de « {{name}} » annulé",
+    "retryFailed": "Impossible de réessayer « {{name}} »",
+    "cancelFailed": "Impossible d’annuler « {{name}} »"
+  },
+  "permissionNames": {
+    "admin_users": "Gérer les utilisateurs",
+    "admin_roles": "Gérer les rôles",
+    "admin_templates": "Gérer les modèles",
+    "admin_volumes": "Gérer les volumes de stockage",
+    "admin_pipeline": "Gérer la chaîne de traitement",
+    "admin_workflows": "Gérer les circuits",
+    "capture_review": "Valider les documents capturés",
+    "records_manage": "Gérer l’archivage",
+    "records_legal_hold": "Gérer les conservations légales",
+    "records_dispose_approve": "Approuver les éliminations",
+    "audit_read": "Lire le journal d’audit",
+    "audit_export": "Exporter le journal d’audit",
+    "acl_break_glass": "Accès d’urgence (bris de glace)"
+  },
+  "admin": {
+    "save": "Enregistrer",
+    "columnActions": "Actions",
+    "users": {
+      "title": "Utilisateurs",
+      "loading": "Chargement des utilisateurs",
+      "search": "Rechercher des utilisateurs",
+      "noMatch": "Aucun utilisateur ne correspond.",
+      "columnName": "Nom",
+      "columnGroups": "Groupes",
+      "columnRoles": "Rôles",
+      "columnStatus": "État",
+      "columnLastLogin": "Dernière connexion",
+      "noRoles": "Aucun rôle",
+      "status": {
+        "active": "Actif",
+        "deactivated": "Désactivé"
+      },
+      "roles": "Rôles…",
+      "rolesFor": "Rôles de {{name}}…",
+      "rolesTitle": "Rôles de {{name}}",
+      "rolesLegend": "Rôles",
+      "rolesSaved": "Rôles de {{name}} enregistrés",
+      "deactivate": "Désactiver",
+      "deactivateUser": "Désactiver {{name}}",
+      "deactivateTitle": "Désactiver {{name}} ?",
+      "deactivateBody": "{{name}} sera bloqué immédiatement : sa prochaine action affichera « Votre compte est désactivé ». Vous pourrez réactiver le compte plus tard.",
+      "reactivate": "Réactiver",
+      "reactivateUser": "Réactiver {{name}}",
+      "deactivated": "{{name}} désactivé",
+      "reactivated": "{{name}} réactivé",
+      "statusFailed": "Impossible de modifier le compte de {{name}}"
+    },
+    "roles": {
+      "title": "Rôles",
+      "intro": "Les rôles accordent des permissions système (administration, validation, archivage, audit). Ils ne donnent jamais accès aux documents : cela vient des autorisations des dossiers et documents.",
+      "loading": "Chargement des rôles",
+      "new": "Nouveau rôle",
+      "newTitle": "Nouveau rôle",
+      "editTitle": "Modifier le rôle {{name}}",
+      "key": "Clé",
+      "keyHelp": "Minuscules, chiffres et tirets, par exemple scanner. Elle ne pourra plus changer.",
+      "name": "Nom",
+      "description": "Description",
+      "permissions": "Permissions",
+      "create": "Créer le rôle",
+      "created": "Rôle {{name}} créé",
+      "updated": "Rôle {{name}} enregistré",
+      "columnName": "Rôle",
+      "columnDescription": "Description",
+      "columnPermissions": "Permissions",
+      "columnMembers": "Membres",
+      "system": "Système",
+      "members": "Membres…",
+      "membersFor": "Membres de {{name}}…",
+      "membersTitle": "Membres de {{name}}",
+      "membersList": "Membres de {{name}}",
+      "noMembers": "Personne n’a encore ce rôle.",
+      "addMember": "Ajouter un utilisateur",
+      "chooseUser": "Choisir un utilisateur",
+      "add": "Ajouter",
+      "removeMember": "Retirer {{name}} de {{role}}",
+      "memberAdded": "{{name}} a maintenant le rôle {{role}}",
+      "memberRemoved": "{{name}} n’a plus le rôle {{role}}",
+      "edit": "Modifier…",
+      "editRole": "Modifier {{name}}",
+      "delete": "Supprimer",
+      "deleteRole": "Supprimer {{name}}",
+      "deleteTitle": "Supprimer le rôle {{name}} ?",
+      "deleteBody_one": "{{count}} utilisateur perd ce rôle.",
+      "deleteBody_other": "{{count}} utilisateurs perdent ce rôle.",
+      "deleted": "Rôle {{name}} supprimé",
+      "deleteFailed": "Impossible de supprimer le rôle {{name}}"
+    }
   }
 }

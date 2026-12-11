@@ -18,8 +18,11 @@ import {
   Icon,
   KeyValueList,
   LinkButton,
+  Menu,
+  MenuItem,
   Skeleton,
   Spinner,
+  useDragAndDrop,
   type DataTableColumn,
   type Selection,
   type SortDescriptor,
@@ -33,9 +36,12 @@ import { useSession } from '../auth/session';
 import { POLL_MS, useDocument } from '../documents/queries';
 import { DocumentStatusBadges, isProcessing } from '../documents/status';
 import { ForbiddenPage } from '../errors/ErrorPages';
+import { MoveDialog, TrashDialog } from '../files/MoveDialog';
+import { useItemOperations, type OpItem } from '../files/operations';
+import { PermissionsDialog } from '../permissions/PermissionsDialog';
 import { UploadDialog } from '../upload/UploadDialog';
 import { documentHref } from '../viewer/paths';
-import { FolderTree } from './FolderTree';
+import { DMS_ITEMS_TYPE, FolderTree } from './FolderTree';
 import { NewFolderDialog, RenameDialog } from './ItemDialogs';
 import { browseHref } from './paths';
 
@@ -82,6 +88,18 @@ function canEditMeta(item: Pick<FolderChildItem, 'rights'>) {
   return !item.rights || item.rights.includes('editMeta');
 }
 
+const has = (item: Pick<FolderChildItem, 'rights'>, right: string) => !item.rights || item.rights.includes(right as never);
+const toOp = (i: FolderChildItem): OpItem => ({ id: i.id, kind: i.kind, name: i.name, rowVersion: i.rowVersion ?? null });
+
+type DialogState =
+  | null
+  | { kind: 'new-folder' }
+  | { kind: 'upload' }
+  | { kind: 'rename'; item: FolderChildItem }
+  | { kind: 'move'; items: OpItem[] }
+  | { kind: 'trash'; items: OpItem[] }
+  | { kind: 'permissions'; target: { kind: 'folder' | 'document'; id: string; name: string } };
+
 function readVisibleColumns(): string[] | undefined {
   try {
     const v = localStorage.getItem(COLUMNS_KEY);
@@ -92,7 +110,19 @@ function readVisibleColumns(): string[] | undefined {
 }
 
 /** Right-hand summary of the selected item (or the current folder). */
-function DetailsPanel({ item, folderName, folderPath, onOpen }: { item: FolderChildItem | null; folderName: string; folderPath: string; onOpen: (item: FolderChildItem) => void }) {
+function DetailsPanel({
+  item,
+  folderName,
+  folderPath,
+  onOpen,
+  onPermissions,
+}: {
+  item: FolderChildItem | null;
+  folderName: string;
+  folderPath: string;
+  onOpen: (item: FolderChildItem) => void;
+  onPermissions: (item: FolderChildItem) => void;
+}) {
   const { t, i18n } = useTranslation();
   const { user } = useSession();
   const doc = useDocument(item?.kind === 'document' ? item.id : undefined);
@@ -136,9 +166,13 @@ function DetailsPanel({ item, folderName, folderPath, onOpen }: { item: FolderCh
           { key: 'modified', label: t('browse.columnModified'), value: date.format(new Date(item.updatedAt)) },
         ]}
       />
-      <div>
+      <div className="flex flex-wrap gap-2">
         <Button variant="primary" onPress={() => onOpen(item)}>
           {t('browse.open')}
+        </Button>
+        <Button onPress={() => onPermissions(item)}>
+          <Icon name="shield" />
+          {t('permissions.open')}
         </Button>
       </div>
     </div>
@@ -157,7 +191,8 @@ export function BrowsePage() {
   const folder = useGetFolder(folderId ?? '', { query: { enabled: !!folderId } });
   const children = useChildren(folderId);
 
-  const [dialog, setDialog] = useState<null | { kind: 'new-folder' } | { kind: 'upload' } | { kind: 'rename'; item: FolderChildItem }>(null);
+  const [dialog, setDialog] = useState<DialogState>(null);
+  const ops = useItemOperations();
   const [visibleColumns, setVisibleColumns] = useState<string[] | undefined>(readVisibleColumns);
 
   // URL state: ?sort=<column>&dir=asc|desc&sel=<id> (deep links restore the view; back/forward work).
@@ -173,6 +208,16 @@ export function BrowsePage() {
   const items = useMemo(() => (children.data?.pages.flatMap((p) => p.items) ?? []) as FolderChildItem[], [children.data]);
   const selectedIds = selection === 'all' ? items.map((i) => i.id) : [...selection].map(String);
   const single = selectedIds.length === 1 ? (items.find((i) => i.id === selectedIds[0]) ?? null) : null;
+  const selectedItems = items.filter((i) => selectedIds.includes(i.id));
+
+  // Drag rows onto tree folders (T2.41); the dragged set is the selection when the row is part of it.
+  const { dragAndDropHooks } = useDragAndDrop({
+    getItems: (keys) => {
+      const dragged = items.filter((i) => keys.has(i.id)).map(toOp);
+      return [{ [DMS_ITEMS_TYPE]: JSON.stringify(dragged), 'text/plain': dragged.map((d) => d.name).join(', ') }];
+    },
+    getAllowedDropOperations: () => ['move'],
+  });
 
   const updateSearch = useCallback(
     (patch: Record<string, string | null>, replace = false) =>
@@ -271,24 +316,70 @@ export function BrowsePage() {
     { id: current.id, label: current.name },
   ];
   const renameTarget = single && canEditMeta(single) ? single : null;
+  const canCreate = has(current, 'create');
+  const canMove = selectedItems.length > 0 && selectedItems.every((i) => has(i, 'editMeta'));
+  const canTrash = selectedItems.length > 0 && selectedItems.every((i) => has(i, 'delete'));
+  const pathIds = [...current.ancestors.map((a) => a.id), current.id];
+  const dropOnFolder = (target: { id: string; name: string }, dropped: OpItem[]) => {
+    setSelection(new Set());
+    updateSearch({ sel: null }, true);
+    void ops.move(dropped, current.id, target);
+  };
 
   const actions = (
     <>
-      <Button onPress={() => setDialog({ kind: 'new-folder' })}>
-        <Icon name="plus" />
-        {t('browse.newFolder')}
-      </Button>
-      <Button variant="primary" onPress={() => setDialog({ kind: 'upload' })}>
-        <Icon name="upload" />
-        {t('browse.upload')}
-      </Button>
-      {items.length > 0 && (
-        <Button isDisabled={!renameTarget} onPress={() => renameTarget && setDialog({ kind: 'rename', item: renameTarget })}>
-          <Icon name="pencil" />
-          {t('browse.rename')}
-          <span className="sr-only md:not-sr-only text-muted label-mono">F2</span>
-        </Button>
+      {canCreate && (
+        <>
+          <Button onPress={() => setDialog({ kind: 'new-folder' })}>
+            <Icon name="plus" />
+            {t('browse.newFolder')}
+          </Button>
+          <Button variant="primary" onPress={() => setDialog({ kind: 'upload' })}>
+            <Icon name="upload" />
+            {t('browse.upload')}
+          </Button>
+        </>
       )}
+      {items.length > 0 && (
+        <>
+          <Button isDisabled={!renameTarget} onPress={() => renameTarget && setDialog({ kind: 'rename', item: renameTarget })}>
+            <Icon name="pencil" />
+            {t('browse.rename')}
+            <span className="sr-only md:not-sr-only text-muted label-mono">F2</span>
+          </Button>
+          <Button isDisabled={!canMove} onPress={() => setDialog({ kind: 'move', items: selectedItems.map(toOp) })}>
+            <Icon name="move" />
+            {t('ops.move.action')}
+          </Button>
+          <Button isDisabled={!canTrash} onPress={() => setDialog({ kind: 'trash', items: selectedItems.map(toOp) })}>
+            <Icon name="trash" />
+            {t('ops.trash.action')}
+          </Button>
+        </>
+      )}
+      <Menu
+        aria-label={t('browse.moreActions')}
+        onAction={(key) => {
+          if (key === 'folder-permissions') setDialog({ kind: 'permissions', target: { kind: 'folder', id: current.id, name: current.name } });
+          if (key === 'item-permissions' && single) setDialog({ kind: 'permissions', target: { kind: single.kind, id: single.id, name: single.name } });
+        }}
+        trigger={
+          <Button aria-label={t('browse.moreActions')}>
+            <Icon name="more" />
+          </Button>
+        }
+      >
+        {single && (
+          <MenuItem id="item-permissions" textValue={t('permissions.openFor', { name: single.name })}>
+            <Icon name="shield" />
+            {t('permissions.openFor', { name: single.name })}
+          </MenuItem>
+        )}
+        <MenuItem id="folder-permissions" textValue={t('permissions.openFolder')}>
+          <Icon name="shield" />
+          {t('permissions.openFolder')}
+        </MenuItem>
+      </Menu>
     </>
   );
 
@@ -299,7 +390,13 @@ export function BrowsePage() {
           {t('browse.folders')}
         </h2>
         <div className="bg-surface border border-subtle rounded-card p-1">
-          <FolderTree rootId={rootId} rootName={root.data.name} currentId={current.id} pathIds={current.ancestors.map((a) => a.id)} />
+          <FolderTree
+            rootId={rootId}
+            rootName={root.data.name}
+            currentId={current.id}
+            pathIds={current.ancestors.map((a) => a.id)}
+            onDropItems={dropOnFolder}
+          />
         </div>
       </aside>
 
@@ -314,7 +411,7 @@ export function BrowsePage() {
           <Spinner label={t('browse.loadingFolder')} />
         ) : items.length === 0 ? (
           <div className="bg-surface border border-subtle rounded-card">
-            <EmptyState title={t('browse.emptyTitle')} description={t('browse.emptyBody')} />
+            <EmptyState title={t('browse.emptyTitle')} description={canCreate ? t('browse.emptyBody') : t('browse.emptyReadOnly')} />
           </div>
         ) : (
           <div className="flex gap-4 items-start">
@@ -344,13 +441,21 @@ export function BrowsePage() {
                   if (item) open(item);
                 }}
                 onRowKeyDown={(e, id) => {
-                  if (e.key !== 'F2') return;
                   const item = items.find((i) => i.id === id);
-                  if (item && canEditMeta(item)) {
+                  if (!item) return;
+                  if (e.key === 'F2' && canEditMeta(item)) {
                     e.preventDefault();
                     setDialog({ kind: 'rename', item });
                   }
+                  if (e.key === 'Delete') {
+                    const targets = selectedIds.includes(id) ? selectedItems : [item];
+                    if (targets.every((i) => has(i, 'delete'))) {
+                      e.preventDefault();
+                      setDialog({ kind: 'trash', items: targets.map(toOp) });
+                    }
+                  }
                 }}
+                dragAndDropHooks={dragAndDropHooks}
                 visibleColumns={visibleColumns}
                 onVisibleColumnsChange={(ids) => {
                   setVisibleColumns(ids);
@@ -372,7 +477,13 @@ export function BrowsePage() {
               <h2 id="details-heading" className="label-mono text-muted m-0 mb-3">
                 {t('browse.details')}
               </h2>
-              <DetailsPanel item={single} folderName={current.name} folderPath={current.path} onOpen={open} />
+              <DetailsPanel
+                item={single}
+                folderName={current.name}
+                folderPath={current.path}
+                onOpen={open}
+                onPermissions={(i) => setDialog({ kind: 'permissions', target: { kind: i.kind, id: i.id, name: i.name } })}
+              />
             </aside>
           </div>
         )}
@@ -391,6 +502,43 @@ export function BrowsePage() {
       )}
       {dialog?.kind === 'upload' && <UploadDialog folderId={current.id} folderName={current.name} onClose={() => setDialog(null)} />}
       {dialog?.kind === 'rename' && <RenameDialog item={dialog.item} parentId={current.id} onClose={() => setDialog(null)} />}
+      {dialog?.kind === 'move' && (
+        <MoveDialog
+          items={dialog.items}
+          fromFolderId={current.id}
+          pathIds={pathIds}
+          onClose={() => setDialog(null)}
+          onMove={(target) => {
+            const moving = dialog.items;
+            setDialog(null);
+            setSelection(new Set());
+            updateSearch({ sel: null }, true);
+            void ops.move(moving, current.id, target);
+          }}
+        />
+      )}
+      {dialog?.kind === 'trash' && (
+        <TrashDialog
+          items={dialog.items}
+          onClose={() => setDialog(null)}
+          onConfirm={() => {
+            const trashing = dialog.items;
+            setDialog(null);
+            setSelection(new Set());
+            updateSearch({ sel: null }, true);
+            void ops.trash(trashing, current.id);
+          }}
+        />
+      )}
+      {dialog?.kind === 'permissions' && (
+        <PermissionsDialog
+          kind={dialog.target.kind}
+          id={dialog.target.id}
+          name={dialog.target.name}
+          parentId={dialog.target.id === current.id ? current.parentId : current.id}
+          onClose={() => setDialog(null)}
+        />
+      )}
     </div>
   );
 }

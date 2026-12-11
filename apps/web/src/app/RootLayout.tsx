@@ -1,6 +1,8 @@
 import { RouterProvider as AriaRouterProvider } from 'react-aria-components';
 import { Outlet, useHref, useNavigate, type NavigateOptions } from 'react-router';
 import { AppShell } from './AppShell';
+import { AccountDisabledPage } from '../features/auth/AccountDisabledPage';
+import { useAccountDisabled } from '../features/auth/accountState';
 import { SessionGate } from '../features/auth/SessionGate';
 
 declare module 'react-aria-components' {
@@ -19,13 +21,18 @@ export function RootLayout() {
   );
 }
 
-/** Everything behind authentication: session guard + app shell. */
+/** Everything behind authentication: session guard + app shell (or "Your account is disabled"). */
 export function ProtectedLayout() {
+  const disabled = useAccountDisabled();
   return (
     <SessionGate>
-      <AppShell>
-        <Outlet />
-      </AppShell>
+      {disabled ? (
+        <AccountDisabledPage />
+      ) : (
+        <AppShell>
+          <Outlet />
+        </AppShell>
+      )}
     </SessionGate>
   );
 }

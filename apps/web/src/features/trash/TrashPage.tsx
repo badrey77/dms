@@ -1,0 +1,110 @@
+import { ApiError, listMyTrash, restoreDocument, trashQueryKey, type TrashedDocument, type TrashedDocumentsPage } from '@dms/api-client';
+import { Button, DataTable, EmptyState, Icon, Spinner, useToast, type DataTableColumn } from '@dms/ui';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
+import { PageHeader } from '../../app/PageHeader';
+import { problemMessage } from '../../lib/problems';
+import { invalidateDocument, invalidateFolder } from '../documents/queries';
+
+/**
+ * Trash (T2.41): documents I deleted (`GET /documents?status=trashed&trashedBy=me`), newest first, with Restore.
+ * Restoring is optimistic: the row leaves the list at once and comes back if the call fails.
+ */
+export function TrashPage() {
+  const { t, i18n } = useTranslation();
+  const qc = useQueryClient();
+  const { toast } = useToast();
+  const trash = useQuery({ queryKey: trashQueryKey, queryFn: ({ signal }) => listMyTrash({}, signal), staleTime: 0 });
+  const date = useMemo(() => new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium', timeStyle: 'short' }), [i18n.language]);
+
+  const restore = useMutation({
+    mutationFn: (doc: TrashedDocument) => restoreDocument(doc.id),
+    onMutate: async (doc) => {
+      await qc.cancelQueries({ queryKey: trashQueryKey });
+      const before = qc.getQueryData<TrashedDocumentsPage>(trashQueryKey);
+      qc.setQueryData<TrashedDocumentsPage>(trashQueryKey, (old) => old && { ...old, items: old.items.filter((i) => i.id !== doc.id) });
+      return { before };
+    },
+    onError: (e, doc, context) => {
+      if (context?.before) qc.setQueryData(trashQueryKey, context.before);
+      const code = e instanceof ApiError ? (e.status === 403 ? 'FORBIDDEN' : e.code) : '';
+      toast({
+        tone: 'danger',
+        title: t('trash.restoreFailed', { name: doc.name }),
+        description: t(`trash.errors.${code}`, { defaultValue: problemMessage(e, t) }),
+      });
+    },
+    onSuccess: (_d, doc) => {
+      toast({ tone: 'success', title: t('trash.restored', { name: doc.name, path: doc.folderPath ?? '' }) });
+    },
+    onSettled: (_d, _e, doc) =>
+      Promise.all([qc.invalidateQueries({ queryKey: trashQueryKey }), invalidateFolder(qc, doc.folderId), invalidateDocument(qc, doc.id)]),
+  });
+
+  const columns = useMemo<DataTableColumn<TrashedDocument>[]>(
+    () => [
+      {
+        id: 'name',
+        header: t('trash.columnName'),
+        isRowHeader: true,
+        sortValue: (r) => r.name,
+        cell: (r) => (
+          <span className="inline-flex items-center gap-2">
+            <Icon name="document" size={18} className="text-muted shrink-0" />
+            {r.name}
+          </span>
+        ),
+      },
+      { id: 'location', header: t('trash.columnLocation'), sortValue: (r) => r.folderPath ?? '', cell: (r) => <span className="text-fg">{r.folderPath ?? '—'}</span> },
+      {
+        id: 'deleted',
+        header: t('trash.columnDeleted'),
+        sortValue: (r) => r.trashedAt,
+        cell: (r) => (
+          <time dateTime={r.trashedAt} className="text-fg whitespace-nowrap">
+            {date.format(new Date(r.trashedAt))}
+          </time>
+        ),
+      },
+      {
+        id: 'actions',
+        header: t('trash.columnActions'),
+        hideHeader: true,
+        hideable: false,
+        cell: (r) => (
+          <Button onPress={() => restore.mutate(r)} aria-label={t('trash.restoreItem', { name: r.name })} isDisabled={!r.rights.includes('delete')}>
+            <Icon name="restore" />
+            {t('trash.restore')}
+          </Button>
+        ),
+      },
+    ],
+    [t, date, restore],
+  );
+
+  return (
+    <>
+      <PageHeader title={t('trash.title')} />
+      <p className="mt-0 text-fg">{t('trash.intro')}</p>
+      {trash.isPending ? (
+        <Spinner label={t('trash.loading')} />
+      ) : trash.error ? (
+        <p className="m-0 text-danger">{problemMessage(trash.error, t)}</p>
+      ) : trash.data.items.length === 0 ? (
+        <div className="bg-surface border border-subtle rounded-card">
+          <EmptyState icon="trash" title={t('trash.emptyTitle')} description={t('trash.emptyBody')} />
+        </div>
+      ) : (
+        <DataTable
+          aria-label={t('trash.title')}
+          columns={columns}
+          rows={trash.data.items}
+          getRowId={(r) => r.id}
+          getRowText={(r) => r.name}
+          defaultSortDescriptor={{ column: 'deleted', direction: 'descending' }}
+        />
+      )}
+    </>
+  );
+}
