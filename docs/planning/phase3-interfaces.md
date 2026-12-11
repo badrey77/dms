@@ -1,6 +1,6 @@
 # Phase 3 interfaces (CORE)
 
-Status: DRAFT by the CORE stream (T3.01–T3.04, T3.90). PIPE (T3.20–T3.23) and UI (T3.40–T3.43) add their own
+Status: CORE DONE (T3.01–T3.04, T3.90) on the CORE branch; tested on Testcontainers, demo scripts not yet run on the stack. PIPE (T3.20–T3.23) and UI (T3.40–T3.43) add their own
 sections at integration. `packages/contracts/openapi.json` stays the contract for HTTP shapes; the Zod sources are in
 `packages/contracts/src/{phase3,iam,phase1/index}.ts`.
 
@@ -87,9 +87,20 @@ Audit `user.preferences_updated` (details `{keys: [changed top-level keys]}`); n
 
 ### 2.4 Perf smoke (T3.04)
 
-`pnpm --filter @dms/api perf:smoke` (Testcontainers Postgres, not the demo stack): 100k documents in one folder tree,
-measures `GET /folders/{id}/children` and `GET /documents/{id}` through the Nest app. Targets: children p95 < 200 ms,
-GET document p95 < 100 ms. Results and any index added are listed in §6.
+`pnpm perf:smoke` (`apps/api/src/perf/smoke.perf.test.ts`; Testcontainers Postgres, never the demo stack; not part of
+`test` / `test:int`): 110,000 documents (100 folders × 1,000 + one folder of 10,000, 2% checked out), ANALYZE as the
+owner, 300 timed requests each through the whole Nest app as a non-admin user whose rights come from a group ACL.
+
+| Measure | p50 | p95 | Target |
+|---|---|---|---|
+| `GET /folders/{id}/children` (first pages of 1k folders + cursor walk of the 10k folder) | 11.7 ms | 43.7 ms | < 200 ms |
+| `GET /documents/{id}` (random documents) | 8.4 ms | 10.8 ms | < 100 ms |
+| `GET /documents?checkedOutBy=me` (2,200 locks!) + `GET /me/recent-documents` | 74.9 ms | 82.8 ms | (< 200 ms) |
+
+No index was added. **Fix found by the smoke:** `GET /documents?checkedOutBy=me` took 3–30 s. Under FORCED RLS the
+planner cannot use column statistics for non-leakproof predicates, estimates 1 row everywhere and scanned every
+document per lock. It now reads the caller's locks first (`document_lock_holder_idx`) and filters documents by
+primary key (`d.id = any(...)`). Other list queries that filter on a joined table should follow the same pattern.
 
 ## 3. Events (`packages/contracts/src/events/repository.ts`)
 
@@ -123,4 +134,16 @@ Builds on `pnpm demo:phase2` (same reset and seed), then:
 
 ## 7. Known gaps
 
-(filled in at the end of the step)
+- **Demo scripts not run on the stack by CORE** (the brief reserves `pnpm demo:*` for integration):
+  `tools/demo/phase3.mjs` and `tools/demo/phase3-probe.mjs` are syntax-checked only. Integration should run
+  `pnpm demo:phase3` then `pnpm demo:verify 3`. The probe's "page 1 of the restored version is served" check needs
+  PIPE's page reads to work for any version with page rows.
+- **Recent documents throttle**: a user and document pair is written at most once per 60 s per API instance, so within
+  a minute the order of two re-viewed documents can lag. Only the newest 200 rows per user are kept.
+- **Restore copies derived rows** (`page`, `rendition`) through `VersionContentCopier`, including PIPE columns added
+  later. Search projection (`search_page`, Phase 5) will need its own consumer of `document.version_created`
+  (`source: restore`).
+- **Preferences** have no per-tenant defaults (a tenant admin cannot set the default density yet), and `browse.columns`
+  is not checked against the grid's column ids.
+- **Mocks**: `packages/api-client/src/mocks` returns default preferences in `/me` and `restoredFrom: null` only;
+  the UI stream owns mock handlers for the new endpoints.
