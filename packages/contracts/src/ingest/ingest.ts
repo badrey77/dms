@@ -3,10 +3,10 @@
  *
  *   POST /api/v1/ingest            Idempotency-Key required -> 202 IngestJob + Location: /api/v1/ingest/{id}
  *        JSON CreateIngestRequest, or multipart/form-data (< 20 MB): `file` + CreateIngestFormFields
- *   GET  /api/v1/ingest/{id}       -> 200 IngestJob (submitter, or admin; else 404)
- *   GET  /api/v1/ingest            ListIngestQuery -> 200 IngestJobPage
- *   POST /api/v1/ingest/{id}/retry ?fromStage= -> 202 IngestJob (Phase 2 ops; stub 501 until then)
- *   POST /api/v1/ingest/{id}/cancel           -> 202 IngestJob (Phase 2 ops; stub 501 until then)
+ *   GET  /api/v1/ingest/{id}       -> 200 IngestJob (submitter, or `admin.pipeline`; else 404)
+ *   GET  /api/v1/ingest            ListIngestQuery -> 200 IngestJobPage (own jobs; `submittedBy=all|<id>` needs admin.pipeline)
+ *   POST /api/v1/ingest/{id}/retry ?fromStage=  Idempotency-Key -> 202 IngestJob (T2.20; only when `retryable`)
+ *   POST /api/v1/ingest/{id}/cancel            -> 200 IngestJob (T2.20; queued, running, review or failed)
  *
  * Check-in (`POST /documents/{id}/checkin`, CORE) creates the same job with profile `new_version`.
  */
@@ -103,6 +103,12 @@ export type IngestErrorCode = z.infer<typeof IngestErrorCode>;
 
 const Uuid = z.string().uuid();
 
+/** System permission (D-16) that lets a user see, retry and cancel everyone's ingest jobs (T2.20). */
+export const INGEST_ADMIN_PERMISSION = 'admin.pipeline';
+
+/** Failure codes that a manual retry can fix (transient faults); everything else is final. MALWARE never is. */
+export const MANUALLY_RETRYABLE_CODES: readonly IngestErrorCode[] = ['INTERNAL', 'STAGE_TIMEOUT'];
+
 /** Exactly one of `targetFolderId` (new document) or `targetDocumentId` (new version). */
 export const CreateIngestRequest = z
   .object({
@@ -166,10 +172,24 @@ export const IngestItem = z.object({
 });
 export type IngestItem = z.infer<typeof IngestItem>;
 
+/** Why a failed job failed (the last entry of `errors`), shaped for the "My uploads" list (T2.43). */
+export const IngestFailure = z
+  .object({
+    code: IngestErrorCode,
+    /** Technical reason (scanner signature, sidecar message); the UI shows its own text per `code`. */
+    message: z.string(),
+    stage: StageName.nullable(),
+    at: z.string().datetime(),
+  })
+  .meta({ id: 'IngestFailure' });
+export type IngestFailure = z.infer<typeof IngestFailure>;
+
 export const IngestJob = z
   .object({
     id: Uuid,
     status: IngestJobStatus,
+    /** File name of the primary item (what "My uploads" shows). */
+    filename: z.string(),
     profile: IngestProfile,
     source: IngestSource,
     /** Current (or last) stage; null before the first stage starts. */
@@ -190,8 +210,16 @@ export const IngestJob = z
         duplicateOf: Uuid.optional(),
       })
       .nullable(),
+    /** Set when `status` is `failed`: the last error. Malware is `code: MALWARE` (file quarantined). */
+    failure: IngestFailure.nullable(),
+    /** `POST /ingest/{id}/retry` is accepted (failed, transient code, attempt budget left). */
+    retryable: z.boolean(),
+    /** `POST /ingest/{id}/cancel` is accepted (queued, running, review or failed). */
+    cancellable: z.boolean(),
     createdAt: z.string().datetime(),
     updatedAt: z.string().datetime(),
+    /** When the job reached completed, failed or cancelled. */
+    completedAt: z.string().datetime().nullable(),
   })
   .meta({ id: 'IngestJob' });
 export type IngestJob = z.infer<typeof IngestJob>;
@@ -199,7 +227,8 @@ export type IngestJob = z.infer<typeof IngestJob>;
 export const IngestJobIdParam = z.object({ id: Uuid });
 
 export const ListIngestQuery = z.object({
-  submittedBy: z.union([z.literal('me'), Uuid]).optional(),
+  /** Default `me`. `all` or another user's id needs `admin.pipeline` (403 otherwise). */
+  submittedBy: z.union([z.literal('me'), z.literal('all'), Uuid]).optional(),
   status: IngestJobStatus.optional(),
   source: IngestSource.optional(),
   batchId: Uuid.optional(),
@@ -217,6 +246,7 @@ export const IngestJobPage = z
   .meta({ id: 'IngestJobPage' });
 export type IngestJobPage = z.infer<typeof IngestJobPage>;
 
+/** `fromStage` defaults to the stage that failed; it must be in the job's profile and not after that stage. */
 export const RetryIngestQuery = z.object({
   fromStage: StageName.optional(),
 });

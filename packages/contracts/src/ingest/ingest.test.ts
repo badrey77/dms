@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   CreateIngestRequest,
+  IngestFailure,
   IngestJob,
+  MANUALLY_RETRYABLE_CODES,
   ListIngestQuery,
   PROFILE_STAGES,
   StageName,
@@ -51,6 +53,7 @@ describe('ingest contracts', () => {
     const job = {
       id: A,
       status: 'queued',
+      filename: 'a.pdf',
       profile: 'minimal',
       source: 'upload',
       stage: null,
@@ -73,9 +76,25 @@ describe('ingest contracts', () => {
       runs: [],
       errors: [],
       result: null,
+      failure: null,
+      retryable: false,
+      cancellable: true,
       createdAt: now,
       updatedAt: now,
+      completedAt: null,
     };
     expect(IngestJob.parse(job)).toEqual(job);
+  });
+
+  it('a quarantined job: failure MALWARE, not retryable', () => {
+    const failure = {
+      code: 'MALWARE',
+      message: 'malware detected: Eicar-Test-Signature',
+      stage: 'scan',
+      at: '2026-12-10T10:00:00.000Z',
+    } as const;
+    expect(IngestFailure.parse(failure)).toEqual(failure);
+    expect(MANUALLY_RETRYABLE_CODES).not.toContain('MALWARE');
+    expect(ListIngestQuery.parse({ submittedBy: 'all' }).submittedBy).toBe('all');
   });
 });

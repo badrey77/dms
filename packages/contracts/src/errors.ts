@@ -39,6 +39,8 @@ export const ERROR_CODES = {
   UPLOAD_SIZE_MISMATCH: { status: 422, title: 'The uploaded size differs from the declared size' },
   UPLOAD_ALREADY_CONSUMED: { status: 409, title: 'The upload was already used' },
   FILE_TOO_LARGE: { status: 413, title: 'File too large' },
+  INGEST_NOT_RETRYABLE: { status: 409, title: 'This ingest job cannot be retried' },
+  INGEST_NOT_CANCELLABLE: { status: 409, title: 'This ingest job cannot be cancelled' },
 } as const satisfies Record<string, { status: number; title: string }>;
 
 export type ErrorCode = keyof typeof ERROR_CODES;
