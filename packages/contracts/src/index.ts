@@ -16,6 +16,8 @@ export * from './acl.js';
 export * from './admin.js';
 export * from './audit.js';
 export * from './file-operations.js';
+export * from './preferences.js';
+export * from './phase3.js';
 export type { EventEnvelope, EventActor, TraceContext } from './events/envelope.js';
 export * from './content/index.js';
 export * from './ingest/index.js';

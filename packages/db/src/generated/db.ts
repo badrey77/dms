@@ -135,6 +135,7 @@ export interface DocumentVersion {
   original_blob_sha256: string;
   original_filename: string | null;
   page_count: number | null;
+  restored_from_version_no: number | null;
   size_bytes: Int8 | null;
   source: string;
   tenant_id: string;
@@ -312,6 +313,15 @@ export interface PlatformAuditEvent {
   tenant_id: string | null;
 }
 
+export interface RecentDocument {
+  document_id: string;
+  id: string;
+  last_version_no: number | null;
+  tenant_id: string;
+  user_id: string;
+  viewed_at: Generated<Timestamp>;
+}
+
 export interface Rendition {
   blob_sha256: string;
   content_type: string;
@@ -445,6 +455,15 @@ export interface User {
   updated_at: Generated<Timestamp>;
 }
 
+export interface UserPreference {
+  id: string;
+  prefs: Generated<Json>;
+  row_version: Generated<number>;
+  tenant_id: string;
+  updated_at: Generated<Timestamp>;
+  user_id: string;
+}
+
 export interface UserRole {
   granted_at: Generated<Timestamp>;
   granted_by: string | null;
@@ -514,6 +533,7 @@ export interface DB {
   outbox_event: OutboxEvent;
   page: Page;
   platform_audit_event: PlatformAuditEvent;
+  recent_document: RecentDocument;
   rendition: Rendition;
   role: Role;
   tenant: Tenant;
@@ -524,6 +544,7 @@ export interface DB {
   tenant_volume: TenantVolume;
   upload: Upload;
   user: User;
+  user_preference: UserPreference;
   user_role: UserRole;
   volume: Volume;
   volume_info: VolumeInfo;

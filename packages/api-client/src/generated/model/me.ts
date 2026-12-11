@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { MeGroupsItem } from './meGroupsItem';
+import type { Preferences } from './preferences';
 import type { MeRolesItem } from './meRolesItem';
 import type { TenantSummary } from './tenantSummary';
 import type { UserSummary } from './userSummary';
@@ -13,6 +14,7 @@ import type { UserSummary } from './userSummary';
 export interface Me {
   groups: MeGroupsItem[];
   permissions: string[];
+  preferences: Preferences;
   roles: MeRolesItem[];
   tenant: TenantSummary;
   user: UserSummary;

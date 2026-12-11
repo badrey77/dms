@@ -9,9 +9,13 @@ import * as zod from 'zod';
 
 
 /**
- * @summary The signed-in user, the current tenant, and the user’s groups, roles and permissions
+ * @summary The signed-in user, the current tenant, the user’s groups, roles, permissions and preferences
  */
 export const getMeResponseGroupsItemIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const getMeResponsePreferencesBrowseColumnsItemMax = 64;
+
+export const getMeResponsePreferencesBrowseColumnsMaxOne = 20;
+
 export const getMeResponseRolesItemIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const getMeResponseUserIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 
@@ -22,6 +26,21 @@ export const getMeResponse = zod.object({
   "name": zod.string()
 })),
   "permissions": zod.array(zod.string()),
+  "preferences": zod.object({
+  "browse": zod.object({
+  "columns": zod.union([zod.array(zod.string().min(1).max(getMeResponsePreferencesBrowseColumnsItemMax)).max(getMeResponsePreferencesBrowseColumnsMaxOne),zod.null()]),
+  "view": zod.enum(['table', 'thumbnails'])
+}),
+  "dateFormat": zod.enum(['locale', 'iso']),
+  "density": zod.enum(['comfortable', 'compact']),
+  "language": zod.union([zod.enum(['en', 'fr']),zod.null()]),
+  "theme": zod.enum(['light', 'dark', 'system']),
+  "viewer": zod.object({
+  "defaultMode": zod.enum(['pages', 'text', 'both']),
+  "thumbnails": zod.boolean(),
+  "zoom": zod.enum(['fit-width', 'fit-page', 'actual'])
+})
+}),
   "roles": zod.array(zod.object({
   "id": zod.string().uuid().regex(getMeResponseRolesItemIdRegExp),
   "key": zod.string(),
@@ -36,5 +55,156 @@ export const getMeResponse = zod.object({
   "email": zod.string().nullable(),
   "id": zod.string().uuid().regex(getMeResponseUserIdRegExp)
 })
+})
+
+/**
+ * @summary The caller’s preferences, defaults filled in; ETag = row version (0 before the first change)
+ */
+export const getMyPreferencesResponseBrowseColumnsItemMax = 64;
+
+export const getMyPreferencesResponseBrowseColumnsMaxOne = 20;
+
+
+
+export const getMyPreferencesResponse = zod.object({
+  "browse": zod.object({
+  "columns": zod.union([zod.array(zod.string().min(1).max(getMyPreferencesResponseBrowseColumnsItemMax)).max(getMyPreferencesResponseBrowseColumnsMaxOne),zod.null()]),
+  "view": zod.enum(['table', 'thumbnails'])
+}),
+  "dateFormat": zod.enum(['locale', 'iso']),
+  "density": zod.enum(['comfortable', 'compact']),
+  "language": zod.union([zod.enum(['en', 'fr']),zod.null()]),
+  "theme": zod.enum(['light', 'dark', 'system']),
+  "viewer": zod.object({
+  "defaultMode": zod.enum(['pages', 'text', 'both']),
+  "thumbnails": zod.boolean(),
+  "zoom": zod.enum(['fit-width', 'fit-page', 'actual'])
+})
+})
+
+/**
+ * @summary Change some preferences (deep merge; null resets a key to its default). If-Match optional (412 when stale)
+ */
+export const updateMyPreferencesHeader = zod.object({
+  "If-Match": zod.string().optional().describe('ETag of the preferences, W\/\"<rowVersion>\"')
+})
+
+export const updateMyPreferencesBodyBrowseColumnsItemMax = 64;
+
+export const updateMyPreferencesBodyBrowseColumnsMaxOne = 20;
+
+
+
+export const updateMyPreferencesBody = zod.object({
+  "browse": zod.object({
+  "columns": zod.union([zod.array(zod.string().min(1).max(updateMyPreferencesBodyBrowseColumnsItemMax)).max(updateMyPreferencesBodyBrowseColumnsMaxOne),zod.null()]).optional(),
+  "view": zod.union([zod.enum(['table', 'thumbnails']),zod.null()]).optional()
+}).optional(),
+  "dateFormat": zod.union([zod.enum(['locale', 'iso']),zod.null()]).optional(),
+  "density": zod.union([zod.enum(['comfortable', 'compact']),zod.null()]).optional(),
+  "language": zod.union([zod.enum(['en', 'fr']),zod.null()]).optional(),
+  "theme": zod.union([zod.enum(['light', 'dark', 'system']),zod.null()]).optional(),
+  "viewer": zod.object({
+  "defaultMode": zod.union([zod.enum(['pages', 'text', 'both']),zod.null()]).optional(),
+  "thumbnails": zod.boolean().nullish(),
+  "zoom": zod.union([zod.enum(['fit-width', 'fit-page', 'actual']),zod.null()]).optional()
+}).optional()
+})
+
+export const updateMyPreferencesResponseBrowseColumnsItemMax = 64;
+
+export const updateMyPreferencesResponseBrowseColumnsMaxOne = 20;
+
+
+
+export const updateMyPreferencesResponse = zod.object({
+  "browse": zod.object({
+  "columns": zod.union([zod.array(zod.string().min(1).max(updateMyPreferencesResponseBrowseColumnsItemMax)).max(updateMyPreferencesResponseBrowseColumnsMaxOne),zod.null()]),
+  "view": zod.enum(['table', 'thumbnails'])
+}),
+  "dateFormat": zod.enum(['locale', 'iso']),
+  "density": zod.enum(['comfortable', 'compact']),
+  "language": zod.union([zod.enum(['en', 'fr']),zod.null()]),
+  "theme": zod.enum(['light', 'dark', 'system']),
+  "viewer": zod.object({
+  "defaultMode": zod.enum(['pages', 'text', 'both']),
+  "thumbnails": zod.boolean(),
+  "zoom": zod.enum(['fit-width', 'fit-page', 'actual'])
+})
+})
+
+/**
+ * @summary Documents the caller viewed or downloaded last, newest first, filtered by the caller’s current rights
+ */
+export const listMyRecentDocumentsQueryCursorMax = 512;
+
+export const listMyRecentDocumentsQueryLimitDefault = 20;
+export const listMyRecentDocumentsQueryLimitMax = 50;
+
+
+
+export const listMyRecentDocumentsQueryParams = zod.object({
+  "cursor": zod.string().min(1).max(listMyRecentDocumentsQueryCursorMax).optional(),
+  "limit": zod.number().min(1).max(listMyRecentDocumentsQueryLimitMax).default(listMyRecentDocumentsQueryLimitDefault)
+})
+
+export const listMyRecentDocumentsResponseItemsItemCurrentVersionNoMinOne = -9007199254740991;
+export const listMyRecentDocumentsResponseItemsItemCurrentVersionNoMaxOne = 9007199254740991;
+
+export const listMyRecentDocumentsResponseItemsItemFolderIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const listMyRecentDocumentsResponseItemsItemIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const listMyRecentDocumentsResponseItemsItemLastVersionNoMaxOne = 9007199254740991;
+
+export const listMyRecentDocumentsResponseItemsItemLastViewedAtRegExp = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$');
+export const listMyRecentDocumentsResponseItemsItemLockExpiresAtRegExp = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$');
+export const listMyRecentDocumentsResponseItemsItemLockLockedAtRegExp = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$');
+export const listMyRecentDocumentsResponseItemsItemLockLockedByIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const listMyRecentDocumentsResponseItemsItemPageCountMinOne = -9007199254740991;
+export const listMyRecentDocumentsResponseItemsItemPageCountMaxOne = 9007199254740991;
+
+export const listMyRecentDocumentsResponseItemsItemSizeBytesMinOne = -9007199254740991;
+export const listMyRecentDocumentsResponseItemsItemSizeBytesMaxOne = 9007199254740991;
+
+export const listMyRecentDocumentsResponseItemsItemTrashedAtRegExpOne = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$');
+export const listMyRecentDocumentsResponseItemsItemTrashedByIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const listMyRecentDocumentsResponseItemsItemUpdatedAtRegExp = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$');
+
+
+export const listMyRecentDocumentsResponse = zod.object({
+  "items": zod.array(zod.object({
+  "currentVersionNo": zod.union([zod.number().min(listMyRecentDocumentsResponseItemsItemCurrentVersionNoMinOne).max(listMyRecentDocumentsResponseItemsItemCurrentVersionNoMaxOne),zod.null()]).optional(),
+  "failureReason": zod.string().nullish(),
+  "folderId": zod.string().uuid().regex(listMyRecentDocumentsResponseItemsItemFolderIdRegExp),
+  "folderPath": zod.string(),
+  "id": zod.string().uuid().regex(listMyRecentDocumentsResponseItemsItemIdRegExp),
+  "kind": zod.enum(['folder', 'document']),
+  "lastVersionNo": zod.union([zod.number().max(listMyRecentDocumentsResponseItemsItemLastVersionNoMaxOne),zod.null()]),
+  "lastViewedAt": zod.string().datetime({}).regex(listMyRecentDocumentsResponseItemsItemLastViewedAtRegExp),
+  "legalHold": zod.boolean().optional(),
+  "lock": zod.union([zod.object({
+  "expiresAt": zod.string().datetime({}).regex(listMyRecentDocumentsResponseItemsItemLockExpiresAtRegExp),
+  "lockedAt": zod.string().datetime({}).regex(listMyRecentDocumentsResponseItemsItemLockLockedAtRegExp),
+  "lockedBy": zod.object({
+  "displayName": zod.string(),
+  "email": zod.string().nullable(),
+  "id": zod.string().uuid().regex(listMyRecentDocumentsResponseItemsItemLockLockedByIdRegExp)
+})
+}),zod.null()]).optional(),
+  "mime": zod.string().nullish(),
+  "name": zod.string(),
+  "pageCount": zod.union([zod.number().min(listMyRecentDocumentsResponseItemsItemPageCountMinOne).max(listMyRecentDocumentsResponseItemsItemPageCountMaxOne),zod.null()]).optional(),
+  "processingStage": zod.string().nullish(),
+  "rights": zod.array(zod.enum(['readMeta', 'readContent', 'download', 'annotate', 'editMeta', 'editContent', 'create', 'delete', 'manageAcl', 'viewUnredacted', 'redact', 'startWorkflow', 'manageRecords'])),
+  "sizeBytes": zod.union([zod.number().min(listMyRecentDocumentsResponseItemsItemSizeBytesMinOne).max(listMyRecentDocumentsResponseItemsItemSizeBytesMaxOne),zod.null()]).optional(),
+  "status": zod.enum(['captured', 'processing', 'review', 'filed', 'in_workflow', 'active', 'retained', 'disposition_pending', 'disposed', 'failed', 'trashed']).optional(),
+  "trashedAt": zod.union([zod.string().datetime({}).regex(listMyRecentDocumentsResponseItemsItemTrashedAtRegExpOne),zod.null()]),
+  "trashedBy": zod.union([zod.object({
+  "displayName": zod.string(),
+  "email": zod.string().nullable(),
+  "id": zod.string().uuid().regex(listMyRecentDocumentsResponseItemsItemTrashedByIdRegExp)
+}),zod.null()]),
+  "updatedAt": zod.string().datetime({}).regex(listMyRecentDocumentsResponseItemsItemUpdatedAtRegExp)
+})),
+  "nextCursor": zod.string().nullable()
 })
 

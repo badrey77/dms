@@ -8,7 +8,10 @@ import { DocumentsService } from './documents.service.js';
 import { FolderAccess } from './folder-access.js';
 import { FoldersService } from './folders.service.js';
 import { DocumentLifecycleService } from './lifecycle.service.js';
+import { RecentDocumentsService } from './recent-documents.service.js';
 import { ResourceAclService } from './resource-acl.service.js';
+import { VERSION_CONTENT_PORT } from './version-content.port.js';
+import { VersionContentCopier } from '../content/version-content-copier.js';
 
 /** Repository context: folders, documents, versions, locks, lifecycle, and the CoreIngestPort binding. */
 @Module({
@@ -21,8 +24,21 @@ import { ResourceAclService } from './resource-acl.service.js';
     DocumentLifecycleService,
     CoreIngestService,
     ResourceAclService,
+    RecentDocumentsService,
     { provide: CORE_INGEST_PORT, useExisting: CoreIngestService },
+    // Restore as new (T3.01) copies PIPE's page/rendition rows through this port; the copier needs nothing but the tx.
+    { provide: VERSION_CONTENT_PORT, useClass: VersionContentCopier },
   ],
-  exports: [FolderAccess, FoldersService, DocumentAccessService, DocumentsService, DocumentLifecycleService, ResourceAclService, CORE_INGEST_PORT],
+  exports: [
+    FolderAccess,
+    FoldersService,
+    DocumentAccessService,
+    DocumentsService,
+    DocumentLifecycleService,
+    ResourceAclService,
+    RecentDocumentsService,
+    CORE_INGEST_PORT,
+    VERSION_CONTENT_PORT,
+  ],
 })
 export class RepositoryModule {}

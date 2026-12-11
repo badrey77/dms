@@ -57,6 +57,7 @@ export { PrincipalDirectory, type PrincipalAttributes } from './iam/principal-di
 export { GroupSyncService, normalizeClaimGroups } from './iam/group-sync.service.js';
 export { PrincipalsService, type PrincipalKey } from './iam/principals.service.js';
 export { IdentityAdminService } from './iam/identity-admin.service.js';
+export { PreferencesService, type PreferencesResult } from './iam/preferences.service.js';
 
 // repository
 export { RepositoryModule } from './repository/repository.module.js';
@@ -82,6 +83,9 @@ export {
 } from './repository/documents.service.js';
 export { DocumentLifecycleService, type TransitionOptions, type TransitionResult } from './repository/lifecycle.service.js';
 export { CoreIngestService } from './repository/core-ingest.service.js';
+export { RecentDocumentsService, RECENT_TOUCH_THROTTLE_MS, RECENT_KEEP_PER_USER } from './repository/recent-documents.service.js';
+export { VERSION_CONTENT_PORT, type VersionContentPort } from './repository/version-content.port.js';
+export { VersionContentCopier } from './content/version-content-copier.js';
 export { INGEST_SUBMISSION_PORT, type IngestSubmissionPort, type SubmitCheckinInput } from './repository/ingest-submission.port.js';
 export {
   CORE_INGEST_PORT,

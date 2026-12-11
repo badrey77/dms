@@ -4,6 +4,8 @@
  *   invoice-acme.pdf      3-page invoice INV-4471 (total 1,240.00 EUR)
  *   invoice-acme-v2.pdf   the corrected invoice (total 1,420.00 EUR), for the check-in step
  *   scan-receipt.png      a small "scanned" receipt image
+ *   annual-report-120p.pdf  Phase 3 (T3.90): "Annual report", 120 pages of real text; "revenue" occurs
+ *                         ANNUAL_REPORT_REVENUE_HITS times on the pages in ANNUAL_REPORT_REVENUE_PAGES
  *   eicar.pdf             the EICAR antivirus test string (NOT committed: antivirus software deletes it;
  *                         written on demand by `pnpm demo:phase1`, or `node generate.mjs --eicar`)
  * Usage: node tools/demo/fixtures/generate.mjs [--eicar]
@@ -14,8 +16,11 @@ import { fileURLToPath } from 'node:url';
 
 const dir = fileURLToPath(new URL('.', import.meta.url));
 
-/** A minimal valid PDF (Helvetica text lines per page) with a correct xref table. */
-export function makePdf(pages) {
+/**
+ * A minimal valid PDF (Helvetica text lines per page) with a correct xref table. `compress` deflates the page
+ * content streams (FlateDecode); the Phase 1 fixtures stay uncompressed (byte-identical to before).
+ */
+export function makePdf(pages, { compress = false } = {}) {
   const objects = [];
   const add = (body) => objects.push(body) && objects.length;
   const catalog = add('');
@@ -31,7 +36,11 @@ export function makePdf(pages) {
     });
     ops.push('ET', '0.6 w 72 80 m 540 80 l S');
     const stream = ops.join('\n');
-    const content = add(`<< /Length ${Buffer.byteLength(stream, 'latin1')} >>\nstream\n${stream}\nendstream`);
+    // The document is assembled as a latin1 string, which round-trips the deflated bytes unchanged.
+    const z = compress ? deflateSync(Buffer.from(stream, 'latin1')).toString('latin1') : null;
+    const content = z
+      ? add(`<< /Length ${z.length} /Filter /FlateDecode >>\nstream\n${z}\nendstream`)
+      : add(`<< /Length ${Buffer.byteLength(stream, 'latin1')} >>\nstream\n${stream}\nendstream`);
     kids.push(add(`<< /Type /Page /Parent ${pagesObj} 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 ${font} 0 R >> >> /Contents ${content} 0 R >>`));
   }
   objects[catalog - 1] = `<< /Type /Catalog /Pages ${pagesObj} 0 R >>`;
@@ -117,6 +126,61 @@ function receipt() {
   });
 }
 
+/** Pages of the annual report that mention "revenue" (once, or twice on the first and last of them). */
+export const ANNUAL_REPORT_REVENUE_PAGES = [1, 4, 9, 17, 28, 42, 57, 73, 88, 100, 112, 119];
+export const ANNUAL_REPORT_PAGES = 120;
+
+/**
+ * "Annual report" (Phase 3 demo): 120 pages of deterministic, readable text in chapters. Only the pages in
+ * {@link ANNUAL_REPORT_REVENUE_PAGES} contain the word "revenue", so find-in-document has a known hit count.
+ * Returns `{ pdf, revenueHits }`.
+ */
+export function annualReport() {
+  let seed = 2026;
+  const rnd = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
+  const pick = (a) => a[Math.floor(rnd() * a.length)];
+  const chapters = ['Letter from the CEO', 'Highlights of the year', 'Markets and customers', 'Operations', 'People and culture', 'Sustainability', 'Risk management', 'Corporate governance', 'Financial review', 'Notes to the accounts'];
+  const subjects = ['The board', 'Our teams', 'The finance department', 'Each business unit', 'The audit committee', 'Our partners', 'The operations group', 'Customer support'];
+  const verbs = ['reviewed', 'improved', 'reorganised', 'measured', 'simplified', 'documented', 'extended', 'monitored'];
+  const objects = ['the order-to-cash process', 'supplier onboarding', 'the document archive', 'quarterly reporting', 'the service catalogue', 'internal controls', 'customer contracts', 'travel and expense policies'];
+  const endings = ['across all regions.', 'ahead of plan.', 'with measurable results.', 'in close cooperation with Initech SA.', 'without new headcount.', 'during the second half.', 'as promised last year.', 'under the new framework.'];
+  const revenueLines = [
+    'Group revenue rose 8.4% to 412.6 million EUR, driven by services.',
+    'Recurring revenue now makes up 61% of the total, up from 55%.',
+    'Revenue from Initech SA and other key accounts grew by 12%.',
+    'Services revenue in the Nordics doubled after the new contracts.',
+    'Licence revenue was flat; maintenance renewals stayed above 95%.',
+    'Revenue per employee reached 238,000 EUR (2025: 221,000 EUR).',
+    'The revenue recognition policy is unchanged (IFRS 15, see note 4).',
+    'Deferred revenue at year end was 37.9 million EUR.',
+    'Revenue by segment: Services 58%, Software 31%, Hardware 11%.',
+    'Currency effects reduced reported revenue by 0.6 percentage points.',
+    'Revenue guidance for 2027 is 430 to 445 million EUR.',
+    'In summary, revenue, margin and cash flow all met our targets.',
+  ];
+  const pages = [];
+  let hits = 0;
+  for (let n = 1; n <= ANNUAL_REPORT_PAGES; n++) {
+    const chapter = chapters[Math.min(chapters.length - 1, Math.floor(((n - 1) / ANNUAL_REPORT_PAGES) * chapters.length))];
+    const lines = [`ACME Corp - Annual report 2026`, `${chapter}  -  page ${n} of ${ANNUAL_REPORT_PAGES}`, ''];
+    const r = ANNUAL_REPORT_REVENUE_PAGES.indexOf(n);
+    for (let i = 0; i < 36; i++) {
+      if (r >= 0 && i === 6) {
+        lines.push(revenueLines[r]);
+        hits += 1;
+        if (r === 0 || r === ANNUAL_REPORT_REVENUE_PAGES.length - 1) {
+          lines.push('We thank our customers: their trust is what our revenue measures.');
+          hits += 1;
+        }
+        continue;
+      }
+      lines.push(i % 7 === 6 ? '' : `${pick(subjects)} ${pick(verbs)} ${pick(objects)} ${pick(endings)}`);
+    }
+    pages.push(lines);
+  }
+  return { pdf: makePdf(pages, { compress: true }), revenueHits: hits };
+}
+
 /** EICAR test file, assembled at runtime so the repository never contains the signature. */
 export function eicarBytes() {
   const parts = ['X5O!P%@AP[4\\PZX54(P^)7CC)7}', '$EICAR-STANDARD-ANTIVIRUS', '-TEST-FILE!$H+H*'];
@@ -127,6 +191,7 @@ export function writeFixtures({ eicar = false } = {}) {
   writeFileSync(`${dir}invoice-acme.pdf`, makePdf(invoice('1,240.00', 'Thank you for your business.')));
   writeFileSync(`${dir}invoice-acme-v2.pdf`, makePdf(invoice('1,420.00', 'CORRECTED: support plan line was missing from the total.')));
   writeFileSync(`${dir}scan-receipt.png`, receipt());
+  writeFileSync(`${dir}annual-report-120p.pdf`, annualReport().pdf);
   if (eicar) writeFileSync(`${dir}eicar.pdf`, eicarBytes());
 }
 

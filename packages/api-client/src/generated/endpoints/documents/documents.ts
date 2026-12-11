@@ -41,6 +41,7 @@ import type {
   ListDocumentsParams,
   Move,
   Problem,
+  RestoreVersionDto,
   UpdateDocument
 } from '../../model';
 
@@ -1047,3 +1048,70 @@ export function useGetDocumentVersion<TData = Awaited<ReturnType<typeof getDocum
 
 
 
+/**
+ * @summary Restore version n as a new version n+1 (same blob, synchronous; EDIT_CONTENT, If-Match). 409 DOCUMENT_LOCKED when checked out by someone else
+ */
+export const restoreDocumentVersion = (
+    id: string,
+    n: number,
+    restoreVersionDto?: BodyType<RestoreVersionDto>,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+      
+      
+      return apiFetch<Document>(
+      {url: `/api/v1/documents/${id}/versions/${n}/restore`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: restoreVersionDto, signal
+    },
+      options);
+    }
+  
+
+
+export const getRestoreDocumentVersionMutationOptions = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof restoreDocumentVersion>>, TError,{id: string;n: number;data: BodyType<RestoreVersionDto>}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof restoreDocumentVersion>>, TError,{id: string;n: number;data: BodyType<RestoreVersionDto>}, TContext> => {
+
+const mutationKey = ['restoreDocumentVersion'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof restoreDocumentVersion>>, {id: string;n: number;data: BodyType<RestoreVersionDto>}> = (props) => {
+          const {id,n,data} = props ?? {};
+
+          return  restoreDocumentVersion(id,n,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RestoreDocumentVersionMutationResult = NonNullable<Awaited<ReturnType<typeof restoreDocumentVersion>>>
+    export type RestoreDocumentVersionMutationBody = BodyType<RestoreVersionDto>
+    export type RestoreDocumentVersionMutationError = ErrorType<Problem>
+
+    /**
+ * @summary Restore version n as a new version n+1 (same blob, synchronous; EDIT_CONTENT, If-Match). 409 DOCUMENT_LOCKED when checked out by someone else
+ */
+export const useRestoreDocumentVersion = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof restoreDocumentVersion>>, TError,{id: string;n: number;data: BodyType<RestoreVersionDto>}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof restoreDocumentVersion>>,
+        TError,
+        {id: string;n: number;data: BodyType<RestoreVersionDto>},
+        TContext
+      > => {
+
+      const mutationOptions = getRestoreDocumentVersionMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    

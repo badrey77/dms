@@ -135,6 +135,7 @@ export function createDoc(world: MockWorld, input: NewDocInput): MockDoc {
     sizeBytes: 0,
     comment: input.comment ?? null,
     source: 'ingest',
+    restoredFrom: null,
     createdAt: iso(now),
     createdBy: input.createdBy,
   };
@@ -177,6 +178,7 @@ export function addVersion(world: MockWorld, md: MockDoc, input: { contentType: 
     sizeBytes: 0,
     comment: input.comment,
     source: 'checkin',
+    restoredFrom: null,
     createdAt: iso(),
     createdBy: input.by,
   };

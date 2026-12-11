@@ -1,5 +1,5 @@
 import { Body, Controller, Delete, Get, Headers, HttpCode, Param, Patch, Post, Query, Res } from '@nestjs/common';
-import { ApiExtraModels, ApiHeader, ApiOperation, ApiResponse, ApiTags, getSchemaPath } from '@nestjs/swagger';
+import { ApiBody, ApiExtraModels, ApiHeader, ApiOperation, ApiResponse, ApiTags, getSchemaPath } from '@nestjs/swagger';
 import type { Response } from 'express';
 import { ZodResponse, ZodSerializerDto, createZodDto } from 'nestjs-zod';
 import {
@@ -21,6 +21,7 @@ import {
   DocumentVersionParamSchema,
   DocumentVersionSchema,
   DocumentVersionsPageSchema,
+  RestoreVersionBodySchema,
   UpdateDocumentSchema,
   VersionsQuerySchema,
   toETag,
@@ -47,6 +48,8 @@ class DocumentVersionParamDto extends createZodDto(DocumentVersionParamSchema) {
 class DocumentListPageDto extends createZodDto(DocumentListPageSchema, { codec: true }) {}
 class DocumentListQueryDto extends createZodDto(DocumentListQuerySchema) {}
 class MoveDto extends createZodDto(MoveSchema) {}
+/** The body is optional (no body = no comment). */
+class RestoreVersionDto extends createZodDto(RestoreVersionBodySchema) {}
 class BreakGlassDto extends createZodDto(BreakGlassSchema) {}
 class BreakGlassGrantDto extends createZodDto(BreakGlassGrantSchema, { codec: true }) {}
 
@@ -164,6 +167,30 @@ export class DocumentsController {
   @ApiProblem(400, 401, 404)
   version(@Param() p: DocumentVersionParamDto): Promise<DocumentVersionDto> {
     return this.docs.version(p.id, p.n);
+  }
+
+  @Post(':id/versions/:n/restore')
+  @Audited('document.version_restored')
+  @Idempotent({ required: false })
+  @HttpCode(201)
+  @ApiOperation({
+    operationId: 'restoreDocumentVersion',
+    summary: 'Restore version n as a new version n+1 (same blob, synchronous; EDIT_CONTENT, If-Match). 409 DOCUMENT_LOCKED when checked out by someone else',
+  })
+  @ApiHeader({ name: 'If-Match', required: true, description: 'ETag of the document, W/"<rowVersion>"' })
+  @ApiBody({ type: RestoreVersionDto, required: false, description: 'Optional; no body = default comment "Restored from v<n>"' })
+  @ZodResponse({ status: 201, type: DocumentDto })
+  @ApiProblem(400, 401, 403, 404, 409, 412, 422, 428)
+  async restoreVersion(
+    @Param() p: DocumentVersionParamDto,
+    @Headers('if-match') ifMatch: string | undefined,
+    @Body() body: RestoreVersionDto,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<DocumentDto> {
+    const r = await this.docs.restoreVersion(p.id, p.n, ifMatch, body ?? {});
+    res.setHeader('ETag', toETag(r.etag));
+    res.setHeader('Location', `/${API_V1}/documents/${p.id}/versions/${r.versionNo}`);
+    return r.document;
   }
 
   @Get(':id/activity')

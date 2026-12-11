@@ -6,27 +6,35 @@
  * OpenAPI spec version: 0.1.0
  */
 import {
+  useMutation,
   useQuery
 } from '@tanstack/react-query';
 import type {
   DataTag,
   DefinedInitialDataOptions,
   DefinedUseQueryResult,
+  MutationFunction,
   QueryClient,
   QueryFunction,
   QueryKey,
   UndefinedInitialDataOptions,
+  UseMutationOptions,
+  UseMutationResult,
   UseQueryOptions,
   UseQueryResult
 } from '@tanstack/react-query';
 
 import type {
+  ListMyRecentDocumentsParams,
   Me,
-  Problem
+  Preferences,
+  PreferencesPatch,
+  Problem,
+  RecentDocumentsPage
 } from '../../model';
 
 import { apiFetch } from '../../../http/fetcher';
-import type { ErrorType } from '../../../http/fetcher';
+import type { ErrorType , BodyType } from '../../../http/fetcher';
 
 type AwaitedInput<T> = PromiseLike<T> | T;
 
@@ -38,7 +46,7 @@ type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 
 /**
- * @summary The signed-in user, the current tenant, and the user’s groups, roles and permissions
+ * @summary The signed-in user, the current tenant, the user’s groups, roles, permissions and preferences
  */
 export const getMe = (
     
@@ -109,7 +117,7 @@ export function useGetMe<TData = Awaited<ReturnType<typeof getMe>>, TError = Err
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * @summary The signed-in user, the current tenant, and the user’s groups, roles and permissions
+ * @summary The signed-in user, the current tenant, the user’s groups, roles, permissions and preferences
  */
 
 export function useGetMe<TData = Awaited<ReturnType<typeof getMe>>, TError = ErrorType<Problem>>(
@@ -118,6 +126,254 @@ export function useGetMe<TData = Awaited<ReturnType<typeof getMe>>, TError = Err
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetMeQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * @summary The caller’s preferences, defaults filled in; ETag = row version (0 before the first change)
+ */
+export const getMyPreferences = (
+    
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+      
+      
+      return apiFetch<Preferences>(
+      {url: `/api/v1/me/preferences`, method: 'GET', signal
+    },
+      options);
+    }
+  
+
+
+
+export const getGetMyPreferencesQueryKey = () => {
+    return [
+    `/api/v1/me/preferences`
+    ] as const;
+    }
+
+    
+export const getGetMyPreferencesQueryOptions = <TData = Awaited<ReturnType<typeof getMyPreferences>>, TError = ErrorType<Problem>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMyPreferences>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetMyPreferencesQueryKey();
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getMyPreferences>>> = ({ signal }) => getMyPreferences(requestOptions, signal);
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getMyPreferences>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetMyPreferencesQueryResult = NonNullable<Awaited<ReturnType<typeof getMyPreferences>>>
+export type GetMyPreferencesQueryError = ErrorType<Problem>
+
+
+export function useGetMyPreferences<TData = Awaited<ReturnType<typeof getMyPreferences>>, TError = ErrorType<Problem>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMyPreferences>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMyPreferences>>,
+          TError,
+          Awaited<ReturnType<typeof getMyPreferences>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetMyPreferences<TData = Awaited<ReturnType<typeof getMyPreferences>>, TError = ErrorType<Problem>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMyPreferences>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMyPreferences>>,
+          TError,
+          Awaited<ReturnType<typeof getMyPreferences>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetMyPreferences<TData = Awaited<ReturnType<typeof getMyPreferences>>, TError = ErrorType<Problem>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMyPreferences>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary The caller’s preferences, defaults filled in; ETag = row version (0 before the first change)
+ */
+
+export function useGetMyPreferences<TData = Awaited<ReturnType<typeof getMyPreferences>>, TError = ErrorType<Problem>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMyPreferences>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetMyPreferencesQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * @summary Change some preferences (deep merge; null resets a key to its default). If-Match optional (412 when stale)
+ */
+export const updateMyPreferences = (
+    preferencesPatch: BodyType<PreferencesPatch>,
+ options?: SecondParameter<typeof apiFetch>,) => {
+      
+      
+      return apiFetch<Preferences>(
+      {url: `/api/v1/me/preferences`, method: 'PATCH',
+      headers: {'Content-Type': 'application/json', },
+      data: preferencesPatch
+    },
+      options);
+    }
+  
+
+
+export const getUpdateMyPreferencesMutationOptions = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateMyPreferences>>, TError,{data: BodyType<PreferencesPatch>}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateMyPreferences>>, TError,{data: BodyType<PreferencesPatch>}, TContext> => {
+
+const mutationKey = ['updateMyPreferences'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateMyPreferences>>, {data: BodyType<PreferencesPatch>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  updateMyPreferences(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateMyPreferencesMutationResult = NonNullable<Awaited<ReturnType<typeof updateMyPreferences>>>
+    export type UpdateMyPreferencesMutationBody = BodyType<PreferencesPatch>
+    export type UpdateMyPreferencesMutationError = ErrorType<Problem>
+
+    /**
+ * @summary Change some preferences (deep merge; null resets a key to its default). If-Match optional (412 when stale)
+ */
+export const useUpdateMyPreferences = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateMyPreferences>>, TError,{data: BodyType<PreferencesPatch>}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateMyPreferences>>,
+        TError,
+        {data: BodyType<PreferencesPatch>},
+        TContext
+      > => {
+
+      const mutationOptions = getUpdateMyPreferencesMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * @summary Documents the caller viewed or downloaded last, newest first, filtered by the caller’s current rights
+ */
+export const listMyRecentDocuments = (
+    params?: ListMyRecentDocumentsParams,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+      
+      
+      return apiFetch<RecentDocumentsPage>(
+      {url: `/api/v1/me/recent-documents`, method: 'GET',
+        params, signal
+    },
+      options);
+    }
+  
+
+
+
+export const getListMyRecentDocumentsQueryKey = (params?: ListMyRecentDocumentsParams,) => {
+    return [
+    `/api/v1/me/recent-documents`, ...(params ? [params]: [])
+    ] as const;
+    }
+
+    
+export const getListMyRecentDocumentsQueryOptions = <TData = Awaited<ReturnType<typeof listMyRecentDocuments>>, TError = ErrorType<Problem>>(params?: ListMyRecentDocumentsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMyRecentDocuments>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListMyRecentDocumentsQueryKey(params);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listMyRecentDocuments>>> = ({ signal }) => listMyRecentDocuments(params, requestOptions, signal);
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listMyRecentDocuments>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListMyRecentDocumentsQueryResult = NonNullable<Awaited<ReturnType<typeof listMyRecentDocuments>>>
+export type ListMyRecentDocumentsQueryError = ErrorType<Problem>
+
+
+export function useListMyRecentDocuments<TData = Awaited<ReturnType<typeof listMyRecentDocuments>>, TError = ErrorType<Problem>>(
+ params: undefined |  ListMyRecentDocumentsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMyRecentDocuments>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listMyRecentDocuments>>,
+          TError,
+          Awaited<ReturnType<typeof listMyRecentDocuments>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListMyRecentDocuments<TData = Awaited<ReturnType<typeof listMyRecentDocuments>>, TError = ErrorType<Problem>>(
+ params?: ListMyRecentDocumentsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMyRecentDocuments>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listMyRecentDocuments>>,
+          TError,
+          Awaited<ReturnType<typeof listMyRecentDocuments>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListMyRecentDocuments<TData = Awaited<ReturnType<typeof listMyRecentDocuments>>, TError = ErrorType<Problem>>(
+ params?: ListMyRecentDocumentsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMyRecentDocuments>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Documents the caller viewed or downloaded last, newest first, filtered by the caller’s current rights
+ */
+
+export function useListMyRecentDocuments<TData = Awaited<ReturnType<typeof listMyRecentDocuments>>, TError = ErrorType<Problem>>(
+ params?: ListMyRecentDocumentsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMyRecentDocuments>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListMyRecentDocumentsQueryOptions(params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

@@ -24,9 +24,11 @@
     "demo:phase0": "node tools/demo/phase0.mjs",
     "demo:phase1": "node tools/demo/phase1.mjs",
     "demo:phase2": "node tools/demo/phase2.mjs",
+    "demo:phase3": "node tools/demo/phase3.mjs",
     "demo:tamper-audit": "node tools/demo/tamper-audit.mjs",
     "audit:verify": "node tools/demo/audit-verify.mjs",
     "test:isolation": "node tools/isolation/run.mjs",
+    "perf:smoke": "pnpm --filter @dms/api perf:smoke",
     "demo:cross-tenant-probe": "node tools/demo/cross-tenant-probe.mjs",
     "demo:verify": "node tools/demo/verify.mjs",
     "demo:down": "docker compose -f infra/docker-compose.yml --profile app down"
