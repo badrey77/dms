@@ -45,7 +45,6 @@ import {
   NormalizeStage,
   RenditionService,
   TEXT_LAYER_PARAMS_HASH,
-  TextLayerService,
   VolumeRegistry,
   loadJob,
   pagePresetParamsHash,
