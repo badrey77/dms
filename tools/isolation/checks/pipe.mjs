@@ -146,7 +146,7 @@ export async function run(ctx = {}) {
         const pdf = uniquePdf();
         const sha = createHash('sha256').update(pdf).digest('hex');
         const aj = await ingestPdf(acme, pdf);
-        const gj = await ingestPdf(globex, pdf);
+        await ingestPdf(globex, pdf);
         Object.assign(probeIds, { jobId: aj.id, documentId: aj.documentId, uploadId: aj.items?.[0]?.uploadId });
         const rowsOf = (t) =>
           ctx.sql('select tenant_id::text as tenant_id, storage_key from file_blob where sha256 = $1', [sha], { tenantId: t.id });
