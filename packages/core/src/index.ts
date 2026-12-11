@@ -125,12 +125,22 @@ export {
   type BlobRecord,
   type PageRecord,
   type RenditionRecord,
+  type RenditionIdentity,
 } from './content/content.service.js';
 export { RenditionService, type StoredBlobRef } from './content/rendition.service.js';
 export {
+  TextLayerService,
+  TEXT_LAYER_BATCH,
+  wordsJson,
+  type StoredWords,
+} from './content/text-layer.service.js';
+export { TEXT_LAYER_PARAMS_HASH, pagePresetParamsHash } from './content/renditions.js';
+export {
   ContentReadService,
   contentDisposition,
+  parseRange,
   type StreamedContent,
+  type RangedContent,
 } from './content/content-read.service.js';
 export { UploadsService } from './content/uploads.service.js';
 export { UploadExpiry } from './content/upload-expiry.js';
@@ -159,3 +169,5 @@ export {
 export { sniff, PHASE1_ALLOWLIST, type SniffResult } from './pipeline/sniff.js';
 export { StageError, classifyError } from './pipeline/errors.js';
 export type { StageHandler, StageContext, StageOutcome } from './pipeline/stage.js';
+export { NormalizeStage, EAGER_PAGES } from './pipeline/stages/normalize.stage.js';
+export { loadJob } from './capture/ingest-jobs.js';

@@ -43,3 +43,14 @@ export function stableJson(value: unknown): string {
 
 export const WEBP = 'image/webp';
 export const PDF = 'application/pdf';
+export const TEXT_PLAIN = 'text/plain; charset=utf-8';
+export const JSON_UTF8 = 'application/json';
+
+/** Version of the stored text-layer format (`ocr_text` / `ocr_words` blobs, T3.21). */
+export const TEXT_LAYER_FORMAT_VERSION = 1;
+
+/** Identity of a page's text-layer renditions: `ocr_text` and `ocr_words` share it (the kind differs). */
+export const TEXT_LAYER_PARAMS_HASH = paramsHash({
+  v: TEXT_LAYER_FORMAT_VERSION,
+  source: 'text_layer',
+});

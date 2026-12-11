@@ -7,6 +7,9 @@
  * Covers: presigned and multipart ingest, stage chaining, replay (Idempotency-Key), duplicate deliveries,
  * a worker killed mid-stage, retryable sidecar failures, EICAR, a mislabelled file, a zip bomb, a pixel bomb,
  * on-demand page rendering, ETag/304, the 302 to the original, and tenant isolation.
+ * Phase 3 (T3.21-T3.23): the text layer in normalize (ocr_text/ocr_words, page pointer, document.text_extracted,
+ * deterministic re-runs), page text with lazy extraction, inline content with HTTP Range, normalized_pdf, and
+ * single-flight lazy renditions across two RenditionService instances (rendition_claim).
  * Phase 2: ingest operations (T2.20: My uploads list, retry, cancel, ingest admins) and PIPE's cross-tenant
  * isolation rules (T2.09: tenant-prefixed keys and presigned URLs, per-tenant dedup, tenantId on jobs and
  * outbox events, acme ids answered 404/401 on the globex host).
@@ -15,7 +18,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { loadConfig } from '@dms/config';
 import type {
   EventEnvelope,
@@ -23,6 +26,8 @@ import type {
   StageName,
   RenderRequest,
   RenderResponse,
+  TextLayerRequest,
+  TextLayerResponse,
   ToPdfRequest,
   ToPdfResponse,
 } from '@dms/contracts';
@@ -35,6 +40,15 @@ import {
   CorePipeEventsAdapter,
   DocumentAccessService,
   AuthorizationService,
+  ContentService,
+  EAGER_PAGES,
+  NormalizeStage,
+  RenditionService,
+  TEXT_LAYER_PARAMS_HASH,
+  TextLayerService,
+  VolumeRegistry,
+  loadJob,
+  pagePresetParamsHash,
   FolderAccess,
   ImagingError,
   INGEST_DLQ,
@@ -101,8 +115,10 @@ class FakeScanner implements MalwareScanner {
 
 /** Writes content-addressed fake WebP/PDF outputs into the blob store, like the sidecar does in S3. */
 class FakeImaging implements ImagingPort {
-  calls = { inspect: 0, render: 0, toPdf: 0 };
-  failNext: { op: 'inspect' | 'render'; error: Error } | undefined;
+  calls = { inspect: 0, render: 0, toPdf: 0, textLayer: 0 };
+  failNext: { op: 'inspect' | 'render' | 'textLayer'; error: Error } | undefined;
+  /** Slows `render` down (single-flight tests). */
+  renderDelayMs = 0;
   constructor(private readonly store: MemoryBlobStore) {}
 
   private async source(req: { source: { bucket: string; key: string } }) {
@@ -114,7 +130,7 @@ class FakeImaging implements ImagingPort {
     for await (const c of res.body) parts.push(Buffer.from(c as Uint8Array));
     return Buffer.concat(parts);
   }
-  private failIf(op: 'inspect' | 'render') {
+  private failIf(op: 'inspect' | 'render' | 'textLayer') {
     if (this.failNext?.op === op) {
       const e = this.failNext.error;
       this.failNext = undefined;
@@ -146,6 +162,7 @@ class FakeImaging implements ImagingPort {
   async render(req: RenderRequest): Promise<RenderResponse> {
     this.calls.render++;
     this.failIf('render');
+    if (this.renderDelayMs) await new Promise((r) => setTimeout(r, this.renderDelayMs));
     const src = await this.source(req);
     const n = this.pagesOf(src);
     const pages = [];
@@ -164,6 +181,28 @@ class FakeImaging implements ImagingPort {
       });
     }
     return { pageCount: n, pages, engine: { name: 'fake', version: '1' } };
+  }
+  /** Page p reads "Page p of n" then "Revenue grew" on a second line; a `NOTEXT` marker in the file gives none. */
+  async textLayer(req: TextLayerRequest): Promise<TextLayerResponse> {
+    this.calls.textLayer++;
+    this.failIf('textLayer');
+    const src = await this.source(req);
+    const n = this.pagesOf(src);
+    const blank = src.includes('NOTEXT');
+    const pages = (req.pages ?? Array.from({ length: n }, (_, i) => i + 1)).map((p) => {
+      const lines = blank ? [] : [['Page', String(p), 'of', String(n)], ['Revenue', 'grew']];
+      const words = lines.flatMap((line, li) =>
+        line.map((t, wi) => ({ t, x: (1 + wi) / 10, y: (5 + li * 4) / 100, w: 0.08, h: 0.03 })),
+      );
+      return {
+        pageNo: p,
+        hasTextLayer: !blank,
+        text: lines.map((l) => l.join(' ')).join('\n'),
+        words,
+        truncated: false,
+      };
+    });
+    return { format: 'pdf', pageCount: n, pages, engine: { name: 'fake', version: '1' } };
   }
   async toPdf(req: ToPdfRequest): Promise<ToPdfResponse> {
     this.calls.toPdf++;
@@ -493,7 +532,16 @@ describe('ingest a PDF through presigned upload (minimal profile)', () => {
     const kinds = list.body.items
       .map((r: { kind: string; pageNo: number }) => `${r.kind}:${r.pageNo}`)
       .sort();
-    expect(kinds).toEqual(['page_image:1', 'page_image:2', 'thumbnail:1', 'thumbnail:2']);
+    expect(kinds).toEqual([
+      'ocr_text:1',
+      'ocr_text:2',
+      'ocr_words:1',
+      'ocr_words:2',
+      'page_image:1',
+      'page_image:2',
+      'thumbnail:1',
+      'thumbnail:2',
+    ]);
     const page = await alice()
       .get(`/api/v1/documents/${documentId}/pages/1?size=view`)
       .buffer(true)
@@ -519,7 +567,8 @@ describe('ingest a PDF through presigned upload (minimal profile)', () => {
       core.audit.some((a) => a.action === 'document.downloaded' && a.documentId === documentId),
     ).toBe(true);
     await alice().get(`/api/v1/documents/${documentId}/pages/3`).expect(404);
-    await alice().get(`/api/v1/documents/${documentId}/pages/1/text`).expect(501);
+    const text = await alice().get(`/api/v1/documents/${documentId}/pages/1/text`).expect(200);
+    expect(text.body).toMatchObject({ pageNo: 1, text: 'Page 1 of 2\nRevenue grew', source: 'text_layer' });
   });
 
   it('zoom is rendered on demand once, then served from the rendition', async () => {
@@ -808,14 +857,349 @@ describe('large documents', () => {
     expect(j.status).toBe('completed');
     const list = await alice().get(`/api/v1/documents/${j.documentId}/renditions`).expect(200);
     expect(list.body.items.filter((r: { kind: string }) => r.kind === 'page_image')).toHaveLength(
-      50,
+      EAGER_PAGES,
     );
+    // The text layer covers every page, not only the eager window.
+    expect(list.body.items.filter((r: { kind: string }) => r.kind === 'ocr_words')).toHaveLength(60);
     const p55 = await alice()
       .get(`/api/v1/documents/${j.documentId}/pages/55`)
       .buffer(true)
       .expect(200);
     expect(p55.body.toString()).toContain(':55:view');
     await alice().get(`/api/v1/documents/${j.documentId}/pages/61`).expect(404);
+  });
+});
+
+describe('Phase 3: text layer, lazy renditions, ranged content (T3.21-T3.23)', () => {
+  const pdf = Buffer.concat([fixture('invoice-3p.pdf'), Buffer.from('\n%t3-reading')]);
+  let jobId: string;
+  let documentId: string;
+  let versionId: string;
+  const tx = <T>(fn: (trx: Tx) => Promise<T>) => acme.withTenant(fn);
+  const textEvents = (vId: string) =>
+    core.events.filter(
+      (e) =>
+        e.type === 'document.text_extracted' && (e.payload as { versionId: string }).versionId === vId,
+    );
+  const readBlob = async (sha256: string) => {
+    const row = await tx((trx) =>
+      trx.selectFrom('file_blob').select(['storage_key', 'mime']).where('sha256', '=', sha256).executeTakeFirstOrThrow(),
+    );
+    const res = await store.get({ bucket: 'dms-derived', key: row.storage_key as TenantKey });
+    const parts: Buffer[] = [];
+    for await (const c of res.body) parts.push(Buffer.from(c as Uint8Array));
+    return { mime: row.mime, text: Buffer.concat(parts).toString('utf8') };
+  };
+  const ingestFile = async (data: Buffer, name: string, mime: string) => {
+    const { id } = await ingest(await upload(data, name, mime));
+    await queue.drain();
+    const j = await job(id);
+    expect(j.status).toBe('completed');
+    return { jobId: id as string, documentId: j.documentId as string, versionId: core.byDoc(j.documentId)!.versionId };
+  };
+  const binary = (r: request.Test) =>
+    r.buffer(true).parse((res, cb) => {
+      const parts: Buffer[] = [];
+      res.on('data', (c: Buffer) => parts.push(c));
+      res.on('end', () => cb(null, Buffer.concat(parts)));
+    });
+
+  beforeAll(async () => {
+    ({ jobId, documentId, versionId } = await ingestFile(pdf, 'annual-report.pdf', 'application/pdf'));
+  });
+
+  it('normalize stores ocr_text + ocr_words for every page, points page.text_blob_sha256, emits document.text_extracted once', async () => {
+    const pages = await tx((trx) =>
+      trx.selectFrom('page').select(['page_no', 'text_blob_sha256']).where('version_id', '=', versionId).orderBy('page_no').execute(),
+    );
+    expect(pages.map((p) => p.page_no)).toEqual([1, 2]);
+    const first = await readBlob(pages[0]!.text_blob_sha256!);
+    expect(first).toEqual({ mime: 'text/plain; charset=utf-8', text: 'Page 1 of 2\nRevenue grew' });
+    const renditions = await tx((trx) =>
+      trx
+        .selectFrom('rendition')
+        .select(['kind', 'page_no', 'params_hash', 'produced_by', 'blob_sha256'])
+        .where('version_id', '=', versionId)
+        .where('kind', 'in', ['ocr_text', 'ocr_words'])
+        .orderBy('kind')
+        .orderBy('page_no')
+        .execute(),
+    );
+    expect(renditions.map((r) => `${r.kind}:${r.page_no}`)).toEqual(['ocr_text:1', 'ocr_text:2', 'ocr_words:1', 'ocr_words:2']);
+    expect(new Set(renditions.map((r) => r.params_hash))).toEqual(new Set([TEXT_LAYER_PARAMS_HASH]));
+    expect(renditions[0]!.produced_by).toBe('imaging/text-layer');
+    const words = JSON.parse((await readBlob(renditions[2]!.blob_sha256)).text);
+    expect(words).toMatchObject({ v: 1, source: 'text_layer', confidence: null, truncated: false });
+    expect(words.words[0]).toEqual({ t: 'Page', x: 0.1, y: 0.05, w: 0.08, h: 0.03 });
+    const events = textEvents(versionId);
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({
+      tenantId: acme.id,
+      aggregate: { type: 'document_version', id: versionId },
+      payload: { versionId, source: 'text_layer', pageCount: 2, pageNos: [1, 2] },
+    });
+    // Eager page images stop at EAGER_PAGES (here the whole 2-page document).
+    expect(EAGER_PAGES).toBe(3);
+  });
+
+  it('re-running normalize is deterministic: no new rows, no event', async () => {
+    const count = () =>
+      tx(async (trx) =>
+        Number(
+          (await trx.selectFrom('rendition').select((eb) => eb.fn.countAll<string>().as('n')).where('version_id', '=', versionId).executeTakeFirstOrThrow()).n,
+        ),
+      );
+    const before = await count();
+    const eventsBefore = core.events.length;
+    const row = (await tx((trx) => loadJob(trx, jobId)))!;
+    const outcome = await app.get(NormalizeStage).run({
+      tenantId: acme.id,
+      job: row,
+      stage: 'normalize',
+      attempt: 9,
+      traceparent: undefined,
+      signal: new AbortController().signal,
+      tx,
+    });
+    const out = await tx((trx) => outcome.commit!(trx));
+    expect(out).toEqual({ renditionsCreated: 0 });
+    expect(await count()).toBe(before);
+    expect(core.events.length).toBe(eventsBefore);
+  });
+
+  it('GET …/pages/{n}/text: text and normalised words; 404 past the last page; audited as a view', async () => {
+    const r = await alice().get(`/api/v1/documents/${documentId}/pages/2/text`).expect(200);
+    expect(r.headers['cache-control']).toBe('private, max-age=300');
+    expect(r.body).toEqual({
+      pageNo: 2,
+      text: 'Page 2 of 2\nRevenue grew',
+      words: [
+        { t: 'Page', x: 0.1, y: 0.05, w: 0.08, h: 0.03 },
+        { t: '2', x: 0.2, y: 0.05, w: 0.08, h: 0.03 },
+        { t: 'of', x: 0.3, y: 0.05, w: 0.08, h: 0.03 },
+        { t: '2', x: 0.4, y: 0.05, w: 0.08, h: 0.03 },
+        { t: 'Revenue', x: 0.1, y: 0.09, w: 0.08, h: 0.03 },
+        { t: 'grew', x: 0.2, y: 0.09, w: 0.08, h: 0.03 },
+      ],
+      confidence: null,
+      source: 'text_layer',
+      truncated: false,
+    });
+    expect(core.audit).toContainEqual(
+      expect.objectContaining({ action: 'document.viewed', documentId, details: { page: 2, content: 'text' } }),
+    );
+    await alice().get(`/api/v1/documents/${documentId}/pages/3/text`).expect(404);
+    await alice().get(`/api/v1/documents/${documentId}/pages/1/text?version=2`).expect(404);
+    await alice().get(`/api/v1/documents/${documentId}/pages/0/text`).expect(400);
+  });
+
+  it('a page without text answers empty text; a failed text layer is extracted on first request, once', async () => {
+    const blank = await ingestFile(Buffer.from('%PDF-1.7\n% PAGES=1 NOTEXT t3\n%%EOF\n'), 'scan-only.pdf', 'application/pdf');
+    const empty = await alice().get(`/api/v1/documents/${blank.documentId}/pages/1/text`).expect(200);
+    expect(empty.body).toMatchObject({ text: '', words: [], source: 'text_layer' });
+    const pointer = await tx((trx) =>
+      trx.selectFrom('page').select('text_blob_sha256').where('version_id', '=', blank.versionId).executeTakeFirstOrThrow(),
+    );
+    expect(pointer.text_blob_sha256).toBeNull(); // no text: nothing for search to read
+    expect(textEvents(blank.versionId)[0]?.payload).toMatchObject({ pageCount: 1, pageNos: [] });
+
+    // A text layer the sidecar refuses (permanent 422) leaves the document without text, not failed.
+    imaging.failNext = { op: 'textLayer', error: new ImagingError(422, 'CORRUPT_FILE', 'unreadable text layer') };
+    const legacy = await ingestFile(Buffer.from('%PDF-1.7\n% PAGES=1 t3-legacy\n%%EOF\n'), 'legacy.pdf', 'application/pdf');
+    const run = await tx((trx) =>
+      trx
+        .selectFrom('ingest_stage_run')
+        .select('output')
+        .where('job_id', '=', legacy.jobId)
+        .where('stage', '=', 'normalize')
+        .executeTakeFirstOrThrow(),
+    );
+    expect(run.output).toMatchObject({
+      textPages: 0,
+      textLayerError: expect.stringContaining('CORRUPT_FILE'),
+    });
+    expect(textEvents(legacy.versionId)).toHaveLength(0);
+    const calls = imaging.calls.textLayer;
+    const [a, b] = await Promise.all([
+      alice().get(`/api/v1/documents/${legacy.documentId}/pages/1/text`).expect(200),
+      alice().get(`/api/v1/documents/${legacy.documentId}/pages/1/text`).expect(200),
+    ]);
+    expect(a.body.text).toBe('Page 1 of 1\nRevenue grew');
+    expect(b.body).toEqual(a.body);
+    await alice().get(`/api/v1/documents/${legacy.documentId}/pages/1/text`).expect(200);
+    expect(imaging.calls.textLayer).toBe(calls + 1);
+    expect(textEvents(legacy.versionId)).toHaveLength(1);
+    expect(textEvents(legacy.versionId)[0]!.payload).toMatchObject({ pageNos: [1] });
+  });
+
+  it('inline content streams with HTTP Range (pdf.js): 200, 206, If-Range, 416; attachment stays a 302', async () => {
+    const url = `/api/v1/documents/${documentId}/content?disposition=inline`;
+    const etag = `"${sha(pdf)}"`;
+    const whole = await binary(alice().get(url)).expect(200);
+    expect(whole.headers).toMatchObject({
+      'accept-ranges': 'bytes',
+      'content-type': 'application/pdf',
+      'content-length': String(pdf.length),
+      etag,
+      'cache-control': 'private, max-age=300, no-transform',
+      'x-content-type-options': 'nosniff',
+    });
+    expect(whole.headers['content-disposition']).toBe(
+      `inline; filename="annual-report.pdf"; filename*=UTF-8''annual-report.pdf`,
+    );
+    expect(whole.headers['access-control-expose-headers']).toContain('Content-Range');
+    expect(whole.headers['content-encoding']).toBeUndefined();
+    expect(Buffer.compare(whole.body as Buffer, pdf)).toBe(0);
+
+    const first = await binary(alice().get(url).set('Range', 'bytes=0-9')).expect(206);
+    expect(first.headers['content-range']).toBe(`bytes 0-9/${pdf.length}`);
+    expect(first.headers['content-length']).toBe('10');
+    expect((first.body as Buffer).toString('latin1')).toBe(pdf.subarray(0, 10).toString('latin1'));
+
+    const tail = await binary(alice().get(url).set('Range', 'bytes=-5')).expect(206);
+    expect(tail.headers['content-range']).toBe(`bytes ${pdf.length - 5}-${pdf.length - 1}/${pdf.length}`);
+    expect(Buffer.compare(tail.body as Buffer, pdf.subarray(pdf.length - 5))).toBe(0);
+
+    const open = await binary(alice().get(url).set('Range', `bytes=${pdf.length - 3}-`)).expect(206);
+    expect((open.body as Buffer).length).toBe(3);
+    const clipped = await binary(alice().get(url).set('Range', `bytes=10-${pdf.length + 100}`)).expect(206);
+    expect(clipped.headers['content-range']).toBe(`bytes 10-${pdf.length - 1}/${pdf.length}`);
+
+    await binary(alice().get(url).set('Range', 'bytes=0-9').set('If-Range', etag)).expect(206);
+    await binary(alice().get(url).set('Range', 'bytes=0-9').set('If-Range', '"stale"')).expect(200);
+    await binary(alice().get(url).set('Range', 'bytes=0-1,4-5')).expect(200); // one range only: the whole file
+    const bad = await alice().get(url).set('Range', `bytes=${pdf.length}-`).expect(416);
+    expect(bad.headers['content-range']).toBe(`bytes */${pdf.length}`);
+
+    expect(core.audit).toContainEqual(
+      expect.objectContaining({ action: 'document.viewed', documentId, details: { disposition: 'inline', content: 'original' } }),
+    );
+    const att = await alice().get(`/api/v1/documents/${documentId}/content?disposition=attachment`).expect(302);
+    expect(att.headers.location).toMatch(/^memory:\/\/dms-primary\//);
+    expect(core.audit).toContainEqual(
+      expect.objectContaining({ action: 'document.downloaded', documentId, details: { disposition: 'attachment', content: 'original' } }),
+    );
+  });
+
+  it('renditions/normalized_pdf: the original of a PDF, the converted PDF of an image', async () => {
+    const own = await binary(alice().get(`/api/v1/documents/${documentId}/renditions/normalized_pdf`)).expect(200);
+    expect(own.headers['content-type']).toBe('application/pdf');
+    expect(Buffer.compare(own.body as Buffer, pdf)).toBe(0);
+    const image = await ingestFile(fixture('scan.png'), 'photo-of-receipt.png', 'image/png');
+    const conv = await binary(
+      alice().get(`/api/v1/documents/${image.documentId}/renditions/normalized_pdf`).set('Range', 'bytes=0-7'),
+    ).expect(206);
+    expect((conv.body as Buffer).toString('latin1')).toBe('%PDF-1.7');
+    expect(conv.headers['content-disposition']).toContain('filename="photo-of-receipt.pdf"');
+    // The image's own bytes stay available inline with their own type.
+    const orig = await binary(alice().get(`/api/v1/documents/${image.documentId}/content?disposition=inline`)).expect(200);
+    expect(orig.headers['content-type']).toBe('image/png');
+    await alice().get(`/api/v1/documents/${documentId}/renditions/thumbnail`).expect(400);
+  });
+
+  it('every reading route needs READ_CONTENT (403 through CORE document access)', async () => {
+    const bob = as(acme, bobToken);
+    core.deniedUsers.add(bobId);
+    try {
+      for (const url of [
+        `/api/v1/documents/${documentId}/pages/1/text`,
+        `/api/v1/documents/${documentId}/content?disposition=inline`,
+        `/api/v1/documents/${documentId}/renditions/normalized_pdf`,
+      ])
+        await bob.get(url).expect(403);
+    } finally {
+      core.deniedUsers.delete(bobId);
+    }
+  });
+
+  describe('lazy page images (T3.22)', () => {
+    let big: { documentId: string; versionId: string };
+    let svcA: RenditionService;
+    let svcB: RenditionService;
+    let original: string;
+    const claims = () =>
+      tx(async (trx) =>
+        (await kSql<{ n: number }>`select count(*)::int as n from rendition_claim`.execute(trx)).rows[0]!.n,
+      );
+
+    beforeAll(async () => {
+      const data = Buffer.from('%PDF-1.7\n% PAGES=60 t3-lazy\n%%EOF\n');
+      original = sha(data);
+      big = await ingestFile(data, 'big-lazy.pdf', 'application/pdf');
+      // Two RenditionService instances = two API replicas: separate in-process maps, one database.
+      const mk = () =>
+        new RenditionService(app.get(ContentService), app.get(VolumeRegistry), imaging, { IMAGING_TIMEOUT_MS: 30_000 });
+      svcA = mk();
+      svcB = mk();
+    });
+
+    afterEach(() => {
+      imaging.renderDelayMs = 0;
+    });
+
+    it('normalize renders pages 1-3 only; concurrent HTTP requests for page 40 render it once', async () => {
+      const list = await alice().get(`/api/v1/documents/${big.documentId}/renditions`).expect(200);
+      const images = list.body.items.filter((r: { kind: string }) => r.kind === 'page_image');
+      expect(images.map((r: { pageNo: number }) => r.pageNo)).toEqual([1, 2, 3]);
+      imaging.renderDelayMs = 150;
+      const before = imaging.calls.render;
+      const res = await Promise.all(
+        Array.from({ length: 8 }, () => binary(alice().get(`/api/v1/documents/${big.documentId}/pages/40`)).expect(200)),
+      );
+      expect(new Set(res.map((r) => (r.body as Buffer).toString()))).toEqual(new Set([`RIFF-webp:${original}:40:view`]));
+      expect(imaging.calls.render).toBe(before + 1);
+      expect(await claims()).toBe(0);
+    });
+
+    it('two processes asking for the same page at once render it once (rendition_claim)', async () => {
+      imaging.renderDelayMs = 200;
+      const before = imaging.calls.render;
+      const [a, b] = await Promise.all([
+        svcA.getOrCreatePage(tx, acme.id, big.versionId, original, 41, 'view'),
+        svcB.getOrCreatePage(tx, acme.id, big.versionId, original, 41, 'view'),
+      ]);
+      expect(a.sha256).toBe(b.sha256);
+      expect(imaging.calls.render).toBe(before + 1);
+      expect(await claims()).toBe(0);
+    });
+
+    it('a stale claim (its holder crashed) is taken over', async () => {
+      await tx((trx) =>
+        kSql`insert into rendition_claim (tenant_id, version_id, kind, page_no, params_hash, claimed_by, expires_at)
+             values (${acme.id}, ${big.versionId}, 'page_image', 42, ${pagePresetParamsHash('view')}, 'crashed', now() - interval '1 second')`.execute(trx),
+      );
+      const before = imaging.calls.render;
+      const got = await svcA.getOrCreatePage(tx, acme.id, big.versionId, original, 42, 'view');
+      expect(got.contentType).toBe('image/webp');
+      expect(imaging.calls.render).toBe(before + 1);
+      expect(await claims()).toBe(0);
+    });
+
+    it('a live claim makes others wait for its result, and 503 when it never comes', async () => {
+      const id = { versionId: big.versionId, kind: 'preview' as const, pageNo: 7, paramsHash: 'test' };
+      await tx((trx) =>
+        kSql`insert into rendition_claim (tenant_id, version_id, kind, page_no, params_hash, claimed_by, expires_at)
+             values (${acme.id}, ${big.versionId}, 'preview', 7, 'test', 'other-replica', now() + interval '1 minute')`.execute(trx),
+      );
+      let produced = 0;
+      const produce = async () => {
+        produced++;
+        return 'mine';
+      };
+      let ready: string | undefined;
+      const waiting = svcA.getOrCreate(tx, acme.id, id, async () => ready, produce, { waitMs: 5_000 });
+      setTimeout(() => (ready = 'theirs'), 200); // the other replica records its result
+      expect(await waiting).toBe('theirs');
+      await expect(
+        svcB.getOrCreate(tx, acme.id, { ...id, pageNo: 8 }, async () => undefined, produce, { waitMs: 0 }),
+      ).resolves.toBe('mine'); // no claim on page 8: this caller produces
+      ready = undefined;
+      await expect(svcB.getOrCreate(tx, acme.id, id, async () => undefined, produce, { waitMs: 300 })).rejects.toMatchObject({
+        code: 'SERVICE_UNAVAILABLE',
+      });
+      expect(produced).toBe(1);
+      await tx((trx) => kSql`delete from rendition_claim where claimed_by = 'other-replica'`.execute(trx));
+    });
   });
 });
 
@@ -1126,7 +1510,7 @@ describe('cross-tenant isolation, PIPE rules (T2.09)', () => {
         trx
           .selectFrom('outbox_event')
           .select(['tenant_id', 'envelope'])
-          .where('type', 'in', ['ingest.completed', 'ingest.failed', 'rendition.created'])
+          .where('type', 'in', ['ingest.completed', 'ingest.failed', 'rendition.created', 'document.text_extracted'])
           .execute(),
       );
       expect(rows.length).toBeGreaterThan(0);
@@ -1150,6 +1534,9 @@ describe('cross-tenant isolation, PIPE rules (T2.09)', () => {
       ['post', `/api/v1/ingest/${jobId}/cancel`],
       ['get', `/api/v1/documents/${documentId}/content`],
       ['get', `/api/v1/documents/${documentId}/content?disposition=attachment`],
+      ['get', `/api/v1/documents/${documentId}/content?disposition=inline`],
+      ['get', `/api/v1/documents/${documentId}/renditions/normalized_pdf`],
+      ['get', `/api/v1/documents/${documentId}/pages/1/text`],
       ['get', `/api/v1/documents/${documentId}/pages/1`],
       ['get', `/api/v1/documents/${documentId}/thumbnail`],
       ['get', `/api/v1/documents/${documentId}/renditions`],

@@ -91,7 +91,8 @@ export default {
         const url =
           path
             .replace('{id}', byPrefix[seg] ?? randomUUID())
-            .replace('{n}', '1') + queryFor(params, ids);
+            .replace('{n}', '1')
+            .replace('{kind}', 'normalized_pdf') + queryFor(params, ids);
         const needsBody = !!op.requestBody;
         const body = needsBody ? (bodyFor(opId, ids) ?? {}) : undefined;
         if (needsBody && !bodyFor(opId, ids) && !hasPathId) continue; // nothing tenant-scoped to send

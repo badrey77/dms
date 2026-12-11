@@ -1,8 +1,13 @@
+import { randomUUID } from 'node:crypto';
+import { hostname } from 'node:os';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { Inject, Injectable } from '@nestjs/common';
+import type { Env } from '@dms/config';
 import type { PagePreset, RenderedPage } from '@dms/contracts';
 import type { Tx } from '@dms/db';
 import { AppError } from '../platform/errors.js';
-import { ContentService } from './content.service.js';
+import { ENV } from '../platform/tokens.js';
+import { ContentService, type RenditionIdentity } from './content.service.js';
 import { IMAGING_PORT, type ImagingPort } from './imaging.client.js';
 import { WEBP, kindForPreset, pagePresetParamsHash } from './renditions.js';
 import { VolumeRegistry, type VolumeInfo } from './volume-registry.js';
@@ -24,13 +29,19 @@ export interface StoredBlobRef {
  */
 @Injectable()
 export class RenditionService {
-  private readonly inflight = new Map<string, Promise<StoredBlobRef>>();
+  private readonly inflight = new Map<string, Promise<unknown>>();
+  /** Claim lease: a sidecar call is bounded by IMAGING_TIMEOUT_MS; a little slack for recording. */
+  private readonly leaseMs: number;
+  private readonly holderPrefix = `${hostname()}:${process.pid}`;
 
   constructor(
     private readonly content: ContentService,
     private readonly volumes: VolumeRegistry,
     @Inject(IMAGING_PORT) private readonly imaging: ImagingPort,
-  ) {}
+    @Inject(ENV) env: Pick<Env, 'IMAGING_TIMEOUT_MS'>,
+  ) {
+    this.leaseMs = env.IMAGING_TIMEOUT_MS + 5_000;
+  }
 
   /** Calls the sidecar; outputs land content-addressed on the derived volume. */
   async render(
@@ -90,8 +101,71 @@ export class RenditionService {
   }
 
   /**
+   * Lazy, single-flight production of a rendition (T3.22, D-15). Returns `find()` when the rendition exists;
+   * otherwise exactly one caller across every process runs `produce()` (which calls the sidecar outside any
+   * transaction and records the rendition rows) and the others wait for its result:
+   * - in one process, concurrent callers share one promise;
+   * - across processes, the first caller inserts a `rendition_claim` row (committed before producing); the
+   *   others poll `find()` until the rendition appears, take the claim over when its lease expired (the holder
+   *   crashed), or claim it themselves when the holder gave up (released without a result).
+   * Gives up with 503 `SERVICE_UNAVAILABLE` (retryable) after `waitMs`.
+   */
+  async getOrCreate<T>(
+    tx: TxRunner,
+    tenantId: string,
+    id: RenditionIdentity,
+    find: (trx: Tx) => Promise<T | undefined>,
+    produce: () => Promise<T>,
+    opts: { leaseMs?: number; waitMs?: number } = {},
+  ): Promise<T> {
+    const existing = await tx(find);
+    if (existing !== undefined) return existing;
+    const flightKey = `${tenantId}:${id.versionId}:${id.kind}:${id.pageNo ?? 0}:${id.paramsHash}`;
+    const shared = this.inflight.get(flightKey) as Promise<T> | undefined;
+    if (shared) return shared;
+    const flight = this.claimAndProduce(tx, tenantId, id, find, produce, opts).finally(() =>
+      this.inflight.delete(flightKey),
+    );
+    this.inflight.set(flightKey, flight);
+    return flight;
+  }
+
+  private async claimAndProduce<T>(
+    tx: TxRunner,
+    tenantId: string,
+    id: RenditionIdentity,
+    find: (trx: Tx) => Promise<T | undefined>,
+    produce: () => Promise<T>,
+    opts: { leaseMs?: number; waitMs?: number },
+  ): Promise<T> {
+    const leaseMs = opts.leaseMs ?? this.leaseMs;
+    const deadline = Date.now() + (opts.waitMs ?? leaseMs + 5_000);
+    const holder = `${this.holderPrefix}:${randomUUID()}`;
+    let pause = 25;
+    for (;;) {
+      const claimed = await tx(async (trx) => {
+        const found = await find(trx);
+        if (found !== undefined) return { found };
+        return { claimed: await this.content.claimRendition(trx, tenantId, id, leaseMs, holder) };
+      });
+      if ('found' in claimed) return claimed.found as T;
+      if (claimed.claimed) {
+        try {
+          return await produce();
+        } finally {
+          await tx((trx) => this.content.releaseRenditionClaim(trx, id, holder)).catch(() => undefined);
+        }
+      }
+      if (Date.now() + pause > deadline)
+        throw new AppError('SERVICE_UNAVAILABLE', 'The rendition is still being produced; retry shortly');
+      await sleep(pause);
+      pause = Math.min(pause * 2, 250);
+    }
+  }
+
+  /**
    * The page image of a version at a preset, rendering it on first request (MASTER_PLAN §3.5 presets; pages
-   * past the eager window, and `zoom`). Concurrent requests for the same page share one sidecar call.
+   * past the eager window, and `zoom`). Concurrent requests for the same page, in any process, render it once.
    */
   async getOrCreatePage(
     tx: TxRunner,
@@ -101,17 +175,13 @@ export class RenditionService {
     pageNo: number,
     preset: PagePreset,
   ): Promise<StoredBlobRef> {
-    const existing = await tx((trx) => this.lookup(trx, versionId, pageNo, preset));
-    if (existing) return existing;
-    const flightKey = `${tenantId}:${versionId}:${pageNo}:${preset}`;
-    let flight = this.inflight.get(flightKey);
-    if (!flight) {
-      flight = this.renderOne(tx, tenantId, versionId, originalSha256, pageNo, preset).finally(() =>
-        this.inflight.delete(flightKey),
-      );
-      this.inflight.set(flightKey, flight);
-    }
-    return flight;
+    return this.getOrCreate(
+      tx,
+      tenantId,
+      { versionId, kind: kindForPreset(preset), pageNo, paramsHash: pagePresetParamsHash(preset) },
+      (trx) => this.lookup(trx, versionId, pageNo, preset),
+      () => this.renderOne(tx, tenantId, versionId, originalSha256, pageNo, preset),
+    );
   }
 
   async lookup(

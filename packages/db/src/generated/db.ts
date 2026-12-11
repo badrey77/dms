@@ -329,6 +329,18 @@ export interface Rendition {
   width_px: number | null;
 }
 
+export interface RenditionClaim {
+  claimed_by: string;
+  created_at: Generated<Timestamp>;
+  expires_at: Timestamp;
+  id: Generated<string>;
+  kind: string;
+  page_no: Generated<number>;
+  params_hash: string;
+  tenant_id: string;
+  version_id: string;
+}
+
 export interface Role {
   created_at: Generated<Timestamp>;
   description: string | null;
@@ -515,6 +527,7 @@ export interface DB {
   page: Page;
   platform_audit_event: PlatformAuditEvent;
   rendition: Rendition;
+  rendition_claim: RenditionClaim;
   role: Role;
   tenant: Tenant;
   tenant_domain: TenantDomain;
