@@ -1,4 +1,4 @@
-import { ApiError, etagOf, moveItem, trashItem, type FolderChildItem, type FolderChildrenPage } from '@dms/api-client';
+import { ApiError, etagOf, getDocumentWithEtag, getFolderWithEtag, moveItem, trashItem, type FolderChildItem, type FolderChildrenPage } from '@dms/api-client';
 import { useToast } from '@dms/ui';
 import { useQueryClient, type InfiniteData, type QueryClient, type QueryKey } from '@tanstack/react-query';
 import type { TFunction } from 'i18next';
@@ -46,7 +46,15 @@ function restore(qc: QueryClient, snapshot: Snapshot) {
   for (const [key, data] of snapshot) qc.setQueryData(key, data);
 }
 
-const ifMatchOf = (item: OpItem) => (item.rowVersion != null ? etagOf(item.rowVersion) : null);
+/**
+ * The item's ETag for `If-Match` (CORE answers 428 without one). Grid rows (`FolderChild`) carry no rowVersion,
+ * so it is read from the item itself just before the call.
+ */
+async function ifMatchOf(item: OpItem): Promise<string | null> {
+  if (item.rowVersion != null) return etagOf(item.rowVersion);
+  const { etag } = item.kind === 'folder' ? await getFolderWithEtag(item.id) : await getDocumentWithEtag(item.id);
+  return etag;
+}
 
 /**
  * Move and trash with optimistic updates (T2.41): the rows leave the source folder's lists at once; when a call
@@ -93,7 +101,7 @@ export function useItemOperations() {
 
   return {
     move: (items: OpItem[], fromFolderId: string, target: { id: string; name: string }) =>
-      run('move', items.filter((i) => i.id !== target.id), fromFolderId, (i) => moveItem(i.kind, i.id, { targetFolderId: target.id }, ifMatchOf(i)), target),
-    trash: (items: OpItem[], fromFolderId: string) => run('trash', items, fromFolderId, (i) => trashItem(i.kind, i.id, ifMatchOf(i))),
+      run('move', items.filter((i) => i.id !== target.id), fromFolderId, async (i) => moveItem(i.kind, i.id, { targetFolderId: target.id }, await ifMatchOf(i)), target),
+    trash: (items: OpItem[], fromFolderId: string) => run('trash', items, fromFolderId, async (i) => trashItem(i.kind, i.id, await ifMatchOf(i))),
   };
 }

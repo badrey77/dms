@@ -50,8 +50,9 @@ export default {
           const q = bind(text, params);
           const out = ctx.psql(
             'dms_api',
-            `begin; ${tenantId ? `set local app.tenant_id = ${literal(tenantId)};` : ''} select coalesce(json_agg(t), '[]') from (${q}) t; commit;`,
+            `begin; ${tenantId ? `set local app.tenant_id = ${literal(tenantId)};` : ''} select coalesce(jsonb_agg(t), '[]'::jsonb) from (${q}) t; commit;`,
           );
+          // jsonb prints on one line (json_agg would break lines between rows).
           return JSON.parse(out.pop() ?? '[]');
         },
         // PIPE jobs with their envelope tenant (pg-boss schema, read as the superuser like the database checks).

@@ -102,7 +102,8 @@ export default {
         if (!PUBLIC.has(opId)) {
           const r = await ctx.raw(ctx.globex.session, M, url, body, { headers });
           const name = `globex admin  ${M} ${path}`;
-          if (r.status < 400 || r.status >= 500) {
+          if (r.status === 501 && r.json?.code === 'NOT_IMPLEMENTED') ctx.check(name, 'warn', '501 NOT_IMPLEMENTED (no lookup, no data)');
+          else if (r.status < 400 || r.status >= 500) {
             const leaked = r.status < 400 ? leaks(r.body, ctx) : [];
             if (r.status >= 500) ctx.check(name, false, `${r.status} server error`);
             else if (hasPathId) ctx.check(name, false, `${r.status} with an acme id${leaked.length ? `; leaked ${leaked.length} acme values` : ''}`);

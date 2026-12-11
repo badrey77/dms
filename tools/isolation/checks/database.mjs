@@ -32,12 +32,13 @@ export default {
     const [total, bad] = outbox.split(' ');
     ctx.check('outbox: every event envelope has tenantId = its row tenant', bad === '0', `${bad} of ${total} wrong`);
 
-    // pg-boss jobs: tenant queues always carry a tenantId of an existing tenant; platform queues (cron.*, heartbeat) none.
+    // pg-boss jobs: tenant queues always carry a tenantId of an existing tenant; platform queues (cron.*, heartbeat) and
+    // pg-boss's own scheduler jobs (__pgboss__send-it, which enqueue cron.* and heartbeat) none.
     const jobs = ctx
       .psql(
         'postgres',
         `select count(*) || ' ' ||
-                count(*) filter (where name not like 'cron.%' and name not like '%heartbeat%' and (data->>'tenantId') is null) || ' ' ||
+                count(*) filter (where name not like 'cron.%' and name not like '%heartbeat%' and name not like '\_\_pgboss\_\_%' and (data->>'tenantId') is null) || ' ' ||
                 count(*) filter (where (data->>'tenantId') is not null and not exists (select 1 from tenant t where t.id::text = data->>'tenantId'))
            from pgboss.job`,
       )
