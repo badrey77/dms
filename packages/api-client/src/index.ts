@@ -10,8 +10,8 @@ export * from './phase1/api';
 // Hand-written: Phase 2 endpoints (ACL, principals, move/trash, admin, ingest operations), see docs/planning/phase2-interfaces.md §12.
 export * from './phase2/types';
 export * from './phase2/api';
-// Hand-written: Phase 3 endpoints (page text, restore as new version, recent / checked out, preferences), see
-// docs/planning/phase3-interfaces-ui.md.
+// Phase 3 wrappers over the generated model (page text, normalized PDF URL, restore, recent / checked out, preferences), see
+// docs/planning/phase3-interfaces.md §9.
 export * from './phase3/types';
 export * from './phase3/api';
 export * as schemas from './schemas';

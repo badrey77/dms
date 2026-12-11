@@ -1,4 +1,4 @@
-import { contentUrl, pageImageUrl, pageTextQueryKey, type PageText, type ViewMode } from '@dms/api-client';
+import { normalizedPdfUrl, pageImageUrl, pageTextQueryKey, type PageText, type ViewMode } from '@dms/api-client';
 import { Icon, IconButton, Segment, SegmentedControl, cx } from '@dms/ui';
 import {
   DEFAULT_PAGE_SIZE,
@@ -28,7 +28,10 @@ export interface DocumentViewerProps {
   documentName: string;
   versionNo: number;
   pageCount: number;
-  /** MIME type of the version's original: PDFs render with pdf.js, everything else with page images. */
+  /**
+   * MIME type of the version's original. PDFs and images render with pdf.js from `renditions/normalized_pdf` (for an
+   * image, the PDF that `normalize` made); anything else, or a failed load, falls back to the page images.
+   */
   mime: string | null;
   initialPage: number;
   onPageChange: (page: number) => void;
@@ -66,8 +69,8 @@ export function DocumentViewer({
 }: DocumentViewerProps) {
   const { t, i18n } = useTranslation();
   const qc = useQueryClient();
-  const isPdf = mime === 'application/pdf';
-  const pdf = usePdfDocument(contentUrl(documentId, { version: versionNo, disposition: 'inline' }), isPdf);
+  const isPdf = mime === 'application/pdf' || !!mime?.startsWith('image/');
+  const pdf = usePdfDocument(normalizedPdfUrl(documentId, { version: versionNo }), isPdf);
   const source: PageSource =
     pdf.status === 'ready' ? { kind: 'pdf', doc: pdf.doc } : isPdf && pdf.status === 'loading' ? { kind: 'loading' } : { kind: 'image' };
   const pageCount = pdf.status === 'ready' ? pdf.doc.numPages : versionPageCount;
@@ -86,7 +89,7 @@ export function DocumentViewer({
   const findInput = useRef<HTMLInputElement>(null);
 
   const showPages = view !== 'text';
-  const showText = view !== 'page';
+  const showText = view !== 'pages';
 
   const sizeOf = useCallback((page: number) => sizes[page] ?? sizes[1] ?? DEFAULT_PAGE_SIZE, [sizes]);
   const onPageSize = useCallback((page: number, size: Size) => {
@@ -250,7 +253,7 @@ export function DocumentViewer({
           {t('viewer.view.label')}
         </span>
         <SegmentedControl aria-label={t('viewer.view.label')} value={view} onChange={onViewChange}>
-          <Segment id="page">{t('viewer.view.page')}</Segment>
+          <Segment id="pages">{t('viewer.view.page')}</Segment>
           <Segment id="text">{t('viewer.view.text')}</Segment>
           <Segment id="both">{t('viewer.view.both')}</Segment>
         </SegmentedControl>

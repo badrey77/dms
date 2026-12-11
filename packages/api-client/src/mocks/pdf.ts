@@ -91,11 +91,10 @@ export function mockPageText(lines: MockLine[], pageNo: number): PageText {
         y: round((PDF_PAGE_H - top) / PDF_PAGE_H),
         w: round((m[0].length * advance) / PDF_PAGE_W),
         h: round((l.size * 1.0) / PDF_PAGE_H),
-        c: 1,
       });
     }
   }
-  return { pageNo, text: lines.map((l) => l.text).join('\n'), words, confidence: null, source: 'text_layer' };
+  return { pageNo, text: lines.map((l) => l.text).join('\n'), words, confidence: null, source: 'text_layer', truncated: false };
 }
 
 const round = (v: number) => Math.round(v * 1e5) / 1e5;

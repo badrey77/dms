@@ -1,7 +1,9 @@
 /**
  * Page geometry shared by every viewer (web, later mobile and portal). UI plan §3: every box the backend sends
- * (OCR / text-layer words, search hits, annotations, redactions) is `{x, y, w, h}` normalised 0–1 in the
- * **unrotated** page space of one version, origin top-left. The viewer applies zoom and a view-only rotation.
+ * (OCR / text-layer words, search hits, annotations, redactions) is `{x, y, w, h}` normalised 0–1 of the page **as
+ * displayed** at view rotation 0, origin top-left: the PDF's crop box and `/Rotate` are already applied (PIPE
+ * T3.20), which is also the frame of the page images and of a pdf.js viewport at its default rotation. "Unrotated"
+ * below means "before the view-only rotation" (the rotate button); the viewer applies zoom and that rotation.
  *
  * Units:
  * - "CSS size" of a page = its size in CSS px at zoom 1 (PDF points × 96/72; page images use their aspect ratio

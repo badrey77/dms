@@ -112,9 +112,10 @@ describe('checkout / check-in / versions / activity (T1.44–T1.46)', () => {
       `/api/v1/documents/${INVOICE}/pages/1?size=view&version=1`,
     );
 
-    // Activity, newest first. (jsdom does not load <img>, so the mock records no "viewed" events here.)
+    // Activity, newest first. jsdom does not load <img>, but the word overlay reads the page text, which counts
+    // as a view (PIPE T3.23): leave the "Viewed" rows out.
     await user.click(screen.getByRole('tab', { name: 'Activity' }));
-    const activity = await screen.findAllByTestId('activity-row');
+    const activity = (await screen.findAllByTestId('activity-row')).filter((a) => within(a).getByTestId('activity-action').textContent !== 'Viewed');
     expect(activity.map((a) => within(a).getByTestId('activity-action').textContent)).toEqual(['Checked in', 'Checked out', 'Created']);
     expect(activity[0]).toHaveTextContent('v2');
     expect(activity[0]).toHaveTextContent('Alice Martin');

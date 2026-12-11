@@ -1,6 +1,7 @@
 import {
   DEFAULT_PREFERENCES,
   getPreferences,
+  mergePreferences,
   preferencesQueryKey,
   updatePreferences,
   withDefaultPreferences,
@@ -22,7 +23,7 @@ const CACHE_KEY = 'dms.preferences';
 export function cachedPreferences(): Preferences {
   try {
     const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(CACHE_KEY) : null;
-    return raw ? withDefaultPreferences(JSON.parse(raw) as Partial<Preferences>) : DEFAULT_PREFERENCES;
+    return raw ? withDefaultPreferences(JSON.parse(raw)) : DEFAULT_PREFERENCES;
   } catch {
     return DEFAULT_PREFERENCES;
   }
@@ -57,7 +58,7 @@ export function useUpdatePreferences() {
     onMutate: async (patch) => {
       await qc.cancelQueries({ queryKey: preferencesQueryKey });
       const previous = qc.getQueryData<Preferences>(preferencesQueryKey) ?? cachedPreferences();
-      const next = { ...previous, ...patch };
+      const next = mergePreferences(previous, patch);
       qc.setQueryData(preferencesQueryKey, next);
       return { previous };
     },

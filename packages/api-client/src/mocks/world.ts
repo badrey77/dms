@@ -1,7 +1,7 @@
 import type { ActivityEntry, Document, DocumentVersion, IngestJob, Upload, UserSummary } from '../generated/model';
 import type { FolderChildItem, IngestErrorCode, StageName } from '../phase1/types';
 import { RIGHT_PRESETS, type Right } from '../phase2/types';
-import type { Preferences } from '../phase3/types';
+import type { Preferences } from '../generated/model';
 import type { MockFolderNode, MockTenant } from './data';
 import { buildDirectory, MOCK_IDS, principalKey, principalKeys, type MockDirectory, type MockUser, type StoredEntry } from './identity';
 
@@ -83,7 +83,7 @@ export interface MockWorld {
   /** ACL ids, stable per explicit ACL (shared by the inheriting subtree). */
   aclIds: Map<string, string>;
   /** Phase 3: user id → `{documentId, at}` views, newest first (feeds `GET /me/recent-documents`). */
-  views?: Map<string, Array<{ documentId: string; at: string }>>;
+  views?: Map<string, Array<{ documentId: string; versionNo: number; at: string }>>;
   /** Phase 3: user id → preferences (`GET/PATCH /me/preferences`). */
   preferences?: Map<string, Preferences>;
 }
@@ -127,7 +127,7 @@ export function recordView(world: MockWorld, md: MockDoc, user: UserSummary, ver
   }
   world.views ??= new Map();
   const list = (world.views.get(user.id) ?? []).filter((v) => v.documentId !== md.doc.id);
-  list.unshift({ documentId: md.doc.id, at: iso() });
+  list.unshift({ documentId: md.doc.id, versionNo, at: iso() });
   world.views.set(user.id, list.slice(0, 50));
 }
 

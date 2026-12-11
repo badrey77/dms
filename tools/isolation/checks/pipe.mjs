@@ -16,7 +16,7 @@
  *   settle()                          called while waiting for ingest jobs (in-process tests drain a queue)
  *   timeoutMs                         how long to wait for an ingest job (default 90 s)
  *
- * Contract: docs/planning/phase2-interfaces.md §11.5 (Phase 3 additions: docs/planning/phase3-interfaces-pipe.md §6).
+ * Contract: docs/planning/phase2-interfaces.md §11.5 (Phase 3 additions: docs/planning/phase3-interfaces.md §8.6).
  */
 import http from 'node:http';
 import https from 'node:https';

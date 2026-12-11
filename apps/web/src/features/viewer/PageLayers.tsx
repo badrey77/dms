@@ -24,7 +24,10 @@ function measure(text: string): number {
 
 export interface WordLayerProps {
   words: readonly PageWord[];
-  /** Unrotated page box in CSS px (the layer is rotated with the page). */
+  /**
+   * The page box in CSS px before the view-only rotation (the layer is rotated with the page by CSS). Word boxes are
+   * fractions of the page as displayed with its own `/Rotate` applied, the same frame as the pdf.js viewport.
+   */
   width: number;
   height: number;
 }

@@ -308,8 +308,9 @@ export const phase1Handlers: HttpHandler[] = [
     const n = Number(params.n);
     if (!v || !v.pageCount || n < 1 || n > v.pageCount) return problem(404, 'NOT_FOUND', 'Page not found');
     // View audit with dedupe (D-11): one "viewed" per user and version per minute; feeds "Recently viewed".
-    if (n === 1) recordView(world, md, user, v.versionNo);
+    // Thumbnails (rails, grids) are not views of the content (CORE `ContentReadService.page`).
     const size = new URL(request.url).searchParams.get('size') ?? 'view';
+    if (size !== 'thumb') recordView(world, md, user, v.versionNo);
     return new HttpResponse(pageSvg(md.doc.name, n, v.versionNo, size), {
       headers: { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'private, max-age=300' },
     });

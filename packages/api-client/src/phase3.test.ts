@@ -17,6 +17,8 @@ import {
   restoreVersion,
   updatePreferences,
   withDefaultPreferences,
+  DEFAULT_PREFERENCES,
+  normalizedPdfUrl,
 } from './index';
 import { handlers, resetMockData, setMockUser } from './mocks';
 import { buildMockPdf, mockPageLines, mockPageText, parseRange } from './mocks/pdf';
@@ -115,12 +117,17 @@ describe('content and text (T3.23 mocks)', () => {
     const activity = await listDocumentActivity(id);
     expect(activity.items[0]!.action).toBe('document.downloaded');
     expect(activity.items.some((a) => a.action === 'document.viewed')).toBe(true);
+
+    // pdf.js reads the normalized PDF (the original for a PDF) with ranges too.
+    const norm = await fetchAbs(normalizedPdfUrl(id, { version: 1 }), { headers: { Range: 'bytes=0-1023' } });
+    expect(norm.status).toBe(206);
+    expect(norm.headers.get('Content-Range')).toBe(`bytes 0-1023/${size}`);
   });
 
   it('returns the text layer with normalised word boxes', async () => {
     const id = await findDoc(['Finance'], 'Annual report.pdf');
     const t = await getPageText(id, 1);
-    expect(t).toMatchObject({ pageNo: 1, source: 'text_layer' });
+    expect(t).toMatchObject({ pageNo: 1, source: 'text_layer', truncated: false, confidence: null });
     expect(t.text).toContain('Group revenue rose');
     expect(t.words.find((w) => w.t === 'revenue')).toBeTruthy();
     expect(await status(getPageText(id, 121))).toBe(404);
@@ -149,7 +156,8 @@ describe('restore as new version (T3.01 mocks)', () => {
     const [v1, v2, v3] = await Promise.all([getPageText(id, 1, { version: 1 }), getPageText(id, 1, { version: 2 }), getPageText(id, 1, { version: 3 })]);
     expect(v3.text).toBe(v1.text);
     expect(v2.text).not.toBe(v1.text);
-    expect((await listDocumentActivity(id)).items[0]).toMatchObject({ action: 'document.version_restored', versionNo: 3, details: { fromVersionNo: 1 } });
+    expect((await listDocumentActivity(id)).items.find((a) => a.action === 'document.version_restored')).toMatchObject({ versionNo: 3, details: { from: 1, comment: 'Restored from v1' } });
+    expect(versions.items[0]).toMatchObject({ restoredFrom: 1, comment: 'Restored from v1' });
 
     // Bob (hr only) cannot see it; maria (finance) can, but not while alice holds the lock.
     await checkoutDocument(id);
@@ -168,9 +176,12 @@ describe('home and preferences (T3.02, T3.03 mocks)', () => {
     expect((await listRecentDocuments()).items).toEqual([]);
     await fetchAbs(contentUrl(report, { disposition: 'inline' }));
     await fetchAbs(pageImageUrl(invoice, 1, { size: 'thumb' }));
+    expect((await listRecentDocuments()).items.map((d) => d.name)).toEqual(['Annual report.pdf']);
+    await fetchAbs(pageImageUrl(invoice, 1, { size: 'view' }));
     const recent = await listRecentDocuments();
     expect(recent.items.map((d) => d.name)).toEqual(['INV-4471.pdf', 'Annual report.pdf']);
-    expect(recent.items[1]).toMatchObject({ folderPath: '/Finance', pageCount: 120 });
+    expect(recent.items[1]).toMatchObject({ folderPath: '/Finance', pageCount: 120, lastVersionNo: 1 });
+    expect(recent.items[0]!.lastViewedAt).toMatch(/^\d{4}-/);
 
     expect((await listCheckedOutByMe()).items).toEqual([]);
     await checkoutDocument(invoice);
@@ -182,16 +193,27 @@ describe('home and preferences (T3.02, T3.03 mocks)', () => {
   });
 
   it('reads and merge-patches preferences per user, rejecting bad values', async () => {
-    expect(await getPreferences()).toEqual({ density: 'comfortable', language: null, defaultView: 'page' });
-    expect(await updatePreferences({ density: 'compact' })).toEqual({ density: 'compact', language: null, defaultView: 'page' });
-    expect(await updatePreferences({ language: 'fr', defaultView: 'both' })).toMatchObject({ density: 'compact', language: 'fr', defaultView: 'both' });
+    expect(await getPreferences()).toEqual(DEFAULT_PREFERENCES);
+    expect(await updatePreferences({ density: 'compact' })).toEqual({ ...DEFAULT_PREFERENCES, density: 'compact' });
+    // Nested objects are merged; `null` resets a key to its default.
+    expect(await updatePreferences({ language: 'fr', viewer: { defaultMode: 'both' } })).toMatchObject({
+      density: 'compact',
+      language: 'fr',
+      viewer: { defaultMode: 'both', thumbnails: true, zoom: 'fit-width' },
+    });
+    expect(await updatePreferences({ density: null })).toMatchObject({ density: 'comfortable', language: 'fr' });
     expect(await status(updatePreferences({ density: 'huge' as never }))).toBe(400);
+    expect(await status(updatePreferences({ defaultView: 'both' } as never))).toBe(400);
     setMockUser('acme', 'bob');
     expect((await getPreferences()).density).toBe('comfortable');
   });
 
   it('fills defaults for partial or unknown preference documents', () => {
-    expect(withDefaultPreferences(null)).toEqual({ density: 'comfortable', language: null, defaultView: 'page' });
-    expect(withDefaultPreferences({ density: 'compact', language: 'de', defaultView: 'x' })).toEqual({ density: 'compact', language: null, defaultView: 'page' });
+    expect(withDefaultPreferences(null)).toEqual(DEFAULT_PREFERENCES);
+    expect(withDefaultPreferences({ density: 'compact', language: 'de', viewer: { defaultMode: 'x', thumbnails: false } })).toEqual({
+      ...DEFAULT_PREFERENCES,
+      density: 'compact',
+      viewer: { ...DEFAULT_PREFERENCES.viewer, thumbnails: false },
+    });
   });
 });

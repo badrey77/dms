@@ -31,8 +31,8 @@ export function loadPdfjs(): Promise<PdfJsModule> {
 /**
  * Opens a PDF by URL with range requests: pdf.js asks for the size and the first chunk, then fetches only the
  * byte ranges a page needs (`disableAutoFetch`, `disableStream`), so page 1 of a 120-page file shows without
- * downloading the whole file. Cookies go only to our own origin (the API answers 302 to a presigned URL; the
- * bucket's CORS must expose Accept-Ranges, Content-Range and Content-Length).
+ * downloading the whole file. The API streams the bytes itself (200/206/416, `Accept-Ranges`, same origin, so the
+ * session cookie goes along without `withCredentials`).
  */
 export async function openPdf(url: string): Promise<{ doc: PdfDocument; destroy: () => void }> {
   const pdfjs = await loadPdfjs();

@@ -98,7 +98,7 @@ export function DocumentPage() {
   const tab: ViewerTab = tabParam && VIEWER_TABS.includes(tabParam) ? tabParam : 'info';
   const initialPage = Number(search.get('page')) || 1;
   const viewParam = search.get('view') as ViewMode | null;
-  const view: ViewMode = viewParam && VIEW_MODES.includes(viewParam) ? viewParam : preferences.defaultView;
+  const view: ViewMode = viewParam && VIEW_MODES.includes(viewParam) ? viewParam : preferences.viewer.defaultMode;
   const initialFind = search.get('find') ?? '';
 
   const setParam = useCallback(
@@ -116,8 +116,8 @@ export function DocumentPage() {
   );
   const onPageChange = useCallback((n: number) => setParam('page', n > 1 ? String(n) : null), [setParam]);
   const onViewChange = useCallback(
-    (v: ViewMode) => setParam('view', v === preferences.defaultView ? null : v),
-    [setParam, preferences.defaultView],
+    (v: ViewMode) => setParam('view', v === preferences.viewer.defaultMode ? null : v),
+    [setParam, preferences.viewer.defaultMode],
   );
 
   const onLockError = (e: unknown) => {

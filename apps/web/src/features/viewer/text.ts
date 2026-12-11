@@ -3,8 +3,12 @@ import { findInDocument, indexPage, type Hit, type PageIndex } from '@dms/viewer
 import { useQueries, useQuery, type UseQueryOptions } from '@tanstack/react-query';
 import { useMemo } from 'react';
 
-/** A page without a text layer (scan before OCR, or 404 "no text yet"): treated as an empty page. */
-const emptyText = (pageNo: number): PageText => ({ pageNo, text: '', words: [], confidence: null, source: 'ocr' });
+/**
+ * Stand-in for a page whose text cannot be had: PIPE answers 200 with `text: ""` for a page without text, and 404
+ * only past the last page or for an unknown version (e.g. a page count that changed under us). Either way the page
+ * is shown as empty rather than as an error.
+ */
+const emptyText = (pageNo: number): PageText => ({ pageNo, text: '', words: [], confidence: null, source: 'text_layer', truncated: false });
 
 function pageTextQuery(documentId: string, versionNo: number, pageNo: number, enabled = true): UseQueryOptions<PageText> {
   return {

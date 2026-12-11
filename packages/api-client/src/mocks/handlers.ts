@@ -84,18 +84,10 @@ const phase0Handlers: HttpHandler[] = [
       groups: groupRefsOf(dir, u),
       roles: roleRefsOf(dir, u),
       permissions: permissionsOf(dir, u),
-      // Phase 3 (CORE T3.03): defaults until the mock world stores preferences.
-      preferences: {
-        density: 'comfortable',
-        theme: 'light',
-        language: null,
-        dateFormat: 'locale',
-        viewer: { defaultMode: 'pages', thumbnails: true, zoom: 'fit-width' },
-        browse: { view: 'table', columns: null },
-      },
+      // Phase 3 (CORE T3.03): the caller's preferences (defaults until they change one).
+      preferences: worldOf(tenant).preferences?.get(u.user.id) ?? DEFAULT_PREFERENCES,
     };
-    // Phase 3 (T3.03): `/me` also carries the preferences.
-    return HttpResponse.json({ ...me, preferences: worldOf(tenant).preferences?.get(u.user.id) ?? DEFAULT_PREFERENCES });
+    return HttpResponse.json(me);
   }),
 
   http.get('*/api/v1/folders/root', ({ request }) => {

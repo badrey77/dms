@@ -90,7 +90,7 @@ export function HomePage() {
         <DocList
           id="home-recent"
           title={t('home.recent')}
-          rows={(recent.data?.items ?? []).map((d) => ({ id: d.id, name: d.name, folderPath: d.folderPath, when: d.viewedAt }))}
+          rows={(recent.data?.items ?? []).map((d) => ({ id: d.id, name: d.name, folderPath: d.folderPath, when: d.lastViewedAt }))}
           isPending={recent.isPending}
           error={recent.error}
           empty={t('home.recentEmpty')}

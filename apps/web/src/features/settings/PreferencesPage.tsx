@@ -64,10 +64,10 @@ export function PreferencesPage() {
           <RadioGroup
             label={t('preferences.defaultView.label')}
             description={t('preferences.defaultView.description')}
-            value={preferences.defaultView}
-            onChange={(v) => save({ defaultView: v as ViewMode })}
+            value={preferences.viewer.defaultMode}
+            onChange={(v) => save({ viewer: { defaultMode: v as ViewMode } })}
           >
-            <Radio value="page">{t('viewer.view.page')}</Radio>
+            <Radio value="pages">{t('viewer.view.page')}</Radio>
             <Radio value="text">{t('viewer.view.text')}</Radio>
             <Radio value="both">{t('viewer.view.both')}</Radio>
           </RadioGroup>
