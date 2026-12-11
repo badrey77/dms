@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+from typing import Any
 import re
 from pathlib import Path
 
@@ -178,3 +179,25 @@ def test_trace_started_when_missing_or_invalid(client: TestClient) -> None:
         out = client.get("/healthz", headers=headers).headers["traceparent"]
         assert re.fullmatch(r"00-[0-9a-f]{32}-[0-9a-f]{16}-01", out)
         assert "0" * 32 not in out
+
+
+def test_concurrent_renders_and_text_layers_are_safe(client: TestClient) -> None:
+    """pdfium is not thread-safe: parallel requests (a thumbnail rail rendering lazily, Phase 3) crashed the worker
+    process before the engine lock. Many renders and text layers at once must all succeed with stable results."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    def one(i: int) -> tuple[int, Any]:
+        name = ("invoice-3p.pdf", "text-2p.pdf", "rotated.pdf")[i % 3]
+        src = {"bucket": "dms-primary", "key": src_key(name)}
+        if i % 2:
+            r = client.post("/text-layer", json={"source": src})
+            return r.status_code, [p["text"] for p in r.json()["pages"]]
+        r = client.post("/render", json=render_body(source=src, preset="thumb", pages=[1]))
+        return r.status_code, r.json()["pages"][0]["sha256"]
+
+    with ThreadPoolExecutor(max_workers=12) as pool:
+        results = list(pool.map(one, range(48)))
+    assert all(status == 200 for status, _ in results)
+    # Same input, same output, whatever ran next to it.
+    for i in range(6):
+        assert len({repr(results[j][1]) for j in range(i, 48, 6)}) == 1

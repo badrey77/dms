@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import threading
 import time
 from typing import Any, Callable, TypeVar
 
@@ -40,6 +41,9 @@ logger = logging.getLogger("dms_imaging")
 
 PROBLEM_JSON = "application/problem+json"
 T = TypeVar("T")
+
+#: pdfium (pypdfium2) is not thread-safe: every call into the engine in this process is serialized.
+ENGINE_LOCK = threading.Lock()
 
 
 def problem(status: int, code: str, title: str, detail: str | None = None, **extra: Any) -> JSONResponse:
@@ -125,10 +129,21 @@ def create_app(settings: Settings | None = None, store: ObjectStore | None = Non
             tmp.__exit__(None, None, None)
             raise
 
+    def serialized(fn: Callable[[], T]) -> Callable[[], T]:
+        def call() -> T:
+            with ENGINE_LOCK:
+                return fn()
+
+        return call
+
     async def run(fn: Callable[[], T]) -> T:
-        """Runs blocking work in the threadpool under the request budget; maps engine errors to problems."""
+        """Runs blocking work in the threadpool under the request budget; maps engine errors to problems.
+
+        The work runs under ENGINE_LOCK: pdfium is not thread-safe, and two requests rendering at once in the
+        threadpool crashed the worker process (lazy thumbnails of a 120-page rail, Phase 3). Parallelism comes from
+        the uvicorn worker processes (WEB_CONCURRENCY)."""
         try:
-            return await asyncio.wait_for(run_in_threadpool(fn), timeout=settings.request_timeout_seconds)
+            return await asyncio.wait_for(run_in_threadpool(serialized(fn)), timeout=settings.request_timeout_seconds)
         except asyncio.TimeoutError as e:
             raise ProblemError(504, "TIMEOUT", "Processing took too long", f"budget {settings.request_timeout_seconds}s") from e
         except SourceNotFound as e:
