@@ -48,8 +48,11 @@ export function ActivityTab({ documentId }: { documentId: string }) {
                 {e.actor?.displayName ?? t('activity.system')} · <time dateTime={e.occurredAt}>{date.format(new Date(e.occurredAt))}</time>
               </p>
               {typeof e.details.comment === 'string' && <p className="m-0 text-sm text-ink">“{e.details.comment}”</p>}
-              {typeof e.details.to === 'string' && (
+              {e.action === 'document.renamed' && typeof e.details.to === 'string' && (
                 <p className="m-0 text-sm text-fg">{t('activity.renamedTo', { name: e.details.to })}</p>
+              )}
+              {e.action === 'document.moved' && typeof e.details.toName === 'string' && (
+                <p className="m-0 text-sm text-fg">{t('activity.movedTo', { path: e.details.toName })}</p>
               )}
             </div>
           </li>

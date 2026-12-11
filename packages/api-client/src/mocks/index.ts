@@ -6,8 +6,9 @@ import { getFoldersMock } from '../generated/endpoints/folders/folders.msw';
 import { getMeMock } from '../generated/endpoints/me/me.msw';
 
 export { handlers, isMockSignedIn, mockSignIn, mockSignOut, problem } from './handlers';
-export { resetMockData } from './common';
+export { resetMockData, setMockUser } from './common';
 export { BOB as MOCK_OTHER_USER } from './world';
+export { MOCK_IDS, buildDirectory, type MockUser } from './identity';
 export { MOCK_TENANTS, resolveMockTenant, buildFolderStore, type MockTenant } from './data';
 
 /** Orval-generated random-data handlers for every endpoint (fallback / Storybook). */

@@ -2,6 +2,8 @@ import { isApiError, NetworkError, useGetSession } from '@dms/api-client';
 import { useEffect, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FullPageStatus } from '../../app/FullPageStatus';
+import { AccountDisabledPage } from './AccountDisabledPage';
+import { isDeactivationError } from './accountState';
 import {
   OfflinePage,
   ServerErrorPage,
@@ -37,6 +39,7 @@ export function SessionGate({ children }: { children: ReactNode }) {
   const error = session.error;
   if (isApiError(error, 'TENANT_NOT_FOUND')) return <WorkspaceNotFoundPage />;
   if (isApiError(error, 'TENANT_SUSPENDED')) return <WorkspaceSuspendedPage />;
+  if (isDeactivationError(error)) return <AccountDisabledPage />;
   if (error instanceof NetworkError) return <OfflinePage onRetry={() => void session.refetch()} standalone />;
   return <ServerErrorPage onRetry={() => void session.refetch()} standalone code={isApiError(error) ? error.code : undefined} />;
 }

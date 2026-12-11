@@ -307,7 +307,7 @@ export class DocumentsService {
         });
       }
       const from = a.document.folderId;
-      await this.audit.record(trx, { action: 'document.moved', resourceType: 'document', resourceId: id, documentId: id, details: { name: a.document.name, from, to: target.id } });
+      await this.audit.record(trx, { action: 'document.moved', resourceType: 'document', resourceId: id, documentId: id, details: { name: a.document.name, from, to: target.id, toName: target.name } });
       await this.outbox.emit(trx, DocumentMoved, { aggregateId: id, documentId: id, payload: { documentId: id, fromFolderId: from, toFolderId: target.id, rowVersion: row.row_version } });
       return this.toResult(trx, await this.access.loadIn(trx, id, Rights.READ_META));
     });

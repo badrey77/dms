@@ -57,11 +57,13 @@ export function TreeItem({
       {...props}
       textValue={props.textValue ?? title}
       aria-current={isCurrent ? 'page' : undefined}
-      className={withClass(className, ({ isFocusVisible, isSelected }) =>
+      className={withClass(className, ({ isFocusVisible, isSelected, isDropTarget }) =>
         cx(
           'group rounded-control cursor-pointer outline-none text-ink',
           isCurrent || isSelected ? 'bg-selected font-semibold' : 'hover:bg-hover',
           isFocusVisible && 'outline-2 outline-ink outline-offset-[-2px]',
+          // Drop target: the handoff's dashed zone border (a signature element), not colour alone.
+          isDropTarget && 'outline-2 outline-dashed outline-primary outline-offset-[-2px] bg-primary-tint',
         ),
       )}
     >

@@ -7,6 +7,8 @@ import {
   KeyValueList,
   Link,
   LinkButton,
+  Menu,
+  MenuItem,
   Skeleton,
   Spinner,
   StatusPill,
@@ -20,7 +22,7 @@ import {
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useParams, useSearchParams } from 'react-router';
+import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { PageHeader } from '../../app/PageHeader';
 import { problemMessage } from '../../lib/problems';
 import { useSession } from '../auth/session';
@@ -28,6 +30,9 @@ import { RenameDialog } from '../browse/ItemDialogs';
 import { invalidateDocument, invalidateFolder, useDocument } from '../documents/queries';
 import { DocumentStatusBadges, isProcessing } from '../documents/status';
 import { ForbiddenPage } from '../errors/ErrorPages';
+import { MoveDialog, TrashDialog } from '../files/MoveDialog';
+import { useItemOperations } from '../files/operations';
+import { PermissionsDialog } from '../permissions/PermissionsDialog';
 import { ActivityTab } from './ActivityTab';
 import { CheckinDialog } from './CheckinDialog';
 import { PageViewer } from './PageViewer';
@@ -68,7 +73,9 @@ export function DocumentPage() {
   const { documentId = '' } = useParams();
   const [search, setSearch] = useSearchParams();
   const query = useDocument(documentId);
-  const [dialog, setDialog] = useState<null | 'checkin' | 'rename'>(null);
+  const [dialog, setDialog] = useState<null | 'checkin' | 'rename' | 'permissions' | 'move' | 'trash'>(null);
+  const navigate = useNavigate();
+  const ops = useItemOperations();
 
   const doc = query.data?.data;
   const etag = query.data?.etag ?? null;
@@ -201,6 +208,32 @@ export function DocumentPage() {
                 {t('viewer.download')}
               </a>
             )}
+            <Menu
+              aria-label={t('viewer.moreActions')}
+              onAction={(key) => setDialog(key as 'permissions' | 'move' | 'trash')}
+              trigger={
+                <Button aria-label={t('viewer.moreActions')}>
+                  <Icon name="more" />
+                </Button>
+              }
+            >
+              <MenuItem id="permissions" textValue={t('permissions.open')}>
+                <Icon name="shield" />
+                {t('permissions.open')}
+              </MenuItem>
+              {canEditMeta && (
+                <MenuItem id="move" textValue={t('ops.move.action')}>
+                  <Icon name="move" />
+                  {t('ops.move.action')}
+                </MenuItem>
+              )}
+              {doc.rights.includes('delete') && (
+                <MenuItem id="trash" textValue={t('ops.trash.action')}>
+                  <Icon name="trash" />
+                  {t('ops.trash.action')}
+                </MenuItem>
+              )}
+            </Menu>
           </div>
         }
       />
@@ -281,6 +314,32 @@ export function DocumentPage() {
           onDone={() => {
             setDialog(null);
             setParam('v', null);
+          }}
+        />
+      )}
+      {dialog === 'permissions' && (
+        <PermissionsDialog kind="document" id={doc.id} name={doc.name} parentId={doc.folderId} onClose={() => setDialog(null)} />
+      )}
+      {dialog === 'move' && (
+        <MoveDialog
+          items={[{ id: doc.id, kind: 'document', name: doc.name, rowVersion: doc.rowVersion }]}
+          fromFolderId={doc.folderId}
+          onClose={() => setDialog(null)}
+          onMove={(target) => {
+            setDialog(null);
+            void ops.move([{ id: doc.id, kind: 'document', name: doc.name, rowVersion: doc.rowVersion }], doc.folderId, target);
+          }}
+        />
+      )}
+      {dialog === 'trash' && (
+        <TrashDialog
+          items={[{ id: doc.id, kind: 'document', name: doc.name }]}
+          onClose={() => setDialog(null)}
+          onConfirm={() => {
+            setDialog(null);
+            // Optimistic: back to the folder at once; a failure shows a toast there (and the row comes back).
+            void navigate(`/browse/${encodeURIComponent(doc.folderId)}`);
+            void ops.trash([{ id: doc.id, kind: 'document', name: doc.name, rowVersion: doc.rowVersion }], doc.folderId);
           }}
         />
       )}

@@ -103,10 +103,14 @@ export interface DialogProps extends Omit<RACDialogProps, 'children'> {
   isOpen?: boolean;
   onOpenChange?: (isOpen: boolean) => void;
   isDismissable?: boolean;
+  /** Width: `md` (default, 32rem), `lg` (48rem) or `xl` (64rem). */
+  size?: 'md' | 'lg' | 'xl';
 }
 
+const dialogWidth = { md: 'max-w-lg', lg: 'max-w-3xl', xl: 'max-w-5xl' } as const;
+
 /** Modal dialog with focus trap, labelled by its title, signature border + hard shadow. */
-export function Dialog({ title, children, actions, isOpen, onOpenChange, isDismissable = true, ...props }: DialogProps) {
+export function Dialog({ title, children, actions, isOpen, onOpenChange, isDismissable = true, size = 'md', ...props }: DialogProps) {
   return (
     <ModalOverlay
       isOpen={isOpen}
@@ -114,8 +118,8 @@ export function Dialog({ title, children, actions, isOpen, onOpenChange, isDismi
       isDismissable={isDismissable}
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/40"
     >
-      <Modal className="w-full max-w-lg">
-        <RACDialog {...props} className="signature bg-surface p-6 outline-none animate-fade-in">
+      <Modal className={cx('w-full', dialogWidth[size])}>
+        <RACDialog {...props} className="signature bg-surface p-6 outline-none animate-fade-in max-h-[calc(100dvh-2rem)] overflow-auto">
           {({ close }) => (
             <>
               <Heading slot="title" className="m-0 mb-3 text-lg font-semibold text-ink">

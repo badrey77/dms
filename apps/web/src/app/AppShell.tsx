@@ -2,6 +2,7 @@ import { Avatar, Banner, Button, Icon, type IconName, Menu, MenuItem, cx } from 
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NavLink } from 'react-router';
+import { useAccess } from '../features/auth/access';
 import { useSession } from '../features/auth/session';
 import { SessionExpiryWarning } from '../features/auth/SessionExpiryWarning';
 import { useSignOut } from '../features/auth/useSignOut';
@@ -87,33 +88,55 @@ interface NavItem {
   end?: boolean;
 }
 
+function NavList({ items, labelledBy }: { items: NavItem[]; labelledBy?: string }) {
+  return (
+    <ul className="m-0 p-0 list-none flex flex-col gap-1 px-2" aria-labelledby={labelledBy}>
+      {items.map((item) => (
+        <li key={item.to}>
+          <NavLink
+            to={item.to}
+            end={item.end}
+            className={({ isActive }) =>
+              cx(
+                'flex items-center gap-3 h-control px-2 rounded-control no-underline border-l-[3px]',
+                isActive ? 'bg-selected text-ink font-semibold border-ink' : 'text-fg border-transparent hover:bg-hover',
+              )
+            }
+          >
+            <Icon name={item.icon} size={18} />
+            <span className="sr-only md:not-sr-only">{item.label}</span>
+          </NavLink>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Side navigation; the Admin section only shows for users holding an admin permission (UI plan 1.11). */
 function SideNav() {
   const { t } = useTranslation();
+  const { can } = useAccess();
   const items: NavItem[] = [
     { to: '/', label: t('nav.home'), icon: 'home', end: true },
     { to: '/browse', label: t('nav.browse'), icon: 'browse' },
+    { to: '/uploads', label: t('nav.uploads'), icon: 'inbox' },
+    { to: '/trash', label: t('nav.trash'), icon: 'trash' },
+  ];
+  const admin: NavItem[] = [
+    ...(can('admin.users') ? [{ to: '/admin/users', label: t('nav.adminUsers'), icon: 'users' as const }] : []),
+    ...(can('admin.roles') ? [{ to: '/admin/roles', label: t('nav.adminRoles'), icon: 'key' as const }] : []),
   ];
   return (
-    <nav aria-label={t('nav.main')} className="w-14 md:w-56 shrink-0 border-r border-subtle bg-surface py-3">
-      <ul className="m-0 p-0 list-none flex flex-col gap-1 px-2">
-        {items.map((item) => (
-          <li key={item.to}>
-            <NavLink
-              to={item.to}
-              end={item.end}
-              className={({ isActive }) =>
-                cx(
-                  'flex items-center gap-3 h-control px-2 rounded-control no-underline border-l-[3px]',
-                  isActive ? 'bg-selected text-ink font-semibold border-ink' : 'text-fg border-transparent hover:bg-hover',
-                )
-              }
-            >
-              <Icon name={item.icon} size={18} />
-              <span className="sr-only md:not-sr-only">{item.label}</span>
-            </NavLink>
-          </li>
-        ))}
-      </ul>
+    <nav aria-label={t('nav.main')} className="w-14 md:w-56 shrink-0 border-r border-subtle bg-surface py-3 flex flex-col gap-4">
+      <NavList items={items} />
+      {admin.length > 0 && (
+        <div className="flex flex-col gap-1">
+          <p id="nav-admin" className="m-0 px-3 label-mono text-muted">
+            <span className="sr-only md:not-sr-only">{t('nav.admin')}</span>
+          </p>
+          <NavList items={admin} labelledBy="nav-admin" />
+        </div>
+      )}
     </nav>
   );
 }

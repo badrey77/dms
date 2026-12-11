@@ -7,6 +7,9 @@ export * from './generated/endpoints/documents/documents';
 // Hand-written: endpoints not in the contract yet (uploads, ingest, content) + ETag-aware reads.
 export * from './phase1/types';
 export * from './phase1/api';
+// Hand-written: Phase 2 endpoints (ACL, principals, move/trash, admin, ingest operations), see docs/planning/phase2-interfaces.md §12.
+export * from './phase2/types';
+export * from './phase2/api';
 export * as schemas from './schemas';
 export {
   ApiError,

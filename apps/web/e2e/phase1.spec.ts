@@ -19,7 +19,7 @@ import {
  * (`e2e/demo/phase1.demo.ts`) except the second user (mocks have one user per tenant) and reload (mock data lives
  * in the page). Files are generated in memory.
  */
-const PORT = 4173;
+const PORT = process.env.E2E_PORT ?? '4173';
 const acme = `http://acme.localhost:${PORT}`;
 const pdf = (name: string) => ({ name, mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.7 mock') });
 const png = (name: string) => ({ name, mimeType: 'image/png', buffer: Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]) });

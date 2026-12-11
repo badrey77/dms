@@ -1,6 +1,8 @@
 import type { ActivityEntry, Document, DocumentVersion, IngestJob, Upload, UserSummary } from '../generated/model';
 import type { FolderChildItem, IngestErrorCode, StageName } from '../phase1/types';
+import { RIGHT_PRESETS, type Right } from '../phase2/types';
 import type { MockFolderNode, MockTenant } from './data';
+import { buildDirectory, MOCK_IDS, principalKey, principalKeys, type MockDirectory, type MockUser, type StoredEntry } from './identity';
 
 /**
  * In-memory Phase 1 data for one mock tenant: folders (from `buildFolderStore`), documents with versions, lock
@@ -39,6 +41,8 @@ export interface MockDoc {
   failureReason?: string | null;
   /** Size in bytes of the current version's original, when known. */
   sizeBytes?: number | null;
+  /** Set while the document is in the trash. */
+  trash?: { at: string; by: UserSummary; previousStatus: Document['status'] } | null;
 }
 
 export interface MockUpload {
@@ -67,6 +71,14 @@ export interface MockWorld {
   /** Idempotency-Key → response body (uploads and ingest). */
   idempotency: Map<string, unknown>;
   seq: number;
+  /** Users, groups and roles (Phase 2). */
+  dir: MockDirectory;
+  /** Explicit (non-inherited) ACLs by folder or document id; the root always has one (D-02 copy-on-break). */
+  acls: Map<string, StoredEntry[]>;
+  /** ACL change counter per resource: the ACL's ETag is `W/"<n>"`. */
+  aclVersions: Map<string, number>;
+  /** ACL ids, stable per explicit ACL (shared by the inheriting subtree). */
+  aclIds: Map<string, string>;
 }
 
 const iso = (ms = Date.now()) => new Date(ms).toISOString();
@@ -176,13 +188,13 @@ export function addVersion(world: MockWorld, md: MockDoc, input: { contentType: 
   return version;
 }
 
-export function toChildItem(md: MockDoc): FolderChildItem {
+export function toChildItem(md: MockDoc, rights: Right[] = md.doc.rights): FolderChildItem {
   return {
     kind: 'document',
     id: md.doc.id,
     name: md.doc.name,
     updatedAt: md.doc.updatedAt,
-    rights: md.doc.rights,
+    rights,
     lock: md.doc.lock,
     status: md.doc.status,
     processingStage: md.doc.processingStage,
@@ -196,20 +208,79 @@ export function toChildItem(md: MockDoc): FolderChildItem {
   };
 }
 
-/** Folders first, then documents, each by name (like the API). */
-export function childrenOf(world: MockWorld, folderId: string): FolderChildItem[] {
+/** Folders first, then documents, each by name (like the API). Rows without READ_META are omitted. */
+export function childrenOf(world: MockWorld, folderId: string, user?: MockUser): FolderChildItem[] {
   const node = world.folders.get(folderId);
   if (!node) return [];
   const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
+  const rightsOf = (kind: 'folder' | 'document', id: string) => (user ? rightsFor(world, user, kind, id) : [...ALL_RIGHTS]);
   const folders: FolderChildItem[] = node.children
     .filter((c) => c.kind === 'folder')
-    .map((c) => ({ ...c, rights: [...ALL_RIGHTS], rowVersion: world.folderVersions.get(c.id) ?? 1 }))
+    .map((c) => ({ ...c, rights: rightsOf('folder', c.id), rowVersion: world.folderVersions.get(c.id) ?? 1 }))
+    .filter((c) => c.rights.includes('readMeta'))
     .sort(byName);
   const docs = [...world.documents.values()]
     .filter((md) => md.doc.folderId === folderId && md.doc.status !== 'trashed')
-    .map(toChildItem)
+    .map((md) => toChildItem(md, rightsOf('document', md.doc.id)))
+    .filter((c) => c.rights.includes('readMeta'))
     .sort(byName);
   return [...folders, ...docs];
+}
+
+/* ------------------------------------------------------------------ ACL evaluation (D-02) */
+
+/** The resource whose explicit ACL applies to (kind, id): itself, or the nearest ancestor folder with one. */
+export function aclSourceOf(world: MockWorld, kind: 'folder' | 'document', id: string): string | null {
+  let folderId: string | null | undefined;
+  if (kind === 'document') {
+    if (world.acls.has(id)) return id;
+    folderId = world.documents.get(id)?.doc.folderId;
+  } else {
+    folderId = id;
+  }
+  while (folderId) {
+    if (world.acls.has(folderId)) return folderId;
+    folderId = world.folders.get(folderId)?.parentId;
+  }
+  return null;
+}
+
+/** Folder an inheriting resource would inherit from (its parent's ACL source). */
+export function parentAclSourceOf(world: MockWorld, kind: 'folder' | 'document', id: string): string | null {
+  const parent = kind === 'document' ? world.documents.get(id)?.doc.folderId : world.folders.get(id)?.parentId;
+  return parent ? aclSourceOf(world, 'folder', parent) : null;
+}
+
+export function effectiveEntries(world: MockWorld, kind: 'folder' | 'document', id: string): StoredEntry[] {
+  const src = aclSourceOf(world, kind, id);
+  return src ? (world.acls.get(src) ?? []) : [];
+}
+
+/** Effective rights of `keys` (a principal set) on a resource, with the document overlays (lock held by another). */
+export function rightsForKeys(world: MockWorld, keys: Set<string>, kind: 'folder' | 'document', id: string, userId?: string): Right[] {
+  const set = new Set<Right>();
+  for (const e of effectiveEntries(world, kind, id)) if (keys.has(principalKey(e.type, e.id))) for (const r of e.rights) set.add(r);
+  if (kind === 'document') {
+    const md = world.documents.get(id);
+    if (md?.doc.lock && md.doc.lock.lockedBy.id !== userId) set.delete('editContent');
+  }
+  return ALL_RIGHTS.filter((r) => set.has(r));
+}
+
+export function rightsFor(world: MockWorld, user: MockUser, kind: 'folder' | 'document', id: string): Right[] {
+  return rightsForKeys(world, principalKeys(user), kind, id, user.user.id);
+}
+
+export function setAcl(world: MockWorld, id: string, entries: StoredEntry[] | null) {
+  if (entries) {
+    world.acls.set(id, entries);
+    // Derived, so seeding ACLs does not shift the (deterministic) document id sequence.
+    if (!world.aclIds.has(id)) world.aclIds.set(id, `acl-${id}-${world.aclVersions.get(id) ?? 1}`);
+  } else {
+    world.acls.delete(id);
+    world.aclIds.delete(id);
+  }
+  world.aclVersions.set(id, (world.aclVersions.get(id) ?? 1) + 1);
 }
 
 /* ------------------------------------------------------------------ ingest simulation */
@@ -363,7 +434,13 @@ export function tickJob(world: MockWorld, mj: MockJob, stageMs: number, submitte
 
 /* ------------------------------------------------------------------ world */
 
-export function createWorld(tenant: MockTenant, folders: Map<string, MockFolderNode>, sample: boolean): MockWorld {
+function tenantIdOffset(slug: string): number {
+  let h = 0;
+  for (const c of slug) h = (h * 31 + c.charCodeAt(0)) % 0xfff;
+  return (h + 1) * 0x10000000;
+}
+
+export function createWorld(tenant: MockTenant, folders: Map<string, MockFolderNode>, sample: boolean | 'phase2'): MockWorld {
   const world: MockWorld = {
     tenant,
     folders,
@@ -372,8 +449,20 @@ export function createWorld(tenant: MockTenant, folders: Map<string, MockFolderN
     uploads: new Map(),
     jobs: new Map(),
     idempotency: new Map(),
-    seq: 0,
+    // acme keeps the historical ids (tests pin them); other tenants get their own range, so an acme id is
+    // never also a valid id in globex (cross-tenant "Not found", demo step 10).
+    seq: tenant.slug === 'acme' ? 0 : tenantIdOffset(tenant.slug),
+    dir: buildDirectory(tenant.slug),
+    acls: new Map(),
+    aclVersions: new Map(),
+    aclIds: new Map(),
   };
+  if (sample === 'phase2') {
+    seedPhase2(world);
+    return world;
+  }
+  // Phase 1 seed (D-31): "everyone: Owner" on the root.
+  setAcl(world, tenant.rootId, [{ type: 'everyone', id: null, rights: [...ALL_RIGHTS] }]);
   if (!sample) return world;
 
   // Sample documents in /Finance/Invoices/2026: an active PDF, one checked out by Bob, one that failed.
@@ -404,4 +493,80 @@ export function createWorld(tenant: MockTenant, folders: Map<string, MockFolderN
     failed.failureReason = 'Unsupported or corrupt file';
   }
   return world;
+}
+
+/* ------------------------------------------------------------------ Phase 2 seed (T2.90) */
+
+const owner = (): Right[] => [...RIGHT_PRESETS.owner];
+
+/**
+ * Phase 2 demo seed (`dms.mock.sample=phase2`): root "everyone: Viewer, admins: Owner" (T2.01); Finance (finance
+ * group: Owner) with Invoices and Archive; HR (hr group: Owner) with Policies; documents in each; one failed
+ * retryable upload for the first user.
+ */
+function seedPhase2(world: MockWorld) {
+  const { tenant, folders } = world;
+  const root = folders.get(tenant.rootId)!;
+  const adminRole = { type: 'role' as const, id: MOCK_IDS.roleAdmin, rights: owner() };
+  setAcl(world, root.id, [{ type: 'everyone', id: null, rights: [...RIGHT_PRESETS.viewer] }, adminRole]);
+  const at = Date.parse('2026-12-02T09:00:00.000Z');
+  let n = 0;
+  const folder = (parent: MockFolderNode, name: string) => {
+    n++;
+    const id = `${tenant.rootId.slice(0, 24)}${String(200 + n).padStart(12, '0')}`;
+    const node: MockFolderNode = {
+      id,
+      name,
+      parentId: parent.id,
+      path: `${parent.path === '/' ? '' : parent.path}/${name}`,
+      createdAt: iso(at),
+      rights: [...ALL_RIGHTS],
+      rowVersion: 1,
+      children: [],
+    };
+    folders.set(id, node);
+    parent.children.push({ kind: 'folder', id, name, updatedAt: iso(at), rights: [...ALL_RIGHTS] });
+    return node;
+  };
+  const finance = folder(root, 'Finance');
+  const invoices = folder(finance, 'Invoices');
+  folder(finance, 'Archive');
+  const hr = folder(root, 'HR');
+  folder(hr, 'Policies');
+  setAcl(world, finance.id, [{ type: 'group', id: MOCK_IDS.groupFinance, rights: owner() }, adminRole]);
+  setAcl(world, hr.id, [{ type: 'group', id: MOCK_IDS.groupHr, rights: owner() }, adminRole]);
+
+  const first = world.dir.users[0]!.user;
+  const second = world.dir.users[1]?.user ?? first;
+  const pdf = 'application/pdf';
+  createDoc(world, { folderId: finance.id, name: 'Budget-2027.pdf', contentType: pdf, createdBy: first, createdAtMs: at });
+  createDoc(world, { folderId: finance.id, name: 'Q4-report.pdf', contentType: pdf, createdBy: first, createdAtMs: at + 60_000 });
+  createDoc(world, { folderId: invoices.id, name: 'INV-4471.pdf', contentType: pdf, createdBy: first, createdAtMs: at + 120_000 });
+  createDoc(world, { folderId: hr.id, name: 'Employee-handbook.pdf', contentType: pdf, createdBy: second, createdAtMs: at + 180_000 });
+
+  // A failed upload that may be retried (STAGE_TIMEOUT is retryable) for "My uploads".
+  const upload: Upload = {
+    id: newId(world),
+    status: 'consumed',
+    filename: 'scan-batch-07.tif',
+    size: 1024,
+    contentType: 'image/tiff',
+    createdAt: iso(at),
+    expiresAt: iso(at + 24 * 3600_000),
+  };
+  const mj = createJob(world, { upload, targetFolderId: finance.id, submittedBy: first, source: 'upload' });
+  mj.createdMs = at;
+  mj.applied = mj.job.stages.length;
+  const error = { stage: 'normalize' as const, code: 'STAGE_TIMEOUT' as const, message: 'normalize timed out', attempt: 3, retryable: true, at: iso(at + 5000) };
+  Object.assign(mj.job, {
+    status: 'failed',
+    stage: 'normalize',
+    errors: [error],
+    failure: { code: error.code, message: error.message, stage: error.stage, at: error.at },
+    retryable: true,
+    cancellable: true,
+    createdAt: iso(at),
+    updatedAt: iso(at + 5000),
+    completedAt: iso(at + 5000),
+  });
 }

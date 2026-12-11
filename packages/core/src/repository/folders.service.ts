@@ -328,7 +328,7 @@ export class FoldersService {
           action: 'folder.moved',
           resourceType: 'folder',
           resourceId: id,
-          details: { name: f.name, from: f.parent_id, to: target.id, subtreeFolders, aclFollowed: aclId !== f.acl_id },
+          details: { name: f.name, from: f.parent_id, to: target.id, toName: target.name, subtreeFolders, aclFollowed: aclId !== f.acl_id },
         });
         await this.outbox.emit(trx, FolderMoved, {
           aggregateId: id,

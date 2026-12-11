@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 
-const PORT = 4173;
+const PORT = process.env.E2E_PORT ?? '4173';
 const host = (sub: string) => `http://${sub}.localhost:${PORT}`;
 
 async function expectNoAxeViolations(page: Page) {
