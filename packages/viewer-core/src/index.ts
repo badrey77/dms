@@ -1,2 +1,3 @@
-// @dms/viewer-core: placeholder until T0.40.
-export {};
+// @dms/viewer-core: framework-free page geometry and text model for the viewers (UI plan §1.2, §3.2).
+export * from './geometry';
+export * from './text';

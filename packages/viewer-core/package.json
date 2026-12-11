@@ -3,11 +3,20 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "viewer-core (UI stream; scaffolded in T0.40)",
+  "sideEffects": false,
+  "description": "Framework-free viewer geometry (zoom, rotation, normalised boxes, page layout) and text model (find, lines)",
+  "exports": {
+    ".": "./src/index.ts"
+  },
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json",
     "lint": "eslint src",
-    "test": "vitest run --passWithNoTests"
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@dms/eslint-config": "workspace:*",
+    "@dms/tsconfig": "workspace:*",
+    "vitest": "^3.2.4"
   }
 }
