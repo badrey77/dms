@@ -18,11 +18,19 @@ import type {
 } from 'msw';
 
 import type {
-  Me
+  Me,
+  Preferences,
+  RecentDocumentsPage
 } from '../../model';
 
 
-export const getGetMeResponseMock = (overrideResponse: Partial< Me > = {}): Me => ({groups: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), name: faker.string.alpha({length: {min: 10, max: 20}})})), permissions: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), roles: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), key: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.string.alpha({length: {min: 10, max: 20}})})), tenant: {name: faker.string.alpha({length: {min: 10, max: 20}}), slug: faker.string.alpha({length: {min: 10, max: 20}})}, user: {displayName: faker.string.alpha({length: {min: 10, max: 20}}), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), id: faker.string.uuid()}, ...overrideResponse})
+export const getGetMeResponseMock = (overrideResponse: Partial< Me > = {}): Me => ({groups: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), name: faker.string.alpha({length: {min: 10, max: 20}})})), permissions: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), preferences: {browse: {columns: faker.helpers.arrayElement([Array.from({ length: faker.number.int({ min: 1, max: 20 }) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 1, max: 64}}))),null,]), view: faker.helpers.arrayElement(['table','thumbnails'] as const)}, dateFormat: faker.helpers.arrayElement(['locale','iso'] as const), density: faker.helpers.arrayElement(['comfortable','compact'] as const), language: faker.helpers.arrayElement([faker.helpers.arrayElement(['en','fr'] as const),null,]), theme: faker.helpers.arrayElement(['light','dark','system'] as const), viewer: {defaultMode: faker.helpers.arrayElement(['pages','text','both'] as const), thumbnails: faker.datatype.boolean(), zoom: faker.helpers.arrayElement(['fit-width','fit-page','actual'] as const)}}, roles: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), key: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.string.alpha({length: {min: 10, max: 20}})})), tenant: {name: faker.string.alpha({length: {min: 10, max: 20}}), slug: faker.string.alpha({length: {min: 10, max: 20}})}, user: {displayName: faker.string.alpha({length: {min: 10, max: 20}}), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), id: faker.string.uuid()}, ...overrideResponse})
+
+export const getGetMyPreferencesResponseMock = (overrideResponse: Partial< Preferences > = {}): Preferences => ({browse: {columns: faker.helpers.arrayElement([Array.from({ length: faker.number.int({ min: 1, max: 20 }) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 1, max: 64}}))),null,]), view: faker.helpers.arrayElement(['table','thumbnails'] as const)}, dateFormat: faker.helpers.arrayElement(['locale','iso'] as const), density: faker.helpers.arrayElement(['comfortable','compact'] as const), language: faker.helpers.arrayElement([faker.helpers.arrayElement(['en','fr'] as const),null,]), theme: faker.helpers.arrayElement(['light','dark','system'] as const), viewer: {defaultMode: faker.helpers.arrayElement(['pages','text','both'] as const), thumbnails: faker.datatype.boolean(), zoom: faker.helpers.arrayElement(['fit-width','fit-page','actual'] as const)}, ...overrideResponse})
+
+export const getUpdateMyPreferencesResponseMock = (overrideResponse: Partial< Preferences > = {}): Preferences => ({browse: {columns: faker.helpers.arrayElement([Array.from({ length: faker.number.int({ min: 1, max: 20 }) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 1, max: 64}}))),null,]), view: faker.helpers.arrayElement(['table','thumbnails'] as const)}, dateFormat: faker.helpers.arrayElement(['locale','iso'] as const), density: faker.helpers.arrayElement(['comfortable','compact'] as const), language: faker.helpers.arrayElement([faker.helpers.arrayElement(['en','fr'] as const),null,]), theme: faker.helpers.arrayElement(['light','dark','system'] as const), viewer: {defaultMode: faker.helpers.arrayElement(['pages','text','both'] as const), thumbnails: faker.datatype.boolean(), zoom: faker.helpers.arrayElement(['fit-width','fit-page','actual'] as const)}, ...overrideResponse})
+
+export const getListMyRecentDocumentsResponseMock = (overrideResponse: Partial< RecentDocumentsPage > = {}): RecentDocumentsPage => ({items: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({currentVersionNo: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.number.int({min: -9007199254740991, max: 9007199254740991}),null,]), undefined]), failureReason: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), undefined]), folderId: faker.string.uuid(), folderPath: faker.string.alpha({length: {min: 10, max: 20}}), id: faker.string.uuid(), kind: faker.helpers.arrayElement(['folder','document'] as const), lastVersionNo: faker.helpers.arrayElement([faker.number.int({min: undefined, max: 9007199254740991}),null,]), lastViewedAt: `${faker.date.past().toISOString().split('.')[0]}Z`, legalHold: faker.helpers.arrayElement([faker.datatype.boolean(), undefined]), lock: faker.helpers.arrayElement([faker.helpers.arrayElement([{expiresAt: `${faker.date.past().toISOString().split('.')[0]}Z`, lockedAt: `${faker.date.past().toISOString().split('.')[0]}Z`, lockedBy: {displayName: faker.string.alpha({length: {min: 10, max: 20}}), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), id: faker.string.uuid()}},null,]), undefined]), mime: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), undefined]), name: faker.string.alpha({length: {min: 10, max: 20}}), pageCount: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.number.int({min: -9007199254740991, max: 9007199254740991}),null,]), undefined]), processingStage: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), undefined]), rights: faker.helpers.arrayElements(['readMeta','readContent','download','annotate','editMeta','editContent','create','delete','manageAcl','viewUnredacted','redact','startWorkflow','manageRecords'] as const), sizeBytes: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.number.int({min: -9007199254740991, max: 9007199254740991}),null,]), undefined]), status: faker.helpers.arrayElement([faker.helpers.arrayElement(['captured','processing','review','filed','in_workflow','active','retained','disposition_pending','disposed','failed','trashed'] as const), undefined]), trashedAt: faker.helpers.arrayElement([`${faker.date.past().toISOString().split('.')[0]}Z`,null,]), trashedBy: faker.helpers.arrayElement([{displayName: faker.string.alpha({length: {min: 10, max: 20}}), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), id: faker.string.uuid()},null,]), updatedAt: `${faker.date.past().toISOString().split('.')[0]}Z`})), nextCursor: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), ...overrideResponse})
 
 
 export const getGetMeMockHandler = (overrideResponse?: Me | ((info: Parameters<Parameters<typeof http.get>[1]>[0]) => Promise<Me> | Me), options?: RequestHandlerOptions) => {
@@ -36,6 +44,45 @@ export const getGetMeMockHandler = (overrideResponse?: Me | ((info: Parameters<P
       })
   }, options)
 }
+
+export const getGetMyPreferencesMockHandler = (overrideResponse?: Preferences | ((info: Parameters<Parameters<typeof http.get>[1]>[0]) => Promise<Preferences> | Preferences), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v1/me/preferences', async (info) => {
+  
+    return new HttpResponse(JSON.stringify(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getGetMyPreferencesResponseMock()),
+      { status: 200,
+        headers: { 'Content-Type': 'application/json' }
+      })
+  }, options)
+}
+
+export const getUpdateMyPreferencesMockHandler = (overrideResponse?: Preferences | ((info: Parameters<Parameters<typeof http.patch>[1]>[0]) => Promise<Preferences> | Preferences), options?: RequestHandlerOptions) => {
+  return http.patch('*/api/v1/me/preferences', async (info) => {
+  
+    return new HttpResponse(JSON.stringify(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getUpdateMyPreferencesResponseMock()),
+      { status: 200,
+        headers: { 'Content-Type': 'application/json' }
+      })
+  }, options)
+}
+
+export const getListMyRecentDocumentsMockHandler = (overrideResponse?: RecentDocumentsPage | ((info: Parameters<Parameters<typeof http.get>[1]>[0]) => Promise<RecentDocumentsPage> | RecentDocumentsPage), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v1/me/recent-documents', async (info) => {
+  
+    return new HttpResponse(JSON.stringify(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getListMyRecentDocumentsResponseMock()),
+      { status: 200,
+        headers: { 'Content-Type': 'application/json' }
+      })
+  }, options)
+}
 export const getMeMock = () => [
-  getGetMeMockHandler()
+  getGetMeMockHandler(),
+  getGetMyPreferencesMockHandler(),
+  getUpdateMyPreferencesMockHandler(),
+  getListMyRecentDocumentsMockHandler()
 ]

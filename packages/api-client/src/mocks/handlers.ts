@@ -80,6 +80,15 @@ const phase0Handlers: HttpHandler[] = [
       groups: groupRefsOf(dir, u),
       roles: roleRefsOf(dir, u),
       permissions: permissionsOf(dir, u),
+      // Phase 3 (CORE T3.03): defaults until the mock world stores preferences.
+      preferences: {
+        density: 'comfortable',
+        theme: 'light',
+        language: null,
+        dateFormat: 'locale',
+        viewer: { defaultMode: 'pages', thumbnails: true, zoom: 'fit-width' },
+        browse: { view: 'table', columns: null },
+      },
     };
     return HttpResponse.json(me);
   }),

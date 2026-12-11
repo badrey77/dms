@@ -106,6 +106,8 @@ export const deleteDocumentResponseCurrentVersionIdRegExp = new RegExp('^([0-9a-
 export const deleteDocumentResponseCurrentVersionPageCountMinOne = -9007199254740991;
 export const deleteDocumentResponseCurrentVersionPageCountMaxOne = 9007199254740991;
 
+export const deleteDocumentResponseCurrentVersionRestoredFromMaxOne = 9007199254740991;
+
 export const deleteDocumentResponseCurrentVersionSizeBytesMinOne = -9007199254740991;
 export const deleteDocumentResponseCurrentVersionSizeBytesMaxOne = 9007199254740991;
 
@@ -142,6 +144,7 @@ export const deleteDocumentResponse = zod.object({
   "mime": zod.string().nullable(),
   "originalFilename": zod.string().nullable(),
   "pageCount": zod.union([zod.number().min(deleteDocumentResponseCurrentVersionPageCountMinOne).max(deleteDocumentResponseCurrentVersionPageCountMaxOne),zod.null()]),
+  "restoredFrom": zod.union([zod.number().max(deleteDocumentResponseCurrentVersionRestoredFromMaxOne),zod.null()]),
   "sizeBytes": zod.union([zod.number().min(deleteDocumentResponseCurrentVersionSizeBytesMinOne).max(deleteDocumentResponseCurrentVersionSizeBytesMaxOne),zod.null()]),
   "source": zod.enum(['ingest', 'checkin', 'restore']),
   "versionNo": zod.number().max(deleteDocumentResponseCurrentVersionVersionNoMax)
@@ -185,6 +188,8 @@ export const getDocumentResponseCurrentVersionIdRegExp = new RegExp('^([0-9a-fA-
 export const getDocumentResponseCurrentVersionPageCountMinOne = -9007199254740991;
 export const getDocumentResponseCurrentVersionPageCountMaxOne = 9007199254740991;
 
+export const getDocumentResponseCurrentVersionRestoredFromMaxOne = 9007199254740991;
+
 export const getDocumentResponseCurrentVersionSizeBytesMinOne = -9007199254740991;
 export const getDocumentResponseCurrentVersionSizeBytesMaxOne = 9007199254740991;
 
@@ -221,6 +226,7 @@ export const getDocumentResponse = zod.object({
   "mime": zod.string().nullable(),
   "originalFilename": zod.string().nullable(),
   "pageCount": zod.union([zod.number().min(getDocumentResponseCurrentVersionPageCountMinOne).max(getDocumentResponseCurrentVersionPageCountMaxOne),zod.null()]),
+  "restoredFrom": zod.union([zod.number().max(getDocumentResponseCurrentVersionRestoredFromMaxOne),zod.null()]),
   "sizeBytes": zod.union([zod.number().min(getDocumentResponseCurrentVersionSizeBytesMinOne).max(getDocumentResponseCurrentVersionSizeBytesMaxOne),zod.null()]),
   "source": zod.enum(['ingest', 'checkin', 'restore']),
   "versionNo": zod.number().max(getDocumentResponseCurrentVersionVersionNoMax)
@@ -276,6 +282,8 @@ export const renameDocumentResponseCurrentVersionIdRegExp = new RegExp('^([0-9a-
 export const renameDocumentResponseCurrentVersionPageCountMinOne = -9007199254740991;
 export const renameDocumentResponseCurrentVersionPageCountMaxOne = 9007199254740991;
 
+export const renameDocumentResponseCurrentVersionRestoredFromMaxOne = 9007199254740991;
+
 export const renameDocumentResponseCurrentVersionSizeBytesMinOne = -9007199254740991;
 export const renameDocumentResponseCurrentVersionSizeBytesMaxOne = 9007199254740991;
 
@@ -312,6 +320,7 @@ export const renameDocumentResponse = zod.object({
   "mime": zod.string().nullable(),
   "originalFilename": zod.string().nullable(),
   "pageCount": zod.union([zod.number().min(renameDocumentResponseCurrentVersionPageCountMinOne).max(renameDocumentResponseCurrentVersionPageCountMaxOne),zod.null()]),
+  "restoredFrom": zod.union([zod.number().max(renameDocumentResponseCurrentVersionRestoredFromMaxOne),zod.null()]),
   "sizeBytes": zod.union([zod.number().min(renameDocumentResponseCurrentVersionSizeBytesMinOne).max(renameDocumentResponseCurrentVersionSizeBytesMaxOne),zod.null()]),
   "source": zod.enum(['ingest', 'checkin', 'restore']),
   "versionNo": zod.number().max(renameDocumentResponseCurrentVersionVersionNoMax)
@@ -439,6 +448,8 @@ export const checkinDocumentResponseCurrentVersionIdRegExp = new RegExp('^([0-9a
 export const checkinDocumentResponseCurrentVersionPageCountMinOne = -9007199254740991;
 export const checkinDocumentResponseCurrentVersionPageCountMaxOne = 9007199254740991;
 
+export const checkinDocumentResponseCurrentVersionRestoredFromMaxOne = 9007199254740991;
+
 export const checkinDocumentResponseCurrentVersionSizeBytesMinOne = -9007199254740991;
 export const checkinDocumentResponseCurrentVersionSizeBytesMaxOne = 9007199254740991;
 
@@ -475,6 +486,7 @@ export const checkinDocumentResponse = zod.object({
   "mime": zod.string().nullable(),
   "originalFilename": zod.string().nullable(),
   "pageCount": zod.union([zod.number().min(checkinDocumentResponseCurrentVersionPageCountMinOne).max(checkinDocumentResponseCurrentVersionPageCountMaxOne),zod.null()]),
+  "restoredFrom": zod.union([zod.number().max(checkinDocumentResponseCurrentVersionRestoredFromMaxOne),zod.null()]),
   "sizeBytes": zod.union([zod.number().min(checkinDocumentResponseCurrentVersionSizeBytesMinOne).max(checkinDocumentResponseCurrentVersionSizeBytesMaxOne),zod.null()]),
   "source": zod.enum(['ingest', 'checkin', 'restore']),
   "versionNo": zod.number().max(checkinDocumentResponseCurrentVersionVersionNoMax)
@@ -568,6 +580,8 @@ export const moveDocumentResponseCurrentVersionIdRegExp = new RegExp('^([0-9a-fA
 export const moveDocumentResponseCurrentVersionPageCountMinOne = -9007199254740991;
 export const moveDocumentResponseCurrentVersionPageCountMaxOne = 9007199254740991;
 
+export const moveDocumentResponseCurrentVersionRestoredFromMaxOne = 9007199254740991;
+
 export const moveDocumentResponseCurrentVersionSizeBytesMinOne = -9007199254740991;
 export const moveDocumentResponseCurrentVersionSizeBytesMaxOne = 9007199254740991;
 
@@ -604,6 +618,7 @@ export const moveDocumentResponse = zod.object({
   "mime": zod.string().nullable(),
   "originalFilename": zod.string().nullable(),
   "pageCount": zod.union([zod.number().min(moveDocumentResponseCurrentVersionPageCountMinOne).max(moveDocumentResponseCurrentVersionPageCountMaxOne),zod.null()]),
+  "restoredFrom": zod.union([zod.number().max(moveDocumentResponseCurrentVersionRestoredFromMaxOne),zod.null()]),
   "sizeBytes": zod.union([zod.number().min(moveDocumentResponseCurrentVersionSizeBytesMinOne).max(moveDocumentResponseCurrentVersionSizeBytesMaxOne),zod.null()]),
   "source": zod.enum(['ingest', 'checkin', 'restore']),
   "versionNo": zod.number().max(moveDocumentResponseCurrentVersionVersionNoMax)
@@ -647,6 +662,8 @@ export const restoreDocumentResponseCurrentVersionIdRegExp = new RegExp('^([0-9a
 export const restoreDocumentResponseCurrentVersionPageCountMinOne = -9007199254740991;
 export const restoreDocumentResponseCurrentVersionPageCountMaxOne = 9007199254740991;
 
+export const restoreDocumentResponseCurrentVersionRestoredFromMaxOne = 9007199254740991;
+
 export const restoreDocumentResponseCurrentVersionSizeBytesMinOne = -9007199254740991;
 export const restoreDocumentResponseCurrentVersionSizeBytesMaxOne = 9007199254740991;
 
@@ -683,6 +700,7 @@ export const restoreDocumentResponse = zod.object({
   "mime": zod.string().nullable(),
   "originalFilename": zod.string().nullable(),
   "pageCount": zod.union([zod.number().min(restoreDocumentResponseCurrentVersionPageCountMinOne).max(restoreDocumentResponseCurrentVersionPageCountMaxOne),zod.null()]),
+  "restoredFrom": zod.union([zod.number().max(restoreDocumentResponseCurrentVersionRestoredFromMaxOne),zod.null()]),
   "sizeBytes": zod.union([zod.number().min(restoreDocumentResponseCurrentVersionSizeBytesMinOne).max(restoreDocumentResponseCurrentVersionSizeBytesMaxOne),zod.null()]),
   "source": zod.enum(['ingest', 'checkin', 'restore']),
   "versionNo": zod.number().max(restoreDocumentResponseCurrentVersionVersionNoMax)
@@ -736,6 +754,8 @@ export const listDocumentVersionsResponseItemsItemIdRegExp = new RegExp('^([0-9a
 export const listDocumentVersionsResponseItemsItemPageCountMinOne = -9007199254740991;
 export const listDocumentVersionsResponseItemsItemPageCountMaxOne = 9007199254740991;
 
+export const listDocumentVersionsResponseItemsItemRestoredFromMaxOne = 9007199254740991;
+
 export const listDocumentVersionsResponseItemsItemSizeBytesMinOne = -9007199254740991;
 export const listDocumentVersionsResponseItemsItemSizeBytesMaxOne = 9007199254740991;
 
@@ -757,6 +777,7 @@ export const listDocumentVersionsResponse = zod.object({
   "mime": zod.string().nullable(),
   "originalFilename": zod.string().nullable(),
   "pageCount": zod.union([zod.number().min(listDocumentVersionsResponseItemsItemPageCountMinOne).max(listDocumentVersionsResponseItemsItemPageCountMaxOne),zod.null()]),
+  "restoredFrom": zod.union([zod.number().max(listDocumentVersionsResponseItemsItemRestoredFromMaxOne),zod.null()]),
   "sizeBytes": zod.union([zod.number().min(listDocumentVersionsResponseItemsItemSizeBytesMinOne).max(listDocumentVersionsResponseItemsItemSizeBytesMaxOne),zod.null()]),
   "source": zod.enum(['ingest', 'checkin', 'restore']),
   "versionNo": zod.number().max(listDocumentVersionsResponseItemsItemVersionNoMax)
@@ -783,6 +804,8 @@ export const getDocumentVersionResponseIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[
 export const getDocumentVersionResponsePageCountMinOne = -9007199254740991;
 export const getDocumentVersionResponsePageCountMaxOne = 9007199254740991;
 
+export const getDocumentVersionResponseRestoredFromMaxOne = 9007199254740991;
+
 export const getDocumentVersionResponseSizeBytesMinOne = -9007199254740991;
 export const getDocumentVersionResponseSizeBytesMaxOne = 9007199254740991;
 
@@ -803,8 +826,35 @@ export const getDocumentVersionResponse = zod.object({
   "mime": zod.string().nullable(),
   "originalFilename": zod.string().nullable(),
   "pageCount": zod.union([zod.number().min(getDocumentVersionResponsePageCountMinOne).max(getDocumentVersionResponsePageCountMaxOne),zod.null()]),
+  "restoredFrom": zod.union([zod.number().max(getDocumentVersionResponseRestoredFromMaxOne),zod.null()]),
   "sizeBytes": zod.union([zod.number().min(getDocumentVersionResponseSizeBytesMinOne).max(getDocumentVersionResponseSizeBytesMaxOne),zod.null()]),
   "source": zod.enum(['ingest', 'checkin', 'restore']),
   "versionNo": zod.number().max(getDocumentVersionResponseVersionNoMax)
+})
+
+/**
+ * @summary Restore version n as a new version n+1 (same blob, synchronous; EDIT_CONTENT, If-Match). 409 DOCUMENT_LOCKED when checked out by someone else
+ */
+export const restoreDocumentVersionPathIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const restoreDocumentVersionPathNMax = 9007199254740991;
+
+
+
+export const restoreDocumentVersionParams = zod.object({
+  "id": zod.string().uuid().regex(restoreDocumentVersionPathIdRegExp),
+  "n": zod.number().max(restoreDocumentVersionPathNMax)
+})
+
+export const restoreDocumentVersionHeader = zod.object({
+  "If-Match": zod.string().describe('ETag of the document, W\/\"<rowVersion>\"'),
+  "Idempotency-Key": zod.string().optional().describe('Client-generated key (≤ 255 visible ASCII chars); kept 24 h')
+})
+
+export const restoreDocumentVersionBodyCommentMax = 2000;
+
+
+
+export const restoreDocumentVersionBody = zod.object({
+  "comment": zod.string().max(restoreDocumentVersionBodyCommentMax).optional()
 })
 

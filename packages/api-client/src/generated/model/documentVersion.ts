@@ -11,6 +11,7 @@ import type { DocumentVersionLabel } from './documentVersionLabel';
 import type { DocumentVersionMime } from './documentVersionMime';
 import type { DocumentVersionOriginalFilename } from './documentVersionOriginalFilename';
 import type { DocumentVersionPageCount } from './documentVersionPageCount';
+import type { DocumentVersionRestoredFrom } from './documentVersionRestoredFrom';
 import type { DocumentVersionSizeBytes } from './documentVersionSizeBytes';
 import type { DocumentVersionSource } from './documentVersionSource';
 
@@ -25,6 +26,7 @@ export interface DocumentVersion {
   mime: DocumentVersionMime;
   originalFilename: DocumentVersionOriginalFilename;
   pageCount: DocumentVersionPageCount;
+  restoredFrom: DocumentVersionRestoredFrom;
   sizeBytes: DocumentVersionSizeBytes;
   source: DocumentVersionSource;
   /**
