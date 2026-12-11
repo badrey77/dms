@@ -45,6 +45,9 @@ export {
 export type { KcUser } from './tenancy/keycloak-admin.js';
 
 // iam
+export { AuditSealService, GENESIS_HASH, chainHash, type SealResult } from './audit/audit-seal.service.js';
+export { AuditLogService } from './audit/audit-log.service.js';
+export { AuditLogModule } from './audit/audit-log.module.js';
 export { IamModule } from './iam/iam.module.js';
 export { UsersService, type UserRecord } from './iam/users.service.js';
 export { SessionsService, type SessionRecord } from './iam/sessions.service.js';

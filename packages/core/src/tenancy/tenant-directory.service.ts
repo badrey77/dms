@@ -78,13 +78,26 @@ export class TenantDirectory {
 
   /**
    * Ids of the tenants that run work (`active`). Implements @dms/queue's `ActiveTenantProvider`
-   * (platform cron fan-out, D-34); not cached, cron ticks are rare.
+   * (platform cron fan-out, D-34); not cached (one small platform query per tick).
    */
   async listActiveTenantIds(): Promise<string[]> {
     const rows = await this.platform.platformTx((trx) =>
       trx.selectFrom('tenant').select('id').where('status', '=', 'active').orderBy('id').execute(),
     );
     return rows.map((r) => r.id);
+  }
+
+  /** Active tenants with their settings (CLIs such as `audit:verify`). */
+  async listActive(): Promise<ResolvedTenant[]> {
+    const rows = await this.platform.platformTx((trx) =>
+      trx
+        .selectFrom('tenant as t')
+        .select(['t.id', 't.slug', 't.name', 't.status', 't.oidc_issuer', 't.oidc_client_id', 't.oidc_client_secret_ref', 't.settings'])
+        .where('t.status', '=', 'active')
+        .orderBy('t.slug')
+        .execute(),
+    );
+    return rows.map(toResolved);
   }
 
   /** Drop cached entries (after provisioning, suspension, domain changes). */

@@ -1,5 +1,5 @@
 /**
- * Audit log API (T2.07, D-11, D-37). `GET /audit` needs the `audit.read` permission (403 FORBIDDEN otherwise);
+ * Audit log API (T2.07, D-11, D-37). `GET /audit` needs the `audit.read` permission (403 PERMISSION_REQUIRED otherwise);
  * every query is itself audited (`audit.queried`). `GET /audit/verify` recomputes the tenant's hash chain.
  */
 import { z } from 'zod';

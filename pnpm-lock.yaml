@@ -278,6 +278,9 @@ importers:
       '@dms/queue':
         specifier: workspace:*
         version: link:../../packages/queue
+      '@dms/storage':
+        specifier: workspace:^
+        version: link:../../packages/storage
       '@nestjs/common':
         specifier: ^11
         version: 11.2.12(reflect-metadata@0.2.2)(rxjs@7.8.2)

@@ -66,6 +66,8 @@ export const envSchema = z.object({
   S3_ACCESS_KEY: z.string().default('dms-app'),
   S3_SECRET_KEY: z.string().default('dms-app-secret'),
   S3_BUCKET_PRIMARY: z.string().default('dms-primary'),
+  /** Nightly audit chain anchors (T2.07, D-37); created with Object Lock by infra/minio/bootstrap.sh. */
+  S3_BUCKET_AUDIT_ARCHIVE: z.string().default('dms-audit-archive'),
 
   /** Content and capture (PIPE). Buckets come from the `volume` table; these are runtime knobs. */
   /** Presigned PUT/part URL lifetime for uploads (D-13). */

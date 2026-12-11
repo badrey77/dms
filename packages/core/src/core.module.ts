@@ -7,6 +7,7 @@ import { DatabaseService, TenantDb } from './platform/database.js';
 import { IdempotencyService } from './platform/idempotency.service.js';
 import { OutboxService } from './platform/outbox.service.js';
 import { ENV } from './platform/tokens.js';
+import { AuditLogModule } from './audit/audit-log.module.js';
 import { AuditModule } from './audit/audit.module.js';
 import { IamModule } from './iam/iam.module.js';
 import { RepositoryModule } from './repository/repository.module.js';
@@ -52,8 +53,9 @@ export class CoreModule {
         IamModule,
         AuditModule,
         RepositoryModule,
+        AuditLogModule,
       ],
-      exports: [TenancyModule, IamModule, AuditModule, RepositoryModule],
+      exports: [TenancyModule, IamModule, AuditModule, RepositoryModule, AuditLogModule],
     };
   }
 }

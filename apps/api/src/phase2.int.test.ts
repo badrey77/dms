@@ -1,7 +1,8 @@
 /**
  * Phase 2 CORE integration (Testcontainers Postgres + test issuer): IAM schema and root ACL (T2.01), group sync
  * (T2.02), authorization v1 + overlays + break-glass + generated matrix (T2.03), ACL API (T2.04), identity admin
- * (T2.05), move / trash / restore incl. a 10k-folder move (T2.06), security regressions (T2.08).
+ * (T2.05), move / trash / restore incl. a 10k-folder move (T2.06), audit sealer + verify + tamper (T2.07),
+ * security regressions (T2.08).
  */
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
@@ -10,8 +11,8 @@ import { loadConfig } from '@dms/config';
 import { newId } from '@dms/contracts';
 import { PRESETS, RIGHT_WIRE_NAMES, Rights, toWireNames, type PresetName } from '@dms/domain/rights';
 import { SYSTEM_ROLES } from '@dms/domain/iam';
-import { CORE_INGEST_PORT, GroupSyncService, type CoreIngestPort, type IngestSubmissionPort } from '@dms/core';
-import { sql } from '@dms/db';
+import { AuditSealService, CORE_INGEST_PORT, GroupSyncService, type CoreIngestPort, type IngestSubmissionPort } from '@dms/core';
+import { Db, sql } from '@dms/db';
 import { createLogger } from '@dms/observability';
 import { TestIssuer, createTestDatabase, createTestTenant, stopTestDatabases, type TestDatabase, type TestTenant } from '@dms/testing';
 import { createApp } from './bootstrap.js';
@@ -617,5 +618,52 @@ describe('security regressions (T2.08)', () => {
       .set('If-Match', etag)
       .send({ inherit: false, entries: [{ principalType: 'user', principalId: ids.alice, rights: rightsOf('owner') }, { principalType: 'role', principalId: await roleId('admin', globex), rights: rightsOf('owner') }] })
       .expect(400);
+  });
+});
+
+// Last: it tampers with acme's audit log.
+describe('audit sealer, GET /audit and verification (T2.07)', () => {
+  it('seals every event in a per-tenant hash chain; GET /audit needs audit.read and shows seal positions', async () => {
+    const seals = app.get(AuditSealService);
+    const first = await acme.withTenant((trx) => seals.seal(trx));
+    expect(first.sealed).toBeGreaterThan(50);
+    expect(await acme.withTenant((trx) => seals.seal(trx))).toMatchObject({ sealed: 0, headSeq: first.headSeq });
+    await globex.withTenant((trx) => seals.seal(trx));
+    expect((await as('ivan').get('/api/v1/audit').expect(403)).body.code).toBe('PERMISSION_REQUIRED');
+    const page = await as('audrey').get('/api/v1/audit?action=acl.&limit=5').expect(200);
+    expect(page.body.items.length).toBe(5);
+    expect(page.body.items.every((e: { action: string; sealSeq: number | null }) => e.action.startsWith('acl.') && e.sealSeq !== null)).toBe(true);
+    expect(page.body.items[0].actor).toMatchObject({ type: 'user', displayName: 'Ada Admin' });
+    const next = await as('audrey').get(`/api/v1/audit?action=acl.&limit=5&cursor=${page.body.nextCursor}`).expect(200);
+    expect(next.body.items[0].id).not.toBe(page.body.items[4].id);
+    const byDoc = await as('audrey').get(`/api/v1/audit?actorId=${ids.alice}&outcome=denied`).expect(200);
+    expect(byDoc.body.items.every((e: { outcome: string }) => e.outcome === 'denied')).toBe(true);
+    // globex sees only its own chain and events
+    const g = await as('gina', globex).get('/api/v1/audit?limit=100').expect(200);
+    expect(JSON.stringify(g.body)).not.toContain(acme.id);
+    const queried = await acme.withTenant((trx) => trx.selectFrom('audit_event').select('id').where('action', '=', 'audit.queried').where('actor_id', '=', ids.audrey!).execute());
+    expect(queried.length).toBeGreaterThanOrEqual(3);
+  });
+
+  it('verify is OK; a row changed behind the app (superuser, trigger bypassed) is detected', async () => {
+    const ok = await as('audrey').get('/api/v1/audit/verify').expect(200);
+    expect(ok.body).toMatchObject({ ok: true, mismatch: null });
+    expect(ok.body.sealed).toBeGreaterThan(50);
+    const su = Db.connect({ connectionString: db.server.url('postgres', db.name), max: 1 });
+    try {
+      await su.tx({ tenantId: acme.id }, async (trx) => {
+        await sql`set local session_replication_role = replica`.execute(trx);
+        await sql`update audit_event set details = details || '{"tampered": true}'::jsonb
+                   where id = (select audit_id from audit_seal where tenant_id = ${acme.id}::uuid and seq = 3)`.execute(trx);
+      });
+    } finally {
+      await su.destroy();
+    }
+    const bad = await as('audrey').get('/api/v1/audit/verify').expect(200);
+    expect(bad.body).toMatchObject({ ok: false, mismatch: { seq: 3, reason: 'hash_mismatch' } });
+    expect((await as('gina', globex).get('/api/v1/audit/verify').expect(200)).body.ok).toBe(true);
+    // the app roles cannot tamper: audit_event and audit_seal are insert-only
+    await expect(acme.withTenant((trx) => sql`update audit_seal set hash = repeat('0', 64) where seq = 1`.execute(trx))).rejects.toThrow();
+    await expect(acme.withTenant((trx) => sql`delete from audit_event where true`.execute(trx))).rejects.toThrow();
   });
 });
