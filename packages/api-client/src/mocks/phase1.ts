@@ -9,7 +9,10 @@ import type {
   UpdateDocument,
   UpdateFolder,
 } from '../generated/model';
-import { authed, problem, storage, worldOf } from './common';
+import type { UserSummary } from '../generated/model';
+import type { Right } from '../phase2/types';
+import { authed, currentUser, problem, storage, worldOf } from './common';
+import type { MockUser } from './identity';
 import { OWNER_RIGHTS, type MockFolderNode, type MockTenant } from './data';
 import {
   addActivity,
@@ -17,6 +20,7 @@ import {
   createJob,
   etagOf,
   newId,
+  rightsFor,
   tickJob,
   type MockDoc,
   type MockWorld,
@@ -35,8 +39,11 @@ function stageMs(): number {
   return Number.isFinite(n) && n >= 0 ? n : 700;
 }
 
-function tickAll(world: MockWorld) {
-  for (const mj of world.jobs.values()) tickJob(world, mj, stageMs(), world.tenant.user);
+export function tickAll(world: MockWorld) {
+  for (const mj of world.jobs.values()) {
+    const submitter = world.dir.users.find((u) => u.user.id === mj.job.submittedBy)?.user ?? world.tenant.user;
+    tickJob(world, mj, stageMs(), submitter);
+  }
 }
 
 function ifMatch(request: Request, rowVersion: number): Response | null {
@@ -60,34 +67,51 @@ function nameTaken(world: MockWorld, folderId: string, name: string, exceptId?: 
   );
 }
 
-type Ctx = { tenant: MockTenant; world: MockWorld };
-type DocCtx = Ctx & { md: MockDoc };
+export type Ctx = { tenant: MockTenant; world: MockWorld; me: MockUser; user: UserSummary };
+export type DocCtx = Ctx & { md: MockDoc; rights: Right[] };
 
-function ctx(request: Request): Ctx | Response {
+export function ctx(request: Request): Ctx | Response {
   const r = authed(request);
   if ('error' in r) return r.error;
   const world = worldOf(r.tenant);
   tickAll(world);
-  return { tenant: r.tenant, world };
+  const me = currentUser(r.tenant);
+  return { tenant: r.tenant, world, me, user: me.user };
 }
 
-function docCtx(request: Request, id: unknown): DocCtx | Response {
+export const notFoundDoc = () => problem(404, 'NOT_FOUND', 'Document not found', 'The document does not exist or you cannot see it.');
+export const notFoundFolder = () => problem(404, 'NOT_FOUND', 'Folder not found', 'The folder does not exist or you cannot see it.');
+export const aclDenied = () => problem(403, 'ACL_DENIED', 'Permission denied', 'You do not have permission to do this.');
+
+/** Loads a document the caller can see (READ_META, else 404) and, when `required` is given, holds that right (else 403). */
+export function docCtx(request: Request, id: unknown, required?: Right): DocCtx | Response {
   const c = ctx(request);
   if (c instanceof Response) return c;
   const md = c.world.documents.get(String(id));
-  if (!md || md.doc.status === 'trashed') {
-    return problem(404, 'NOT_FOUND', 'Document not found', 'The document does not exist or you cannot see it.');
-  }
-  return { ...c, md };
+  if (!md || md.doc.status === 'trashed') return notFoundDoc();
+  const rights = rightsFor(c.world, c.me, 'document', md.doc.id);
+  if (!rights.includes('readMeta')) return notFoundDoc();
+  if (required && !rights.includes(required)) return aclDenied();
+  return { ...c, md, rights };
 }
 
-/** `Document` as CORE serves it (phase1-interfaces §2): + `rowVersion`, `failureReason`. */
-const docBody = (md: MockDoc) => ({ ...md.doc, rowVersion: md.rowVersion, failureReason: md.failureReason ?? null });
-const docResponse = (md: MockDoc, status = 200) => HttpResponse.json(docBody(md), { status, headers: { ETag: etagOf(md.rowVersion) } });
+/** Rights of the caller on a folder; null when it does not exist or is not visible (404). */
+export function folderRights(c: Ctx, id: string): Right[] | null {
+  if (!c.world.folders.get(id)) return null;
+  const rights = rightsFor(c.world, c.me, 'folder', id);
+  return rights.includes('readMeta') ? rights : null;
+}
 
-function folderPlain(node: MockFolderNode) {
+/** `Document` as CORE serves it (phase1-interfaces §2): + `rowVersion`, `failureReason`, the caller's `rights`. */
+export const docBody = (md: MockDoc, rights: Right[]) => ({ ...md.doc, rights, rowVersion: md.rowVersion, failureReason: md.failureReason ?? null });
+export const docResponse = (c: DocCtx, status = 200) => {
+  const rights = rightsFor(c.world, c.me, 'document', c.md.doc.id);
+  return HttpResponse.json(docBody(c.md, rights), { status, headers: { ETag: etagOf(c.md.rowVersion) } });
+};
+
+export function folderPlain(node: MockFolderNode, rights?: Right[]) {
   const { children: _c, ...folder } = node;
-  return folder;
+  return rights ? { ...folder, rights } : folder;
 }
 
 function pageSvg(title: string, pageNo: number, versionNo: number, size: string): string {
@@ -116,7 +140,9 @@ export const phase1Handlers: HttpHandler[] = [
     const body = (await request.json()) as CreateFolder;
     const name = (body.name ?? '').trim();
     const parent = c.world.folders.get(body.parentId);
-    if (!parent) return problem(404, 'NOT_FOUND', 'Folder not found');
+    const parentRights = parent ? folderRights(c, parent.id) : null;
+    if (!parent || !parentRights) return notFoundFolder();
+    if (!parentRights.includes('create')) return aclDenied();
     if (!name) return problem(400, 'VALIDATION_FAILED', 'The request is invalid', 'Enter a name.', { errors: [{ path: 'name', message: 'Required', code: 'too_small' }] });
     if (nameTaken(c.world, parent.id, name)) return problem(409, 'NAME_CONFLICT', 'An item with this name already exists');
     const now = new Date().toISOString();
@@ -133,14 +159,16 @@ export const phase1Handlers: HttpHandler[] = [
     c.world.folders.set(node.id, node);
     c.world.folderVersions.set(node.id, 1);
     parent.children.push({ kind: 'folder', id: node.id, name, updatedAt: now, rights: OWNER_RIGHTS });
-    return HttpResponse.json(folderPlain(node), { status: 201, headers: { ETag: etagOf(1), Location: `/api/v1/folders/${node.id}` } });
+    return HttpResponse.json(folderPlain(node, folderRights(c, node.id) ?? []), { status: 201, headers: { ETag: etagOf(1), Location: `/api/v1/folders/${node.id}` } });
   }),
 
   http.patch('*/api/v1/folders/:id', async ({ request, params }) => {
     const c = ctx(request);
     if (c instanceof Response) return c;
     const node = c.world.folders.get(String(params.id));
-    if (!node) return problem(404, 'NOT_FOUND', 'Folder not found');
+    const rights = node ? folderRights(c, node.id) : null;
+    if (!node || !rights) return notFoundFolder();
+    if (!rights.includes('editMeta')) return aclDenied();
     const version = c.world.folderVersions.get(node.id) ?? 1;
     const pre = ifMatch(request, version);
     if (pre) return pre;
@@ -156,18 +184,18 @@ export const phase1Handlers: HttpHandler[] = [
       if (entry) Object.assign(entry, { name, updatedAt: now });
     }
     c.world.folderVersions.set(node.id, version + 1);
-    return HttpResponse.json(folderPlain(node), { headers: { ETag: etagOf(version + 1) } });
+    return HttpResponse.json(folderPlain(node, rights), { headers: { ETag: etagOf(version + 1) } });
   }),
 
   /* -------------------------------------------------------------- documents */
   http.get('*/api/v1/documents/:id', ({ request, params }) => {
     const c = docCtx(request, params.id);
     if (c instanceof Response) return c;
-    return docResponse(c.md);
+    return docResponse(c);
   }),
 
   http.patch('*/api/v1/documents/:id', async ({ request, params }) => {
-    const c = docCtx(request, params.id);
+    const c = docCtx(request, params.id, 'editMeta');
     if (c instanceof Response) return c;
     const pre = ifMatch(request, c.md.rowVersion);
     if (pre) return pre;
@@ -177,24 +205,25 @@ export const phase1Handlers: HttpHandler[] = [
     const from = c.md.doc.name;
     c.md.doc.name = name;
     bumpDoc(c.md);
-    addActivity(c.world, c.md, 'document.renamed', c.tenant.user, null, { from, to: name });
-    return docResponse(c.md);
+    addActivity(c.world, c.md, 'document.renamed', c.user, null, { from, to: name });
+    return docResponse(c);
   }),
 
   http.post('*/api/v1/documents/:id/checkout', ({ request, params }) => {
     const c = docCtx(request, params.id);
     if (c instanceof Response) return c;
-    const { md, tenant } = c;
-    if (md.doc.lock && md.doc.lock.lockedBy.id !== tenant.user.id) {
+    const { md, user } = c;
+    if (md.doc.lock && md.doc.lock.lockedBy.id !== user.id) {
       return problem(409, 'DOCUMENT_LOCKED', 'Document is checked out', `Checked out by ${md.doc.lock.lockedBy.displayName}.`, {
         lock: md.doc.lock,
       });
     }
+    if (!c.rights.includes('editContent')) return aclDenied();
     if (!md.doc.lock) {
       const now = Date.now();
-      md.doc.lock = { lockedBy: tenant.user, lockedAt: new Date(now).toISOString(), expiresAt: new Date(now + 7 * 24 * 3600_000).toISOString() };
+      md.doc.lock = { lockedBy: user, lockedAt: new Date(now).toISOString(), expiresAt: new Date(now + 7 * 24 * 3600_000).toISOString() };
       bumpDoc(md);
-      addActivity(c.world, md, 'document.checked_out', tenant.user, md.doc.currentVersion?.versionNo ?? null);
+      addActivity(c.world, md, 'document.checked_out', user, md.doc.currentVersion?.versionNo ?? null);
     }
     return HttpResponse.json(md.doc.lock);
   }),
@@ -202,14 +231,14 @@ export const phase1Handlers: HttpHandler[] = [
   http.delete('*/api/v1/documents/:id/checkout', ({ request, params }) => {
     const c = docCtx(request, params.id);
     if (c instanceof Response) return c;
-    const { md, tenant } = c;
-    if (md.doc.lock && md.doc.lock.lockedBy.id !== tenant.user.id) {
+    const { md, user } = c;
+    if (md.doc.lock && md.doc.lock.lockedBy.id !== user.id) {
       return problem(409, 'DOCUMENT_LOCKED', 'Document is checked out', `Checked out by ${md.doc.lock.lockedBy.displayName}.`);
     }
     if (md.doc.lock) {
       md.doc.lock = null;
       bumpDoc(md);
-      addActivity(c.world, md, 'document.checkout_cancelled', tenant.user, md.doc.currentVersion?.versionNo ?? null);
+      addActivity(c.world, md, 'document.checkout_cancelled', user, md.doc.currentVersion?.versionNo ?? null);
     }
     return new HttpResponse(null, { status: 204 });
   }),
@@ -217,27 +246,27 @@ export const phase1Handlers: HttpHandler[] = [
   http.post('*/api/v1/documents/:id/checkin', async ({ request, params }) => {
     const c = docCtx(request, params.id);
     if (c instanceof Response) return c;
-    const { md, tenant, world } = c;
+    const { md, user, world } = c;
     if (!request.headers.get('Idempotency-Key')) return problem(400, 'IDEMPOTENCY_KEY_REQUIRED', 'Idempotency-Key header required');
     const key = `checkin:${request.headers.get('Idempotency-Key')}`;
     const replay = world.idempotency.get(key);
     if (replay) return HttpResponse.json(replay, { status: 202 });
     const pre = ifMatch(request, md.rowVersion);
     if (pre) return pre;
-    if (!md.doc.lock || md.doc.lock.lockedBy.id !== tenant.user.id) {
+    if (!md.doc.lock || md.doc.lock.lockedBy.id !== user.id) {
       return problem(409, 'DOCUMENT_LOCKED', 'Document is not checked out by you', md.doc.lock ? `Checked out by ${md.doc.lock.lockedBy.displayName}.` : 'Check the document out first.');
     }
     const body = (await request.json()) as { uploadId?: string; comment?: string };
     if (!body.uploadId) {
       md.doc.lock = null;
       bumpDoc(md);
-      addActivity(world, md, 'document.checkout_cancelled', tenant.user, md.doc.currentVersion?.versionNo ?? null);
-      return docResponse(md);
+      addActivity(world, md, 'document.checkout_cancelled', user, md.doc.currentVersion?.versionNo ?? null);
+      return docResponse(c);
     }
     const up = world.uploads.get(body.uploadId);
     if (!up || up.upload.status !== 'uploaded') return problem(422, 'UPLOAD_NOT_COMPLETE', 'Upload not complete');
     up.upload.status = 'consumed';
-    const mj = createJob(world, { upload: up.upload, targetDocumentId: md.doc.id, comment: body.comment, submittedBy: tenant.user, source: 'checkin' });
+    const mj = createJob(world, { upload: up.upload, targetDocumentId: md.doc.id, comment: body.comment, submittedBy: user, source: 'checkin' });
     const accepted = { ingestJobId: mj.job.id, location: `/api/v1/ingest/${mj.job.id}` };
     world.idempotency.set(key, accepted);
     return HttpResponse.json(accepted, { status: 202, headers: { Location: accepted.location } });
@@ -271,19 +300,19 @@ export const phase1Handlers: HttpHandler[] = [
 
   /* -------------------------------------------------------------- content read */
   http.get('*/api/v1/documents/:id/pages/:n', ({ request, params }) => {
-    const c = docCtx(request, params.id);
+    const c = docCtx(request, params.id, 'readContent');
     if (c instanceof Response) return c;
-    const { md, tenant, world } = c;
+    const { md, user, world } = c;
     const v = versionOf(md, request);
     const n = Number(params.n);
     if (!v || !v.pageCount || n < 1 || n > v.pageCount) return problem(404, 'NOT_FOUND', 'Page not found');
     if (n === 1) {
       // View audit with dedupe (D-11): one "viewed" per user and version per minute.
-      const key = `${tenant.user.id}:${v.versionNo}`;
+      const key = `${user.id}:${v.versionNo}`;
       const last = md.lastViewed.get(key) ?? 0;
       if (Date.now() - last > 60_000) {
         md.lastViewed.set(key, Date.now());
-        addActivity(world, md, 'document.viewed', tenant.user, v.versionNo);
+        addActivity(world, md, 'document.viewed', user, v.versionNo);
       }
     }
     const size = new URL(request.url).searchParams.get('size') ?? 'view';
@@ -293,7 +322,7 @@ export const phase1Handlers: HttpHandler[] = [
   }),
 
   http.get('*/api/v1/documents/:id/thumbnail', ({ request, params }) => {
-    const c = docCtx(request, params.id);
+    const c = docCtx(request, params.id, 'readContent');
     if (c instanceof Response) return c;
     const v = versionOf(c.md, request);
     if (!v?.pageCount || c.md.doc.status !== 'active') return problem(404, 'NOT_FOUND', 'No thumbnail yet');
@@ -301,11 +330,12 @@ export const phase1Handlers: HttpHandler[] = [
   }),
 
   http.get('*/api/v1/documents/:id/content', ({ request, params }) => {
-    const c = docCtx(request, params.id);
+    const attachment = new URL(request.url).searchParams.get('disposition') === 'attachment';
+    const c = docCtx(request, params.id, attachment ? 'download' : 'readContent');
     if (c instanceof Response) return c;
     const v = versionOf(c.md, request);
     if (!v) return problem(404, 'NOT_FOUND', 'Version not found');
-    addActivity(c.world, c.md, 'document.downloaded', c.tenant.user, v.versionNo);
+    addActivity(c.world, c.md, 'document.downloaded', c.user, v.versionNo);
     return new HttpResponse(pageSvg(c.md.doc.name, 1, v.versionNo, 'view'), {
       headers: { 'Content-Type': 'image/svg+xml', 'Content-Disposition': `attachment; filename="${encodeURIComponent(v.originalFilename ?? c.md.doc.name)}.svg"` },
     });
@@ -386,7 +416,11 @@ export const phase1Handlers: HttpHandler[] = [
     if (!body.targetFolderId === !body.targetDocumentId) {
       return problem(400, 'VALIDATION_FAILED', 'The request is invalid', 'Exactly one of targetFolderId or targetDocumentId is required.');
     }
-    if (body.targetFolderId && !c.world.folders.get(body.targetFolderId)) return problem(404, 'NOT_FOUND', 'Folder not found');
+    if (body.targetFolderId) {
+      const rights = folderRights(c, body.targetFolderId);
+      if (!rights) return notFoundFolder();
+      if (!rights.includes('create')) return aclDenied();
+    }
     const uploadId = body.uploadIds[0];
     const up = uploadId ? c.world.uploads.get(uploadId) : undefined;
     if (!up) return problem(404, 'UPLOAD_NOT_FOUND', 'Upload not found');
@@ -397,7 +431,7 @@ export const phase1Handlers: HttpHandler[] = [
       targetFolderId: body.targetFolderId,
       targetDocumentId: body.targetDocumentId,
       comment: body.comment,
-      submittedBy: c.tenant.user,
+      submittedBy: c.user,
       source: 'upload',
     });
     c.world.idempotency.set(`ingest:${idem}`, mj.job.id);
@@ -408,6 +442,6 @@ export const phase1Handlers: HttpHandler[] = [
     const c = ctx(request);
     if (c instanceof Response) return c;
     const mj = c.world.jobs.get(String(params.id));
-    return mj ? HttpResponse.json(mj.job) : problem(404, 'NOT_FOUND', 'Ingest job not found');
+    return mj && mj.job.submittedBy === c.user.id ? HttpResponse.json(mj.job) : problem(404, 'NOT_FOUND', 'Ingest job not found');
   }),
 ];

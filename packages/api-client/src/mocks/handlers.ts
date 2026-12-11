@@ -3,9 +3,10 @@ import type { FolderChildrenPage, FolderWithAncestors, Me, Session } from '../ge
 import { CSRF_COOKIE, CSRF_HEADER, readCookie } from '../http/fetcher';
 import {
   authed,
+  currentUser,
   ensureCsrfCookie,
-  folderStore,
   hostnameOf,
+  persistTouchedWorlds,
   isMockSignedIn,
   mockSignOut,
   problem,
@@ -15,8 +16,10 @@ import {
   worldOf,
 } from './common';
 import { ancestorsOf } from './data';
-import { phase1Handlers } from './phase1';
-import { childrenOf, etagOf } from './world';
+import { permissionsOf, roleKeysOf } from './identity';
+import { ctx, folderPlain, folderRights, notFoundFolder, phase1Handlers } from './phase1';
+import { phase2Handlers } from './phase2';
+import { childrenOf, etagOf, rightsFor } from './world';
 
 /**
  * Scenario handlers for `VITE_MOCK=1` and tests. They follow the Phase 0 contract, including tenant resolution
@@ -27,6 +30,9 @@ import { childrenOf, etagOf } from './world';
  *   dms.mock.signedOut.<slug> = '1'  -> /auth/session answers 401 (set by POST /auth/logout)
  *   dms.mock.ttlSeconds = '90'       -> session expiresAt = now + 90 s (exercise the expiry warning)
  *   dms.mock.sample = '1'            -> seed a few folders and documents instead of the empty root
+ *   dms.mock.sample = 'phase2'       -> Phase 2 demo seed (Finance / HR trees with group ACLs, admin users)
+ *   dms.mock.user.<slug> = 'bob'     -> the signed-in mock user (chosen on the mock login page)
+ *   dms.mock.persist = '0'           -> keep mock data in memory only (default: saved to localStorage)
  *   dms.mock.stageMs = '700'         -> duration of one ingest stage (0 = jobs finish on the first poll)
  */
 
@@ -41,7 +47,7 @@ const phase0Handlers: HttpHandler[] = [
     ensureCsrfCookie(tenant);
     const session: Session = {
       authenticated: true,
-      user: tenant.user,
+      user: currentUser(tenant).user,
       tenant: { slug: tenant.slug, name: tenant.name },
       expiresAt: new Date(Date.now() + sessionTtlMs()).toISOString(),
     };
@@ -64,37 +70,46 @@ const phase0Handlers: HttpHandler[] = [
     const result = authed(request);
     if ('error' in result) return result.error;
     const { tenant } = result;
-    const me: Me = { user: tenant.user, tenant: { slug: tenant.slug, name: tenant.name } };
+    const u = currentUser(tenant);
+    const dir = worldOf(tenant).dir;
+    // Phase 2: + roles (keys) and permissions (D-16).
+    const me: Me & { roles: string[]; permissions: string[] } = {
+      user: u.user,
+      tenant: { slug: tenant.slug, name: tenant.name },
+      roles: roleKeysOf(dir, u),
+      permissions: permissionsOf(dir, u),
+    };
     return HttpResponse.json(me);
   }),
 
   http.get('*/api/v1/folders/root', ({ request }) => {
-    const result = authed(request);
-    if ('error' in result) return result.error;
-    const root = folderStore(result.tenant).get(result.tenant.rootId);
-    if (!root) return problem(404, 'NOT_FOUND', 'Folder not found');
-    const { children: _c, ...folder } = root;
-    return HttpResponse.json(folder);
+    const c = ctx(request);
+    if (c instanceof Response) return c;
+    const root = c.world.folders.get(c.tenant.rootId);
+    const rights = root ? folderRights(c, root.id) : null;
+    if (!root || !rights) return notFoundFolder();
+    return HttpResponse.json(folderPlain(root, rights));
   }),
 
   http.get('*/api/v1/folders/:id', ({ request, params }) => {
-    const result = authed(request);
-    if ('error' in result) return result.error;
-    const world = worldOf(result.tenant);
+    const c = ctx(request);
+    if (c instanceof Response) return c;
+    const { world } = c;
     const node = world.folders.get(String(params.id));
-    if (!node) return problem(404, 'NOT_FOUND', 'Folder not found', 'The folder does not exist or you cannot see it.');
-    const { children: _c, ...folder } = node;
-    const body: FolderWithAncestors = { ...folder, ancestors: ancestorsOf(world.folders, node) };
+    const rights = node ? folderRights(c, node.id) : null;
+    if (!node || !rights) return notFoundFolder();
+    const ancestors = ancestorsOf(world.folders, node).map((a) => ({ ...a, rights: rightsFor(world, c.me, 'folder', a.id) }));
+    const body: FolderWithAncestors = { ...folderPlain(node, rights), ancestors };
     return HttpResponse.json(body, { headers: { ETag: etagOf(world.folderVersions.get(node.id) ?? 1) } });
   }),
 
   http.get('*/api/v1/folders/:id/children', ({ request, params }) => {
-    const result = authed(request);
-    if ('error' in result) return result.error;
-    const world = worldOf(result.tenant);
+    const c = ctx(request);
+    if (c instanceof Response) return c;
+    const { world } = c;
     const node = world.folders.get(String(params.id));
-    if (!node) return problem(404, 'NOT_FOUND', 'Folder not found', 'The folder does not exist or you cannot see it.');
-    const all = childrenOf(world, node.id);
+    if (!node || !folderRights(c, node.id)) return notFoundFolder();
+    const all = childrenOf(world, node.id, c.me);
     const url = new URL(request.url);
     const limit = Math.min(Math.max(Number(url.searchParams.get('limit') ?? 50) || 50, 1), 200);
     const offset = Number(url.searchParams.get('cursor') ?? 0) || 0;
@@ -105,4 +120,20 @@ const phase0Handlers: HttpHandler[] = [
   }),
 ];
 
-export const handlers: HttpHandler[] = [...phase0Handlers, ...phase1Handlers];
+/** Saves the mock worlds a request touched (so they survive full-page navigations, e.g. switching users). */
+function persisting(handler: HttpHandler): HttpHandler {
+  // `resolver` is protected in MSW's types; wrapping it is the least invasive hook that runs after every route.
+  type Resolver = (info: unknown) => unknown;
+  const h = handler as unknown as { resolver: Resolver };
+  const original = h.resolver;
+  h.resolver = async (info) => {
+    try {
+      return await original(info);
+    } finally {
+      persistTouchedWorlds();
+    }
+  };
+  return handler;
+}
+
+export const handlers: HttpHandler[] = [...phase0Handlers, ...phase2Handlers, ...phase1Handlers].map(persisting);
