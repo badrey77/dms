@@ -66,12 +66,19 @@ export async function uploadThroughDialog(page: Page, folderName: string, files:
 
 /** Viewer: "Page 1 of N", zoom in, next page, thumbnail rail. */
 export async function exerciseViewer(page: Page, pageCount: number) {
-  await expect(page.getByText(`Page 1 of ${pageCount}`)).toBeVisible();
+  const indicator = page.getByTestId('page-indicator');
+  await expect(indicator).toHaveText(`Page 1 of ${pageCount}`);
   const pages = page.getByRole('region', { name: /^Pages of / });
-  // First page image actually loads (decoded, non-zero size).
+  // First page actually has pixels: a pdf.js canvas that finished rendering, or a decoded page image (fallback).
   const first = pages.getByRole('img', { name: new RegExp(`^Page 1 of ${pageCount},`) });
   await expect(first).toBeVisible();
-  await expect.poll(() => first.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
+  await expect
+    .poll(() =>
+      first.evaluate((el) =>
+        el instanceof HTMLImageElement ? el.complete && el.naturalWidth > 0 : (el as HTMLElement).dataset.rendered === 'true',
+      ),
+    )
+    .toBe(true);
 
   const zoom = page.getByTestId('zoom-level');
   const before = await zoom.textContent();
@@ -79,10 +86,10 @@ export async function exerciseViewer(page: Page, pageCount: number) {
   await expect(zoom).not.toHaveText(before ?? '');
   if (pageCount > 1) {
     await page.getByRole('button', { name: 'Next page' }).click();
-    await expect(page.getByText(`Page 2 of ${pageCount}`)).toBeVisible();
+    await expect(indicator).toHaveText(`Page 2 of ${pageCount}`);
     const rail = page.getByRole('navigation', { name: 'Page thumbnails' });
     await rail.getByRole('button', { name: `Page ${pageCount}` }).click();
-    await expect(page.getByText(`Page ${pageCount} of ${pageCount}`)).toBeVisible();
+    await expect(indicator).toHaveText(`Page ${pageCount} of ${pageCount}`);
     await rail.getByRole('button', { name: 'Page 1' }).click();
   }
   await page.getByRole('button', { name: 'Fit to width' }).click();

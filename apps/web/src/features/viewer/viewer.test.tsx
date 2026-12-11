@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { server } from '../../test/setup';
 import { renderApp } from '../../test/renderApp';
 import { activityLabel } from './ActivityTab';
-import { BASE_PAGE_WIDTH, nextZoom, pageBox } from './PageViewer';
+import { DEFAULT_PAGE_WIDTH, displaySize, nextZoom } from '@dms/viewer-core';
 import { documentHref } from './paths';
 
 /** Mock sample ids (deterministic): INV-4471.pdf (3 pages, active) and Contract-2026.pdf (checked out by Bob Brown). */
@@ -22,10 +22,11 @@ describe('viewer helpers', () => {
   it('zoom steps, page boxes with rotation, and URLs', () => {
     expect(nextZoom(1, 1)).toBe(1.25);
     expect(nextZoom(1, -1)).toBe(0.75);
-    expect(nextZoom(3, 1)).toBe(3);
+    expect(nextZoom(3, 1)).toBe(4);
+    expect(nextZoom(4, 1)).toBe(4);
     expect(nextZoom(1.1, -1)).toBe(1);
-    expect(pageBox(1, 1.5, 0)).toEqual({ imgW: BASE_PAGE_WIDTH, imgH: 1224, boxW: BASE_PAGE_WIDTH, boxH: 1224 });
-    expect(pageBox(1, 1.5, 90)).toMatchObject({ boxW: 1224, boxH: BASE_PAGE_WIDTH });
+    expect(displaySize({ width: DEFAULT_PAGE_WIDTH, height: 1224 }, 1, 0)).toEqual({ width: DEFAULT_PAGE_WIDTH, height: 1224 });
+    expect(displaySize({ width: DEFAULT_PAGE_WIDTH, height: 1224 }, 1, 90)).toEqual({ width: 1224, height: DEFAULT_PAGE_WIDTH });
     expect(documentHref('d1')).toBe('/documents/d1');
     expect(documentHref('d1', { version: 2, page: 3, tab: 'versions' })).toBe('/documents/d1?v=2&page=3&tab=versions');
     expect(activityLabel('document.checked_in', (k, o) => String(o?.defaultValue ?? k))).toBe('Checked in');

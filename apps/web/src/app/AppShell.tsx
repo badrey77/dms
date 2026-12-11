@@ -1,7 +1,7 @@
 import { Avatar, Banner, Button, Icon, type IconName, Menu, MenuItem, cx } from '@dms/ui';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { NavLink } from 'react-router';
+import { NavLink, useNavigate } from 'react-router';
 import { useAccess } from '../features/auth/access';
 import { useSession } from '../features/auth/session';
 import { SessionExpiryWarning } from '../features/auth/SessionExpiryWarning';
@@ -25,11 +25,13 @@ function UserMenu() {
   const { t } = useTranslation();
   const { user } = useSession();
   const { signOut, isPending } = useSignOut();
+  const navigate = useNavigate();
   return (
     <Menu
       aria-label={t('user.menu')}
       onAction={(key) => {
         if (key === 'sign-out') signOut();
+        if (key === 'preferences') void navigate('/settings');
       }}
       header={
         <>
@@ -47,6 +49,10 @@ function UserMenu() {
         </Button>
       }
     >
+      <MenuItem id="preferences" textValue={t('user.preferences')}>
+        <Icon name="settings" />
+        {t('user.preferences')}
+      </MenuItem>
       <MenuItem id="sign-out" isDisabled={isPending}>
         <Icon name="logout" />
         {isPending ? t('user.signingOut') : t('user.signOut')}

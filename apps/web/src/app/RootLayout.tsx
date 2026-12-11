@@ -4,6 +4,7 @@ import { AppShell } from './AppShell';
 import { AccountDisabledPage } from '../features/auth/AccountDisabledPage';
 import { useAccountDisabled } from '../features/auth/accountState';
 import { SessionGate } from '../features/auth/SessionGate';
+import { PreferencesEffects } from '../features/settings/preferences';
 
 declare module 'react-aria-components' {
   interface RouterConfig {
@@ -30,6 +31,7 @@ export function ProtectedLayout() {
         <AccountDisabledPage />
       ) : (
         <AppShell>
+          <PreferencesEffects />
           <Outlet />
         </AppShell>
       )}

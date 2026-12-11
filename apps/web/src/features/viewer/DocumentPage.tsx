@@ -1,4 +1,12 @@
-import { cancelCheckout, checkoutDocument, contentUrl, isApiError, useGetDocumentVersion, type Document } from '@dms/api-client';
+import {
+  VIEW_MODES,
+  cancelCheckout,
+  checkoutDocument,
+  isApiError,
+  useGetDocumentVersion,
+  type Document,
+  type ViewMode,
+} from '@dms/api-client';
 import {
   Banner,
   Button,
@@ -16,7 +24,6 @@ import {
   TabList,
   TabPanel,
   Tabs,
-  buttonClass,
   useToast,
 } from '@dms/ui';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -35,9 +42,11 @@ import { useItemOperations } from '../files/operations';
 import { PermissionsDialog } from '../permissions/PermissionsDialog';
 import { ActivityTab } from './ActivityTab';
 import { CheckinDialog } from './CheckinDialog';
-import { PageViewer } from './PageViewer';
+import { DocumentViewer } from './DocumentViewer';
+import { DownloadMenu } from './DownloadMenu';
+import { usePreferences } from '../settings/preferences';
 import { VIEWER_TABS, documentHref, type ViewerTab } from './paths';
-import { VersionsTab } from './VersionsTab';
+import { RestoreVersionDialog, VersionsTab } from './VersionsTab';
 
 function InfoTab({ doc }: { doc: Document }) {
   const { t, i18n } = useTranslation();
@@ -74,6 +83,8 @@ export function DocumentPage() {
   const [search, setSearch] = useSearchParams();
   const query = useDocument(documentId);
   const [dialog, setDialog] = useState<null | 'checkin' | 'rename' | 'permissions' | 'move' | 'trash'>(null);
+  const [restoring, setRestoring] = useState<number | null>(null);
+  const { preferences } = usePreferences();
   const navigate = useNavigate();
   const ops = useItemOperations();
 
@@ -86,6 +97,9 @@ export function DocumentPage() {
   const tabParam = search.get('tab') as ViewerTab | null;
   const tab: ViewerTab = tabParam && VIEWER_TABS.includes(tabParam) ? tabParam : 'info';
   const initialPage = Number(search.get('page')) || 1;
+  const viewParam = search.get('view') as ViewMode | null;
+  const view: ViewMode = viewParam && VIEW_MODES.includes(viewParam) ? viewParam : preferences.defaultView;
+  const initialFind = search.get('find') ?? '';
 
   const setParam = useCallback(
     (key: string, value: string | null) =>
@@ -101,6 +115,10 @@ export function DocumentPage() {
     [setSearch],
   );
   const onPageChange = useCallback((n: number) => setParam('page', n > 1 ? String(n) : null), [setParam]);
+  const onViewChange = useCallback(
+    (v: ViewMode) => setParam('view', v === preferences.defaultView ? null : v),
+    [setParam, preferences.defaultView],
+  );
 
   const onLockError = (e: unknown) => {
     toast({ tone: 'danger', title: t('lock.actionFailed'), description: problemMessage(e, t) });
@@ -159,6 +177,9 @@ export function DocumentPage() {
   const viewingNo = viewingOld ? vParam : currentNo;
   const pageCount = (viewingOld ? oldVersion.data?.pageCount : doc.currentVersion?.pageCount) ?? 0;
   const processing = isProcessing(doc);
+  // Restore needs editContent (the lock overlay already removes it for others) and no lock held by someone else.
+  const canRestore = canEditContent && !lockedByOther && !processing;
+  const viewingMime = (viewingOld ? oldVersion.data?.mime : doc.currentVersion?.mime) ?? null;
 
   const lockActions = mine ? (
     <>
@@ -202,12 +223,7 @@ export function DocumentPage() {
                 {t('browse.rename')}
               </Button>
             )}
-            {doc.rights.includes('download') && viewingNo && (
-              <a href={contentUrl(doc.id, { version: viewingNo, disposition: 'attachment' })} className={buttonClass('secondary')}>
-                <Icon name="download" />
-                {t('viewer.download')}
-              </a>
-            )}
+            {doc.rights.includes('download') && viewingNo && <DownloadMenu documentId={doc.id} viewingVersionNo={viewingNo} currentVersionNo={currentNo} />}
             <Menu
               aria-label={t('viewer.moreActions')}
               onAction={(key) => setDialog(key as 'permissions' | 'move' | 'trash')}
@@ -254,7 +270,17 @@ export function DocumentPage() {
         <Banner
           tone="warning"
           title={t('viewer.notCurrentTitle', { n: vParam })}
-          actions={<LinkButton href={documentHref(doc.id, { tab })}>{t('viewer.viewCurrent', { n: currentNo })}</LinkButton>}
+          actions={
+            <>
+              {canRestore && vParam && (
+                <Button onPress={() => setRestoring(vParam)}>
+                  <Icon name="restore" />
+                  {t('versions.restore')}
+                </Button>
+              )}
+              <LinkButton href={documentHref(doc.id, { tab })}>{t('viewer.viewCurrent', { n: currentNo })}</LinkButton>
+            </>
+          }
         >
           {t('viewer.notCurrentBody')}
         </Banner>
@@ -263,14 +289,18 @@ export function DocumentPage() {
       <div className="flex gap-4 min-h-0 h-[calc(100vh-15rem)] min-h-[24rem]">
         <section aria-label={t('viewer.document')} className="flex-1 min-w-0 bg-surface border border-subtle rounded-card overflow-hidden">
           {pageCount > 0 && viewingNo ? (
-            <PageViewer
+            <DocumentViewer
               key={`${doc.id}:${viewingNo}`}
               documentId={doc.id}
               documentName={doc.name}
               versionNo={viewingNo}
               pageCount={pageCount}
+              mime={viewingMime}
               initialPage={initialPage}
               onPageChange={onPageChange}
+              view={view}
+              onViewChange={onViewChange}
+              initialFind={initialFind}
             />
           ) : processing ? (
             <div className="flex flex-col items-center justify-center gap-3 h-full">
@@ -297,7 +327,13 @@ export function DocumentPage() {
               <InfoTab doc={doc} />
             </TabPanel>
             <TabPanel id="versions">
-              <VersionsTab documentId={doc.id} currentVersionNo={currentNo} viewingVersionNo={viewingNo} />
+              <VersionsTab
+                documentId={doc.id}
+                currentVersionNo={currentNo}
+                viewingVersionNo={viewingNo}
+                canRestore={canRestore}
+                onRestore={setRestoring}
+              />
             </TabPanel>
             <TabPanel id="activity">
               <ActivityTab documentId={doc.id} />
@@ -306,6 +342,20 @@ export function DocumentPage() {
         </aside>
       </div>
 
+      {restoring !== null && (
+        <RestoreVersionDialog
+          documentId={doc.id}
+          folderId={doc.folderId}
+          versionNo={restoring}
+          currentVersionNo={currentNo}
+          etag={etag}
+          onClose={() => setRestoring(null)}
+          onRestored={() => {
+            setRestoring(null);
+            setParam('v', null);
+          }}
+        />
+      )}
       {dialog === 'checkin' && (
         <CheckinDialog
           document={doc}

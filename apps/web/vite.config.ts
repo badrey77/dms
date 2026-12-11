@@ -1,9 +1,48 @@
 /// <reference types="vitest/config" />
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
-import { rmSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { createReadStream, existsSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { dirname, extname, join, resolve, sep } from 'node:path';
 import { defineConfig, loadEnv, type Plugin } from 'vite';
+
+/** pdf.js runtime data the viewer loads on demand: standard fonts, CMaps, ICC profiles, wasm decoders. */
+const PDFJS_DIRS = ['standard_fonts', 'cmaps', 'iccs', 'wasm'];
+const pdfjsRoot = dirname(createRequire(import.meta.url).resolve('pdfjs-dist/package.json'));
+const PDFJS_TYPES: Record<string, string> = { '.wasm': 'application/wasm', '.js': 'text/javascript', '.icc': 'application/vnd.iccprofile' };
+
+/**
+ * Serves `/pdfjs/<dir>/<file>` from pdfjs-dist in dev and copies those files into the build (`dist/pdfjs/`), so
+ * `openPdf` can point pdf.js at same-origin URLs (T3.40). The worker itself is bundled through `?worker`.
+ */
+function pdfjsAssets(): Plugin {
+  const fileFor = (urlPath: string) => {
+    const [dir, ...rest] = urlPath.replace(/^\/+/, '').split('/');
+    if (!dir || !PDFJS_DIRS.includes(dir) || rest.length !== 1 || !rest[0] || rest[0].startsWith('.')) return null;
+    const file = join(pdfjsRoot, dir, rest[0]);
+    return file.startsWith(join(pdfjsRoot, dir) + sep) && existsSync(file) ? file : null;
+  };
+  return {
+    name: 'dms-pdfjs-assets',
+    configureServer(server) {
+      server.middlewares.use('/pdfjs', (req, res, next) => {
+        const file = fileFor(decodeURIComponent((req.url ?? '').split('?')[0] ?? ''));
+        if (!file) return next();
+        res.setHeader('Content-Type', PDFJS_TYPES[extname(file)] ?? 'application/octet-stream');
+        res.setHeader('Content-Length', String(statSync(file).size));
+        createReadStream(file).pipe(res);
+      });
+    },
+    generateBundle() {
+      for (const dir of PDFJS_DIRS) {
+        for (const name of readdirSync(join(pdfjsRoot, dir))) {
+          if (name.startsWith('LICENSE')) continue;
+          this.emitFile({ type: 'asset', fileName: `pdfjs/${dir}/${name}`, source: readFileSync(join(pdfjsRoot, dir, name)) });
+        }
+      }
+    },
+  };
+}
 
 /**
  * Dev: open http://acme.localhost:5173 (or globex.localhost). `/api`, `/auth` and `/health` are proxied to the
@@ -29,7 +68,7 @@ export default defineConfig(({ mode }) => {
   };
 
   return {
-    plugins: [react(), tailwindcss(), dropMockWorker],
+    plugins: [react(), tailwindcss(), dropMockWorker, pdfjsAssets()],
     server: { port: 5173, strictPort: true, allowedHosts: ['.localhost'], proxy },
     preview: { port: 4173, allowedHosts: ['.localhost'] },
     build: {
@@ -43,6 +82,7 @@ export default defineConfig(({ mode }) => {
             if (/[\\/](react-aria|react-aria-components|react-stately|@react-aria|@react-stately|@react-types|@internationalized|@swc[\\/]helpers)[\\/]/.test(id))
               return 'vendor-aria';
             if (/[\\/](react|react-dom|scheduler|react-router|@tanstack|i18next|react-i18next)[\\/]/.test(id)) return 'vendor-react';
+            if (/[\\/]pdfjs-dist[\\/]/.test(id)) return 'vendor-pdfjs';
             return undefined;
           },
         },

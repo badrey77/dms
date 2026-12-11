@@ -18,8 +18,10 @@ import {
 import { ancestorsOf } from './data';
 import { groupRefsOf, permissionsOf, roleRefsOf } from './identity';
 import type { MeWithAccess } from '../phase2/types';
+import { DEFAULT_PREFERENCES } from '../phase3/types';
 import { ctx, folderPlain, folderRights, notFoundFolder, phase1Handlers } from './phase1';
 import { phase2Handlers } from './phase2';
+import { phase3Handlers } from './phase3';
 import { childrenOf, etagOf, rightsFor } from './world';
 
 /**
@@ -32,7 +34,9 @@ import { childrenOf, etagOf, rightsFor } from './world';
  *   dms.mock.ttlSeconds = '90'       -> session expiresAt = now + 90 s (exercise the expiry warning)
  *   dms.mock.sample = '1'            -> seed a few folders and documents instead of the empty root
  *   dms.mock.sample = 'phase2'       -> Phase 2 demo seed (Finance / HR trees with group ACLs, admin users)
+ *   dms.mock.sample = 'phase3'       -> Phase 3 demo seed (+ Annual report.pdf, 120 pages; INV-4471.pdf v1 and v2)
  *   dms.mock.user.<slug> = 'bob'     -> the signed-in mock user (chosen on the mock login page)
+ *   dms.mock.contentFails = '1'      -> GET …/content answers 503 (pdf.js fallback to page images)
  *   dms.mock.persist = '0'           -> keep mock data in memory only (default: saved to localStorage)
  *   dms.mock.stageMs = '700'         -> duration of one ingest stage (0 = jobs finish on the first poll)
  */
@@ -90,7 +94,8 @@ const phase0Handlers: HttpHandler[] = [
         browse: { view: 'table', columns: null },
       },
     };
-    return HttpResponse.json(me);
+    // Phase 3 (T3.03): `/me` also carries the preferences.
+    return HttpResponse.json({ ...me, preferences: worldOf(tenant).preferences?.get(u.user.id) ?? DEFAULT_PREFERENCES });
   }),
 
   http.get('*/api/v1/folders/root', ({ request }) => {
@@ -147,4 +152,5 @@ function persisting(handler: HttpHandler): HttpHandler {
   return handler;
 }
 
-export const handlers: HttpHandler[] = [...phase0Handlers, ...phase2Handlers, ...phase1Handlers].map(persisting);
+// Phase 3 first: its routes override Phase 1's `content` for PDFs and extend `GET /documents` (fall through otherwise).
+export const handlers: HttpHandler[] = [...phase3Handlers, ...phase0Handlers, ...phase2Handlers, ...phase1Handlers].map(persisting);

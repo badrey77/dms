@@ -2,9 +2,17 @@ import '@testing-library/jest-dom/vitest';
 import { handlers, resetMockData } from '@dms/api-client/mocks';
 import { cleanup } from '@testing-library/react';
 import { setupServer } from 'msw/node';
-import { afterAll, afterEach, beforeAll, beforeEach } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, vi } from 'vitest';
 import { initI18n } from '../app/i18n';
 import { resetRedirectGuard } from '../features/auth/session';
+
+// jsdom has no canvas or module workers: pdf.js "fails to load", so the viewer uses its page-image fallback
+// (the pdf.js path is covered by the Playwright suites in a real browser).
+vi.mock('../features/viewer/pdf/pdfjs', () => ({
+  PDFJS_ASSETS: '/pdfjs/',
+  loadPdfjs: () => Promise.reject(new Error('pdf.js is not available in jsdom')),
+  openPdf: () => Promise.reject(new Error('pdf.js is not available in jsdom')),
+}));
 
 export const server = setupServer(...handlers);
 

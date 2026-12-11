@@ -27,13 +27,20 @@
     "menu": "Account",
     "signOut": "Sign out",
     "signingOut": "Signing out…",
-    "signOutFailed": "Could not sign out. Try again."
+    "signOutFailed": "Could not sign out. Try again.",
+    "preferences": "Preferences"
   },
   "home": {
     "title": "Home",
     "welcome": "Welcome, {{name}}",
     "intro": "You are signed in to the {{tenant}} workspace.",
-    "browseCta": "Browse documents"
+    "browseCta": "Browse documents",
+    "recent": "Recently viewed",
+    "recentEmpty": "Documents you open appear here.",
+    "checkedOut": "Checked out by me",
+    "checkedOutEmpty": "You have no documents checked out.",
+    "viewedAt": "Viewed",
+    "since": "Since"
   },
   "session": {
     "redirecting": "Redirecting to sign in…",
@@ -280,7 +287,29 @@
     "pageCount_other": "{{count}} pages",
     "downloadVersion": "Download v{{n}}",
     "viewVersionSuffix": ", view this version",
-    "moreActions": "More actions"
+    "moreActions": "More actions",
+    "view": {
+      "label": "View",
+      "page": "Page",
+      "text": "Text",
+      "both": "Both"
+    },
+    "find": {
+      "label": "Find in document",
+      "placeholder": "Find in document",
+      "searching": "Searching… {{loaded}}/{{count}} pages",
+      "noMatches": "No matches",
+      "position": "{{current}} of {{count}}",
+      "previous": "Previous match",
+      "next": "Next match"
+    },
+    "text": {
+      "region": "Text of {{name}}",
+      "pageHeading": "Page {{page}}",
+      "empty": "No text on this page.",
+      "loadFailed": "The text of this page could not be loaded.",
+      "lowConfidence": "Low OCR confidence: the text may contain errors."
+    }
   },
   "activity": {
     "loading": "Loading activity",
@@ -307,7 +336,8 @@
       "document_moved": "Moved",
       "document_trashed": "Moved to trash",
       "document_restored": "Restored from trash",
-      "acl_changed": "Permissions changed"
+      "acl_changed": "Permissions changed",
+      "document_version_restored": "Version restored"
     },
     "movedTo": "Moved to {{path}}"
   },
@@ -608,5 +638,44 @@
       "deleted": "Role {{name}} deleted",
       "deleteFailed": "Could not delete the role {{name}}"
     }
+  },
+  "preferences": {
+    "title": "Preferences",
+    "intro": "These settings follow you on every device. Changes are saved and applied at once.",
+    "loading": "Loading preferences",
+    "saved": "Preferences saved",
+    "saveFailed": "Could not save your preferences",
+    "density": {
+      "label": "Density",
+      "description": "Row and control height in lists, tables and toolbars.",
+      "comfortable": "Comfortable",
+      "comfortableHint": "Rows 40 px, controls 36 px",
+      "compact": "Compact",
+      "compactHint": "Rows 32 px, controls 28 px"
+    },
+    "language": {
+      "label": "Language",
+      "description": "Language of the application.",
+      "auto": "Same as the browser"
+    },
+    "defaultView": {
+      "label": "Default document view",
+      "description": "How documents open in the viewer."
+    }
+  },
+  "versions": {
+    "restore": "Restore as new version",
+    "restoredTag": "restored",
+    "restored": "v{{from}} restored as v{{to}}",
+    "confirmTitle": "Restore v{{n}} as a new version?",
+    "confirm": "Restore as v{{n}}",
+    "confirmBody": "This creates v{{to}} with the content of v{{from}}. Earlier versions are kept.",
+    "failed": "The version was not restored"
+  },
+  "download": {
+    "menu": "Download",
+    "original": "Original",
+    "originalHint": "File of v{{n}}",
+    "version": "Version {{n}}"
   }
 }

@@ -159,8 +159,15 @@ test.describe('Phase 1 demo', () => {
     await a.getByRole('link', { name: /^v1 ?, view this version$/ }).click();
     await expect(a.getByText('Viewing v1, not current')).toBeVisible();
     const first = a.getByRole('img', { name: /^Page 1 of 3,/ });
-    await expect(first).toHaveAttribute('src', /version=1/);
-    await expect.poll(() => first.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
+    await expect(a.getByRole('region', { name: /^Pages of / })).toHaveAttribute('data-version', '1');
+    // pdf.js canvas (Phase 3) or page image (fallback): either way the page has pixels.
+    await expect
+      .poll(() =>
+        first.evaluate((el) =>
+          el instanceof HTMLImageElement ? el.complete && el.naturalWidth > 0 : (el as HTMLElement).dataset.rendered === 'true',
+        ),
+      )
+      .toBe(true);
     await expectNoAxeViolations(a, 'old version');
   });
 

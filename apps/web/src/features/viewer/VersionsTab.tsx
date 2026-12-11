@@ -1,17 +1,26 @@
-import { contentUrl, useListDocumentVersions } from '@dms/api-client';
-import { Link, Spinner, StatusPill, buttonClass, cx } from '@dms/ui';
+import { contentUrl, newIdempotencyKey, restoreVersion, useListDocumentVersions } from '@dms/api-client';
+import { Banner, Button, Dialog, Icon, Link, Spinner, StatusPill, buttonClass, cx, useToast } from '@dms/ui';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { problemMessage } from '../../lib/problems';
+import { invalidateDocument, invalidateFolder } from '../documents/queries';
 import { documentHref } from './paths';
 
 export interface VersionsTabProps {
   documentId: string;
   currentVersionNo: number | null;
   viewingVersionNo: number | null;
+  /** editContent and not checked out by someone else: "Restore as new version" is offered. */
+  canRestore: boolean;
+  onRestore: (versionNo: number) => void;
 }
 
-/** Versions tab (T1.44): number, author, date, comment; view an old version (read-only, "not current" banner). */
-export function VersionsTab({ documentId, currentVersionNo, viewingVersionNo }: VersionsTabProps) {
+/**
+ * Versions tab (T1.44, T3.42): number, author, date, comment; view an old version (read-only, "not current"
+ * banner); download it; restore it as a new version.
+ */
+export function VersionsTab({ documentId, currentVersionNo, viewingVersionNo, canRestore, onRestore }: VersionsTabProps) {
   const { t, i18n } = useTranslation();
   const versions = useListDocumentVersions(documentId);
   const date = new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium', timeStyle: 'short' });
@@ -32,35 +41,94 @@ export function VersionsTab({ documentId, currentVersionNo, viewingVersionNo }: 
             data-testid="version-row"
           >
             <div className="flex items-center gap-2">
-              <Link
-                href={documentHref(documentId, { version: isCurrent ? null : v.versionNo, tab: 'versions' })}
-                className="font-semibold"
-              >
+              <Link href={documentHref(documentId, { version: isCurrent ? null : v.versionNo, tab: 'versions' })} className="font-semibold">
                 v{v.versionNo}
                 {/* Accessible name starts with the visible text (SC 2.5.3): "v1, view this version". */}
                 <span className="sr-only">{t('viewer.viewVersionSuffix')}</span>
               </Link>
               {isCurrent && <StatusPill tone="success">{t('viewer.current')}</StatusPill>}
               {isViewing && !isCurrent && <StatusPill>{t('viewer.viewing')}</StatusPill>}
+              {v.source === 'restore' && <span className="text-xs text-muted">{t('versions.restoredTag')}</span>}
             </div>
             <p className="m-0 text-fg text-sm">
               {v.createdBy.displayName} · <time dateTime={v.createdAt}>{date.format(new Date(v.createdAt))}</time>
             </p>
-            {v.comment ? (
-              <p className="m-0 text-ink text-sm">“{v.comment}”</p>
-            ) : (
-              <p className="m-0 text-muted text-sm">{t('viewer.noComment')}</p>
-            )}
-            <div className="flex items-center gap-3 text-xs text-muted">
+            {v.comment ? <p className="m-0 text-ink text-sm">“{v.comment}”</p> : <p className="m-0 text-muted text-sm">{t('viewer.noComment')}</p>}
+            <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
               {v.originalFilename && <span className="truncate">{v.originalFilename}</span>}
               {v.pageCount != null && <span>{t('viewer.pageCount', { count: v.pageCount })}</span>}
-              <a href={contentUrl(documentId, { version: v.versionNo, disposition: 'attachment' })} className={buttonClass('ghost', 'h-7 px-2 text-xs ml-auto')}>
-                {t('viewer.downloadVersion', { n: v.versionNo })}
-              </a>
+              <span className="ml-auto flex gap-1">
+                {canRestore && !isCurrent && (
+                  <Button variant="ghost" className="h-7 px-2 text-xs" onPress={() => onRestore(v.versionNo)}>
+                    <Icon name="restore" size={14} />
+                    {t('versions.restore')}
+                    <span className="sr-only"> (v{v.versionNo})</span>
+                  </Button>
+                )}
+                <a href={contentUrl(documentId, { version: v.versionNo, disposition: 'attachment' })} className={buttonClass('ghost', 'h-7 px-2 text-xs')}>
+                  {t('viewer.downloadVersion', { n: v.versionNo })}
+                </a>
+              </span>
             </div>
           </li>
         );
       })}
     </ol>
+  );
+}
+
+export interface RestoreVersionDialogProps {
+  documentId: string;
+  folderId: string;
+  versionNo: number;
+  currentVersionNo: number | null;
+  etag: string | null;
+  onClose: () => void;
+  /** Called with the new current version number. */
+  onRestored: (newVersionNo: number | null) => void;
+}
+
+/**
+ * "Restore v1 as a new version?" (T3.42): `POST /documents/{id}/versions/{n}/restore` with an Idempotency-Key (one
+ * per dialog, so a double click or a retry after a network error does not create two versions) and If-Match.
+ */
+export function RestoreVersionDialog({ documentId, folderId, versionNo, currentVersionNo, etag, onClose, onRestored }: RestoreVersionDialogProps) {
+  const { t } = useTranslation();
+  const { toast } = useToast();
+  const qc = useQueryClient();
+  const [key] = useState(newIdempotencyKey);
+  const restore = useMutation({
+    mutationFn: () => restoreVersion(documentId, versionNo, { etag, idempotencyKey: key }),
+    onSuccess: async ({ data }) => {
+      const next = data.currentVersion?.versionNo ?? null;
+      await Promise.all([invalidateDocument(qc, documentId), invalidateFolder(qc, folderId)]);
+      toast({ tone: 'success', title: t('versions.restored', { from: versionNo, to: next ?? '' }) });
+      onRestored(next);
+    },
+  });
+  const next = (currentVersionNo ?? 0) + 1;
+  return (
+    <Dialog
+      isOpen
+      title={t('versions.confirmTitle', { n: versionNo })}
+      onOpenChange={(open) => !open && !restore.isPending && onClose()}
+      actions={(close) => (
+        <>
+          <Button onPress={close} isDisabled={restore.isPending}>
+            {t('items.cancel')}
+          </Button>
+          <Button variant="primary" isPending={restore.isPending} onPress={() => restore.mutate()}>
+            {t('versions.confirm', { n: next })}
+          </Button>
+        </>
+      )}
+    >
+      <p className="m-0">{t('versions.confirmBody', { from: versionNo, to: next })}</p>
+      {restore.error && (
+        <Banner tone="danger" className="mt-4" title={t('versions.failed')}>
+          {problemMessage(restore.error, t)}
+        </Banner>
+      )}
+    </Dialog>
   );
 }

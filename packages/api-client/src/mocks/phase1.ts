@@ -20,6 +20,7 @@ import {
   createJob,
   etagOf,
   newId,
+  recordView,
   rightsFor,
   tickJob,
   type MockDoc,
@@ -306,15 +307,8 @@ export const phase1Handlers: HttpHandler[] = [
     const v = versionOf(md, request);
     const n = Number(params.n);
     if (!v || !v.pageCount || n < 1 || n > v.pageCount) return problem(404, 'NOT_FOUND', 'Page not found');
-    if (n === 1) {
-      // View audit with dedupe (D-11): one "viewed" per user and version per minute.
-      const key = `${user.id}:${v.versionNo}`;
-      const last = md.lastViewed.get(key) ?? 0;
-      if (Date.now() - last > 60_000) {
-        md.lastViewed.set(key, Date.now());
-        addActivity(world, md, 'document.viewed', user, v.versionNo);
-      }
-    }
+    // View audit with dedupe (D-11): one "viewed" per user and version per minute; feeds "Recently viewed".
+    if (n === 1) recordView(world, md, user, v.versionNo);
     const size = new URL(request.url).searchParams.get('size') ?? 'view';
     return new HttpResponse(pageSvg(md.doc.name, n, v.versionNo, size), {
       headers: { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'private, max-age=300' },
