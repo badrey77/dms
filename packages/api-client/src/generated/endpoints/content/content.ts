@@ -23,6 +23,8 @@ import type {
 import type {
   GetDocumentContentParams,
   GetDocumentPageParams,
+  GetDocumentPageTextParams,
+  GetDocumentRenditionParams,
   GetDocumentThumbnailParams,
   ListDocumentRenditionsParams,
   PageText,
@@ -43,7 +45,7 @@ type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 
 /**
- * @summary Original file: 302 to a 60 s presigned URL (inline needs READ_CONTENT, attachment needs DOWNLOAD)
+ * @summary Original file. disposition=inline (READ_CONTENT): streamed with HTTP Range support for pdf.js (200/206/416). disposition=attachment (DOWNLOAD, the default): 302 to a 60 s presigned URL. Both are audited.
  */
 export const getDocumentContent = (
     id: string,
@@ -52,7 +54,7 @@ export const getDocumentContent = (
 ) => {
       
       
-      return apiFetch<unknown>(
+      return apiFetch<Blob | Blob>(
       {url: `/api/v1/documents/${id}/content`, method: 'GET',
         params, signal
     },
@@ -121,7 +123,7 @@ export function useGetDocumentContent<TData = Awaited<ReturnType<typeof getDocum
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * @summary Original file: 302 to a 60 s presigned URL (inline needs READ_CONTENT, attachment needs DOWNLOAD)
+ * @summary Original file. disposition=inline (READ_CONTENT): streamed with HTTP Range support for pdf.js (200/206/416). disposition=attachment (DOWNLOAD, the default): 302 to a 60 s presigned URL. Both are audited.
  */
 
 export function useGetDocumentContent<TData = Awaited<ReturnType<typeof getDocumentContent>>, TError = ErrorType<void | Problem>>(
@@ -251,17 +253,19 @@ export function useGetDocumentPage<TData = Awaited<ReturnType<typeof getDocument
 
 
 /**
- * @summary OCR text and word boxes of a page (Phase B3)
+ * @summary Text and word boxes of a page (normalised 0..1 to the displayed page, origin top-left). Text layer today (source=text_layer), OCR later. 503 while the document has no pages yet
  */
 export const getDocumentPageText = (
     id: string,
     n: number,
+    params?: GetDocumentPageTextParams,
  options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
 ) => {
       
       
       return apiFetch<PageText>(
-      {url: `/api/v1/documents/${id}/pages/${n}/text`, method: 'GET', signal
+      {url: `/api/v1/documents/${id}/pages/${n}/text`, method: 'GET',
+        params, signal
     },
       options);
     }
@@ -270,24 +274,26 @@ export const getDocumentPageText = (
 
 
 export const getGetDocumentPageTextQueryKey = (id?: string,
-    n?: number,) => {
+    n?: number,
+    params?: GetDocumentPageTextParams,) => {
     return [
-    `/api/v1/documents/${id}/pages/${n}/text`
+    `/api/v1/documents/${id}/pages/${n}/text`, ...(params ? [params]: [])
     ] as const;
     }
 
     
 export const getGetDocumentPageTextQueryOptions = <TData = Awaited<ReturnType<typeof getDocumentPageText>>, TError = ErrorType<Problem>>(id: string,
-    n: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDocumentPageText>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+    n: number,
+    params?: GetDocumentPageTextParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDocumentPageText>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
 
-  const queryKey =  queryOptions?.queryKey ?? getGetDocumentPageTextQueryKey(id,n);
+  const queryKey =  queryOptions?.queryKey ?? getGetDocumentPageTextQueryKey(id,n,params);
 
   
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof getDocumentPageText>>> = ({ signal }) => getDocumentPageText(id,n, requestOptions, signal);
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getDocumentPageText>>> = ({ signal }) => getDocumentPageText(id,n,params, requestOptions, signal);
 
       
 
@@ -302,7 +308,8 @@ export type GetDocumentPageTextQueryError = ErrorType<Problem>
 
 export function useGetDocumentPageText<TData = Awaited<ReturnType<typeof getDocumentPageText>>, TError = ErrorType<Problem>>(
  id: string,
-    n: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDocumentPageText>>, TError, TData>> & Pick<
+    n: number,
+    params: undefined |  GetDocumentPageTextParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDocumentPageText>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getDocumentPageText>>,
           TError,
@@ -313,7 +320,8 @@ export function useGetDocumentPageText<TData = Awaited<ReturnType<typeof getDocu
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useGetDocumentPageText<TData = Awaited<ReturnType<typeof getDocumentPageText>>, TError = ErrorType<Problem>>(
  id: string,
-    n: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDocumentPageText>>, TError, TData>> & Pick<
+    n: number,
+    params?: GetDocumentPageTextParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDocumentPageText>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getDocumentPageText>>,
           TError,
@@ -324,20 +332,22 @@ export function useGetDocumentPageText<TData = Awaited<ReturnType<typeof getDocu
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useGetDocumentPageText<TData = Awaited<ReturnType<typeof getDocumentPageText>>, TError = ErrorType<Problem>>(
  id: string,
-    n: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDocumentPageText>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+    n: number,
+    params?: GetDocumentPageTextParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDocumentPageText>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * @summary OCR text and word boxes of a page (Phase B3)
+ * @summary Text and word boxes of a page (normalised 0..1 to the displayed page, origin top-left). Text layer today (source=text_layer), OCR later. 503 while the document has no pages yet
  */
 
 export function useGetDocumentPageText<TData = Awaited<ReturnType<typeof getDocumentPageText>>, TError = ErrorType<Problem>>(
  id: string,
-    n: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDocumentPageText>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+    n: number,
+    params?: GetDocumentPageTextParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDocumentPageText>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient 
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
-  const queryOptions = getGetDocumentPageTextQueryOptions(id,n,options)
+  const queryOptions = getGetDocumentPageTextQueryOptions(id,n,params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
@@ -438,6 +448,113 @@ export function useListDocumentRenditions<TData = Awaited<ReturnType<typeof list
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getListDocumentRenditionsQueryOptions(id,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * @summary A document-level rendition streamed with HTTP Range support: normalized_pdf is the PDF pdf.js reads (the converted PDF of an image; the original of a PDF). 404 when the version has none
+ */
+export const getDocumentRendition = (
+    id: string,
+    kind: 'normalized_pdf',
+    params?: GetDocumentRenditionParams,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+      
+      
+      return apiFetch<Blob | Blob>(
+      {url: `/api/v1/documents/${id}/renditions/${kind}`, method: 'GET',
+        params, signal
+    },
+      options);
+    }
+  
+
+
+
+export const getGetDocumentRenditionQueryKey = (id?: string,
+    kind?: 'normalized_pdf',
+    params?: GetDocumentRenditionParams,) => {
+    return [
+    `/api/v1/documents/${id}/renditions/${kind}`, ...(params ? [params]: [])
+    ] as const;
+    }
+
+    
+export const getGetDocumentRenditionQueryOptions = <TData = Awaited<ReturnType<typeof getDocumentRendition>>, TError = ErrorType<Problem | void>>(id: string,
+    kind: 'normalized_pdf',
+    params?: GetDocumentRenditionParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDocumentRendition>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetDocumentRenditionQueryKey(id,kind,params);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getDocumentRendition>>> = ({ signal }) => getDocumentRendition(id,kind,params, requestOptions, signal);
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(id && kind), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getDocumentRendition>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetDocumentRenditionQueryResult = NonNullable<Awaited<ReturnType<typeof getDocumentRendition>>>
+export type GetDocumentRenditionQueryError = ErrorType<Problem | void>
+
+
+export function useGetDocumentRendition<TData = Awaited<ReturnType<typeof getDocumentRendition>>, TError = ErrorType<Problem | void>>(
+ id: string,
+    kind: 'normalized_pdf',
+    params: undefined |  GetDocumentRenditionParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDocumentRendition>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getDocumentRendition>>,
+          TError,
+          Awaited<ReturnType<typeof getDocumentRendition>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetDocumentRendition<TData = Awaited<ReturnType<typeof getDocumentRendition>>, TError = ErrorType<Problem | void>>(
+ id: string,
+    kind: 'normalized_pdf',
+    params?: GetDocumentRenditionParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDocumentRendition>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getDocumentRendition>>,
+          TError,
+          Awaited<ReturnType<typeof getDocumentRendition>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetDocumentRendition<TData = Awaited<ReturnType<typeof getDocumentRendition>>, TError = ErrorType<Problem | void>>(
+ id: string,
+    kind: 'normalized_pdf',
+    params?: GetDocumentRenditionParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDocumentRendition>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary A document-level rendition streamed with HTTP Range support: normalized_pdf is the PDF pdf.js reads (the converted PDF of an image; the original of a PDF). 404 when the version has none
+ */
+
+export function useGetDocumentRendition<TData = Awaited<ReturnType<typeof getDocumentRendition>>, TError = ErrorType<Problem | void>>(
+ id: string,
+    kind: 'normalized_pdf',
+    params?: GetDocumentRenditionParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDocumentRendition>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetDocumentRenditionQueryOptions(id,kind,params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

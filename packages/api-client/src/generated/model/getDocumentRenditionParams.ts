@@ -6,15 +6,11 @@
  * OpenAPI spec version: 0.1.0
  */
 
-export type PageTextWordsItem = {
-  /**
-   * @minimum 0
-   * @maximum 1
-   */
-  c?: number;
-  h: number;
-  t: string;
-  w: number;
-  x: number;
-  y: number;
+export type GetDocumentRenditionParams = {
+/**
+ * Version number; default current
+ * @minimum 1
+ * @maximum 9007199254740991
+ */
+version?: number;
 };
