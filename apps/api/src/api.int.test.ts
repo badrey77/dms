@@ -128,11 +128,12 @@ describe('auth (T0.08)', () => {
   it('a session cookie of acme is unknown on globex; CSRF guards mutations', async () => {
     const users = app.get(UsersService);
     const sessions = app.get(SessionsService);
-    const { token, session } = await acme.withTenant(async (trx) => {
+    const { token, session, userId } = await acme.withTenant(async (trx) => {
       const u = await users.upsertFromIdentity(trx, acme.id, { issuer: acme.issuer, subject: 'bob-sub', email: 'bob@acme.test', displayName: 'Bob Brown', groups: [] });
-      return sessions.create(trx, { tenantId: acme.id, userId: u.id, tokens: { accessToken: 'x', accessExpiresAt: Date.now() + 300_000 } });
+      return { userId: u.id, ...(await sessions.create(trx, { tenantId: acme.id, userId: u.id, tokens: { accessToken: 'x', accessExpiresAt: Date.now() + 300_000 } })) };
     });
     const cookie = `dms_sid=${token}; dms_csrf=${session.csrfToken}`;
+    await acme.grantOnRoot({ type: 'user', id: userId }, 8191); // Phase 2 root: everyone is only Viewer
     const s = await http().get('/auth/session').set('Host', host(acme)).set('Cookie', cookie).expect(200);
     expect(s.body).toMatchObject({ authenticated: true, user: { displayName: 'Bob Brown' }, tenant: { slug: 'acme' } });
     await http().get('/api/v1/me').set('Host', host(globex)).set('Cookie', cookie).expect(401);
