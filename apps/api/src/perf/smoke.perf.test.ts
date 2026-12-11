@@ -31,7 +31,7 @@ let app: INestApplication;
 let acme: TestTenant;
 const tokens: Record<string, string> = {};
 const ids: Record<string, string> = {};
-let folders: string[] = [];
+const folders: string[] = [];
 let big: string;
 let total = 0;
 
