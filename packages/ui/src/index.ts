@@ -77,4 +77,15 @@ export {
   type RightsMatrixProps,
   type RightsMatrixRow,
 } from './components/RightsMatrix';
+export {
+  Radio,
+  RadioGroup,
+  Segment,
+  SegmentedControl,
+  type RadioGroupProps,
+  type RadioProps,
+  type SegmentProps,
+  type SegmentedControlProps,
+} from './components/Choice';
+export { CONTROL_HEIGHT, ROW_HEIGHT, applyDensity, useDensity, type Density } from './density';
 export { useDragAndDrop, type DragAndDropHooks, type DropItem } from 'react-aria-components';

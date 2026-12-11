@@ -14,6 +14,7 @@ import {
   Virtualizer,
 } from 'react-aria-components';
 import { cx } from '../utils';
+import { ROW_HEIGHT, useDensity } from '../density';
 import { IconButton } from './Button';
 import { Checkbox } from './Forms';
 import { Icon } from './Icon';
@@ -82,7 +83,7 @@ export interface DataTableProps<T> {
   virtualizeThreshold?: number;
   /** Height of the scroll viewport (CSS length); required for virtualization. Default 32rem. */
   height?: string;
-  /** Row height in px for virtualization (matches the density row height). Default 40. */
+  /** Row height in px for virtualization. Default: the current density's row height (40 or 32). */
   rowHeight?: number;
   renderEmptyState?: () => ReactNode;
   className?: string;
@@ -142,11 +143,14 @@ export function DataTable<T>(props: DataTableProps<T>) {
     virtualized = 'auto',
     virtualizeThreshold = 100,
     height = '32rem',
-    rowHeight = 40,
+    rowHeight: rowHeightProp,
     renderEmptyState,
     className,
     dragAndDropHooks,
   } = props;
+
+  const density = useDensity();
+  const rowHeight = rowHeightProp ?? ROW_HEIGHT[density];
 
   const [innerSort, setInnerSort] = useState<SortDescriptor | undefined>(props.defaultSortDescriptor);
   const sort = props.sortDescriptor ?? innerSort;
