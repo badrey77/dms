@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import {
+  INGEST_ADMIN_PERMISSION,
   PROFILE_STAGES,
   decodeCursor,
   encodeCursor,
@@ -13,6 +14,7 @@ import {
   type IngestProfile,
   type IngestSource,
   type ListIngestQuery,
+  type StageName,
 } from '@dms/contracts';
 import { sql, type Tx } from '@dms/db';
 import type { JobQueue } from '@dms/queue';
@@ -28,7 +30,19 @@ import { PIPE_JOB_QUEUE } from '../content/tokens.js';
 import { TenantDb } from '../platform/database.js';
 import { AppError } from '../platform/errors.js';
 import { STAGE_QUEUES } from '../pipeline/queues.js';
-import { jobQuery, loadItems, loadJob, loadRuns, toIngestJobDto, toJobRow } from './ingest-jobs.js';
+import { CORE_INGEST_PORT, type CoreIngestPort } from '../repository/core-ingest.port.js';
+import {
+  failureOf,
+  isCancellable,
+  isRetryable,
+  jobQuery,
+  loadItems,
+  loadJob,
+  loadRuns,
+  toIngestJobDto,
+  toJobRow,
+  type IngestJobRow,
+} from './ingest-jobs.js';
 
 /** What every entry point (API, check-in, later pollers) passes to create a job. */
 export interface CreateIngestJobInput {
@@ -65,6 +79,7 @@ export class IngestService {
     @Inject(PIPE_AUDIT_PORT) private readonly audit: PipeAuditPort,
     @Inject(PIPE_JOB_QUEUE) private readonly queue: JobQueue,
     private readonly uploads: UploadsService,
+    @Inject(CORE_INGEST_PORT) private readonly core: CoreIngestPort,
   ) {}
 
   /**
@@ -262,29 +277,31 @@ export class IngestService {
     return { job: await this.dto(trx, jobId), created: true };
   }
 
-  /** `GET /ingest/{id}`: the submitter's own jobs (admins in Phase 2); others get 404. */
+  /** `GET /ingest/{id}`: the submitter's own jobs, or any job with `admin.pipeline`; others get 404. */
   async get(id: string): Promise<IngestJob> {
+    const isAdmin = await this.isIngestAdmin();
     const userId = this.ctx.requirePrincipal().userId;
     return this.db.read(async (trx) => {
-      const job = await loadJob(trx, id);
-      if (!job || job.createdBy !== userId) throw new AppError('NOT_FOUND', 'Ingest job not found');
+      await this.visibleJob(trx, id, userId, isAdmin);
       return this.dto(trx, id);
     });
   }
 
-  /** `GET /ingest`: newest first, cursor paginated. Phase 1 lists the caller's own jobs only. */
+  /**
+   * `GET /ingest`: newest first, cursor paginated. The caller's own jobs by default ("My uploads");
+   * `submittedBy=all` or another user's id needs `admin.pipeline`.
+   */
   async list(q: ListIngestQuery): Promise<IngestJobPage> {
     const userId = this.ctx.requirePrincipal().userId;
-    if (q.submittedBy && q.submittedBy !== 'me' && q.submittedBy !== userId) {
-      throw new AppError(
-        'FORBIDDEN',
-        'Listing other users’ ingest jobs needs the admin API (Phase 2)',
-      );
+    const wanted = !q.submittedBy || q.submittedBy === 'me' ? userId : q.submittedBy;
+    if (wanted !== userId && !(await this.isIngestAdmin())) {
+      throw new AppError('FORBIDDEN', `Listing other users’ ingest jobs needs ${INGEST_ADMIN_PERMISSION}`);
     }
     const cursor = q.cursor ? decodeCursor(q.cursor, ListCursor) : null;
     if (q.cursor && !cursor) throw new AppError('VALIDATION_FAILED', 'invalid cursor');
     return this.db.read(async (trx) => {
-      let sel = jobQuery(trx).where('created_by', '=', userId);
+      let sel = jobQuery(trx);
+      if (wanted !== 'all') sel = sel.where('created_by', '=', wanted);
       if (q.status) sel = sel.where('status', '=', q.status);
       if (q.source) sel = sel.where('source', '=', q.source);
       if (q.batchId) sel = sel.where('batch_id', '=', q.batchId);
@@ -319,6 +336,132 @@ export class IngestService {
             : null,
       };
     });
+  }
+
+  /**
+   * `POST /ingest/{id}/retry` (T2.20): a failed job whose last error is transient goes back to `queued` at
+   * `fromStage` (default: the stage that failed). Earlier stages are safe to re-run (scan skips a clean blob,
+   * register is idempotent on the job). Idempotency-Key replays are answered by the API's idempotency store.
+   */
+  async retry(id: string, fromStage?: StageName): Promise<IngestJob> {
+    const isAdmin = await this.isIngestAdmin();
+    const userId = this.ctx.requirePrincipal().userId;
+    return this.db.tx(async (trx) => {
+      const job = await this.visibleJob(trx, id, userId, isAdmin, { forUpdate: true });
+      const failure = failureOf(job);
+      if (!isRetryable(job)) {
+        throw new AppError(
+          'INGEST_NOT_RETRYABLE',
+          job.status !== 'failed'
+            ? `The job is ${job.status}; only failed jobs can be retried`
+            : failure?.code === 'MALWARE'
+              ? 'Malware was detected; the file is quarantined and cannot be processed'
+              : `The job failed with ${failure?.code ?? 'an error'}, which a retry cannot fix`,
+        );
+      }
+      const stages = PROFILE_STAGES[job.profile];
+      const failedStage = (failure?.stage ?? job.stage ?? stages[0]) as StageName;
+      const stage = fromStage ?? failedStage;
+      if (!stages.includes(stage) || stages.indexOf(stage) > stages.indexOf(failedStage)) {
+        throw new AppError(
+          'VALIDATION_FAILED',
+          `fromStage must be one of ${stages.slice(0, stages.indexOf(failedStage) + 1).join(', ')}`,
+        );
+      }
+      const tenantId = await currentTenant(trx);
+      await trx
+        .updateTable('ingest_job')
+        .set({ status: 'queued', stage, completed_at: null })
+        .where('id', '=', id)
+        .execute();
+      // Stage-run rows of the stages being re-run keep their history; the orchestrator numbers new attempts.
+      await this.queue.send(
+        STAGE_QUEUES[stage],
+        { jobId: id, stage },
+        {
+          tenantId,
+          userId: job.createdBy,
+          tx: trx,
+          singletonKey: `${id}:${stage}:retry:${job.attempts}`,
+          ...(job.traceparent && { traceparent: job.traceparent }),
+        },
+      );
+      if (job.documentId) {
+        // failed → processing (CORE allows it); for new_version jobs CORE only shows the stage.
+        await this.core.requestTransition(trx, {
+          ingestJobId: id,
+          documentId: job.documentId,
+          to: 'processing',
+          stage,
+        });
+      }
+      await this.audit.record(trx, {
+        action: 'ingest.retried',
+        actorId: userId,
+        resourceType: 'ingest_job',
+        resourceId: id,
+        ...(job.documentId && { documentId: job.documentId }),
+        details: { fromStage: stage, failedStage, code: failure?.code ?? null, submittedBy: job.createdBy },
+      });
+      return this.dto(trx, id);
+    });
+  }
+
+  /**
+   * `POST /ingest/{id}/cancel` (T2.20): queued, running, review or failed jobs become `cancelled`. A stage still
+   * running finishes but its result is dropped (deliveries for terminal jobs are stale). A document registered
+   * by a minimal job that had not failed moves to `failed` (reason CANCELLED). Cancelling twice is a no-op.
+   */
+  async cancel(id: string): Promise<IngestJob> {
+    const isAdmin = await this.isIngestAdmin();
+    const userId = this.ctx.requirePrincipal().userId;
+    return this.db.tx(async (trx) => {
+      const job = await this.visibleJob(trx, id, userId, isAdmin, { forUpdate: true });
+      if (job.status === 'cancelled') return this.dto(trx, id);
+      if (!isCancellable(job))
+        throw new AppError('INGEST_NOT_CANCELLABLE', `The job is ${job.status}`);
+      await trx
+        .updateTable('ingest_job')
+        .set({ status: 'cancelled', completed_at: new Date() })
+        .where('id', '=', id)
+        .execute();
+      if (job.documentId && job.status !== 'failed') {
+        await this.core.requestTransition(trx, {
+          ingestJobId: id,
+          documentId: job.documentId,
+          to: 'failed',
+          ...(job.stage && { stage: job.stage }),
+          reason: 'CANCELLED',
+        });
+      }
+      await this.audit.record(trx, {
+        action: 'ingest.cancelled',
+        actorId: userId,
+        resourceType: 'ingest_job',
+        resourceId: id,
+        ...(job.documentId && { documentId: job.documentId }),
+        details: { status: job.status, stage: job.stage, submittedBy: job.createdBy },
+      });
+      return this.dto(trx, id);
+    });
+  }
+
+  private async isIngestAdmin(): Promise<boolean> {
+    return this.access.hasPermission(this.ctx.requirePrincipal(), INGEST_ADMIN_PERMISSION);
+  }
+
+  /** The job if the caller submitted it or is an ingest admin; 404 otherwise (no existence oracle). */
+  private async visibleJob(
+    trx: Tx,
+    id: string,
+    userId: string,
+    isAdmin: boolean,
+    opts: { forUpdate?: boolean } = {},
+  ): Promise<IngestJobRow> {
+    const job = await loadJob(trx, id, opts);
+    if (!job || (job.createdBy !== userId && !isAdmin))
+      throw new AppError('NOT_FOUND', 'Ingest job not found');
+    return job;
   }
 
   private async dto(trx: Tx, id: string): Promise<IngestJob> {

@@ -122,4 +122,4 @@ The checks:
 5. acme's upload, ingest-job and document content ids, fetched on the globex host with globex credentials, get
    404 or 401, never 200 or 302. The ingest job ids are also tried with `POST …/retry` and `POST …/cancel`.
 
-The same rules run in-process in `apps/api/src/pipe-isolation.int.test.ts` (Testcontainers).
+The same rules run in-process in `apps/api/src/pipe.int.test.ts`, in the describe block "cross-tenant isolation, PIPE rules (T2.09)" (Testcontainers). T2.20 is covered there too, in "ingest operations (T2.20)".

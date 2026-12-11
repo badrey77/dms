@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import type { Principal } from '@dms/auth';
 import type { EventEnvelope } from '@dms/contracts';
 import type { Tx } from '@dms/db';
 import { OutboxWriter } from '@dms/events';
@@ -64,6 +65,14 @@ export class CorePipeAccessAdapter implements PipeAccessPort {
 
   async recordDownload(_trx: Tx, ref: ContentVersionRef, details: Record<string, unknown>): Promise<void> {
     await this.documents.recordDownload(ref.access as DocumentAccess, details);
+  }
+
+  /**
+   * System permissions (D-16) come with the principal (roles resolved at sign-in). When CORE's authorization v1
+   * (T2.03) exposes its own check (role cache, NOTIFY invalidation), delegate to it here.
+   */
+  async hasPermission(principal: Principal, permission: string): Promise<boolean> {
+    return principal.permissions.includes(permission);
   }
 }
 

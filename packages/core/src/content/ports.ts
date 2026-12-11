@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import type { Principal } from '@dms/auth';
 import type { EventEnvelope } from '@dms/contracts';
 import type { Tx } from '@dms/db';
 import { AppError } from '../platform/errors.js';
@@ -54,6 +55,11 @@ export interface PipeAccessPort {
   recordView(trx: Tx, ref: ContentVersionRef, details: Record<string, unknown>): Promise<void>;
   /** `document.downloaded` (CORE `DocumentAccessService.recordDownload`). */
   recordDownload(trx: Tx, ref: ContentVersionRef, details: Record<string, unknown>): Promise<void>;
+  /**
+   * Phase 2 (T2.20): a tenant-scoped system permission (D-16) of the caller, e.g. `admin.pipeline` to see,
+   * retry and cancel everyone's ingest jobs. CORE's authorization v1 (T2.03) owns the answer.
+   */
+  hasPermission(principal: Principal, permission: string): Promise<boolean>;
 }
 
 export interface PipeAuditEntry {
@@ -101,6 +107,9 @@ export class UnwiredPipeAccessPort implements PipeAccessPort {
   }
   async recordDownload(): Promise<void> {
     throw unwired('DocumentAccessService.recordDownload');
+  }
+  async hasPermission(): Promise<boolean> {
+    throw unwired('Authorization (system permissions)');
   }
 }
 

@@ -1,4 +1,5 @@
 import {
+  MANUALLY_RETRYABLE_CODES,
   PROFILE_STAGES,
   type IngestError,
   type IngestJob,
@@ -31,6 +32,7 @@ export interface IngestJobRow {
   traceparent: string | null;
   createdAt: Date;
   updatedAt: Date;
+  completedAt: Date | null;
 }
 
 export interface IngestItemRow {
@@ -74,6 +76,7 @@ const JOB_COLUMNS = [
   'traceparent',
   'created_at',
   'updated_at',
+  'completed_at',
 ] as const;
 
 export function jobQuery(trx: Tx) {
@@ -103,7 +106,33 @@ export function toJobRow(r: JobSelect): IngestJobRow {
     traceparent: r.traceparent,
     createdAt: r.created_at,
     updatedAt: r.updated_at,
+    completedAt: r.completed_at,
   };
+}
+
+/** Poison guard: stage attempts across the whole job, manual retries included (T1.23). */
+export const MAX_JOB_ATTEMPTS = 10;
+
+/** Statuses `POST /ingest/{id}/cancel` accepts (T2.20). */
+const CANCELLABLE = new Set<IngestJobStatus>(['queued', 'running', 'review', 'failed']);
+
+/** The error a failed job failed with (the last one recorded), or null. */
+export function failureOf(job: Pick<IngestJobRow, 'status' | 'errors'>): IngestError | null {
+  return job.status === 'failed' ? (job.errors.at(-1) ?? null) : null;
+}
+
+/**
+ * A failed job can be retried by hand when its last error is transient (MALWARE and other verdicts on the
+ * file never are) and the job-wide attempt budget is not used up.
+ */
+export function isRetryable(job: Pick<IngestJobRow, 'status' | 'errors' | 'attempts'>): boolean {
+  const err = failureOf(job);
+  if (!err || err.code === 'MALWARE' || job.attempts >= MAX_JOB_ATTEMPTS) return false;
+  return err.retryable || MANUALLY_RETRYABLE_CODES.includes(err.code);
+}
+
+export function isCancellable(job: Pick<IngestJobRow, 'status'>): boolean {
+  return CANCELLABLE.has(job.status);
 }
 
 export async function loadJob(
@@ -168,9 +197,11 @@ export function toIngestJobDto(
   items: IngestItemRow[],
   runs: StageRunRow[],
 ): IngestJob {
+  const failure = failureOf(job);
   return {
     id: job.id,
     status: job.status,
+    filename: (items.find((i) => i.role === 'primary') ?? items[0])?.filename ?? '',
     profile: job.profile,
     source: job.source,
     stage: job.stage,
@@ -203,7 +234,16 @@ export function toIngestJobDto(
         : job.result
           ? {}
           : null,
+    failure: failure && {
+      code: failure.code,
+      message: failure.message,
+      stage: failure.stage,
+      at: failure.at,
+    },
+    retryable: isRetryable(job),
+    cancellable: isCancellable(job),
     createdAt: job.createdAt.toISOString(),
     updatedAt: job.updatedAt.toISOString(),
+    completedAt: job.completedAt?.toISOString() ?? null,
   };
 }
