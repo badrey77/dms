@@ -98,7 +98,15 @@ export interface ComboBoxProps<T extends object> extends Omit<RACComboBoxProps<T
 export function ComboBox<T extends object>({ label, description, errorMessage, placeholder, children, emptyText, className, ...props }: ComboBoxProps<T>) {
   return (
     <RACComboBox {...props} className={withClass(className, 'flex flex-col gap-1')}>
-      <Label className={fieldLabel}>{label}</Label>
+      <Label className={fieldLabel}>
+        {label}
+        {props.isRequired && (
+          <span aria-hidden="true" className="text-danger">
+            {' '}
+            *
+          </span>
+        )}
+      </Label>
       <div className="relative flex">
         <Input placeholder={placeholder} className={cx(control, 'flex-1 pr-8 placeholder:text-muted')} />
         <RACButton className="absolute right-0 top-0 h-full w-8 inline-flex items-center justify-center text-muted cursor-pointer" aria-label={label}>
