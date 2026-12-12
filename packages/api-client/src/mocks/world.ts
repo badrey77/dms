@@ -2,6 +2,7 @@ import type { ActivityEntry, Document, DocumentVersion, IngestJob, Upload, UserS
 import type { FolderChildItem, IngestErrorCode, StageName } from '../phase1/types';
 import { RIGHT_PRESETS, type Right } from '../phase2/types';
 import type { Preferences } from '../generated/model';
+import type { LinkType, MetadataHistoryEntry, MetadataValues, Tag, Template } from '../phase4/types';
 import type { MockFolderNode, MockTenant } from './data';
 import { buildDirectory, MOCK_IDS, principalKey, principalKeys, type MockDirectory, type MockUser, type StoredEntry } from './identity';
 
@@ -86,6 +87,34 @@ export interface MockWorld {
   views?: Map<string, Array<{ documentId: string; versionNo: number; at: string }>>;
   /** Phase 3: user id → preferences (`GET/PATCH /me/preferences`). */
   preferences?: Map<string, Preferences>;
+  /** Phase 4: templates by id (fields inside, ordered). */
+  templates?: Map<string, Template>;
+  /** Phase 4: document id → template and values. */
+  metadata?: Map<string, MockMetadata>;
+  /** Phase 4: tags by id. */
+  tags?: Map<string, Tag>;
+  /** Phase 4: document id → tag ids. */
+  docTags?: Map<string, string[]>;
+  /** Phase 4: links by id. */
+  links?: Map<string, MockLink>;
+  /** Phase 4: document id → metadata history, newest first. */
+  metaHistory?: Map<string, MetadataHistoryEntry[]>;
+}
+
+export interface MockMetadata {
+  templateId: string | null;
+  values: MetadataValues;
+  updatedAt: string;
+  updatedBy: UserSummary | null;
+}
+
+export interface MockLink {
+  id: string;
+  fromId: string;
+  toId: string;
+  type: LinkType;
+  createdAt: string;
+  createdBy: UserSummary | null;
 }
 
 const iso = (ms = Date.now()) => new Date(ms).toISOString();
@@ -471,7 +500,7 @@ function tenantIdOffset(slug: string): number {
   return (h + 1) * 0x10000000;
 }
 
-export type MockSample = boolean | 'phase2' | 'phase3';
+export type MockSample = boolean | 'phase2' | 'phase3' | 'phase4';
 
 export function createWorld(tenant: MockTenant, folders: Map<string, MockFolderNode>, sample: MockSample): MockWorld {
   const world: MockWorld = {
@@ -490,9 +519,10 @@ export function createWorld(tenant: MockTenant, folders: Map<string, MockFolderN
     aclVersions: new Map(),
     aclIds: new Map(),
   };
-  if (sample === 'phase2' || sample === 'phase3') {
+  if (sample === 'phase2' || sample === 'phase3' || sample === 'phase4') {
     seedPhase2(world);
-    if (sample === 'phase3') seedPhase3(world);
+    if (sample !== 'phase2') seedPhase3(world);
+    if (sample === 'phase4') seedPhase4(world);
     return world;
   }
   // Phase 1 seed (D-31): "everyone: Owner" on the root.
@@ -622,5 +652,85 @@ function seedPhase3(world: MockWorld) {
   if (invoice) {
     const v2 = addVersion(world, invoice, { contentType: 'application/pdf', filename: 'INV-4471.pdf', comment: 'Corrected VAT', by: first });
     v2.pageCount = 3;
+  }
+}
+
+/* ------------------------------------------------------------------ Phase 4 seed (T4.90) */
+
+/**
+ * Phase 4 demo seed (`dms.mock.sample=phase4`) on top of Phase 3: scan-receipt.png in HR (the link target of demo
+ * step 4), existing tags (q3, q4, paid, unpaid, urgent) and one template, "Contract", with a value on
+ * Employee-handbook.pdf so its fields are in use. No "Invoice" template: demo step 1 creates it.
+ */
+function seedPhase4(world: MockWorld) {
+  const hr = [...world.folders.values()].find((f) => f.path === '/HR');
+  const first = world.dir.users[0]!.user;
+  const at = Date.parse('2026-12-04T09:00:00.000Z');
+  if (hr) createDoc(world, { folderId: hr.id, name: 'scan-receipt.png', contentType: 'image/png', createdBy: first, createdAtMs: at });
+  world.tags = new Map();
+  for (const [name, usageCount] of [
+    ['q3', 4],
+    ['q4', 7],
+    ['paid', 12],
+    ['unpaid', 3],
+    ['urgent', 1],
+  ] as const) {
+    const id = newId(world);
+    world.tags.set(id, { id, name, usageCount });
+  }
+  const templateId = newId(world);
+  const field = (key: string, label: string, type: Template['fields'][number]['type'], extra: Partial<Template['fields'][number]> = {}) => ({
+    id: newId(world),
+    key,
+    label,
+    type,
+    required: false,
+    multi: false,
+    multiline: false,
+    description: null,
+    validation: {},
+    sortOrder: 0,
+    retired: false,
+    ...extra,
+  });
+  const fields = [
+    field('contractNo', 'Contract no', 'text', { required: true, validation: { regex: 'C-\\d+' } }),
+    field('counterparty', 'Counterparty', 'text'),
+    field('startDate', 'Start date', 'date', { required: true }),
+    field('value', 'Value', 'money', { validation: { currency: 'EUR', min: 0 } }),
+    field('kind', 'Kind', 'enum', { validation: { enum: ['Employment', 'Supplier', 'Lease'] } }),
+    field('owner', 'Owner', 'user'),
+    field('notes', 'Notes', 'text', { multiline: true }),
+  ].map((f, i) => ({ ...f, sortOrder: i }));
+  world.templates = new Map([
+    [
+      templateId,
+      {
+        id: templateId,
+        key: 'contract',
+        name: 'Contract',
+        description: 'Employment, supplier and lease contracts',
+        status: 'active',
+        fields,
+        documentCount: 0,
+        rowVersion: 1,
+        createdAt: iso(at),
+        updatedAt: iso(at),
+      },
+    ],
+  ]);
+  const handbook = [...world.documents.values()].find((md) => md.doc.name === 'Employee-handbook.pdf');
+  if (handbook) {
+    world.metadata = new Map([
+      [
+        handbook.doc.id,
+        {
+          templateId,
+          values: { contractNo: 'C-100', counterparty: 'Acme staff', startDate: '2026-01-01', kind: 'Employment' },
+          updatedAt: iso(at),
+          updatedBy: first,
+        },
+      ],
+    ]);
   }
 }

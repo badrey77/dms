@@ -22,6 +22,7 @@ import { DEFAULT_PREFERENCES } from '../phase3/types';
 import { ctx, folderPlain, folderRights, notFoundFolder, phase1Handlers } from './phase1';
 import { phase2Handlers } from './phase2';
 import { phase3Handlers } from './phase3';
+import { phase4Handlers } from './phase4';
 import { childrenOf, etagOf, rightsFor } from './world';
 
 /**
@@ -35,6 +36,7 @@ import { childrenOf, etagOf, rightsFor } from './world';
  *   dms.mock.sample = '1'            -> seed a few folders and documents instead of the empty root
  *   dms.mock.sample = 'phase2'       -> Phase 2 demo seed (Finance / HR trees with group ACLs, admin users)
  *   dms.mock.sample = 'phase3'       -> Phase 3 demo seed (+ Annual report.pdf, 120 pages; INV-4471.pdf v1 and v2)
+ *   dms.mock.sample = 'phase4'       -> Phase 4 demo seed (+ scan-receipt.png in HR, tags, a "Contract" template)
  *   dms.mock.user.<slug> = 'bob'     -> the signed-in mock user (chosen on the mock login page)
  *   dms.mock.contentFails = '1'      -> GET …/content answers 503 (pdf.js fallback to page images)
  *   dms.mock.persist = '0'           -> keep mock data in memory only (default: saved to localStorage)
@@ -144,5 +146,6 @@ function persisting(handler: HttpHandler): HttpHandler {
   return handler;
 }
 
-// Phase 3 first: its routes override Phase 1's `content` for PDFs and extend `GET /documents` (fall through otherwise).
-export const handlers: HttpHandler[] = [...phase3Handlers, ...phase0Handlers, ...phase2Handlers, ...phase1Handlers].map(persisting);
+// Phase 4 then Phase 3 first: they extend `GET /documents` (`?q=`, `?checkedOutBy=me`) and Phase 3 overrides Phase 1's
+// `content` for PDFs (fall through otherwise).
+export const handlers: HttpHandler[] = [...phase4Handlers, ...phase3Handlers, ...phase0Handlers, ...phase2Handlers, ...phase1Handlers].map(persisting);
