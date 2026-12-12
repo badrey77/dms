@@ -276,6 +276,8 @@ export const MetadataChangeSchema = z
     /** Field key, or `template` / `tags`. */
     field: z.string(),
     label: z.string(),
+    /** Field type of `before` / `after` (null for `template` and `tags`). */
+    type: TemplateFieldTypeSchema.nullable(),
     before: z.unknown(),
     after: z.unknown(),
   })

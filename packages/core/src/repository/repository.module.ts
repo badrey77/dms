@@ -9,6 +9,7 @@ import { FolderAccess } from './folder-access.js';
 import { FoldersService } from './folders.service.js';
 import { DocumentLifecycleService } from './lifecycle.service.js';
 import { RecentDocumentsService } from './recent-documents.service.js';
+import { DocumentLinksService } from './links.service.js';
 import { ResourceAclService } from './resource-acl.service.js';
 import { VERSION_CONTENT_PORT } from './version-content.port.js';
 import { VersionContentCopier } from '../content/version-content-copier.js';
@@ -25,6 +26,7 @@ import { VersionContentCopier } from '../content/version-content-copier.js';
     CoreIngestService,
     ResourceAclService,
     RecentDocumentsService,
+    DocumentLinksService,
     { provide: CORE_INGEST_PORT, useExisting: CoreIngestService },
     // Restore as new (T3.01) copies PIPE's page/rendition rows through this port; the copier needs nothing but the tx.
     { provide: VERSION_CONTENT_PORT, useClass: VersionContentCopier },
@@ -37,6 +39,7 @@ import { VersionContentCopier } from '../content/version-content-copier.js';
     DocumentLifecycleService,
     ResourceAclService,
     RecentDocumentsService,
+    DocumentLinksService,
     CORE_INGEST_PORT,
     VERSION_CONTENT_PORT,
   ],

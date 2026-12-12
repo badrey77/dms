@@ -1,0 +1,346 @@
+import { Injectable } from '@nestjs/common';
+import { z } from 'zod';
+import {
+  METADATA_HISTORY_ACTIONS,
+  decodeCursor,
+  encodeCursor,
+  type ChangeTemplate,
+  type DocumentMetadata,
+  type FieldValue,
+  type MetadataChange,
+  type MetadataHistoryEntry,
+  type MetadataHistoryPage,
+  type PageQuery,
+  type TemplateFieldType,
+} from '@dms/contracts';
+import { DocumentMetadataUpdated, DocumentTemplateChanged } from '@dms/contracts/events';
+import { canEditMetadata } from '@dms/domain/lifecycle';
+import { normalizeFieldValue, sameValue, validateMetadata, type FieldError, type MetadataValue } from '@dms/domain/metadata';
+import { Rights } from '@dms/domain/rights';
+import { sql, type Tx } from '@dms/db';
+import type { SqlBool } from 'kysely';
+import { AuditService } from '../audit/audit.service.js';
+import { RequestContext } from '../context/request-context.js';
+import { UsersService } from '../iam/users.service.js';
+import { AppError } from '../platform/errors.js';
+import { TenantDb } from '../platform/database.js';
+import { OutboxService } from '../platform/outbox.service.js';
+import { DocumentAccessService, type DocumentRecord } from '../repository/document-access.service.js';
+import { checkIfMatch, templateRef } from '../repository/documents.service.js';
+import { deleteAllValues, loadFields, readValues, writeValues, type FieldRow } from './field-values.js';
+import { documentTags } from './tags.service.js';
+
+export interface MetadataResult {
+  metadata: DocumentMetadata;
+  etag: number;
+}
+
+const HistoryCursor = z.object({ t: z.string(), id: z.uuid() });
+
+interface StoredChange extends MetadataChange {
+  type: TemplateFieldType | null;
+}
+
+/**
+ * Document metadata (T4.02) and its history (T4.05). Values are typed EAV rows (`field-values.ts`), validated with
+ * `@dms/domain/metadata`. The metadata ETag is `document.metadata_version`. Every change is audited with a
+ * before/after diff (the history is read back from those rows) and emits an event for the Phase 5 indexer.
+ */
+@Injectable()
+export class MetadataService {
+  constructor(
+    private readonly db: TenantDb,
+    private readonly ctx: RequestContext,
+    private readonly access: DocumentAccessService,
+    private readonly users: UsersService,
+    private readonly audit: AuditService,
+    private readonly outbox: OutboxService,
+  ) {}
+
+  async get(id: string): Promise<MetadataResult> {
+    return this.db.read(async (trx) => {
+      const a = await this.access.loadIn(trx, id, Rights.READ_META, { version: 'none' });
+      return this.toResult(trx, a.document);
+    });
+  }
+
+  /** `PUT /documents/{id}/metadata`: the whole set of values of the document's template. */
+  async update(id: string, ifMatch: string | undefined, input: { values: Record<string, unknown> }): Promise<MetadataResult> {
+    return this.db.tx(async (trx) => {
+      const doc = await this.loadForEdit(trx, id, ifMatch);
+      if (!doc.templateId) {
+        const keys = Object.keys(input.values);
+        if (keys.length) throw invalid(keys.map((k) => ({ field: k, code: 'unknown_field', message: `"${k}" is not a field: the document has no template` })));
+        return this.toResult(trx, doc);
+      }
+      const fields = await loadFields(trx, doc.templateId);
+      const result = validateMetadata(fields, input.values);
+      const errors = [...result.errors, ...(await this.unknownUsers(trx, fields, result.values))];
+      if (errors.length) throw invalid(errors);
+      const before = await readValues(trx, id, fields);
+      const active = fields.filter((f) => !f.retired);
+      const changed = active.filter((f) => !sameValue(before[f.key], result.values[f.key]));
+      if (!changed.length) return this.toResult(trx, doc);
+      await writeValues(trx, id, changed.map((f) => ({ field: f, value: result.values[f.key] ?? null })));
+      const version = await this.bump(trx, id, doc.templateId);
+      const changes = changed.map((f) => change(f, before[f.key] ?? null, result.values[f.key] ?? null));
+      await this.audit.record(trx, {
+        action: 'document.metadata_updated',
+        resourceType: 'document',
+        resourceId: id,
+        documentId: id,
+        details: { templateId: doc.templateId, fields: changed.map((f) => f.label), changes },
+      });
+      await this.outbox.emit(trx, DocumentMetadataUpdated, {
+        aggregateId: id,
+        documentId: id,
+        payload: { documentId: id, templateId: doc.templateId, changedFields: changed.map((f) => f.key), metadataVersion: version },
+      });
+      return this.toResult(trx, { ...doc, metadataVersion: version });
+    });
+  }
+
+  /**
+   * `PUT /documents/{id}/template`: move values to the new template (by `mapping`, else same key and type), apply
+   * `values`, fill defaults; required fields may stay empty. Values that do not move are deleted (kept in history).
+   */
+  async changeTemplate(id: string, ifMatch: string | undefined, input: ChangeTemplate): Promise<MetadataResult> {
+    return this.db.tx(async (trx) => {
+      const doc = await this.loadForEdit(trx, id, ifMatch);
+      if (input.templateId !== null && input.templateId === doc.templateId) {
+        if (!input.values || !Object.keys(input.values).length) return this.toResult(trx, doc);
+        const fields = await loadFields(trx, input.templateId);
+        const current = await readValues(trx, id, fields);
+        const merged = { ...withoutRetired(fields, current), ...input.values };
+        return this.updateInTx(trx, doc, fields, merged);
+      }
+      let target: { id: string; name: string } | null = null;
+      if (input.templateId) {
+        const t = await trx.selectFrom('template').select(['id', 'name', 'status']).where('id', '=', input.templateId).executeTakeFirst();
+        if (!t || t.status !== 'active') {
+          throw new AppError('VALIDATION_FAILED', 'Choose an active template', { errors: [{ path: 'templateId', message: 'Not an active template' }] });
+        }
+        target = { id: t.id, name: t.name };
+      }
+      const oldFields = doc.templateId ? await loadFields(trx, doc.templateId) : [];
+      const oldValues = await readValues(trx, id, oldFields);
+      const newFields = target ? await loadFields(trx, target.id) : [];
+      const activeNew = newFields.filter((f) => !f.retired);
+      const mapping = input.mapping ?? {};
+      const carried: Record<string, unknown> = {};
+      const source = new Map<string, FieldRow>();
+      const errors: FieldError[] = [];
+      for (const f of oldFields) {
+        const v = oldValues[f.key];
+        if (v === undefined || v === null) continue;
+        let to: string | null;
+        if (Object.prototype.hasOwnProperty.call(mapping, f.key)) to = mapping[f.key] ?? null;
+        else to = activeNew.some((n) => n.key === f.key && n.type === f.type && n.multi === f.multi) ? f.key : null;
+        if (to === null) continue;
+        const n = activeNew.find((x) => x.key === to);
+        if (!n) {
+          errors.push({ field: to, code: 'unknown_field', message: `"${to}" is not a field of the new template` });
+          continue;
+        }
+        carried[to] = n.multi && !Array.isArray(v) ? [v] : !n.multi && Array.isArray(v) ? v[0] : v;
+        source.set(to, f);
+      }
+      if (!target && input.values && Object.keys(input.values).length) {
+        for (const k of Object.keys(input.values)) errors.push({ field: k, code: 'unknown_field', message: `"${k}" is not a field: no template` });
+      }
+      const merged = { ...carried, ...(input.values ?? {}) };
+      const result = validateMetadata(newFields, merged, { skipRequired: true });
+      errors.push(...result.errors, ...(await this.unknownUsers(trx, newFields, result.values)));
+      if (errors.length) throw invalid(errors);
+      const values: Record<string, MetadataValue> = { ...result.values };
+      for (const f of activeNew) {
+        if (values[f.key] === null && f.defaultValue !== null) values[f.key] = normalizeFieldValue(f, f.defaultValue).value;
+      }
+      await deleteAllValues(trx, id);
+      await writeValues(trx, id, activeNew.filter((f) => values[f.key] !== null && values[f.key] !== undefined).map((f) => ({ field: f, value: values[f.key]! })));
+      await trx.updateTable('document').set({ template_id: target?.id ?? null }).where('id', '=', id).execute();
+      const version = await this.bump(trx, id, target?.id ?? null);
+      const fromName = doc.templateId ? ((await templateRef(trx, doc.templateId))?.name ?? null) : null;
+      const changes: StoredChange[] = [{ field: 'template', label: 'Template', type: null, before: fromName, after: target?.name ?? null }];
+      const moved = new Set([...source.values()].map((f) => f.key));
+      for (const f of oldFields) {
+        const v = oldValues[f.key];
+        if (v !== undefined && v !== null && !moved.has(f.key)) changes.push(change(f, v, null));
+      }
+      for (const f of activeNew) {
+        const v = values[f.key] ?? null;
+        if (v === null) continue;
+        const from = source.get(f.key);
+        changes.push(change(f, from ? (oldValues[from.key] ?? null) : null, v));
+      }
+      await this.audit.record(trx, {
+        action: 'document.template_changed',
+        resourceType: 'document',
+        resourceId: id,
+        documentId: id,
+        details: { template: { from: fromName, to: target?.name ?? null }, fromTemplateId: doc.templateId, toTemplateId: target?.id ?? null, changes },
+      });
+      await this.outbox.emit(trx, DocumentTemplateChanged, {
+        aggregateId: id,
+        documentId: id,
+        payload: { documentId: id, fromTemplateId: doc.templateId, toTemplateId: target?.id ?? null, metadataVersion: version },
+      });
+      return this.toResult(trx, { ...doc, templateId: target?.id ?? null, metadataVersion: version });
+    });
+  }
+
+  /** `GET /documents/{id}/metadata/history`: metadata, template and tag changes from the audit log, newest first. */
+  async history(id: string, page: PageQuery): Promise<MetadataHistoryPage> {
+    return this.db.read(async (trx) => {
+      await this.access.loadIn(trx, id, Rights.READ_META, { version: 'none' });
+      let q = trx
+        .selectFrom('audit_event')
+        .select(['id', 'occurred_at', 'action', 'actor_type', 'actor_id', 'details'])
+        .where('document_id', '=', id)
+        .where('outcome', '=', 'success')
+        .where('action', 'in', [...METADATA_HISTORY_ACTIONS])
+        .orderBy('occurred_at', 'desc')
+        .orderBy('id', 'desc')
+        .limit(page.limit + 1);
+      if (page.cursor) {
+        const c = decodeCursor(page.cursor, HistoryCursor);
+        if (!c) throw new AppError('VALIDATION_FAILED', 'Invalid cursor');
+        q = q.where((eb) => eb(eb.tuple(eb.ref('occurred_at'), eb.ref('id')), '<', eb.tuple(eb.val(new Date(c.t)), eb.val(c.id))));
+      }
+      const rows = await q.execute();
+      const pageRows = rows.slice(0, page.limit);
+      const items: MetadataHistoryEntry[] = pageRows.map((r) => ({
+        id: r.id,
+        occurredAt: r.occurred_at.toISOString(),
+        action: r.action as MetadataHistoryEntry['action'],
+        actor: null,
+        changes: readChanges(r.details),
+      }));
+      const userValueIds = items.flatMap((e) =>
+        e.changes.filter((c) => c.type === 'user').flatMap((c) => [c.before, c.after].flatMap((v) => (Array.isArray(v) ? v : [v])).filter((v): v is string => typeof v === 'string')),
+      );
+      const users = await this.users.summaries(trx, [...pageRows.filter((r) => r.actor_type === 'user').map((r) => r.actor_id), ...userValueIds]);
+      pageRows.forEach((r, i) => {
+        items[i]!.actor = r.actor_type === 'user' && r.actor_id ? (users.get(r.actor_id) ?? null) : null;
+      });
+      const last = pageRows.at(-1);
+      return {
+        items,
+        nextCursor: rows.length > page.limit && last ? encodeCursor({ t: last.occurred_at.toISOString(), id: last.id }) : null,
+        users: [...new Set(userValueIds)].map((u) => users.get(u)).filter((u) => !!u),
+      };
+    });
+  }
+
+  // ---- helpers ----
+
+  private async updateInTx(trx: Tx, doc: DocumentRecord, fields: FieldRow[], input: Record<string, unknown>): Promise<MetadataResult> {
+    const result = validateMetadata(fields, input, { skipRequired: true });
+    const errors = [...result.errors, ...(await this.unknownUsers(trx, fields, result.values))];
+    if (errors.length) throw invalid(errors);
+    const before = await readValues(trx, doc.id, fields);
+    const changed = fields.filter((f) => !f.retired && !sameValue(before[f.key], result.values[f.key]));
+    if (!changed.length) return this.toResult(trx, doc);
+    await writeValues(trx, doc.id, changed.map((f) => ({ field: f, value: result.values[f.key] ?? null })));
+    const version = await this.bump(trx, doc.id, doc.templateId);
+    await this.audit.record(trx, {
+      action: 'document.metadata_updated',
+      resourceType: 'document',
+      resourceId: doc.id,
+      documentId: doc.id,
+      details: { templateId: doc.templateId, fields: changed.map((f) => f.label), changes: changed.map((f) => change(f, before[f.key] ?? null, result.values[f.key] ?? null)) },
+    });
+    await this.outbox.emit(trx, DocumentMetadataUpdated, {
+      aggregateId: doc.id,
+      documentId: doc.id,
+      payload: { documentId: doc.id, templateId: doc.templateId!, changedFields: changed.map((f) => f.key), metadataVersion: version },
+    });
+    return this.toResult(trx, { ...doc, metadataVersion: version });
+  }
+
+  private async loadForEdit(trx: Tx, id: string, ifMatch: string | undefined): Promise<DocumentRecord> {
+    const a = await this.access.loadIn(trx, id, Rights.EDIT_META, { forUpdate: true, version: 'none' });
+    checkIfMatch(ifMatch, a.document.metadataVersion, 'metadata');
+    if (!canEditMetadata(a.document.status)) throw new AppError('INVALID_TRANSITION', `The metadata of a document in status ${a.document.status} cannot change`);
+    return a.document;
+  }
+
+  private async bump(trx: Tx, id: string, _templateId: string | null): Promise<number> {
+    const me = this.ctx.requirePrincipal().userId;
+    const r = await trx
+      .updateTable('document')
+      .set({ metadata_version: sql<number>`metadata_version + 1`, metadata_updated_at: sql<Date>`now()`, metadata_updated_by: me })
+      .where('id', '=', id)
+      .returning('metadata_version')
+      .executeTakeFirstOrThrow();
+    return r.metadata_version;
+  }
+
+  /** `user` field values that are not users of the tenant. */
+  private async unknownUsers(trx: Tx, fields: readonly FieldRow[], values: Record<string, MetadataValue>): Promise<FieldError[]> {
+    const userFields = fields.filter((f) => f.type === 'user' && values[f.key] !== null && values[f.key] !== undefined);
+    if (!userFields.length) return [];
+    const ids = [...new Set(userFields.flatMap((f) => (Array.isArray(values[f.key]) ? (values[f.key] as string[]) : [values[f.key] as string])))];
+    const found = new Set((await trx.selectFrom('user').select('id').where(sql<SqlBool>`id = any(${sql.val(ids)}::uuid[])`).execute()).map((u) => u.id));
+    return userFields
+      .filter((f) => (Array.isArray(values[f.key]) ? (values[f.key] as string[]) : [values[f.key] as string]).some((u) => !found.has(u)))
+      .map((f) => ({ field: f.key, code: 'unknown_user' as const, message: `${f.label}: unknown user` }));
+  }
+
+  private async toResult(trx: Tx, doc: DocumentRecord): Promise<MetadataResult> {
+    const fields = doc.templateId ? await loadFields(trx, doc.templateId) : [];
+    const stored = await readValues(trx, doc.id, fields);
+    const values: Record<string, FieldValue> = {};
+    for (const f of fields) {
+      const v = stored[f.key];
+      if (!f.retired) values[f.key] = (v ?? null) as FieldValue;
+      else if (v !== undefined && v !== null) values[f.key] = v as FieldValue;
+    }
+    const meta = await trx.selectFrom('document').select(['metadata_updated_at', 'metadata_updated_by']).where('id', '=', doc.id).executeTakeFirstOrThrow();
+    const userIds = fields.filter((f) => f.type === 'user').flatMap((f) => (Array.isArray(stored[f.key]) ? (stored[f.key] as string[]) : stored[f.key] ? [stored[f.key] as string] : []));
+    const users = await this.users.summaries(trx, [...userIds, meta.metadata_updated_by]);
+    return {
+      etag: doc.metadataVersion,
+      metadata: {
+        documentId: doc.id,
+        template: await templateRef(trx, doc.templateId),
+        values,
+        tags: await documentTags(trx, doc.id),
+        users: [...new Set(userIds)].map((u) => users.get(u)).filter((u) => !!u),
+        updatedAt: meta.metadata_updated_at?.toISOString() ?? null,
+        updatedBy: meta.metadata_updated_by ? (users.get(meta.metadata_updated_by) ?? null) : null,
+        metadataVersion: doc.metadataVersion,
+      },
+    };
+  }
+}
+
+function change(f: FieldRow, before: MetadataValue, after: MetadataValue): StoredChange {
+  return { field: f.key, label: f.label, type: f.type, before, after };
+}
+
+function withoutRetired(fields: readonly FieldRow[], values: Record<string, MetadataValue>): Record<string, MetadataValue> {
+  const out: Record<string, MetadataValue> = {};
+  for (const f of fields) if (!f.retired && values[f.key] !== undefined) out[f.key] = values[f.key]!;
+  return out;
+}
+
+function invalid(errors: readonly FieldError[]): AppError {
+  return new AppError('METADATA_INVALID', errors.length === 1 ? errors[0]!.message : `${errors.length} values are invalid`, {
+    errors: errors.map((e) => ({ path: `values.${e.field}`, field: e.field, code: e.code, message: e.message })),
+  });
+}
+
+function readChanges(details: unknown): MetadataChange[] {
+  const raw = (details as { changes?: unknown } | null)?.changes;
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((c): c is Record<string, unknown> => !!c && typeof c === 'object')
+    .map((c) => ({
+      field: String(c.field ?? ''),
+      label: String(c.label ?? c.field ?? ''),
+      type: (typeof c.type === 'string' ? c.type : null) as MetadataChange['type'],
+      before: c.before ?? null,
+      after: c.after ?? null,
+    }));
+}
