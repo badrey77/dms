@@ -26,6 +26,8 @@ export type JsonPrimitive = boolean | number | string | null;
 
 export type JsonValue = JsonArray | JsonObject | JsonPrimitive;
 
+export type Numeric = ColumnType<string, number | string, number | string>;
+
 export type TenantStatus = "active" | "deleted" | "deleting" | "provisioning" | "suspended";
 
 export type Timestamp = ColumnType<Date, Date | string, Date | string>;
@@ -102,15 +104,29 @@ export interface Document {
   ingest_job_id: string | null;
   is_record: Generated<boolean>;
   legal_hold: Generated<boolean>;
+  metadata_updated_at: Timestamp | null;
+  metadata_updated_by: string | null;
+  metadata_version: Generated<number>;
   name: string;
   previous_status: DocStatus | null;
   processing_stage: string | null;
   row_version: Generated<number>;
   status: DocStatus;
+  template_id: string | null;
   tenant_id: string;
   trashed_at: Timestamp | null;
   trashed_by: string | null;
   updated_at: Generated<Timestamp>;
+}
+
+export interface DocumentLink {
+  created_at: Generated<Timestamp>;
+  created_by: string | null;
+  from_document_id: string;
+  id: string;
+  link_type: string;
+  tenant_id: string;
+  to_document_id: string;
 }
 
 export interface DocumentLock {
@@ -120,6 +136,15 @@ export interface DocumentLock {
   locked_at: Generated<Timestamp>;
   locked_by: string;
   reason: string | null;
+  tenant_id: string;
+}
+
+export interface DocumentTag {
+  added_at: Generated<Timestamp>;
+  added_by: string | null;
+  document_id: string;
+  id: string;
+  tag_id: string;
   tenant_id: string;
 }
 
@@ -140,6 +165,23 @@ export interface DocumentVersion {
   source: string;
   tenant_id: string;
   version_no: number;
+}
+
+export interface FieldValue {
+  confidence: number | null;
+  created_at: Generated<Timestamp>;
+  document_id: string;
+  field_id: string;
+  id: string;
+  ordinal: Generated<number>;
+  source: Generated<string>;
+  tenant_id: string;
+  value_bool: boolean | null;
+  value_date: Timestamp | null;
+  value_num: Numeric | null;
+  value_text: string | null;
+  value_ts: Timestamp | null;
+  value_uuid: string | null;
 }
 
 export interface FileBlob {
@@ -364,6 +406,51 @@ export interface Role {
   updated_at: Generated<Timestamp>;
 }
 
+export interface Tag {
+  color: string | null;
+  created_at: Generated<Timestamp>;
+  created_by: string | null;
+  id: string;
+  name: string;
+  tenant_id: string;
+}
+
+export interface Template {
+  classification_rules: Json | null;
+  created_at: Generated<Timestamp>;
+  created_by: string | null;
+  description: string | null;
+  doc_type: string | null;
+  extraction_hints: Json | null;
+  id: string;
+  key: string;
+  name: string;
+  row_version: Generated<number>;
+  status: Generated<string>;
+  tenant_id: string;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface TemplateField {
+  created_at: Generated<Timestamp>;
+  default_value: Json | null;
+  extraction_hints: Json | null;
+  help: string | null;
+  id: string;
+  key: string;
+  label: string;
+  multi: Generated<boolean>;
+  required: Generated<boolean>;
+  retired: Generated<boolean>;
+  searchable: Generated<boolean>;
+  sort_order: number;
+  template_id: string;
+  tenant_id: string;
+  type: string;
+  updated_at: Generated<Timestamp>;
+  validation: Generated<Json>;
+}
+
 export interface Tenant {
   created_at: Generated<Timestamp>;
   id: string;
@@ -531,8 +618,11 @@ export interface DB {
   audit_seal: AuditSeal;
   break_glass_grant: BreakGlassGrant;
   document: Document;
+  document_link: DocumentLink;
   document_lock: DocumentLock;
+  document_tag: DocumentTag;
   document_version: DocumentVersion;
+  field_value: FieldValue;
   file_blob: FileBlob;
   folder: Folder;
   group: Group;
@@ -549,6 +639,9 @@ export interface DB {
   rendition: Rendition;
   rendition_claim: RenditionClaim;
   role: Role;
+  tag: Tag;
+  template: Template;
+  template_field: TemplateField;
   tenant: Tenant;
   tenant_domain: TenantDomain;
   tenant_idp: TenantIdp;
