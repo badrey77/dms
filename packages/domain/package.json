@@ -31,6 +31,11 @@
       "@dms/source": "./src/iam.ts",
       "types": "./dist/iam.d.ts",
       "default": "./dist/iam.js"
+    },
+    "./metadata": {
+      "@dms/source": "./src/metadata.ts",
+      "types": "./dist/metadata.d.ts",
+      "default": "./dist/metadata.js"
     }
   },
   "scripts": {
