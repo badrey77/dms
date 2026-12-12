@@ -4,3 +4,4 @@ export * from './registry.js';
 export * from './repository.js';
 export * from './pipeline.js';
 export * from './iam.js';
+export * from './metadata.js';
