@@ -6,7 +6,6 @@ import {
   normalizeRights,
   presetOf,
   putAcl,
-  searchPrincipals,
   type AclEntry,
   type PresetName,
   type Principal,
@@ -18,7 +17,6 @@ import {
   AlertDialog,
   Banner,
   Button,
-  ComboBox,
   Dialog,
   Icon,
   IconButton,
@@ -28,7 +26,6 @@ import {
   Spinner,
   StatusPill,
   useToast,
-  type Key,
 } from '@dms/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
@@ -36,6 +33,7 @@ import { useTranslation } from 'react-i18next';
 import { isVersionConflict, problemMessage } from '../../lib/problems';
 import { useSession } from '../auth/session';
 import { documentQueryKey, invalidateDocument, invalidateFolder } from '../documents/queries';
+import { PrincipalSearch } from './PrincipalSearch';
 import { presetLabel, presetOptions, principalKey, principalLabel, rightRows, rightsSummary } from './rights';
 
 export interface PermissionsDialogProps {
@@ -60,64 +58,24 @@ const sameDraft = (a: Draft, b: Draft) =>
 
 const fromAcl = (acl: ResourceAcl): Draft => ({ inherit: acl.inherited, entries: acl.entries.map((e) => ({ ...e, rights: normalizeRights(e.rights) })) });
 
-function useDebounced<T>(value: T, ms = 200): T {
-  const [v, setV] = useState(value);
-  useEffect(() => {
-    const h = setTimeout(() => setV(value), ms);
-    return () => clearTimeout(h);
-  }, [value, ms]);
-  return v;
-}
-
 /** Principal picker (`GET /principals?q=`): users, groups, roles and Everyone, with a preset and Add. */
 function AddPrincipal({ exclude, onAdd }: { exclude: Set<string>; onAdd: (p: Principal, preset: PresetName) => void }) {
   const { t } = useTranslation();
-  const [input, setInput] = useState('');
   const [picked, setPicked] = useState<Principal | null>(null);
   const [preset, setPreset] = useState<PresetName>('reader');
-  const q = useDebounced(input.trim());
-  const results = useQuery({ queryKey: ['principals', q], queryFn: ({ signal }) => searchPrincipals(q, signal), enabled: q.length > 0, staleTime: 30_000 });
-  const items = (results.data?.items ?? []).filter((p) => !exclude.has(principalKey(p))).map((p) => ({ key: principalKey(p), p }));
+  const [resetKey, setResetKey] = useState(0);
 
   const add = () => {
     if (!picked) return;
     onAdd(picked, preset);
     setPicked(null);
-    setInput('');
+    setResetKey((k) => k + 1);
   };
 
   return (
     <fieldset className="flex flex-wrap items-end gap-2 border border-subtle rounded-card p-3 m-0">
       <legend className="px-1 text-sm font-semibold text-ink">{t('permissions.addTitle')}</legend>
-      <ComboBox
-        label={t('permissions.addLabel')}
-        className="flex-1 min-w-56"
-        items={items}
-        inputValue={input}
-        onInputChange={(v) => {
-          setInput(v);
-          if (picked && v !== principalLabel(picked, t)) setPicked(null);
-        }}
-        onSelectionChange={(key: Key | null) => {
-          const hit = items.find((i) => i.key === key);
-          if (hit) {
-            setPicked(hit.p);
-            setInput(principalLabel(hit.p, t));
-          }
-        }}
-        allowsEmptyCollection
-        emptyText={q ? (results.isPending ? t('app.loading') : t('permissions.noMatches')) : t('permissions.typeToSearch')}
-        placeholder={t('permissions.addPlaceholder')}
-      >
-        {(i) => (
-          <Option id={i.key} textValue={principalLabel(i.p, t)}>
-            <span className="flex flex-col">
-              <span>{principalLabel(i.p, t)}</span>
-              {i.p.secondary && <span className="text-xs text-muted">{i.p.secondary}</span>}
-            </span>
-          </Option>
-        )}
-      </ComboBox>
+      <PrincipalSearch key={resetKey} label={t('permissions.addLabel')} className="flex-1 min-w-56" exclude={exclude} value={picked} onChange={setPicked} />
       <Select label={t('permissions.preset')} selectedKey={preset} onSelectionChange={(k) => setPreset(k as PresetName)} items={presetOptions(t)}>
         {(o) => <Option id={o.id}>{o.label}</Option>}
       </Select>

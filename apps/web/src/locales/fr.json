@@ -21,7 +21,10 @@
     "admin": "Administration",
     "adminUsers": "Utilisateurs",
     "adminRoles": "Rôles",
-    "adminTemplates": "Modèles"
+    "adminTemplates": "Modèles",
+    "search": "Recherche",
+    "savedSearches": "Recherches enregistrées",
+    "adminFolders": "Dossiers"
   },
   "user": {
     "menuSuffix": ", menu du compte",
@@ -235,7 +238,8 @@
     "INGEST_NOT_CANCELLABLE": "Cet envoi est terminé et ne peut plus être annulé.",
     "INVALID_TRANSITION": "Impossible dans l’état actuel de l’élément.",
     "ACCOUNT_DISABLED": "Votre compte est désactivé.",
-    "PERMISSION_REQUIRED": "Vous n’avez pas le droit de faire cela."
+    "PERMISSION_REQUIRED": "Vous n’avez pas le droit de faire cela.",
+    "USER_EXISTS": "Un utilisateur avec cet e-mail existe déjà."
   },
   "viewer": {
     "loading": "Chargement du document",
@@ -582,7 +586,8 @@
       "noRoles": "Aucun rôle",
       "status": {
         "active": "Actif",
-        "disabled": "Désactivé"
+        "disabled": "Désactivé",
+        "invited": "Invité"
       },
       "roles": "Rôles…",
       "rolesFor": "Rôles de {{name}}…",
@@ -639,6 +644,47 @@
       "deleteBody_other": "{{count}} utilisateurs perdent ce rôle.",
       "deleted": "Rôle {{name}} supprimé",
       "deleteFailed": "Impossible de supprimer le rôle {{name}}"
+    },
+    "invite": {
+      "open": "Inviter un utilisateur",
+      "title": "Inviter un utilisateur",
+      "email": "E-mail",
+      "name": "Nom affiché",
+      "roles": "Rôles",
+      "rolesHint": "Sans rôle = membre : l’accès vient des droits des dossiers et des groupes.",
+      "groups": "Groupes",
+      "emailHint": "Un e-mail contient un lien pour définir le mot de passe. Vous pouvez donner des accès dès maintenant, avant la première connexion.",
+      "send": "Envoyer l’invitation",
+      "sent": "Invitation envoyée à {{name}} ({{email}})",
+      "exists": "Un utilisateur avec cet e-mail existe déjà.",
+      "emailInvalid": "Saisissez une adresse e-mail valide.",
+      "nameRequired": "Saisissez un nom affiché."
+    },
+    "folders": {
+      "title": "Dossiers",
+      "loading": "Chargement des dossiers",
+      "intro": "Tous les dossiers de l’espace, y compris ceux que vous ne pouvez pas ouvrir, avec qui y a accès. Ouvrez les droits d’un dossier, ou prenez possession d’un dossier sans accès (journalisé, avec votre motif).",
+      "columnFolder": "Dossier",
+      "columnSource": "Droits",
+      "columnWho": "Qui a accès",
+      "columnAccess": "Votre accès",
+      "own": "Droits propres",
+      "inheritedFrom": "Hérités de {{path}}",
+      "access": {
+        "none": "Pas d’accès admin",
+        "read": "Lecture seule",
+        "manage": "Contrôle total"
+      },
+      "open": "Ouvrir",
+      "openFolder": "Ouvrir {{path}}",
+      "takeOpen": "Prendre possession…",
+      "takeFor": "Prendre possession de {{path}}…",
+      "takeTitle": "Prendre possession de « {{path}} »",
+      "takeBody": "Le rôle Administrateur reçoit Propriétaire sur ce dossier (l’héritage est rompu si besoin). L’action est inscrite au journal d’audit avec votre motif, en gravité élevée.",
+      "reason": "Motif",
+      "reasonRequired": "Saisissez le motif de la prise de possession.",
+      "take": "Prendre possession",
+      "taken": "Vous avez pris possession de « {{path}} »"
     }
   },
   "preferences": {
@@ -908,5 +954,115 @@
       "add": "Ajouter le champ"
     },
     "additiveBody": "Vous pouvez ajouter, renommer, réordonner et retirer des champs, et ajouter des options. Les clés, types (texte long compris) et choix simple / multiple des champs enregistrés sont verrouillés et les options ne peuvent pas être supprimées : les valeurs existantes restent valides."
+  },
+  "search": {
+    "title": "Recherche",
+    "titleFor": "Recherche : {{q}}",
+    "formLabel": "Rechercher des documents",
+    "chipsLabel": "Critères de champ",
+    "removeChip": "Retirer le critère {{term}}",
+    "queryLabel": "Requête",
+    "queryPlaceholder": "Mots, \"une phrase\", vendor:\"Acme SA\", amount:[1000 TO 5000], acme~",
+    "queryHelp": "Les critères de champ (champ:valeur, champ:[de TO à], champ:>n) deviennent des puces. Ajoutez ~ pour une recherche approchée, des guillemets pour une phrase.",
+    "run": "Rechercher",
+    "save": "Enregistrer la recherche",
+    "searching": "Recherche…",
+    "count_one": "{{formatted}} résultat",
+    "count_other": "{{formatted}} résultats",
+    "emptyTitle": "Rechercher dans vos documents",
+    "emptyBody": "Saisissez des mots, une phrase ou des critères, puis Entrée. Appuyez sur / partout pour aller à la recherche.",
+    "results": "Résultats",
+    "noResults": "Aucun document ne correspond",
+    "noResultsBody": "Essayez d’autres mots, une recherche approchée (acme~), moins de filtres ou une portée plus large.",
+    "loadMore": "Afficher plus",
+    "preview": "Aperçu",
+    "previewOf": "Aperçu de {{name}}",
+    "previewTitle": "Aperçu : {{name}}",
+    "closePreview": "Fermer l’aperçu",
+    "modifiedOn": "modifié le {{date}}",
+    "hitsIn": "Occurrences dans {{name}}",
+    "page": "p. {{page}}",
+    "tags": "Étiquettes",
+    "pageImage": "Page {{page}} de {{name}}",
+    "noPages": "Pas d’image de page pour ce document.",
+    "openDocument": "Ouvrir le document",
+    "globalLabel": "Rechercher des documents",
+    "globalPlaceholder": "Rechercher (touche /)",
+    "noSuggestions": "Entrée pour rechercher",
+    "scope": {
+      "label": "Portée :",
+      "everywhere": "Partout",
+      "change": "Rechercher dans…",
+      "clear": "Rechercher partout",
+      "dialogTitle": "Rechercher dans un dossier",
+      "choose": "Rechercher dans ce dossier",
+      "tree": "Dossiers"
+    },
+    "sort": {
+      "label": "Trier par",
+      "relevance": "Pertinence",
+      "modified": "Dernière modification",
+      "name": "Nom"
+    },
+    "facets": {
+      "title": "Filtres",
+      "clearAll": "Tout effacer",
+      "none": "Aucun filtre pour ces résultats.",
+      "any": "Toutes dates",
+      "showMore": "Afficher {{count}} de plus",
+      "showLess": "Afficher moins",
+      "template": "Type de document",
+      "tags": "Étiquettes",
+      "author": "Auteur",
+      "modified": "Modifié"
+    },
+    "modified": {
+      "7d": "7 derniers jours",
+      "30d": "30 derniers jours",
+      "365d": "12 derniers mois"
+    }
+  },
+  "savedSearches": {
+    "title": "Recherches enregistrées",
+    "loading": "Chargement des recherches enregistrées",
+    "emptyTitle": "Aucune recherche enregistrée",
+    "emptyBody": "Lancez une recherche puis « Enregistrer la recherche ». Les recherches partagées avec vous apparaissent aussi ici.",
+    "saveTitle": "Enregistrer la recherche",
+    "renameTitle": "Renommer « {{name}} »",
+    "shareTitle": "Partager « {{name}} »",
+    "name": "Nom",
+    "queryIs": "Requête :",
+    "save": "Enregistrer la recherche",
+    "nameRequired": "Saisissez un nom.",
+    "nameTaken": "Vous avez déjà une recherche enregistrée de ce nom.",
+    "shareLegend": "Partager avec",
+    "shareHint": "Les personnes et groupes avec qui vous partagez peuvent lancer cette recherche ; ils ne voient que les documents qu’ils peuvent lire.",
+    "sharedWithList": "Partagée avec",
+    "unshare": "Ne plus partager avec {{name}}",
+    "shareWith": "Personne ou groupe",
+    "sharePlaceholder": "Saisissez un nom ou un groupe",
+    "addShare": "Ajouter",
+    "done": {
+      "create": "Recherche « {{name}} » enregistrée",
+      "rename": "Renommée en « {{name}} »",
+      "share": "Partage de « {{name}} » enregistré",
+      "delete": "Recherche « {{name}} » supprimée"
+    },
+    "deleteFailed": "Impossible de supprimer la recherche enregistrée",
+    "columnName": "Nom",
+    "columnQuery": "Requête",
+    "columnOwner": "Propriétaire",
+    "columnShared": "Partagée avec",
+    "columnUpdated": "Mise à jour",
+    "run": "Lancer {{name}}",
+    "you": "Vous",
+    "share": "Partager",
+    "delete": "Supprimer",
+    "renameNamed": "Renommer {{name}}",
+    "shareNamed": "Partager {{name}}",
+    "deleteNamed": "Supprimer {{name}}",
+    "sharedWithYou": "Partagée avec vous",
+    "deleteTitle": "Supprimer « {{name}} » ?",
+    "deleteBody": "La recherche enregistrée est supprimée pour vous et pour tous ceux avec qui elle est partagée. Les documents ne sont pas touchés."
   }
 }

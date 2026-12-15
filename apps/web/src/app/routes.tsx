@@ -39,6 +39,15 @@ export const routes: RouteObject[] = [
                 path: 'documents/:documentId',
                 lazy: async () => ({ Component: (await import('../features/viewer/DocumentPage')).DocumentPage }),
               },
+              {
+                // Search S10 and saved searches S11 (T5.40–T5.43).
+                path: 'search',
+                lazy: async () => ({ Component: (await import('../features/search/SearchPage')).SearchPage }),
+              },
+              {
+                path: 'search/saved',
+                lazy: async () => ({ Component: (await import('../features/search/SavedSearchesPage')).SavedSearchesPage }),
+              },
               { path: 'uploads', element: <MyUploadsPage /> },
               { path: 'trash', element: <TrashPage /> },
               {
@@ -50,6 +59,11 @@ export const routes: RouteObject[] = [
                 // Admin screens (T2.42) load on demand; each also checks the permission (403 page otherwise).
                 path: 'admin/users',
                 lazy: async () => ({ Component: (await import('../features/admin/AdminUsersPage')).AdminUsersPage }),
+              },
+              {
+                // Admin → Folders (T5.45): every folder with its permissions summary, take ownership.
+                path: 'admin/folders',
+                lazy: async () => ({ Component: (await import('../features/admin/AdminFoldersPage')).AdminFoldersPage }),
               },
               {
                 path: 'admin/roles',
