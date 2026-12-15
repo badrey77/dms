@@ -142,13 +142,16 @@ test.describe('Phase 5 demo', () => {
   test('step 3: "acmee~" finds Acme (fuzzy); scope Finance / Invoices 2026 keeps only that subtree', async () => {
     const a = alice.page;
     await a.getByRole('button', { name: 'Clear all' }).click();
-    const fuzzy = await runQuery(a, 'acmee~');
-    expect(fuzzy).toBeGreaterThan(0);
+    await runQuery(a, 'acmee~');
     await expect(results(a).first().locator('mark').first()).toHaveText(/acme/i);
+    // Read the count once the fuzzy results are shown (the previous page stays on screen while fetching).
+    const fuzzy = await countOf(a);
+    expect(fuzzy).toBeGreaterThan(0);
     await setScope(a, [rootName, 'Finance', 'Invoices 2026']);
-    const scoped = await countOf(a);
-    expect(scoped).toBeLessThanOrEqual(fuzzy);
-    for (const text of await results(a).allTextContents()) expect(text).toContain('Finance/Invoices 2026');
+    await expect
+      .poll(async () => (await results(a).allTextContents()).every((text) => text.includes('Finance/Invoices 2026')), { timeout: 10_000 })
+      .toBe(true);
+    expect(await countOf(a)).toBeLessThanOrEqual(fuzzy);
   });
 
   test('step 4: opening a full-text hit lands on the hit page with Find prefilled', async () => {
@@ -163,7 +166,7 @@ test.describe('Phase 5 demo', () => {
     await a.goto(`${acme}/search?q=${encodeURIComponent('vendor:"Acme SA" amount:>=1000')}`);
     await countOf(a);
     await saveSearch(a, SAVED_NAME, { query: 'fin', option: /finance \(group\)/ });
-    const maria = await signedIn(browser, 'maria', /^Maria Garcia ?, account menu$/);
+    const maria = await signedIn(browser, 'maria', /^Maria Manager ?, account menu$/);
     try {
       await maria.page.goto(acme + '/');
       await runSavedSearch(maria.page, SAVED_NAME);
@@ -205,17 +208,21 @@ test.describe('Phase 5 demo', () => {
       { id: doc.id, name: newName, etag: `W/"${rowVersion}"` },
     );
     expect(renamed).toBe(200);
+    // Latency through the API (a page load per attempt would dominate), then the result in the UI.
+    const query = encodeURIComponent(`"Renamed ${RUN}"`);
     const started = Date.now();
     await expect
       .poll(
         async () => {
-          await a.goto(`${acme}/search?q=${encodeURIComponent(`"Renamed ${RUN}"`)}`);
-          return (await results(a).allTextContents()).some((t) => t.includes(newName));
+          const r = await apiCall(a, 'GET', `/api/v1/search?q=${query}&limit=5`);
+          return (r.json as { items?: Array<{ document: { name: string } }> } | null)?.items?.some((i) => i.document.name === newName) ?? false;
         },
-        { timeout: 5_000, intervals: [500] },
+        { timeout: 5_000, intervals: [200] },
       )
       .toBe(true);
     console.log(`found after ${Date.now() - started} ms`);
+    await a.goto(`${acme}/search?q=${query}`);
+    await expect(results(a).filter({ hasText: newName })).toHaveCount(1);
     // Put the name back (keeps the seed stable for the next run).
     const back = await apiCall(a, 'GET', `/api/v1/documents/${doc.id}`);
     await a.evaluate(
@@ -251,8 +258,11 @@ test.describe('Phase 5 demo', () => {
       await nina.locator('#password-confirm').fill(NINA_PASSWORD);
       await nina.locator('input[type="submit"], button[type="submit"]').first().click();
       await nina.goto(acme + '/');
-      if (/\/realms\/t-acme\//.test(nina.url())) await keycloakSignIn(nina, NINA.email, NINA_PASSWORD, new RegExp(`^${NINA.name} ?, account menu$`));
-      await expect(nina.getByRole('button', { name: new RegExp(`^${NINA.name} ?, account menu$`) })).toBeVisible();
+      // Either the Keycloak session from setting the password signs her in at once, or the login form shows.
+      const account = nina.getByRole('button', { name: new RegExp(`^${NINA.name} ?, account menu$`) });
+      await expect(account.or(nina.locator('#kc-login'))).toBeVisible({ timeout: 15_000 });
+      if (!(await account.isVisible())) await keycloakSignIn(nina, NINA.email, NINA_PASSWORD, new RegExp(`^${NINA.name} ?, account menu$`));
+      await expect(account).toBeVisible();
       await nina.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Browse' }).click();
       await expect(nina.getByRole('grid').getByRole('rowheader', { name: 'Finance', exact: true })).toBeVisible();
     } finally {

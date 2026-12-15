@@ -23,10 +23,14 @@ export async function countOf(page: Page): Promise<number> {
 
 /** Step 1: `/` focuses the top bar box; typing shows suggestions; Enter opens S10 with highlighted snippets and hit pages. */
 export async function globalSearch(page: Page, text: string) {
-  await page.locator('body').click({ position: { x: 5, y: 200 } });
-  await page.keyboard.press('/');
   const box = page.getByRole('combobox', { name: 'Search documents' });
-  await expect(box).toBeFocused();
+  await expect(box).toBeVisible();
+  // The shortcut listener is attached once the app shell has rendered; retry the key press until it lands.
+  await expect(async () => {
+    await page.locator('body').click({ position: { x: 5, y: 200 } });
+    await page.keyboard.press('/');
+    await expect(box).toBeFocused({ timeout: 1_000 });
+  }).toPass({ timeout: 10_000 });
   await box.pressSequentially(text, { delay: 30 });
   await expect(page.getByRole('listbox').getByRole('option').first()).toBeVisible();
   await page.keyboard.press('Enter');
@@ -93,7 +97,9 @@ export async function openFirstHitPage(page: Page) {
   await link.click();
   await expect(page).toHaveURL(/\/documents\//);
   await expect(page.getByRole('searchbox', { name: 'Find in document' })).toHaveValue(find);
-  await expect(page).toHaveURL(new RegExp(`[?&]page=${pageNo}(&|$)`));
+  // The viewer keeps `page` in the URL except for page 1 (the default).
+  if (pageNo === 1) await expect(page).not.toHaveURL(/[?&]page=(?!1(&|$))/);
+  else await expect(page).toHaveURL(new RegExp(`[?&]page=${pageNo}(&|$)`));
   await expect(page.getByTestId('find-status')).toHaveText(/\d+ of \d+/);
   return { pageNo, find };
 }
