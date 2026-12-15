@@ -71,7 +71,7 @@ export class InvitationsService {
         ...(firstName ? { firstName } : {}),
         ...(rest.length ? { lastName: rest.join(' ') } : {}),
         // idp groups live in Keycloak too, so the group claim keeps them at login (group sync); local groups are app-only.
-        groups: groups.filter((g) => g.source === 'idp' && g.external_id).map((g) => g.external_id!),
+        groups: groups.filter((g) => g.source === 'idp' && g.external_id).map((g) => g.external_id!.replace(/^\/+/, '')),
         lifespanSeconds: INVITATION_LIFESPAN_SECONDS,
       });
     } catch (e) {

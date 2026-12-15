@@ -217,6 +217,8 @@ export class SearchService {
   async requestReindex(): Promise<ReindexAccepted> {
     const principal = await this.authz.requirePermission('admin.pipeline', { type: 'search' });
     const tenantId = this.ctx.tenantContext().tenantId;
+    // The worker creates its queues at start-up; creating it here too (idempotent) keeps the API independent of that.
+    await this.queue.createQueue(SEARCH_REINDEX);
     await this.db.tx(async (trx) => {
       await this.queue.send(SEARCH_REINDEX, { requestedBy: principal.userId }, { tenantId, tx: trx, singletonKey: `search.reindex:${tenantId}`, singletonSeconds: 60 });
       await this.audit.record(trx, { action: 'search.reindex_requested', resourceType: 'search', details: {} });
