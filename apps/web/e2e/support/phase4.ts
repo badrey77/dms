@@ -86,7 +86,10 @@ export async function chooseTemplate(page: Page, name: string) {
   await panel.getByRole('button', { name: /Template$/ }).click();
   await page.getByRole('option', { name, exact: true }).click();
   const mapping = page.getByRole('dialog', { name: `Change template to “${name}”` });
-  if (await mapping.isVisible({ timeout: 2000 }).catch(() => false)) {
+  // `isVisible` does not wait: give the mapping dialog time to open (the document may already have values).
+  const button = panel.getByRole('button', { name: /Template$/ });
+  await expect(mapping.or(button.filter({ hasText: name }))).toBeVisible();
+  if (await mapping.isVisible()) {
     await expectNoAxeViolations(page, 'template change mapping dialog');
     await mapping.getByRole('button', { name: 'Change template' }).click();
     await expect(mapping).toBeHidden();
