@@ -40,6 +40,10 @@ export const ERROR_CODES = {
   PERMISSION_REQUIRED: { status: 403, title: 'A system permission is required' },
   // Phase 4: per-field errors in `errors[]` ({path: 'values.<key>', field: '<key>', code, message}).
   METADATA_INVALID: { status: 422, title: 'Some metadata values are invalid' },
+  // Phase 5: `SEARCH_QUERY_INVALID` carries `errors[0].path = 'q'` and the character offset in `detail`.
+  SEARCH_QUERY_INVALID: { status: 400, title: 'The search query is invalid' },
+  EMAIL_TAKEN: { status: 409, title: 'A user with this email already exists' },
+  EXTERNAL_IDP_MANAGED: { status: 422, title: 'Users of this workspace are managed by its identity provider' },
   // content and capture (PIPE, Phase 1+)
   UPLOAD_EXPIRED: { status: 410, title: 'The upload expired' },
   UPLOAD_NOT_COMPLETE: { status: 409, title: 'The upload is not complete' },

@@ -20,6 +20,7 @@
     "@dms/contracts": "workspace:^",
     "@dms/core": "workspace:^",
     "@dms/db": "workspace:^",
+    "@dms/events": "workspace:^",
     "@dms/queue": "workspace:*",
     "@dms/storage": "workspace:^",
     "@nestjs/common": "^11",

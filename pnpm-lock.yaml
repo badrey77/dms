@@ -281,6 +281,9 @@ importers:
       '@dms/db':
         specifier: workspace:^
         version: link:../../packages/db
+      '@dms/events':
+        specifier: workspace:^
+        version: link:../../packages/events
       '@dms/queue':
         specifier: workspace:*
         version: link:../../packages/queue
@@ -421,6 +424,9 @@ importers:
       '@dms/queue':
         specifier: workspace:^
         version: link:../queue
+      '@dms/search':
+        specifier: workspace:^
+        version: link:../search
       '@dms/storage':
         specifier: workspace:^
         version: link:../storage

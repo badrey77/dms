@@ -33,7 +33,7 @@ export const SEARCH_CONFIG = 'dms_search';
 export const MAX_CONTENT_CHARS = 500_000;
 /** Page text kept per page for snippets. */
 export const MAX_PAGE_CHARS = 100_000;
-export const FUZZY_THRESHOLD = 0.5;
+export const FUZZY_THRESHOLD = 0.45;
 const FACET_LIMIT = 50;
 const FIELD_FACET_LIMIT = 20;
 const START = '\u0001';
@@ -76,9 +76,24 @@ function rangeSql(expr: Sql, r: RangeBounds, cast: string): Sql {
 
 const KIND_CAST: Record<FieldKind, string> = { text: 'text', number: 'numeric', date: 'date', datetime: 'timestamptz', boolean: 'boolean', user: 'text' };
 
+/**
+ * A field value as SQL. jsonb_array_elements_text gives the scalar as text; the same key may have another type in
+ * another template, so casts are guarded (a non-matching value is null, never a cast error).
+ */
 function fieldValue(kind: FieldKind): Sql {
-  // jsonb_array_elements_text gives the scalar as text; numbers/booleans cast from there.
-  return kind === 'text' || kind === 'user' ? sql`lower(fv.v)` : sql`fv.v::${sql.raw(KIND_CAST[kind])}`;
+  switch (kind) {
+    case 'text':
+    case 'user':
+      return sql`lower(fv.v)`;
+    case 'number':
+      return sql`(case when fv.v ~ '^-?[0-9]+(\\.[0-9]+)?([eE][-+]?[0-9]+)?$' then fv.v::numeric end)`;
+    case 'date':
+      return sql`(case when fv.v ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' then left(fv.v, 10)::date end)`;
+    case 'datetime':
+      return sql`(case when fv.v ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}T' then fv.v::timestamptz end)`;
+    case 'boolean':
+      return sql`(case when fv.v in ('true', 'false') then fv.v::boolean end)`;
+  }
 }
 
 /** SQL predicate over `sd` (search_document) and `d` (live document). */
@@ -175,8 +190,8 @@ export class PgSearchProvider implements SearchProvider<Tx> {
       '-created': sql`d.created_at desc, sd.id`,
     }[req.sort];
     const base = this.base(req);
-    const page = await sql<{ id: string; score: number }>`
-      select sd.id, ${score}::float8 as score ${base}
+    const page = await sql<{ id: string; score: number; template_id: string | null; tags: string[]; fields: Record<string, (string | number | boolean)[]> }>`
+      select sd.id, ${score}::float8 as score, sd.template_id, sd.tags, sd.fields ${base}
        order by ${order}
        offset ${req.offset} limit ${req.limit}`.execute(trx);
     const ids = page.rows.map((r) => r.id);
@@ -187,7 +202,7 @@ export class PgSearchProvider implements SearchProvider<Tx> {
     return {
       hits: page.rows.map((r) => {
         const h = highlights.get(r.id) ?? [];
-        return { documentId: r.id, score: Number(r.score), hitPage: h.find((x) => x.field === 'content')?.page ?? null, highlights: h };
+        return { documentId: r.id, score: Number(r.score), hitPage: h.find((x) => x.field === 'content')?.page ?? null, highlights: h, templateId: r.template_id, tags: r.tags, fields: r.fields };
       }),
       total: agg.total,
       facets: agg.facets,

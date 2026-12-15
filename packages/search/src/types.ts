@@ -85,6 +85,10 @@ export interface ProviderHit {
   score: number;
   hitPage: number | null;
   highlights: ProviderHighlight[];
+  /** From the projection, for display. */
+  templateId: string | null;
+  tags: string[];
+  fields: Record<string, (string | number | boolean)[]>;
 }
 
 export interface FacetCount {

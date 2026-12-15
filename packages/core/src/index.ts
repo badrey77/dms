@@ -182,4 +182,11 @@ export { TemplatesService, type TemplateResult } from './metadata/templates.serv
 export { MetadataService, type MetadataResult } from './metadata/metadata.service.js';
 export { TagsService, documentTags } from './metadata/tags.service.js';
 export { loadFields, readValues, type FieldRow } from './metadata/field-values.js';
+// search (Phase 5)
+export { SearchModule } from './search/search.module.js';
+export { SearchService } from './search/search.service.js';
+export { SavedSearchesService } from './search/saved-searches.service.js';
+export { SearchIndexer, SEARCH_REINDEX, SEARCH_EVENT_TYPES, projectFields } from './search/search-indexer.js';
+export { SearchCompiler, type SearchCatalog, type CompiledSearch } from './search/search-compiler.js';
+export { SEARCH_PROVIDER } from './search/tokens.js';
 export { DocumentLinksService } from './repository/links.service.js';
