@@ -275,7 +275,10 @@ See `docs/demo/phase-5.md`.
 - Forced RLS keeps `@@` and trigram operators from being index conditions (they are not LEAKPROOF), so a search
   scans the caller's readable documents of the tenant. Measured on the demo seed in §5; at 100k+ documents per tenant
   the exits are the OpenSearch adapter or marking `ts_match_vq` LEAKPROOF (superuser, infra).
-- Fuzzy (`~`) covers name, tags and text field values, not page text.
+- Fuzzy (`~`) covers name, tags and text field values, not page text. A fuzzy hit's name highlight marks the words
+  within edit distance 1 (2 for terms over 5 letters) of the term; it has no page highlight.
+- Names are indexed both as the text parser tokenizes them and split into words like the query side, so "report"
+  finds "report.pdf" and "INV-5001" finds "INV-5001.pdf".
 - Facets are conjunctive (counts within the current results).
 - Highlights with a page number come from page text only; tag and field matches are highlighted without a page.
 - Field facets of a template are a second query per template filter.
