@@ -19,6 +19,9 @@ import { AuditInterceptor } from './http/audited.js';
 import { HttpMetricsInterceptor, METRICS, MetricsController } from './http/metrics.js';
 import { ProblemFilter } from './http/problem.filter.js';
 import { MeController } from './me/me.controller.js';
+import { DocumentMetadataController } from './metadata/document-metadata.controller.js';
+import { TagsController } from './metadata/tags.controller.js';
+import { TemplatesController } from './metadata/templates.controller.js';
 import { AclController } from './acl/acl.controller.js';
 import { IdentityAdminController } from './admin/identity-admin.controller.js';
 import { AuditController } from './audit/audit.controller.js';
@@ -46,6 +49,9 @@ export const API_CONTROLLERS = [
   IdentityAdminController,
   AuditController,
   DocumentsController,
+  DocumentMetadataController,
+  TemplatesController,
+  TagsController,
   ContentController,
   UploadsController,
   IngestController,

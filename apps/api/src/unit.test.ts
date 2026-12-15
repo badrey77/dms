@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { AuthCookies, safeReturnTo } from './auth/cookies.js';
 import { parseTenantCreateArgs } from './cli/tenant-create.js';
+import { FIELD_ERROR_CODES as CONTRACT_FIELD_ERRORS, TEMPLATE_FIELD_TYPES } from '@dms/contracts';
+import { FIELD_ERROR_CODES, FIELD_TYPES } from '@dms/domain/metadata';
+
+describe('metadata catalogues (T4.01)', () => {
+  it('contracts and domain list the same field types and field error codes', () => {
+    expect([...TEMPLATE_FIELD_TYPES]).toEqual([...FIELD_TYPES]);
+    expect([...CONTRACT_FIELD_ERRORS]).toEqual([...FIELD_ERROR_CODES]);
+  });
+});
 
 describe('safeReturnTo', () => {
   it('only allows same-origin paths', () => {
