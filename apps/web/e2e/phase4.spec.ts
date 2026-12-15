@@ -76,7 +76,7 @@ test('Phase 4 journey on mocks: template admin, metadata with validation, confli
   const docId = new URL(page.url()).pathname.split('/').pop()!;
   const current = await apiCall(page, 'GET', `/api/v1/documents/${docId}/metadata`);
   const values = (current.json as { values: Record<string, unknown> }).values;
-  const other = await apiCall(page, 'PUT', `/api/v1/documents/${docId}/metadata`, { values: { ...values, amount: { amount: '1300.00', currency: 'EUR' } } }, { 'If-Match': current.etag! });
+  const other = await apiCall(page, 'PUT', `/api/v1/documents/${docId}/metadata`, { values: { ...values, amount: { amount: 1300, currency: 'EUR' } } }, { 'If-Match': current.etag! });
   expect(other.status, 'the other tab saves').toBe(200);
   await saveIntoConflict(page, /1,300\.00/, /1,500\.00/);
 

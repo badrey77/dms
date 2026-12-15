@@ -1,4 +1,4 @@
-import { getAcl, getDocumentMetadata, getRootFolder, listFolderChildren, putAcl, putDocumentMetadata, searchPrincipals } from '@dms/api-client';
+import { getAcl, loadMetadata, getRootFolder, listFolderChildren, putAcl, putDocumentMetadata, searchPrincipals } from '@dms/api-client';
 import { setMockUser } from '@dms/api-client/mocks';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -51,7 +51,7 @@ describe('Metadata tab (T4.41)', () => {
     const panel = await screen.findByRole('tabpanel', { name: 'Metadata' });
     await user.click(await within(panel).findByRole('button', { name: 'Edit' }));
     // Someone else saves meanwhile.
-    const { data, etag } = await getDocumentMetadata(id);
+    const { data, etag } = await loadMetadata(id);
     await putDocumentMetadata(id, { values: { ...data.values, counterparty: 'Theirs Ltd' } }, etag);
     const cp = within(panel).getByRole('textbox', { name: 'Counterparty' });
     await user.clear(cp);

@@ -1,14 +1,14 @@
 import {
   FIELD_TYPES,
-  createTemplate,
-  getTemplate,
+  createFormTemplate,
   isApiError,
   isValidKey,
   keyFromLabel,
+  loadTemplate,
+  saveTemplate,
   templateQueryKey,
-  updateTemplate,
   type FieldType,
-  type Template,
+  type FormTemplate,
   type TemplateFieldInput,
   type WithEtag,
 } from '@dms/api-client';
@@ -44,7 +44,7 @@ import { templateHref } from './AdminTemplatesPage';
 
 /* ------------------------------------------------------------------ draft model */
 
-/** A field being edited. `id` set = saved on the server: key, type and multi are then locked (D-21). */
+/** A field being edited. `id` set = saved on the server: key, type (long text included) and multi are then locked (D-21). */
 interface DraftField extends TemplateFieldInput {
   uid: string;
   inUse: boolean;
@@ -55,7 +55,7 @@ interface DraftField extends TemplateFieldInput {
 let uidSeq = 0;
 const nextUid = () => `f${++uidSeq}`;
 
-function fromTemplate(t: Template): DraftField[] {
+function fromTemplate(t: FormTemplate): DraftField[] {
   return [...t.fields]
     .sort((a, b) => a.sortOrder - b.sortOrder)
     .map((f) => ({
@@ -70,7 +70,7 @@ function fromTemplate(t: Template): DraftField[] {
       description: f.description,
       validation: { ...f.validation },
       retired: f.retired,
-      inUse: !!f.inUse,
+      inUse: f.inUse,
       savedOptions: f.validation.enum ?? [],
     }));
 }
@@ -165,7 +165,7 @@ function FieldDialog({ field, others, onSave, onClose }: { field: DraftField; ot
         ...(type === 'text' || type === 'lookup' ? { regex: regex || null } : {}),
         ...(hasRange ? { min: numOrNull(min), max: numOrNull(max) } : {}),
         ...(type === 'money' ? { currency } : {}),
-        ...(type === 'enum' || type === 'lookup' ? { enum: optionList } : {}),
+        ...(type === 'enum' ? { enum: optionList } : {}),
       },
     });
   };
@@ -214,7 +214,7 @@ function FieldDialog({ field, others, onSave, onClose }: { field: DraftField; ot
             {t('templates.field.required')}
           </Checkbox>
           {type === 'text' && (
-            <Checkbox isSelected={multiline} onChange={setMultiline}>
+            <Checkbox isSelected={multiline} onChange={setMultiline} isDisabled={saved} aria-describedby={saved ? 'field-locked-note' : undefined}>
               {t('templates.field.multiline')}
             </Checkbox>
           )}
@@ -267,14 +267,14 @@ function FieldDialog({ field, others, onSave, onClose }: { field: DraftField; ot
             errorMessage={errors.currency}
           />
         )}
-        {(type === 'enum' || type === 'lookup') && (
+        {type === 'enum' && (
           <TextAreaField
-            label={type === 'enum' ? t('templates.field.options') : t('templates.field.suggestions')}
-            description={saved && type === 'enum' ? t('templates.field.optionsHelpSaved') : t('templates.field.optionsHelp')}
+            label={t('templates.field.options')}
+            description={saved ? t('templates.field.optionsHelpSaved') : t('templates.field.optionsHelp')}
             value={options}
             onChange={setOptions}
             rows={4}
-            isRequired={type === 'enum'}
+            isRequired
             isInvalid={!!errors.options}
             errorMessage={errors.options}
           />
@@ -494,15 +494,15 @@ function errorList(error: unknown, fields: DraftField[], t: (k: string, o?: Reco
     if (e.path === 'key') key = e.message;
     else if (e.path === 'name') name = e.message;
     else {
-      const m = /^fields\[(\d+)\]/.exec(e.path);
-      const f = m ? fields[Number(m[1])] : undefined;
+      const m = /^fields(?:\.(\d+)|\[(\d+)\])/.exec(e.path);
+      const f = m ? fields[Number(m[1] ?? m[2])] : undefined;
       list.push(f ? t('templates.fieldError', { name: f.label, message: e.message }) : e.message);
     }
   }
   return { key, name, list };
 }
 
-function Editor({ loaded }: { loaded: WithEtag<Template> | null }) {
+function Editor({ loaded }: { loaded: WithEtag<FormTemplate> | null }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const navigate = useNavigate();
@@ -523,7 +523,7 @@ function Editor({ loaded }: { loaded: WithEtag<Template> | null }) {
   const save = useMutation({
     mutationFn: () => {
       const body = { name: name.trim(), description: description.trim() || null, fields: fields.map(toInput) };
-      return isNew ? createTemplate({ ...body, key: effectiveKey }) : updateTemplate(loaded.data.id, { ...body, status: retired ? 'retired' : 'active' }, etag);
+      return isNew ? createFormTemplate({ ...body, key: effectiveKey }) : saveTemplate(loaded.data, etag, { ...body, status: retired ? 'retired' : 'active' });
     },
     onSuccess: async (result) => {
       qc.setQueryData(templateQueryKey(result.data.id), result);
@@ -571,7 +571,7 @@ function Editor({ loaded }: { loaded: WithEtag<Template> | null }) {
       />
       {!isNew && (
         <Banner tone="info" title={t('templates.additiveTitle')}>
-          {t('templates.additiveBody', { count: loaded.data.documentCount })}
+          {t('templates.additiveBody')}
         </Banner>
       )}
       <form id="template-form" noValidate onSubmit={submit} className="flex flex-col gap-4 bg-surface border border-subtle rounded-card p-4">
@@ -676,7 +676,7 @@ export function TemplateEditorPage() {
   const isNew = !templateId || templateId === 'new';
   const query = useQuery({
     queryKey: templateQueryKey(templateId ?? ''),
-    queryFn: ({ signal }) => getTemplate(templateId!, signal),
+    queryFn: ({ signal }) => loadTemplate(templateId!, signal),
     enabled: !isNew,
     staleTime: Infinity,
   });

@@ -1,12 +1,12 @@
 import {
   canMapField,
-  getDocumentMetadata,
-  getTemplate,
+  loadMetadata,
+  loadTemplate,
   templateQueryKey,
-  type DocumentMetadata,
-  type MetadataValues,
-  type Template,
-  type TemplateField,
+  type FormField,
+  type FormTemplate,
+  type FormValues,
+  type MetadataView,
   type WithEtag,
 } from '@dms/api-client';
 import { Banner, Button, Dialog, Spinner, formatFieldValue } from '@dms/ui';
@@ -21,13 +21,13 @@ import { useFormMessages } from './queries';
 export interface ConflictDialogProps {
   documentId: string;
   /** The fields of the form being saved. */
-  fields: readonly TemplateField[];
+  fields: readonly FormField[];
   /** What the user tried to save. */
-  mine: MetadataValues;
+  mine: FormValues;
   /** Discard my edits and show theirs. */
-  onReload: (latest: WithEtag<DocumentMetadata>) => void;
+  onReload: (latest: WithEtag<MetadataView>) => void;
   /** Save my values over theirs (with their ETag). */
-  onOverwrite: (latest: WithEtag<DocumentMetadata>) => void;
+  onOverwrite: (latest: WithEtag<MetadataView>) => void;
   onClose: () => void;
 }
 
@@ -39,7 +39,7 @@ export function ConflictDialog({ documentId, fields, mine, onReload, onOverwrite
   const { t, i18n } = useTranslation();
   const messages = useFormMessages();
   const [comparing, setComparing] = useState(false);
-  const latest = useQuery({ queryKey: ['metadata-conflict', documentId], queryFn: ({ signal }) => getDocumentMetadata(documentId, signal), gcTime: 0 });
+  const latest = useQuery({ queryKey: ['metadata-conflict', documentId], queryFn: ({ signal }) => loadMetadata(documentId, signal), gcTime: 0 });
   const theirs = latest.data?.data;
   const sameTemplate = !!theirs?.template && theirs.template.fields.length > 0 && fields.every((f) => theirs.template!.fields.some((g) => g.key === f.key));
   const rows = fields
@@ -134,7 +134,7 @@ export function ConflictDialog({ documentId, fields, mine, onReload, onOverwrite
 /* ------------------------------------------------------------------ template change with field mapping */
 
 export interface TemplateChangeDialogProps {
-  current: DocumentMetadata;
+  current: MetadataView;
   targetId: string;
   isPending: boolean;
   error: unknown;
@@ -143,7 +143,7 @@ export interface TemplateChangeDialogProps {
 }
 
 /** Default mapping: same key, else same label, when the types allow it and the old field holds a value. */
-function defaultMapping(from: readonly TemplateField[], to: readonly TemplateField[], values: MetadataValues): Record<string, string> {
+function defaultMapping(from: readonly FormField[], to: readonly FormField[], values: FormValues): Record<string, string> {
   const out: Record<string, string> = {};
   const used = new Set<string>();
   for (const nf of to.filter((f) => !f.retired)) {
@@ -168,9 +168,9 @@ export function TemplateChangeDialog({ current, targetId, isPending, error, onCo
   const { t, i18n } = useTranslation();
   const messages = useFormMessages();
   const idBase = useId();
-  const target = useQuery({ queryKey: templateQueryKey(targetId), queryFn: ({ signal }) => getTemplate(targetId, signal) });
+  const target = useQuery({ queryKey: templateQueryKey(targetId), queryFn: ({ signal }) => loadTemplate(targetId, signal) });
   const from = useMemo(() => current.template?.fields ?? [], [current.template]);
-  const to: Template | undefined = target.data?.data;
+  const to: FormTemplate | undefined = target.data?.data;
   const [mapping, setMapping] = useState<Record<string, string> | null>(null);
   const effective = mapping ?? (to ? defaultMapping(from, to.fields, current.values) : {});
   const withValues = from.filter((f) => hasValue(current.values[f.key]));

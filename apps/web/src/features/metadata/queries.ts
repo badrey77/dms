@@ -1,13 +1,13 @@
 import {
   fieldKeyOfPath,
-  getDocumentMetadata,
   isApiError,
-  listTemplates,
+  linksQueryKey,
+  listTemplateSummaries,
+  loadMetadata,
   metadataHistoryQueryKey,
   metadataQueryKey,
   templatesQueryKey,
-  linksQueryKey,
-  type DocumentMetadata,
+  type MetadataView,
   type WithEtag,
 } from '@dms/api-client';
 import type { DynamicFormMessages } from '@dms/ui';
@@ -16,11 +16,11 @@ import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { invalidateDocument } from '../documents/queries';
 
-/** `GET /documents/{id}/metadata` with its ETag (the document's row version). */
+/** `GET /documents/{id}/metadata` (with the template's fields) and its ETag `W/"<metadataVersion>"`. */
 export function useMetadata(documentId: string) {
-  return useQuery<WithEtag<DocumentMetadata>>({
+  return useQuery<WithEtag<MetadataView>>({
     queryKey: metadataQueryKey(documentId),
-    queryFn: ({ signal }) => getDocumentMetadata(documentId, signal),
+    queryFn: ({ signal }) => loadMetadata(documentId, signal),
   });
 }
 
@@ -28,16 +28,16 @@ export function useMetadata(documentId: string) {
 export function useTemplates(includeRetired = false) {
   return useQuery({
     queryKey: templatesQueryKey(includeRetired),
-    queryFn: ({ signal }) => listTemplates({ includeRetired }, signal),
+    queryFn: ({ signal }) => listTemplateSummaries({ includeRetired }, signal),
     staleTime: 30_000,
   });
 }
 
 /**
- * After a metadata write: keep the response (and its new ETag) as the cached metadata, and refresh what depends on
- * the document row version (the viewer's ETag for rename and check-in), the history and the activity.
+ * After a metadata write: keep the response (and its new ETag) as the cached metadata, and refresh the document (its
+ * `template`), the history, the links and the activity.
  */
-export async function afterMetadataWrite(qc: QueryClient, documentId: string, result?: WithEtag<DocumentMetadata>) {
+export async function afterMetadataWrite(qc: QueryClient, documentId: string, result?: WithEtag<MetadataView>) {
   if (result) qc.setQueryData(metadataQueryKey(documentId), result);
   await Promise.all([
     invalidateDocument(qc, documentId),
@@ -46,14 +46,14 @@ export async function afterMetadataWrite(qc: QueryClient, documentId: string, re
   ]);
 }
 
-/** Field key → message from a 422 problem (`errors[].path` like `values.invoiceNo`). */
+/** Field key → message from a 422 `METADATA_INVALID` (`errors[{path: "values.<key>", field, message}]`). */
 export function serverFieldErrors(error: unknown, keys: readonly string[]): { byField: Record<string, string>; other: string[] } {
   const byField: Record<string, string> = {};
   const other: string[] = [];
   if (!isApiError(error)) return { byField, other };
-  const list = (error.problem.errors as Array<{ path: string; message: string }> | undefined) ?? [];
+  const list = (error.problem.errors as Array<{ path: string; field?: string; message: string }> | undefined) ?? [];
   for (const e of list) {
-    const key = fieldKeyOfPath(e.path ?? '', keys);
+    const key = fieldKeyOfPath(e.path ?? '', keys, e.field);
     if (key) byField[key] ??= e.message;
     else other.push(e.message);
   }

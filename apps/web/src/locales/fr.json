@@ -794,8 +794,8 @@
         "metadata_updated": "Champs modifiés",
         "template_changed": "Modèle changé",
         "tags_changed": "Étiquettes modifiées",
-        "link_created": "Lien ajouté",
-        "link_deleted": "Lien retiré"
+        "link_added": "Lien ajouté",
+        "link_removed": "Lien retiré"
       }
     }
   },
@@ -812,12 +812,12 @@
     "notFound": "Modèle introuvable",
     "columnName": "Nom",
     "columnFields": "Champs",
-    "columnDocuments": "Documents",
     "columnStatus": "Statut",
     "columnUpdated": "Modifié",
     "status": {
       "active": "Actif",
-      "retired": "Retiré"
+      "retired": "Retiré",
+      "draft": "Brouillon"
     },
     "name": "Nom",
     "nameRequired": "Saisissez un nom.",
@@ -827,8 +827,6 @@
     "description": "Description",
     "retireTemplate": "Retiré (masqué dans le choix du modèle ; les documents le gardent)",
     "additiveTitle": "Les changements sont additifs",
-    "additiveBody_one": "1 document utilise ce modèle. Vous pouvez ajouter, renommer, réordonner et retirer des champs, et ajouter des options. Les clés, types et choix simple / multiple des champs enregistrés sont verrouillés et les options ne peuvent pas être supprimées : les valeurs existantes restent valides.",
-    "additiveBody_other": "{{count}} documents utilisent ce modèle. Vous pouvez ajouter, renommer, réordonner et retirer des champs, et ajouter des options. Les clés, types et choix simple / multiple des champs enregistrés sont verrouillés et les options ne peuvent pas être supprimées : les valeurs existantes restent valides.",
     "fields": "Champs",
     "noFields": "Aucun champ. Ajoutez le premier.",
     "addField": "Ajouter un champ",
@@ -877,8 +875,8 @@
       "editTitle": "Champ « {{name}} »",
       "label": "Libellé",
       "labelRequired": "Saisissez un libellé.",
-      "keyHelp": "Dérivée du libellé. Lettres, chiffres et _ ; commence par une minuscule.",
-      "keyInvalid": "Utilisez lettres, chiffres et _, en commençant par une minuscule.",
+      "keyHelp": "Dérivée du libellé. Minuscules, chiffres et _ ; commence par une lettre.",
+      "keyInvalid": "Utilisez minuscules, chiffres et _, en commençant par une lettre.",
       "keyTaken": "Un autre champ utilise déjà la clé « {{key}} ».",
       "type": "Type",
       "description": "Aide",
@@ -905,9 +903,10 @@
       "optionsRemoved": "Les options enregistrées ne peuvent pas être supprimées : {{options}}.",
       "locked": "Verrouillé : des documents peuvent avoir des valeurs.",
       "lockedTitle": "Ce champ est enregistré",
-      "lockedNote": "Sa clé, son type, son choix simple / multiple et sa devise ne peuvent plus changer, et ses options ne peuvent pas être supprimées : les valeurs existantes restent valides. Pour les changer, retirez ce champ et ajoutez-en un nouveau.",
+      "lockedNote": "Sa clé, son type (texte long compris), son choix simple / multiple et sa devise ne peuvent plus changer, et ses options ne peuvent pas être supprimées : les valeurs existantes restent valides. Pour les changer, retirez ce champ et ajoutez-en un nouveau.",
       "apply": "Appliquer",
       "add": "Ajouter le champ"
-    }
+    },
+    "additiveBody": "Vous pouvez ajouter, renommer, réordonner et retirer des champs, et ajouter des options. Les clés, types (texte long compris) et choix simple / multiple des champs enregistrés sont verrouillés et les options ne peuvent pas être supprimées : les valeurs existantes restent valides."
   }
 }

@@ -124,7 +124,7 @@ test.describe('Phase 4 demo', () => {
   test('setup: find ACME INV-4471 and scan-receipt.png; pick a free template name', async () => {
     invoice = await findDocument(alice.page, INVOICE_MATCH);
     await findDocument(alice.page, RECEIPT);
-    const list = await apiCall(admin.page, 'GET', '/api/v1/templates?includeRetired=true');
+    const list = await apiCall(admin.page, 'GET', '/api/v1/templates?status=all');
     expect(list.status, 'GET /templates').toBe(200);
     const names = (list.json as { items: Array<{ name: string }> }).items.map((t) => t.name);
     if (names.includes('Invoice')) templateName = `Invoice ${Date.now().toString(36)}`;

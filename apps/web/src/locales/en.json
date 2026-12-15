@@ -794,8 +794,8 @@
         "metadata_updated": "Fields changed",
         "template_changed": "Template changed",
         "tags_changed": "Tags changed",
-        "link_created": "Link added",
-        "link_deleted": "Link removed"
+        "link_added": "Link added",
+        "link_removed": "Link removed"
       }
     }
   },
@@ -812,12 +812,12 @@
     "notFound": "Template not found",
     "columnName": "Name",
     "columnFields": "Fields",
-    "columnDocuments": "Documents",
     "columnStatus": "Status",
     "columnUpdated": "Updated",
     "status": {
       "active": "Active",
-      "retired": "Retired"
+      "retired": "Retired",
+      "draft": "Draft"
     },
     "name": "Name",
     "nameRequired": "Enter a name.",
@@ -827,8 +827,6 @@
     "description": "Description",
     "retireTemplate": "Retired (hidden from the template picker; documents keep it)",
     "additiveTitle": "Changes are additive",
-    "additiveBody_one": "1 document uses this template. You can add fields, relabel them, reorder them, add options and retire fields. Keys, types and single / multiple are locked on saved fields, and options cannot be removed, so existing values stay valid.",
-    "additiveBody_other": "{{count}} documents use this template. You can add fields, relabel them, reorder them, add options and retire fields. Keys, types and single / multiple are locked on saved fields, and options cannot be removed, so existing values stay valid.",
     "fields": "Fields",
     "noFields": "No fields yet. Add the first one.",
     "addField": "Add field",
@@ -877,8 +875,8 @@
       "editTitle": "Field “{{name}}”",
       "label": "Label",
       "labelRequired": "Enter a label.",
-      "keyHelp": "Derived from the label. Letters, digits and _; starts with a lower-case letter.",
-      "keyInvalid": "Use letters, digits and _, starting with a lower-case letter.",
+      "keyHelp": "Derived from the label. Lower-case letters, digits and _; starts with a letter.",
+      "keyInvalid": "Use lower-case letters, digits and _, starting with a letter.",
       "keyTaken": "Another field already uses the key “{{key}}”.",
       "type": "Type",
       "description": "Help text",
@@ -905,9 +903,10 @@
       "optionsRemoved": "Saved options cannot be removed: {{options}}.",
       "locked": "Locked: documents may hold values.",
       "lockedTitle": "This field is saved",
-      "lockedNote": "Its key, type, single / multiple setting and currency cannot change, and options cannot be removed, so existing values stay valid. To change them, retire this field and add a new one.",
+      "lockedNote": "Its key, type (long text included), single / multiple setting and currency cannot change, and options cannot be removed, so existing values stay valid. To change them, retire this field and add a new one.",
       "apply": "Apply",
       "add": "Add field"
-    }
+    },
+    "additiveBody": "You can add fields, relabel them, reorder them, add options and retire fields. Keys, types (long text included) and single / multiple are locked on saved fields, and options cannot be removed, so existing values stay valid."
   }
 }

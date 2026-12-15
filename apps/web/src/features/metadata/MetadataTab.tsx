@@ -1,10 +1,10 @@
 import {
-  changeDocumentTemplate,
   putDocumentMetadata,
   searchPrincipals,
+  switchDocumentTemplate,
   type Document,
-  type DocumentMetadata,
-  type MetadataValues,
+  type FormValues,
+  type MetadataView,
   type WithEtag,
 } from '@dms/api-client';
 import {
@@ -39,7 +39,7 @@ async function searchUsers(q: string, signal: AbortSignal): Promise<PrincipalOpt
 }
 
 /** Edit mode: the DynamicForm of the document's template, saved with the ETag read when editing started. */
-function FieldsEditor({ documentId, meta, onDone }: { documentId: string; meta: WithEtag<DocumentMetadata>; onDone: () => void }) {
+function FieldsEditor({ documentId, meta, onDone }: { documentId: string; meta: WithEtag<MetadataView>; onDone: () => void }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const { toast } = useToast();
@@ -48,11 +48,11 @@ function FieldsEditor({ documentId, meta, onDone }: { documentId: string; meta: 
   const form = useDynamicForm({ fields, initialValues: meta.data.values, messages });
   // The ETag of the values being edited: a refetch while editing must not hide someone else's save (412 instead).
   const [baseEtag, setBaseEtag] = useState(meta.etag);
-  const [conflict, setConflict] = useState<MetadataValues | null>(null);
+  const [conflict, setConflict] = useState<FormValues | null>(null);
   const [other, setOther] = useState<string[]>([]);
 
   const save = useMutation({
-    mutationFn: ({ values, etag }: { values: MetadataValues; etag: string | null }) => putDocumentMetadata(documentId, { values }, etag),
+    mutationFn: ({ values, etag }: { values: FormValues; etag: string | null }) => putDocumentMetadata(documentId, { values }, etag),
     onSuccess: async (result) => {
       setConflict(null);
       await afterMetadataWrite(qc, documentId, result);
@@ -78,7 +78,7 @@ function FieldsEditor({ documentId, meta, onDone }: { documentId: string; meta: 
         searchPrincipals={searchUsers}
         onSubmit={(values) => {
           setOther([]);
-          save.mutate({ values: values as MetadataValues, etag: baseEtag });
+          save.mutate({ values: values as FormValues, etag: baseEtag });
         }}
       >
         {other.length > 0 && (
@@ -118,7 +118,7 @@ function FieldsEditor({ documentId, meta, onDone }: { documentId: string; meta: 
 }
 
 /** Details: template picker, fields (read or edit), tags and links. */
-function Details({ doc, meta }: { doc: Document; meta: WithEtag<DocumentMetadata> }) {
+function Details({ doc, meta }: { doc: Document; meta: WithEtag<MetadataView> }) {
   const { t, i18n } = useTranslation();
   const qc = useQueryClient();
   const { toast } = useToast();
@@ -131,7 +131,7 @@ function Details({ doc, meta }: { doc: Document; meta: WithEtag<DocumentMetadata
 
   const change = useMutation({
     mutationFn: ({ templateId, mapping }: { templateId: string; mapping: Record<string, string> }) =>
-      changeDocumentTemplate(doc.id, { templateId, mapping }, meta.etag),
+      switchDocumentTemplate(doc.id, { templateId, mapping, fromKeys: template?.fields.map((f) => f.key) ?? [] }, meta.etag),
     onSuccess: async (result) => {
       setChangingTo(null);
       await afterMetadataWrite(qc, doc.id, result);
@@ -193,7 +193,7 @@ function Details({ doc, meta }: { doc: Document; meta: WithEtag<DocumentMetadata
         {!template ? (
           <p className="m-0 text-sm text-muted">{canEdit ? t('metadata.noTemplateHelp') : t('metadata.noTemplate')}</p>
         ) : editing ? (
-          <FieldsEditor key={`${template.id}:${meta.data.rowVersion}`} documentId={doc.id} meta={meta} onDone={() => setEditing(false)} />
+          <FieldsEditor key={`${template.id}:${meta.data.metadataVersion}`} documentId={doc.id} meta={meta} onDone={() => setEditing(false)} />
         ) : (
           <>
             <DynamicFieldsView fields={template.fields} values={meta.data.values} locale={i18n.language} messages={messages} />
@@ -245,7 +245,7 @@ export function MetadataTab({ doc }: { doc: Document }) {
         <Details doc={doc} meta={meta.data} />
       </TabPanel>
       <TabPanel id="history">
-        <HistoryView documentId={doc.id} fields={meta.data.data.template?.fields ?? []} />
+        <HistoryView documentId={doc.id} />
       </TabPanel>
     </Tabs>
   );

@@ -37,7 +37,6 @@ export function AdminTemplatesPage() {
       },
       { id: 'key', header: t('templates.key'), sortValue: (r) => r.key, cell: (r) => <span className="font-mono text-xs">{r.key}</span> },
       { id: 'fields', header: t('templates.columnFields'), align: 'end', sortValue: (r) => r.fieldCount, cell: (r) => r.fieldCount },
-      { id: 'documents', header: t('templates.columnDocuments'), align: 'end', sortValue: (r) => r.documentCount, cell: (r) => r.documentCount },
       {
         id: 'status',
         header: t('templates.columnStatus'),
