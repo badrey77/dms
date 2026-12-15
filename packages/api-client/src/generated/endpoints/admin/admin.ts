@@ -25,6 +25,7 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  AdminFolderTree,
   AdminUser,
   AdminUserPage,
   CreateGroup,
@@ -32,14 +33,18 @@ import type {
   Group,
   GroupDetail,
   GroupPage,
+  Invitation,
+  InviteUser,
   ListGroupsParams,
   ListUsersParams,
   PermissionList,
   Problem,
+  ResourceAcl,
   Role,
   RoleList,
   SetGroupMembers,
   SetUserRoles,
+  TakeOwnership,
   UpdateGroup,
   UpdateRole,
   UpdateUser
@@ -58,6 +63,163 @@ type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 
 /**
+ * @summary Every folder (also those the caller cannot read) with its permissions, for administrators (admin.acls). No documents
+ */
+export const listAdminFolders = (
+    
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+      
+      
+      return apiFetch<AdminFolderTree>(
+      {url: `/api/v1/admin/folders`, method: 'GET', signal
+    },
+      options);
+    }
+  
+
+
+
+export const getListAdminFoldersQueryKey = () => {
+    return [
+    `/api/v1/admin/folders`
+    ] as const;
+    }
+
+    
+export const getListAdminFoldersQueryOptions = <TData = Awaited<ReturnType<typeof listAdminFolders>>, TError = ErrorType<Problem>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAdminFolders>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListAdminFoldersQueryKey();
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listAdminFolders>>> = ({ signal }) => listAdminFolders(requestOptions, signal);
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listAdminFolders>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListAdminFoldersQueryResult = NonNullable<Awaited<ReturnType<typeof listAdminFolders>>>
+export type ListAdminFoldersQueryError = ErrorType<Problem>
+
+
+export function useListAdminFolders<TData = Awaited<ReturnType<typeof listAdminFolders>>, TError = ErrorType<Problem>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAdminFolders>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listAdminFolders>>,
+          TError,
+          Awaited<ReturnType<typeof listAdminFolders>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListAdminFolders<TData = Awaited<ReturnType<typeof listAdminFolders>>, TError = ErrorType<Problem>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAdminFolders>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listAdminFolders>>,
+          TError,
+          Awaited<ReturnType<typeof listAdminFolders>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListAdminFolders<TData = Awaited<ReturnType<typeof listAdminFolders>>, TError = ErrorType<Problem>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAdminFolders>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Every folder (also those the caller cannot read) with its permissions, for administrators (admin.acls). No documents
+ */
+
+export function useListAdminFolders<TData = Awaited<ReturnType<typeof listAdminFolders>>, TError = ErrorType<Problem>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAdminFolders>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListAdminFoldersQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * @summary Give the Administrator role Owner on a folder (admin.acls, reason required; breaks inheritance when needed; high-severity audit)
+ */
+export const takeFolderOwnership = (
+    id: string,
+    takeOwnership: BodyType<TakeOwnership>,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+      
+      
+      return apiFetch<ResourceAcl>(
+      {url: `/api/v1/admin/folders/${id}/take-ownership`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: takeOwnership, signal
+    },
+      options);
+    }
+  
+
+
+export const getTakeFolderOwnershipMutationOptions = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof takeFolderOwnership>>, TError,{id: string;data: BodyType<TakeOwnership>}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof takeFolderOwnership>>, TError,{id: string;data: BodyType<TakeOwnership>}, TContext> => {
+
+const mutationKey = ['takeFolderOwnership'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof takeFolderOwnership>>, {id: string;data: BodyType<TakeOwnership>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  takeFolderOwnership(id,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type TakeFolderOwnershipMutationResult = NonNullable<Awaited<ReturnType<typeof takeFolderOwnership>>>
+    export type TakeFolderOwnershipMutationBody = BodyType<TakeOwnership>
+    export type TakeFolderOwnershipMutationError = ErrorType<Problem>
+
+    /**
+ * @summary Give the Administrator role Owner on a folder (admin.acls, reason required; breaks inheritance when needed; high-severity audit)
+ */
+export const useTakeFolderOwnership = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof takeFolderOwnership>>, TError,{id: string;data: BodyType<TakeOwnership>}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof takeFolderOwnership>>,
+        TError,
+        {id: string;data: BodyType<TakeOwnership>},
+        TContext
+      > => {
+
+      const mutationOptions = getTakeFolderOwnershipMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * @summary Groups (local and from the identity provider) with member counts (admin.users)
  */
 export const listGroups = (
@@ -1054,6 +1216,70 @@ export function useListUsers<TData = Awaited<ReturnType<typeof listUsers>>, TErr
 
 
 /**
+ * @summary Invite a user (admin.users): created in the workspace identity realm with a "set your password" email, and pre-provisioned with roles and groups. 409 EMAIL_TAKEN; 422 EXTERNAL_IDP_MANAGED when users come from an external identity provider
+ */
+export const inviteUser = (
+    inviteUser: BodyType<InviteUser>,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+      
+      
+      return apiFetch<Invitation>(
+      {url: `/api/v1/users/invitations`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: inviteUser, signal
+    },
+      options);
+    }
+  
+
+
+export const getInviteUserMutationOptions = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof inviteUser>>, TError,{data: BodyType<InviteUser>}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof inviteUser>>, TError,{data: BodyType<InviteUser>}, TContext> => {
+
+const mutationKey = ['inviteUser'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof inviteUser>>, {data: BodyType<InviteUser>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  inviteUser(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type InviteUserMutationResult = NonNullable<Awaited<ReturnType<typeof inviteUser>>>
+    export type InviteUserMutationBody = BodyType<InviteUser>
+    export type InviteUserMutationError = ErrorType<Problem>
+
+    /**
+ * @summary Invite a user (admin.users): created in the workspace identity realm with a "set your password" email, and pre-provisioned with roles and groups. 409 EMAIL_TAKEN; 422 EXTERNAL_IDP_MANAGED when users come from an external identity provider
+ */
+export const useInviteUser = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof inviteUser>>, TError,{data: BodyType<InviteUser>}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof inviteUser>>,
+        TError,
+        {data: BodyType<InviteUser>},
+        TContext
+      > => {
+
+      const mutationOptions = getInviteUserMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * @summary A user with groups, roles and permissions (admin.users); ETag = row version
  */
 export const getUser = (

@@ -34,6 +34,8 @@ export interface CreateTestTenantOptions {
   status?: 'active' | 'suspended' | 'provisioning';
   /** `tenant.settings.adminEmail`: the user with this e-mail becomes admin at first login (T2.01). */
   adminEmail?: string;
+  /** Users sign in through this external identity provider (`tenant_idp` row, T5.07: invitations are refused). */
+  externalIdp?: { alias: string; displayName: string; kind?: 'oidc' | 'saml' };
 }
 
 /**
@@ -55,6 +57,15 @@ export async function createTestTenant(o: CreateTestTenantOptions): Promise<Test
     );
     await platform.query(`insert into tenant_domain (domain, tenant_id, kind, verified_at) values ($1, $2, 'subdomain', now())`, [domain, id]);
     await platform.query(`insert into tenant_quota (tenant_id) values ($1)`, [id]);
+    if (o.externalIdp) {
+      await platform.query(`insert into tenant_idp (id, tenant_id, kind, alias, display_name, sync_status) values ($1, $2, $3, $4, $5, 'synced')`, [
+        newId(),
+        id,
+        o.externalIdp.kind ?? 'oidc',
+        o.externalIdp.alias,
+        o.externalIdp.displayName,
+      ]);
+    }
     await platform.query('commit');
   } finally {
     await platform.end();

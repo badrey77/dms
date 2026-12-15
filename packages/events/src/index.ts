@@ -40,3 +40,18 @@ export class OutboxWriter {
       .execute();
   }
 }
+
+export {
+  CONSUMER_DLQ,
+  OUTBOX_CHANNEL,
+  OutboxRelay,
+  consumerQueue,
+  isProcessed,
+  markProcessed,
+  pruneProcessed,
+  subscribed,
+  type ConsumerJob,
+  type ConsumerSubscription,
+  type OutboxRelayOptions,
+  type RelayResult,
+} from './relay.js';

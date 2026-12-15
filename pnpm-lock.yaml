@@ -281,6 +281,9 @@ importers:
       '@dms/db':
         specifier: workspace:^
         version: link:../../packages/db
+      '@dms/events':
+        specifier: workspace:^
+        version: link:../../packages/events
       '@dms/queue':
         specifier: workspace:*
         version: link:../../packages/queue
@@ -306,6 +309,12 @@ importers:
         specifier: ^7.8.2
         version: 7.8.2
     devDependencies:
+      '@dms/search':
+        specifier: workspace:^
+        version: link:../../packages/search
+      '@dms/testing':
+        specifier: workspace:*
+        version: link:../../packages/testing
       '@types/node':
         specifier: ^22.13.0
         version: 22.20.7
@@ -421,6 +430,9 @@ importers:
       '@dms/queue':
         specifier: workspace:^
         version: link:../queue
+      '@dms/search':
+        specifier: workspace:^
+        version: link:../search
       '@dms/storage':
         specifier: workspace:^
         version: link:../storage
@@ -504,10 +516,22 @@ importers:
       '@dms/db':
         specifier: workspace:^
         version: link:../db
+      '@dms/queue':
+        specifier: workspace:^
+        version: link:../queue
     devDependencies:
+      '@dms/testing':
+        specifier: workspace:*
+        version: link:../testing
       '@types/node':
         specifier: ^22.13.0
         version: 22.20.7
+      '@types/pg':
+        specifier: ^8.23.1
+        version: 8.23.1
+      pg:
+        specifier: ^8.23.1
+        version: 8.23.1
 
   packages/observability:
     dependencies:
@@ -572,10 +596,26 @@ importers:
         version: 3.2.7(@types/node@22.20.7)(jiti@2.7.0)(jsdom@26.1.0)(lightningcss@1.33.0)(msw@2.15.0(@types/node@22.20.7)(typescript@5.7.3))(tsx@4.23.15)(yaml@2.9.1)
 
   packages/search:
+    dependencies:
+      '@dms/db':
+        specifier: workspace:^
+        version: link:../db
+      '@dms/domain':
+        specifier: workspace:^
+        version: link:../domain
+      kysely:
+        specifier: ^0.28
+        version: 0.28.20
     devDependencies:
+      '@dms/testing':
+        specifier: workspace:*
+        version: link:../testing
       '@types/node':
         specifier: ^22.13.0
         version: 22.20.7
+      vitest:
+        specifier: ^3.0.5
+        version: 3.2.7(@types/node@22.20.7)(jiti@2.7.0)(jsdom@26.1.0)(lightningcss@1.33.0)(msw@2.15.0(@types/node@22.20.7)(typescript@5.7.3))(tsx@4.23.15)(yaml@2.9.1)
 
   packages/storage:
     dependencies:

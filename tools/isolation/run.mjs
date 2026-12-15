@@ -77,6 +77,8 @@ async function collectIds(admin) {
       break;
     }
   }
+  // Phase 5: the admin's saved searches (search leaks are checked in ./checks/search.mjs).
+  ids.savedSearches = (await api(admin, 'GET', '/api/v1/saved-searches')).items.map((s) => s.id);
   return ids;
 }
 

@@ -7,7 +7,7 @@
 import { randomUUID } from 'node:crypto';
 
 /** Creation routes without any tenant-scoped input: calling them would only create globex data. */
-const SKIP = new Set(['createGroup', 'createRole', 'createUpload', 'logout', 'login', 'authCallback', 'createTemplate', 'createTag']);
+const SKIP = new Set(['createGroup', 'createRole', 'createUpload', 'logout', 'login', 'authCallback', 'createTemplate', 'createTag', 'reindexSearch']);
 const PUBLIC = new Set(['getLiveness', 'getReadiness', 'login', 'authCallback', 'getSession']);
 
 function pick(ids) {
@@ -22,6 +22,7 @@ function pick(ids) {
     templates: ids.templates?.[0] ?? randomUUID(),
     uploads: ids.uploads[0] ?? randomUUID(),
     users: ids.users[0],
+    'saved-searches': ids.savedSearches?.[0] ?? randomUUID(),
   };
 }
 
@@ -54,6 +55,13 @@ function bodyFor(opId, ids) {
     changeDocumentTemplate: { templateId: ids.templates?.[0] ?? null },
     setDocumentTags: { tags: ['probe'] },
     createDocumentLink: { targetId: ids.documents[1] ?? ids.documents[0], type: 'related' },
+    // Phase 5 (T5.04-T5.08)
+    searchDocumentsPost: { folderId: folder, q: 'probe' },
+    createSavedSearch: { name: `probe-${randomUUID().slice(0, 8)}`, query: { folderId: folder } },
+    updateSavedSearch: { name: 'probe' },
+    runSavedSearch: {},
+    inviteUser: { email: `probe-${randomUUID().slice(0, 8)}@example.test`, groupIds: ids.groups.slice(0, 1) },
+    takeFolderOwnership: { reason: 'tenant isolation probe' },
     createNamedAcl: { name: `probe-${randomUUID().slice(0, 8)}`, entries: [{ principalType: 'user', principalId: user, rights: ['readMeta'] }] },
   };
   return b[opId];
@@ -113,6 +121,7 @@ export default {
         const seg = path.split('/')[3];
         const url =
           path
+            .replace('/admin/folders/{id}', `/admin/folders/${ids.folders[1] ?? ids.folders[0]}`)
             .replace('{id}', path.includes('{linkId}') && ids.linkDocument ? ids.linkDocument : (byPrefix[seg] ?? randomUUID()))
             .replace('{fieldId}', ids.fields?.[0] ?? randomUUID())
             .replace('{linkId}', ids.links?.[0] ?? randomUUID())

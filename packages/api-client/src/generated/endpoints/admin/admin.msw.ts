@@ -18,16 +18,23 @@ import type {
 } from 'msw';
 
 import type {
+  AdminFolderTree,
   AdminUser,
   AdminUserPage,
   Group,
   GroupDetail,
   GroupPage,
+  Invitation,
   PermissionList,
+  ResourceAcl,
   Role,
   RoleList
 } from '../../model';
 
+
+export const getListAdminFoldersResponseMock = (overrideResponse: Partial< AdminFolderTree > = {}): AdminFolderTree => ({items: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({aclId: faker.string.uuid(), aclName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), adminCanRead: faker.datatype.boolean(), depth: faker.number.int({min: -9007199254740991, max: 9007199254740991}), entries: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({preset: faker.helpers.arrayElement([faker.helpers.arrayElement(['viewer','reader','contributor','editor','owner'] as const),null,]), principal: {displayName: faker.string.alpha({length: {min: 10, max: 20}}), id: faker.helpers.arrayElement([faker.string.uuid(),null,]), secondary: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), status: faker.helpers.arrayElement([faker.helpers.arrayElement(['active','disabled'] as const),null,]), type: faker.helpers.arrayElement(['user','group','role','everyone'] as const)}, rights: faker.helpers.arrayElements(['readMeta','readContent','download','annotate','editMeta','editContent','create','delete','manageAcl','viewUnredacted','redact','startWorkflow','manageRecords'] as const)})), id: faker.string.uuid(), inherited: faker.datatype.boolean(), name: faker.string.alpha({length: {min: 10, max: 20}}), parentId: faker.helpers.arrayElement([faker.string.uuid(),null,]), path: faker.string.alpha({length: {min: 10, max: 20}})})), truncated: faker.datatype.boolean(), ...overrideResponse})
+
+export const getTakeFolderOwnershipResponseMock = (overrideResponse: Partial< ResourceAcl > = {}): ResourceAcl => ({aclId: faker.string.uuid(), aclName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), entries: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({preset: faker.helpers.arrayElement([faker.helpers.arrayElement(['viewer','reader','contributor','editor','owner'] as const),null,]), principal: {displayName: faker.string.alpha({length: {min: 10, max: 20}}), id: faker.helpers.arrayElement([faker.string.uuid(),null,]), secondary: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), status: faker.helpers.arrayElement([faker.helpers.arrayElement(['active','disabled'] as const),null,]), type: faker.helpers.arrayElement(['user','group','role','everyone'] as const)}, rights: faker.helpers.arrayElements(['readMeta','readContent','download','annotate','editMeta','editContent','create','delete','manageAcl','viewUnredacted','redact','startWorkflow','manageRecords'] as const)})), inherited: faker.datatype.boolean(), inheritedFrom: faker.helpers.arrayElement([{id: faker.string.uuid(), name: faker.string.alpha({length: {min: 10, max: 20}}), type: faker.helpers.arrayElement(['folder','document'] as const)},null,]), resource: {id: faker.string.uuid(), name: faker.string.alpha({length: {min: 10, max: 20}}), type: faker.helpers.arrayElement(['folder','document'] as const)}, rights: faker.helpers.arrayElements(['readMeta','readContent','download','annotate','editMeta','editContent','create','delete','manageAcl','viewUnredacted','redact','startWorkflow','manageRecords'] as const), rowVersion: faker.number.int({min: -9007199254740991, max: 9007199254740991}), ...overrideResponse})
 
 export const getListGroupsResponseMock = (overrideResponse: Partial< GroupPage > = {}): GroupPage => ({items: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({createdAt: `${faker.date.past().toISOString().split('.')[0]}Z`, description: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), externalId: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), id: faker.string.uuid(), memberCount: faker.number.int({min: -9007199254740991, max: 9007199254740991}), name: faker.string.alpha({length: {min: 10, max: 20}}), rowVersion: faker.number.int({min: -9007199254740991, max: 9007199254740991}), source: faker.helpers.arrayElement(['local','idp','scim'] as const)})), nextCursor: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), ...overrideResponse})
 
@@ -51,12 +58,38 @@ export const getUpdateRoleResponseMock = (overrideResponse: Partial< Role > = {}
 
 export const getListUsersResponseMock = (overrideResponse: Partial< AdminUserPage > = {}): AdminUserPage => ({items: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({createdAt: `${faker.date.past().toISOString().split('.')[0]}Z`, deactivatedAt: faker.helpers.arrayElement([`${faker.date.past().toISOString().split('.')[0]}Z`,null,]), displayName: faker.string.alpha({length: {min: 10, max: 20}}), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), groups: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), name: faker.string.alpha({length: {min: 10, max: 20}}), source: faker.helpers.arrayElement(['local','idp','scim'] as const)})), id: faker.string.uuid(), lastLoginAt: faker.helpers.arrayElement([`${faker.date.past().toISOString().split('.')[0]}Z`,null,]), permissions: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), roles: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), key: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.string.alpha({length: {min: 10, max: 20}})})), rowVersion: faker.number.int({min: -9007199254740991, max: 9007199254740991}), status: faker.helpers.arrayElement(['active','disabled'] as const)})), nextCursor: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), ...overrideResponse})
 
+export const getInviteUserResponseMock = (overrideResponse: Partial< Invitation > = {}): Invitation => ({emailSent: faker.datatype.boolean(), expiresAt: `${faker.date.past().toISOString().split('.')[0]}Z`, user: {createdAt: `${faker.date.past().toISOString().split('.')[0]}Z`, deactivatedAt: faker.helpers.arrayElement([`${faker.date.past().toISOString().split('.')[0]}Z`,null,]), displayName: faker.string.alpha({length: {min: 10, max: 20}}), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), groups: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), name: faker.string.alpha({length: {min: 10, max: 20}}), source: faker.helpers.arrayElement(['local','idp','scim'] as const)})), id: faker.string.uuid(), lastLoginAt: faker.helpers.arrayElement([`${faker.date.past().toISOString().split('.')[0]}Z`,null,]), permissions: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), roles: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), key: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.string.alpha({length: {min: 10, max: 20}})})), rowVersion: faker.number.int({min: -9007199254740991, max: 9007199254740991}), status: faker.helpers.arrayElement(['active','disabled'] as const)}, ...overrideResponse})
+
 export const getGetUserResponseMock = (overrideResponse: Partial< AdminUser > = {}): AdminUser => ({createdAt: `${faker.date.past().toISOString().split('.')[0]}Z`, deactivatedAt: faker.helpers.arrayElement([`${faker.date.past().toISOString().split('.')[0]}Z`,null,]), displayName: faker.string.alpha({length: {min: 10, max: 20}}), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), groups: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), name: faker.string.alpha({length: {min: 10, max: 20}}), source: faker.helpers.arrayElement(['local','idp','scim'] as const)})), id: faker.string.uuid(), lastLoginAt: faker.helpers.arrayElement([`${faker.date.past().toISOString().split('.')[0]}Z`,null,]), permissions: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), roles: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), key: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.string.alpha({length: {min: 10, max: 20}})})), rowVersion: faker.number.int({min: -9007199254740991, max: 9007199254740991}), status: faker.helpers.arrayElement(['active','disabled'] as const), ...overrideResponse})
 
 export const getUpdateUserResponseMock = (overrideResponse: Partial< AdminUser > = {}): AdminUser => ({createdAt: `${faker.date.past().toISOString().split('.')[0]}Z`, deactivatedAt: faker.helpers.arrayElement([`${faker.date.past().toISOString().split('.')[0]}Z`,null,]), displayName: faker.string.alpha({length: {min: 10, max: 20}}), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), groups: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), name: faker.string.alpha({length: {min: 10, max: 20}}), source: faker.helpers.arrayElement(['local','idp','scim'] as const)})), id: faker.string.uuid(), lastLoginAt: faker.helpers.arrayElement([`${faker.date.past().toISOString().split('.')[0]}Z`,null,]), permissions: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), roles: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), key: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.string.alpha({length: {min: 10, max: 20}})})), rowVersion: faker.number.int({min: -9007199254740991, max: 9007199254740991}), status: faker.helpers.arrayElement(['active','disabled'] as const), ...overrideResponse})
 
 export const getSetUserRolesResponseMock = (overrideResponse: Partial< AdminUser > = {}): AdminUser => ({createdAt: `${faker.date.past().toISOString().split('.')[0]}Z`, deactivatedAt: faker.helpers.arrayElement([`${faker.date.past().toISOString().split('.')[0]}Z`,null,]), displayName: faker.string.alpha({length: {min: 10, max: 20}}), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), groups: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), name: faker.string.alpha({length: {min: 10, max: 20}}), source: faker.helpers.arrayElement(['local','idp','scim'] as const)})), id: faker.string.uuid(), lastLoginAt: faker.helpers.arrayElement([`${faker.date.past().toISOString().split('.')[0]}Z`,null,]), permissions: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), roles: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), key: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.string.alpha({length: {min: 10, max: 20}})})), rowVersion: faker.number.int({min: -9007199254740991, max: 9007199254740991}), status: faker.helpers.arrayElement(['active','disabled'] as const), ...overrideResponse})
 
+
+export const getListAdminFoldersMockHandler = (overrideResponse?: AdminFolderTree | ((info: Parameters<Parameters<typeof http.get>[1]>[0]) => Promise<AdminFolderTree> | AdminFolderTree), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v1/admin/folders', async (info) => {
+  
+    return new HttpResponse(JSON.stringify(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getListAdminFoldersResponseMock()),
+      { status: 200,
+        headers: { 'Content-Type': 'application/json' }
+      })
+  }, options)
+}
+
+export const getTakeFolderOwnershipMockHandler = (overrideResponse?: ResourceAcl | ((info: Parameters<Parameters<typeof http.post>[1]>[0]) => Promise<ResourceAcl> | ResourceAcl), options?: RequestHandlerOptions) => {
+  return http.post('*/api/v1/admin/folders/:id/take-ownership', async (info) => {
+  
+    return new HttpResponse(JSON.stringify(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getTakeFolderOwnershipResponseMock()),
+      { status: 200,
+        headers: { 'Content-Type': 'application/json' }
+      })
+  }, options)
+}
 
 export const getListGroupsMockHandler = (overrideResponse?: GroupPage | ((info: Parameters<Parameters<typeof http.get>[1]>[0]) => Promise<GroupPage> | GroupPage), options?: RequestHandlerOptions) => {
   return http.get('*/api/v1/groups', async (info) => {
@@ -210,6 +243,18 @@ export const getListUsersMockHandler = (overrideResponse?: AdminUserPage | ((inf
   }, options)
 }
 
+export const getInviteUserMockHandler = (overrideResponse?: Invitation | ((info: Parameters<Parameters<typeof http.post>[1]>[0]) => Promise<Invitation> | Invitation), options?: RequestHandlerOptions) => {
+  return http.post('*/api/v1/users/invitations', async (info) => {
+  
+    return new HttpResponse(JSON.stringify(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getInviteUserResponseMock()),
+      { status: 201,
+        headers: { 'Content-Type': 'application/json' }
+      })
+  }, options)
+}
+
 export const getGetUserMockHandler = (overrideResponse?: AdminUser | ((info: Parameters<Parameters<typeof http.get>[1]>[0]) => Promise<AdminUser> | AdminUser), options?: RequestHandlerOptions) => {
   return http.get('*/api/v1/users/:id', async (info) => {
   
@@ -246,6 +291,8 @@ export const getSetUserRolesMockHandler = (overrideResponse?: AdminUser | ((info
   }, options)
 }
 export const getAdminMock = () => [
+  getListAdminFoldersMockHandler(),
+  getTakeFolderOwnershipMockHandler(),
   getListGroupsMockHandler(),
   getCreateGroupMockHandler(),
   getDeleteGroupMockHandler(),
@@ -259,6 +306,7 @@ export const getAdminMock = () => [
   getGetRoleMockHandler(),
   getUpdateRoleMockHandler(),
   getListUsersMockHandler(),
+  getInviteUserMockHandler(),
   getGetUserMockHandler(),
   getUpdateUserMockHandler(),
   getSetUserRolesMockHandler()

@@ -40,7 +40,7 @@ export class KeycloakAdmin {
   #token: { value: string; until: number } | undefined;
 
   constructor(@Inject(ENV) private readonly env: Env) {
-    this.#base = env.KEYCLOAK_INTERNAL_URL.replace(/\/$/, '');
+    this.#base = (env.KEYCLOAK_ADMIN_URL ?? env.KEYCLOAK_INTERNAL_URL).replace(/\/$/, '');
   }
 
   private async token(): Promise<string> {
@@ -162,5 +162,47 @@ export class KeycloakAdmin {
     const id = await find();
     if (!id) throw new Error(`Keycloak group ${name} not found after create`);
     return id;
+  }
+
+  // ---- invitations (T5.07) ----
+
+  /** Keycloak user id with this email (exact), if any. */
+  async findUserByEmail(realm: string, email: string): Promise<string | null> {
+    const users = await this.json<{ id: string; email?: string }[]>('GET', `/${encodeURIComponent(realm)}/users?exact=true&email=${encodeURIComponent(email)}`);
+    return users.find((u) => u.email?.toLowerCase() === email.toLowerCase())?.id ?? null;
+  }
+
+  /** Create an enabled user that must set a password; returns its id. 409 → KeycloakAdminError(status 409). */
+  async createInvitedUser(realm: string, u: { email: string; firstName?: string; lastName?: string }): Promise<string> {
+    const r = encodeURIComponent(realm);
+    const res = await this.call('POST', `/${r}/users`, {
+      username: u.email.toLowerCase(),
+      email: u.email,
+      firstName: u.firstName,
+      lastName: u.lastName,
+      enabled: true,
+      emailVerified: true,
+      requiredActions: ['UPDATE_PASSWORD'],
+    });
+    if (!res.ok) throw new KeycloakAdminError(`POST /${realm}/users → ${res.status} ${await res.text()}`, res.status);
+    const location = res.headers.get('location');
+    const id = location?.split('/').pop() ?? (await this.findUserByEmail(realm, u.email));
+    if (!id) throw new KeycloakAdminError('Keycloak user not found after create');
+    return id;
+  }
+
+  async addUserToGroup(realm: string, userId: string, groupName: string): Promise<void> {
+    const groupId = await this.ensureGroup(realm, groupName);
+    await this.ok('PUT', `/${encodeURIComponent(realm)}/users/${encodeURIComponent(userId)}/groups/${groupId}`);
+  }
+
+  /** Send the "set your password" email (realm SMTP). */
+  async executeActionsEmail(realm: string, userId: string, actions: string[], lifespanSeconds: number, clientId?: string): Promise<void> {
+    const qs = new URLSearchParams({ lifespan: String(lifespanSeconds), ...(clientId ? { client_id: clientId } : {}) });
+    await this.ok('PUT', `/${encodeURIComponent(realm)}/users/${encodeURIComponent(userId)}/execute-actions-email?${qs.toString()}`, actions);
+  }
+
+  async deleteUser(realm: string, userId: string): Promise<void> {
+    await this.ok('DELETE', `/${encodeURIComponent(realm)}/users/${encodeURIComponent(userId)}`, undefined, [404]);
   }
 }

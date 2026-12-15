@@ -17,13 +17,18 @@
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "lint": "eslint src",
-    "test": "vitest run --passWithNoTests"
+    "test": "vitest run --passWithNoTests --exclude \"**/*.int.test.ts\"",
+    "test:int": "vitest run --passWithNoTests .int.test.ts"
   },
   "devDependencies": {
-    "@types/node": "^22.13.0"
+    "@dms/testing": "workspace:*",
+    "@types/node": "^22.13.0",
+    "@types/pg": "^8.23.1",
+    "pg": "^8.23.1"
   },
   "dependencies": {
     "@dms/contracts": "workspace:^",
-    "@dms/db": "workspace:^"
+    "@dms/db": "workspace:^",
+    "@dms/queue": "workspace:^"
   }
 }

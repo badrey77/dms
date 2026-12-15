@@ -30,6 +30,9 @@ const probes = {
   3: ['tools/demo/cross-tenant-probe.mjs', 'tools/isolation/run.mjs', 'tools/demo/phase3-probe.mjs'],
   // Phase 4: isolation (templates, tags, metadata, links), then templates / metadata / tags / links / history.
   4: ['tools/demo/cross-tenant-probe.mjs', 'tools/isolation/run.mjs', 'tools/demo/phase4-probe.mjs'],
+  // Phase 5: isolation (search, saved searches, invitations, admin folders + search leak module), then search
+  // ACL leaks, query language, saved searches, live-index latency, invitations, admin folders.
+  5: ['tools/demo/cross-tenant-probe.mjs', 'tools/isolation/run.mjs', 'tools/demo/phase5-probe.mjs'],
 };
 for (const probe of probes[phase] ?? []) {
   console.log(`\n== Phase ${phase}: ${probe}`);

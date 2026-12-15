@@ -553,6 +553,27 @@ export class DocumentsService {
     });
   }
 
+  /**
+   * D-16 list rows for the given ids, with the same visibility as `GET /documents` (search results, T5.04). Ids the
+   * caller cannot see are simply absent from the map.
+   */
+  /** Creation time and creator of documents (search hits; the ids were already filtered by the caller's rights). */
+  async creationInfo(trx: Tx, ids: readonly string[]): Promise<{ id: string; created_at: Date; created_by: string | null }[]> {
+    if (!ids.length) return [];
+    return trx.selectFrom('document').select(['id', 'created_at', 'created_by']).where(sql<SqlBool>`id = any(${sql.val([...ids])}::uuid[])`).execute();
+  }
+
+  async listItemsByIds(trx: Tx, ids: readonly string[], ps: PrincipalSet, userId: string, readable: readonly string[], seesCapture: boolean): Promise<Map<string, DocumentListItem>> {
+    if (!ids.length) return new Map();
+    const rows = await listQuery(trx, userId, readable, seesCapture)
+      .where(sql<SqlBool>`d.id = any(${sql.val([...ids])}::uuid[])`)
+      .where('d.status', '<>', 'trashed')
+      .where('f.deleted_at', 'is', null)
+      .execute();
+    const items = await this.toListItems(trx, rows, ps, userId, seesCapture);
+    return new Map(items.map((i) => [i.id, i]));
+  }
+
   // ---- helpers ----
 
   /** D-16 list rows (rights after overlays, lock holder, folder display path) for rows of {@link listQuery}. */

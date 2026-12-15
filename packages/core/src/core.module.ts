@@ -12,6 +12,7 @@ import { AuditModule } from './audit/audit.module.js';
 import { IamModule } from './iam/iam.module.js';
 import { RepositoryModule } from './repository/repository.module.js';
 import { MetadataModule } from './metadata/metadata.module.js';
+import { SearchModule } from './search/search.module.js';
 import { TenancyModule } from './tenancy/tenancy.module.js';
 
 export interface CoreModuleOptions {
@@ -55,9 +56,10 @@ export class CoreModule {
         AuditModule,
         RepositoryModule,
         MetadataModule,
+        SearchModule,
         AuditLogModule,
       ],
-      exports: [TenancyModule, IamModule, AuditModule, RepositoryModule, MetadataModule, AuditLogModule],
+      exports: [TenancyModule, IamModule, AuditModule, RepositoryModule, MetadataModule, SearchModule, AuditLogModule],
     };
   }
 }

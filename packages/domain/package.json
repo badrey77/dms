@@ -36,6 +36,11 @@
       "@dms/source": "./src/metadata.ts",
       "types": "./dist/metadata.d.ts",
       "default": "./dist/metadata.js"
+    },
+    "./search-query": {
+      "@dms/source": "./src/search-query.ts",
+      "types": "./dist/search-query.d.ts",
+      "default": "./dist/search-query.js"
     }
   },
   "scripts": {
