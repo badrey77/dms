@@ -169,7 +169,7 @@ UpdateSavedSearch = { name?, query?, sharedWith? }   // sharedWith replaces the 
 - `outbox_event` insert fires `NOTIFY dms_outbox` (statement trigger, empty payload). The worker's **relay**
   (`OutboxRelay`, role `dms_relay`, BYPASSRLS, cross-tenant) wakes on it, or every second, claims up to 200 unpublished
   rows `FOR UPDATE SKIP LOCKED` in `seq` order, sends one pg-boss job per subscribed consumer **in the same
-  transaction** (`consumer.<name>`, tenantId from the event, `singletonKey = eventId`), and sets `published_at`.
+  transaction** (`consumer.<name>`, tenantId from the event; no singletonKey: duplicates are dropped by `processed_event`), and sets `published_at`.
 - Consumers (`registerConsumer(name, types, handler)`) run in the event's tenant. `processed_event (tenant_id,
   consumer, event_id)` dedupes redelivery. Failures retry 5 times with backoff, then go to the dead-letter queue
   `consumer.dlq`. Published outbox rows are pruned after 7 days (daily, by the relay), `processed_event` after 7 days
@@ -181,7 +181,7 @@ UpdateSavedSearch = { name?, query?, sharedWith? }   // sharedWith replaces the 
 | Event | Effect |
 |---|---|
 | `document.captured`, `…filed`, `…activated`, `…processing_*`, `…review_required`, `…trashed`, `…restored`, `…renamed`, `…moved`, `…version_created`, `…locked`, `…unlocked`, `…record_declared`, `…disposed`, `…metadata_updated`, `…template_changed`, `…tags_changed` | re-project the document (metadata only; page text is re-read when the current version changed) |
-| `document.text_extracted`, `rendition.created` (kind `ocr_text`) | rebuild `search_page` for the version, then the document's `tsv` |
+| `document.text_extracted` (OCR text arrives through the same event; `rendition.created` is not consumed) | rebuild `search_page` for the version, then the document's `tsv` |
 | `folder.moved`, `folder.renamed`, `folder.trashed`, `folder.restored` | re-project `folder_path` of the subtree's documents (set-based) |
 | `acl.reassigned` | re-project `acl_id` of the resource / subtree (set-based) |
 | `acl.changed`, `membership.changed` | nothing (readable ACL ids are computed live) |
@@ -275,3 +275,11 @@ See `docs/demo/phase-5.md`.
   the exits are the OpenSearch adapter or marking `ts_match_vq` LEAKPROOF (superuser, infra).
 - Fuzzy (`~`) covers name, tags and text field values, not page text.
 - Facets are conjunctive (counts within the current results).
+- Highlights with a page number come from page text only; tag and field matches are highlighted without a page.
+- Field facets of a template are a second query per template filter.
+- Cursor is an offset `{o, h}` (h = hash of the request; another request's cursor is 400 `VALIDATION_FAILED`).
+- Implementation notes: `SearchHitDocument` = `DocumentListItem` + createdAt, createdBy, template, tags, fields;
+  the contract suite is exported as `@dms/search/contract`; `KEYCLOAK_ADMIN_URL` (optional) overrides the Keycloak
+  admin base URL for invitations; take-ownership edits the folder's own ACL in place (`mode: in_place`) or copies a
+  shared/inherited ACL and reassigns the folder (`mode: copied`); `POST /admin/search/reindex` creates the queue
+  before sending (pg-boss must be installed, i.e. the worker ran once).
