@@ -89,8 +89,9 @@ export class TagsService {
           .execute();
       }
       const after = await documentTags(trx, documentId);
-      const addedNames = added.map((t) => t.name);
-      const removedNames = removed.map((t) => t.name);
+      const byName = (a: string, b: string) => a.localeCompare(b);
+      const addedNames = added.map((t) => t.name).sort(byName);
+      const removedNames = removed.map((t) => t.name).sort(byName);
       await this.audit.record(trx, {
         action: 'document.tags_changed',
         resourceType: 'document',

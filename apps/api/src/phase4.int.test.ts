@@ -458,6 +458,15 @@ describe('links (T4.04)', () => {
     const la = await as('alice').get(`/api/v1/documents/${a}/links`).expect(200);
     expect(la.body.items.map((l: { direction: string; type: string }) => `${l.direction}:${l.type}`).sort()).toEqual(['incoming:supersedes', 'outgoing:related']);
     expect(await events(a, 'document.link_added')).toHaveLength(1);
+    const h = await as('alice').get(`/api/v1/documents/${a}/metadata/history`).expect(200);
+    // The Activity tab shows the link type only: the other end may be hidden from its readers.
+    const act = await as('alice').get(`/api/v1/documents/${a}/activity`).expect(200);
+    expect(act.body.items.find((e: { action: string }) => e.action === 'document.link_added').details).toEqual({ type: 'related' });
+    expect(h.body.items[0]).toMatchObject({
+      action: 'document.link_added',
+      actor: { id: ids.alice },
+      changes: [{ field: 'links', label: 'Links', type: null, before: null, after: 'related: Link C (hr)' }],
+    });
   });
 
   it('a hidden end is left out of lists and is 404 on create and delete', async () => {
@@ -473,6 +482,11 @@ describe('links (T4.04)', () => {
     await as('alice').delete(`/api/v1/documents/${c}/links/${link}`).expect(204);
     await as('alice').delete(`/api/v1/documents/${c}/links/${link}`).expect(404);
     expect((await as('alice').get(`/api/v1/documents/${c}/links`).expect(200)).body.items).toEqual([]);
+    // The removal is in C's history, but only for callers who can read the other end (bob cannot read Finance).
+    const hc = await as('alice').get(`/api/v1/documents/${c}/metadata/history`).expect(200);
+    expect(hc.body.items[0]).toMatchObject({ action: 'document.link_removed', changes: [{ field: 'links', before: 'related: Link A', after: null }] });
+    const hb = await as('bob').get(`/api/v1/documents/${c}/metadata/history`).expect(200);
+    expect(hb.body.items.map((e: { action: string }) => e.action)).not.toContain('document.link_removed');
     const found = await as('alice').get('/api/v1/documents?q=link%20c').expect(200);
     expect(found.body.items.map((d: { name: string }) => d.name)).toEqual(['Link C (hr)']);
     expect((await as('bob').get('/api/v1/documents?q=link').expect(200)).body.items.map((d: { name: string }) => d.name)).toEqual(['Link C (hr)']);

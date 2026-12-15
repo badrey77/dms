@@ -55,7 +55,9 @@ export const LOCK_TTL_MS = 7 * 24 * 3600_000;
 export const ACTIVITY_HIDDEN_ACTIONS = ['document.processing_started', 'document.filed', 'document.activated', 'document.checkin_started'] as const;
 
 /** Detail keys exposed by `GET /documents/{id}/activity` (READ_META holders, D-27: filtered fields). */
-const ACTIVITY_DETAIL_KEYS = ['name', 'oldName', 'comment', 'from', 'to', 'stage', 'reason', 'page', 'size', 'disposition', 'released', 'forced', 'filename'];
+const ACTIVITY_DETAIL_KEYS = ['name', 'oldName', 'comment', 'from', 'to', 'stage', 'reason', 'page', 'size', 'disposition', 'released', 'forced', 'filename', 'fields', 'template'];
+/** Link rows name the other document, which the reader may not be allowed to see: only the link type is shown. */
+const LINK_ACTIONS: readonly string[] = ['document.link_added', 'document.link_removed'];
 
 export interface DocumentResult {
   document: Document;
@@ -350,7 +352,7 @@ export class DocumentsService {
           action: r.action,
           actor: r.actor_type === 'user' && r.actor_id ? (users.get(r.actor_id) ?? null) : null,
           versionNo: r.version_no,
-          details: pickDetails(r.details),
+          details: pickDetails(r.details, r.action),
         })),
         nextCursor: rows.length > page.limit && last ? encodeCursor({ t: last.occurred_at.toISOString(), id: last.id }) : null,
       };
@@ -697,9 +699,10 @@ export async function folderDisplayPaths(trx: Tx, paths: readonly string[]): Pro
   return out;
 }
 
-function pickDetails(raw: unknown): Record<string, unknown> {
+function pickDetails(raw: unknown, action?: string): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   if (!raw || typeof raw !== 'object') return out;
+  if (action && LINK_ACTIONS.includes(action)) return 'type' in raw ? { type: (raw as Record<string, unknown>).type } : out;
   for (const k of ACTIVITY_DETAIL_KEYS) if (k in raw) out[k] = (raw as Record<string, unknown>)[k];
   return out;
 }

@@ -117,7 +117,13 @@ try {
   const h = await api(alice, 'GET', `/api/v1/documents/${probeId}/metadata/history`);
   const actions = h.items.map((e) => e.action);
   const amount = h.items.find((e) => e.changes.some((c) => c.field === 'amount' && c.after?.amount === 1300));
-  check('history: tags, metadata and template changes, newest first', actions[0] === 'document.tags_changed' && actions.at(-1) === 'document.template_changed', actions.join(', '));
+  check(
+    'history: link removed / added, tags, metadata and template changes, newest first',
+    actions.slice(0, 3).join(',') === 'document.link_removed,document.link_added,document.tags_changed' && actions.at(-1) === 'document.template_changed',
+    actions.join(', '),
+  );
+  const linkEntry = h.items.find((e) => e.action === 'document.link_added');
+  check('history: the link entry names the other document ("related: ACME INV-4471")', linkEntry?.changes?.[0]?.after === `related: ${inv.name}`, JSON.stringify(linkEntry?.changes));
   check('history: amount 1250 -> 1300 by maria', !!amount && amount.changes.find((c) => c.field === 'amount').before?.amount === 1250 && amount.actor?.id === maria.me.user.id);
 } catch (e) {
   check('probe ran', false, e instanceof Error ? e.message : String(e));
