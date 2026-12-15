@@ -47,6 +47,7 @@ import { DownloadMenu } from './DownloadMenu';
 import { usePreferences } from '../settings/preferences';
 import { VIEWER_TABS, documentHref, type ViewerTab } from './paths';
 import { RestoreVersionDialog, VersionsTab } from './VersionsTab';
+import { MetadataTab } from '../metadata/MetadataTab';
 
 function InfoTab({ doc }: { doc: Document }) {
   const { t, i18n } = useTranslation();
@@ -316,15 +317,19 @@ export function DocumentPage() {
           )}
         </section>
 
-        <aside aria-label={t('viewer.panel')} className="w-80 shrink-0 bg-surface border border-subtle rounded-card overflow-auto px-3">
+        <aside aria-label={t('viewer.panel')} className={`${tab === 'metadata' ? 'w-96' : 'w-80'} shrink-0 bg-surface border border-subtle rounded-card overflow-auto px-3`}>
           <Tabs selectedKey={tab} onSelectionChange={(k) => setParam('tab', k === 'info' ? null : String(k))}>
             <TabList aria-label={t('viewer.panel')}>
               <Tab id="info">{t('viewer.tabInfo')}</Tab>
+              <Tab id="metadata">{t('viewer.tabMetadata')}</Tab>
               <Tab id="versions">{t('viewer.tabVersions')}</Tab>
               <Tab id="activity">{t('viewer.tabActivity')}</Tab>
             </TabList>
             <TabPanel id="info">
               <InfoTab doc={doc} />
+            </TabPanel>
+            <TabPanel id="metadata">
+              <MetadataTab doc={doc} />
             </TabPanel>
             <TabPanel id="versions">
               <VersionsTab

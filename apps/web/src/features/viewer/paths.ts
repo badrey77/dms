@@ -1,6 +1,6 @@
-export type ViewerTab = 'info' | 'versions' | 'activity';
+export type ViewerTab = 'info' | 'metadata' | 'versions' | 'activity';
 
-export const VIEWER_TABS: readonly ViewerTab[] = ['info', 'versions', 'activity'];
+export const VIEWER_TABS: readonly ViewerTab[] = ['info', 'metadata', 'versions', 'activity'];
 
 /** Viewer URL: `/documents/:id?v=<versionNo>&page=<n>&tab=<tab>` (v absent = current version). */
 export function documentHref(id: string, opts: { version?: number | null; page?: number | null; tab?: ViewerTab | null } = {}): string {

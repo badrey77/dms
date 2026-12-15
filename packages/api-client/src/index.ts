@@ -17,6 +17,9 @@ export * from './phase2/api';
 // docs/planning/phase3-interfaces.md §9.
 export * from './phase3/types';
 export * from './phase3/api';
+// Hand-written Phase 4 client (templates, metadata, tags, links, history), see docs/planning/phase4-interfaces-ui.md.
+export * from './phase4/types';
+export * from './phase4/api';
 export * as schemas from './schemas';
 export {
   ApiError,
