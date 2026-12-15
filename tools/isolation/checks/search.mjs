@@ -17,7 +17,9 @@ export default {
       const d = await ctx.api(acme.session, 'GET', `/api/v1/documents/${id}`);
       names.push(d.document?.name ?? d.name);
     }
-    const needles = [acme.tenantId, ...acme.ids.documents, ...acme.ids.folders, ...(acme.ids.templates ?? []), ...names, '@acme.test'].filter(Boolean);
+    // Ids and acme's email domain only: names are search words, not leak markers (globex's own fixtures reuse names
+    // such as "invoice-acme.pdf", so a name in globex's results is not by itself a leak).
+    const needles = [acme.tenantId, ...acme.ids.documents, ...acme.ids.folders, ...(acme.ids.templates ?? []), '@acme.test'].filter(Boolean);
     const own = await ctx.api(acme.session, 'GET', '/api/v1/search?q=&limit=1');
     ctx.check('acme admin: the search index has documents', own.totalEstimate > 0 ? true : 'warn', `${own.totalEstimate} visible (run POST /admin/search/reindex if 0)`);
 
