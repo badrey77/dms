@@ -3,6 +3,7 @@ import type { FolderChildItem, IngestErrorCode, StageName } from '../phase1/type
 import { RIGHT_PRESETS, type Right } from '../phase2/types';
 import type { Preferences } from '../generated/model';
 import type { FieldValue, LinkType, MetadataHistoryEntry, Tag, Template, TemplateField } from '../generated/model';
+import type { SavedSearchQuery } from '../phase5/types';
 import type { MockFolderNode, MockTenant } from './data';
 import { buildDirectory, MOCK_IDS, principalKey, principalKeys, type MockDirectory, type MockUser, type StoredEntry } from './identity';
 
@@ -99,6 +100,21 @@ export interface MockWorld {
   links?: Map<string, MockLink>;
   /** Phase 4: document id → metadata history, newest first. */
   metaHistory?: Map<string, MetadataHistoryEntry[]>;
+  /** Phase 5: saved searches by id. */
+  savedSearches?: Map<string, MockSavedSearch>;
+  /** Phase 5: high-severity admin audit rows (take ownership), newest first. */
+  adminAudit?: Array<{ id: string; at: string; action: string; actor: UserSummary; resourceId: string; details: Record<string, unknown> }>;
+}
+
+/** Phase 5: a saved search as stored (the wire shape adds owner, `mine` and share names). */
+export interface MockSavedSearch {
+  id: string;
+  name: string;
+  query: SavedSearchQuery;
+  ownerId: string;
+  sharedWith: Array<{ type: 'user' | 'group'; id: string }>;
+  createdAt: string;
+  updatedAt: string;
 }
 
 /** A document's metadata as CORE stores it (wire values: money amounts as numbers, users as ids). */
@@ -504,7 +520,7 @@ function tenantIdOffset(slug: string): number {
   return (h + 1) * 0x10000000;
 }
 
-export type MockSample = boolean | 'phase2' | 'phase3' | 'phase4';
+export type MockSample = boolean | 'phase2' | 'phase3' | 'phase4' | 'phase5';
 
 export function createWorld(tenant: MockTenant, folders: Map<string, MockFolderNode>, sample: MockSample): MockWorld {
   const world: MockWorld = {
@@ -523,10 +539,11 @@ export function createWorld(tenant: MockTenant, folders: Map<string, MockFolderN
     aclVersions: new Map(),
     aclIds: new Map(),
   };
-  if (sample === 'phase2' || sample === 'phase3' || sample === 'phase4') {
+  if (sample === 'phase2' || sample === 'phase3' || sample === 'phase4' || sample === 'phase5') {
     seedPhase2(world);
     if (sample !== 'phase2') seedPhase3(world);
-    if (sample === 'phase4') seedPhase4(world);
+    if (sample === 'phase4' || sample === 'phase5') seedPhase4(world);
+    if (sample === 'phase5') seedPhase5(world);
     return world;
   }
   // Phase 1 seed (D-31): "everyone: Owner" on the root.
@@ -739,4 +756,151 @@ function seedPhase4(world: MockWorld) {
       ],
     ]);
   }
+}
+
+/* ------------------------------------------------------------------ Phase 5 seed (T5.90) */
+
+function addFolder(world: MockWorld, parent: MockFolderNode, name: string, at: number): MockFolderNode {
+  const id = `${world.tenant.rootId.slice(0, 24)}${String(300 + world.folders.size).padStart(12, '0')}`;
+  const node: MockFolderNode = {
+    id,
+    name,
+    parentId: parent.id,
+    path: `${parent.path === '/' ? '' : parent.path}/${name}`,
+    createdAt: iso(at),
+    rights: [...ALL_RIGHTS],
+    rowVersion: 1,
+    children: [],
+  };
+  world.folders.set(id, node);
+  parent.children.push({ kind: 'folder', id, name, updatedAt: iso(at), rights: [...ALL_RIGHTS] });
+  return node;
+}
+
+/** Invoices of the Phase 5 seed: number, vendor, amount (EUR), date, tags. */
+const PHASE5_INVOICES: Array<[number, 'Acme SA' | 'Globex Ltd' | 'Initech Inc', number, string, string[]]> = [
+  [5001, 'Acme SA', 1240, '2026-01-14', ['paid']],
+  [5002, 'Acme SA', 3480, '2026-02-03', ['paid', 'q1']],
+  [5003, 'Globex Ltd', 2200, '2026-02-21', ['unpaid']],
+  [5004, 'Acme SA', 4999, '2026-03-09', ['unpaid']],
+  [5005, 'Acme SA', 760, '2026-03-30', ['paid']],
+  [5006, 'Initech Inc', 1890, '2026-04-12', ['paid']],
+  [5007, 'Acme SA', 5600, '2026-05-02', ['unpaid', 'urgent']],
+  [5008, 'Globex Ltd', 4100, '2026-05-19', ['paid']],
+  [5009, 'Acme SA', 2750, '2026-06-07', ['unpaid']],
+  [5010, 'Acme SA', 1015, '2026-06-28', ['paid', 'q3']],
+  [5011, 'Initech Inc', 9800, '2026-07-15', ['unpaid']],
+  [5012, 'Acme SA', 12500, '2026-08-01', ['paid']],
+  [5013, 'Globex Ltd', 640, '2026-08-22', ['paid']],
+  [5014, 'Acme SA', 4320, '2026-09-10', ['paid', 'q3']],
+  [5015, 'Acme SA', 1999, '2026-10-05', ['unpaid', 'q4']],
+  [5016, 'Globex Ltd', 3050, '2026-10-26', ['unpaid', 'q4']],
+  [5017, 'Initech Inc', 450, '2026-11-14', ['paid', 'q4']],
+  [5018, 'Acme SA', 2600, '2026-12-01', ['unpaid', 'q4']],
+];
+
+/**
+ * Phase 5 demo seed (`dms.mock.sample=phase5`) on top of Phase 4, about 30 searchable documents: an active "Invoice"
+ * template (invoice_no, vendor, date, amount), 18 invoices in Finance / Invoices 2026 (Acme SA, Globex Ltd, Initech
+ * Inc; tags paid / unpaid / q1–q4 / urgent), an archived invoice, HR documents, and "HR / Private" whose ACL gives
+ * only the hr group access (no Administrator entry: "No admin access" in Admin → Folders until taken over).
+ */
+function seedPhase5(world: MockWorld) {
+  const at = Date.parse('2026-12-05T09:00:00.000Z');
+  const byPath = (p: string) => [...world.folders.values()].find((f) => f.path === p);
+  const finance = byPath('/Finance')!;
+  const archive = byPath('/Finance/Archive')!;
+  const hr = byPath('/HR')!;
+  const policies = byPath('/HR/Policies')!;
+  const invoices = addFolder(world, finance, 'Invoices 2026', at);
+  const privateHr = addFolder(world, hr, 'Private', at);
+  setAcl(world, privateHr.id, [{ type: 'group', id: MOCK_IDS.groupHr, rights: owner() }]);
+
+  const users = world.dir.users;
+  const alice = users[0]!.user;
+  const maria = users.find((u) => u.username === 'maria')?.user ?? alice;
+  const bob = users.find((u) => u.username === 'bob')?.user ?? alice;
+
+  // Tags (Phase 4 seeded q3 q4 paid unpaid urgent): + q1.
+  world.tags ??= new Map();
+  const tagId = (name: string) => {
+    const found = [...world.tags!.values()].find((t) => t.name === name);
+    if (found) return found.id;
+    const id = newId(world);
+    world.tags!.set(id, { id, name, color: null });
+    return id;
+  };
+
+  const templateId = newId(world);
+  const field = (key: string, label: string, type: TemplateField['type'], position: number, extra: Partial<TemplateField> = {}): TemplateField => ({
+    id: newId(world),
+    key,
+    label,
+    type,
+    required: false,
+    multi: false,
+    validation: {},
+    defaultValue: null,
+    help: null,
+    searchable: true,
+    position,
+    retired: false,
+    inUse: true,
+    extractionHints: null,
+    ...extra,
+  });
+  world.templates ??= new Map();
+  world.templates.set(templateId, {
+    id: templateId,
+    key: 'invoice',
+    name: 'Invoice',
+    description: 'Supplier invoices',
+    docType: null,
+    status: 'active',
+    fields: [
+      field('invoice_no', 'Invoice no', 'text', 0, { required: true, validation: { regex: 'INV-\\d+' } }),
+      field('vendor', 'Vendor', 'text', 1),
+      field('amount', 'Amount', 'money', 2, { validation: { currency: 'EUR', min: 0 } }),
+      field('date', 'Date', 'date', 3, { required: true }),
+    ],
+    inUse: true,
+    classificationRules: null,
+    extractionHints: null,
+    rowVersion: 1,
+    createdAt: iso(at),
+    updatedAt: iso(at),
+  });
+  const ref = { id: templateId, key: 'invoice', name: 'Invoice', status: 'active' as const };
+  world.metadata ??= new Map();
+  world.docTags ??= new Map();
+
+  const pdf = 'application/pdf';
+  const invoice = (folder: MockFolderNode, no: number, vendor: string, amount: number, date: string, tags: string[], by: UserSummary) => {
+    const suffix = vendor === 'Acme SA' ? '' : ` ${vendor.split(' ')[0]}`;
+    const md = createDoc(world, { folderId: folder.id, name: `INV-${no}${suffix}.pdf`, contentType: pdf, createdBy: by, createdAtMs: Date.parse(`${date}T10:00:00.000Z`) });
+    md.doc.template = ref;
+    world.metadata!.set(md.doc.id, {
+      templateId,
+      values: { invoice_no: `INV-${no}`, vendor, amount: { amount, currency: 'EUR' }, date },
+      metadataVersion: 2,
+      updatedAt: md.doc.updatedAt,
+      updatedBy: by,
+    });
+    world.docTags!.set(md.doc.id, tags.map(tagId));
+    return md;
+  };
+  PHASE5_INVOICES.forEach(([no, vendor, amount, date, tags], i) => invoice(invoices, no, vendor, amount, date, tags, i % 3 === 2 ? maria : alice));
+  invoice(archive, 3990, 'Acme SA', 2100, '2025-11-20', ['paid'], alice);
+
+  const doc = (folder: MockFolderNode, name: string, by: UserSummary, day: number, tags: string[] = []) => {
+    const md = createDoc(world, { folderId: folder.id, name, contentType: pdf, createdBy: by, createdAtMs: at - day * 24 * 3600_000 });
+    if (tags.length) world.docTags!.set(md.doc.id, tags.map(tagId));
+    return md;
+  };
+  doc(finance, 'Vendor list.pdf', maria, 40);
+  doc(hr, 'Leave policy 2026.pdf', bob, 60);
+  doc(hr, 'Onboarding checklist.pdf', bob, 3);
+  doc(policies, 'Travel policy.pdf', bob, 90);
+  doc(privateHr, 'Salary review 2026.pdf', bob, 10, ['urgent']);
+  doc(privateHr, 'Acme settlement.pdf', bob, 20);
 }
