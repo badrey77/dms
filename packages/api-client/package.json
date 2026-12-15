@@ -18,6 +18,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@dms/domain": "workspace:*",
     "@faker-js/faker": "^10.0.0",
     "zod": "^3.25.76"
   },

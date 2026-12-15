@@ -30,7 +30,7 @@ function folderPathOf(world: MockWorld, folderId: string) {
   return world.folders.get(folderId)?.path ?? '';
 }
 
-function listItem(world: MockWorld, md: MockDoc, rights: DocumentListItem['rights']): DocumentListItem {
+export function listItem(world: MockWorld, md: MockDoc, rights: DocumentListItem['rights']): DocumentListItem {
   return {
     ...docBody(md, rights),
     kind: 'document',

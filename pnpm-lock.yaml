@@ -315,6 +315,9 @@ importers:
 
   packages/api-client:
     dependencies:
+      '@dms/domain':
+        specifier: workspace:*
+        version: link:../domain
       '@faker-js/faker':
         specifier: ^10.0.0
         version: 10.6.0

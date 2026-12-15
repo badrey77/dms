@@ -1,35 +1,47 @@
+import {
+  KEY_RE,
+  checkFieldDefinition,
+  normalizeFieldValue,
+  sameValue,
+  suggestKey,
+  validateMetadata,
+  type FieldDef,
+  type MetadataValue,
+} from '@dms/domain/metadata';
 import { http, HttpResponse, type HttpHandler } from 'msw';
 import type {
-  ChangeTemplateRequest,
-  CreateLinkRequest,
-  CreateTemplateRequest,
+  ChangeTemplate,
+  CreateDocumentLink,
+  CreateTemplate,
+  CreateTemplateField,
   DocumentLink,
   DocumentMetadata,
-  FieldType,
+  FieldValue,
   MetadataChange,
   MetadataHistoryEntry,
-  MetadataValue,
-  MetadataValues,
   Tag,
   Template,
   TemplateField,
-  TemplateFieldInput,
   TemplateSummary,
-  UpdateTemplateRequest,
-} from '../phase4/types';
-import { FIELD_TYPES, LINK_TYPES, canMapField, isValidKey } from '../phase4/types';
+  UpdateTemplate,
+  UpdateTemplateField,
+} from '../generated/model';
+import { LINK_TYPES } from '../phase4/types';
 import { problem } from './common';
 import { permissionsOf } from './identity';
-import { aclDenied, ctx, docCtx, notFoundDoc, type Ctx, type DocCtx } from './phase1';
-import { bumpDoc, etagOf, newId, rightsFor, type MockLink, type MockMetadata, type MockWorld } from './world';
+import { ctx, docCtx, notFoundDoc, type Ctx, type DocCtx } from './phase1';
+import { listItem } from './phase3';
+import { etagOf, newId, rightsFor, type MockLink, type MockMetadata, type MockWorld } from './world';
 
 /**
- * Phase 4 mock routes (docs/planning/phase4-interfaces-ui.md): templates CRUD with the D-21 additive check,
- * document metadata (If-Match on the document row version, 422 per field), template change with mapping, tags,
- * links and the audit-derived metadata history. Registered first; resolvers returning `undefined` fall through.
+ * Phase 4 mock routes, speaking CORE's contract (docs/planning/phase4-interfaces.md §2–§9): templates with the
+ * per-field operations and the D-21 rules (409 once a field is in use), document metadata (ETag = metadataVersion,
+ * 422 `METADATA_INVALID` from `@dms/domain/metadata`, the same validator as the server), template change with the
+ * old → new mapping, tags by name, links, and the audit-derived history. Registered first; resolvers returning
+ * `undefined` fall through.
  */
 
-type FieldError = { path: string; code: string; message: string };
+type PathError = { path: string; code?: string; field?: string; message: string };
 const iso = () => new Date().toISOString();
 
 const templatesOf = (w: MockWorld): Map<string, Template> => (w.templates ??= new Map());
@@ -39,17 +51,20 @@ const docTagsOf = (w: MockWorld): Map<string, string[]> => (w.docTags ??= new Ma
 const linksOf = (w: MockWorld): Map<string, MockLink> => (w.links ??= new Map());
 const historyOf = (w: MockWorld): Map<string, MetadataHistoryEntry[]> => (w.metaHistory ??= new Map());
 
-const invalid = (errors: FieldError[], code = 'VALIDATION_FAILED', title = 'Some values are invalid') =>
-  problem(422, code, title, errors.map((e) => e.message).join(' '), { errors });
+const badRequest = (errors: PathError[], detail = 'Some values are invalid') =>
+  problem(400, 'VALIDATION_FAILED', 'The request is invalid', `${detail}: ${errors.map((e) => e.message).join('; ')}`, { errors });
 const needsTemplatesAdmin = () =>
   problem(403, 'PERMISSION_REQUIRED', 'Permission required', 'This needs the admin.templates permission.', { permission: 'admin.templates' });
 const notFoundTemplate = () => problem(404, 'NOT_FOUND', 'Template not found');
+const conflict = (detail: string, code = 'CONFLICT') => problem(409, code, 'Conflict', detail);
 
 function checkIfMatch(request: Request, version: number): Response | null {
   const header = request.headers.get('If-Match');
   if (!header) return problem(428, 'PRECONDITION_REQUIRED', 'If-Match header required');
   if (header.trim() !== '*' && !header.split(',').some((h) => h.trim() === etagOf(version))) {
-    return problem(412, 'VERSION_CONFLICT', 'The resource changed (ETag mismatch)', 'Someone else changed this item. Reload it and try again.');
+    return problem(412, 'VERSION_CONFLICT', 'The resource changed (ETag mismatch)', 'Someone else changed this item. Reload it and try again.', {
+      currentRowVersion: version,
+    });
   }
   return null;
 }
@@ -62,12 +77,15 @@ async function jsonBody<T>(request: Request): Promise<T | null> {
   }
 }
 
-/* ------------------------------------------------------------------ templates */
+const hasPermission = (c: Ctx, p: string) => permissionsOf(c.world.dir, c.me).includes(p);
+const canRead = (c: Ctx, docId: string) => rightsFor(c.world, c.me, 'document', docId).includes('readMeta');
+const isEmpty = (v: unknown) => v === null || v === undefined || v === '' || (Array.isArray(v) && v.length === 0);
 
+/* ------------------------------------------------------------------ templates (T4.01) */
+
+/** Field keys holding a value in some (not trashed) document. */
 function usage(world: MockWorld, templateId: string) {
-  const docs = [...metadataOf(world).entries()].filter(
-    ([docId, m]) => m.templateId === templateId && world.documents.get(docId)?.doc.status !== 'trashed',
-  );
+  const docs = [...metadataOf(world).entries()].filter(([docId, m]) => m.templateId === templateId && world.documents.get(docId)?.doc.status !== 'trashed');
   const used = new Set<string>();
   for (const [, m] of docs) for (const [k, v] of Object.entries(m.values)) if (!isEmpty(v)) used.add(k);
   return { count: docs.length, used };
@@ -75,134 +93,93 @@ function usage(world: MockWorld, templateId: string) {
 
 function templateBody(world: MockWorld, t: Template): Template {
   const u = usage(world, t.id);
-  return { ...t, documentCount: u.count, fields: t.fields.map((f) => ({ ...f, inUse: u.used.has(f.key) })) };
+  return { ...t, inUse: u.count > 0, fields: [...t.fields].sort((a, b) => a.position - b.position).map((f) => ({ ...f, inUse: u.used.has(f.key) })) };
 }
 
-function summaryOf(world: MockWorld, t: Template): TemplateSummary {
+const templateResponse = (world: MockWorld, t: Template, status = 200) =>
+  HttpResponse.json(templateBody(world, t), { status, headers: { ETag: etagOf(t.rowVersion), ...(status === 201 ? { Location: `/api/v1/templates/${t.id}` } : {}) } });
+
+function summaryOf(t: Template): TemplateSummary {
   return {
     id: t.id,
     key: t.key,
     name: t.name,
     description: t.description,
+    docType: t.docType,
     status: t.status,
     fieldCount: t.fields.filter((f) => !f.retired).length,
-    documentCount: usage(world, t.id).count,
     updatedAt: t.updatedAt,
   };
 }
 
-function validRegex(source: string): boolean {
-  try {
-    new RegExp(source);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-/** Shape checks shared by create and update: keys, labels, types, options, regex, min ≤ max. */
-function checkFields(fields: TemplateFieldInput[]): FieldError[] {
-  const errors: FieldError[] = [];
-  const seen = new Set<string>();
-  fields.forEach((f, i) => {
-    const at = (p: string) => `fields[${i}].${p}`;
-    if (!isValidKey(f.key ?? '')) errors.push({ path: at('key'), code: 'INVALID_KEY', message: `Field ${i + 1}: the key must start with a lower-case letter and use letters, digits or _.` });
-    else if (seen.has(f.key)) errors.push({ path: at('key'), code: 'DUPLICATE_KEY', message: `Field ${i + 1}: the key "${f.key}" is used twice.` });
-    seen.add(f.key);
-    if (!f.label?.trim()) errors.push({ path: at('label'), code: 'REQUIRED', message: `Field ${i + 1}: a label is required.` });
-    if (!FIELD_TYPES.includes(f.type)) errors.push({ path: at('type'), code: 'INVALID_TYPE', message: `Field ${i + 1}: unknown type.` });
-    if (f.type === 'enum' && !(f.validation?.enum ?? []).filter(Boolean).length)
-      errors.push({ path: at('validation.enum'), code: 'REQUIRED', message: `Field ${i + 1}: a list needs at least one option.` });
-    if (f.validation?.regex && !validRegex(f.validation.regex))
-      errors.push({ path: at('validation.regex'), code: 'INVALID_REGEX', message: `Field ${i + 1}: the pattern is not a valid regular expression.` });
-    const { min, max } = f.validation ?? {};
-    if (min != null && max != null && min > max) errors.push({ path: at('validation.max'), code: 'RANGE', message: `Field ${i + 1}: the maximum is below the minimum.` });
-  });
-  return errors;
-}
-
-function toField(world: MockWorld, f: TemplateFieldInput, sortOrder: number, id?: string): TemplateField {
-  const validation = { ...(f.validation ?? {}) };
-  if (validation.enum) validation.enum = validation.enum.map((v) => v.trim()).filter(Boolean);
+/** A new field from `CreateTemplateField`, or the definition problems (paths relative to the field). */
+function newField(world: MockWorld, f: CreateTemplateField, position: number): TemplateField | PathError[] {
+  const key = f.key ?? suggestKey(f.label ?? '');
+  const errors: PathError[] = [];
+  if (!f.label?.trim()) errors.push({ path: 'label', message: 'A label is required' });
+  errors.push(...checkFieldDefinition({ key, type: f.type, multi: !!f.multi, validation: f.validation ?? {}, defaultValue: f.defaultValue }));
+  if (errors.length) return errors;
   return {
-    id: id ?? newId(world),
-    key: f.key,
+    id: newId(world),
+    key,
     label: f.label.trim(),
     type: f.type,
     required: !!f.required,
-    multi: (f.type === 'enum' || f.type === 'user') && !!f.multi,
-    multiline: f.type === 'text' && !!f.multiline,
-    description: f.description?.trim() || null,
-    validation,
-    sortOrder,
-    retired: !!f.retired,
+    multi: !!f.multi,
+    validation: f.validation ?? {},
+    defaultValue: f.defaultValue ?? null,
+    help: f.help?.trim() || null,
+    searchable: f.searchable ?? true,
+    position,
+    retired: false,
+    inUse: false,
+    extractionHints: f.extractionHints ?? null,
   };
 }
 
-/* ------------------------------------------------------------------ metadata */
-
-function isEmpty(v: MetadataValue | undefined): boolean {
-  return v === null || v === undefined || v === '' || (Array.isArray(v) && v.length === 0);
+function renumber(fields: TemplateField[]): TemplateField[] {
+  return fields.map((f, i) => ({ ...f, position: i }));
 }
 
-const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+function touch(t: Template) {
+  t.rowVersion++;
+  t.updatedAt = iso();
+}
 
-/** Server-side validation of one value against its field (what CORE's validation engine checks). */
-function checkValue(f: TemplateField, v: MetadataValue | undefined): string | null {
-  if (isEmpty(v)) return f.required ? `${f.label} is required.` : null;
-  const list = Array.isArray(v) ? v : [v];
-  if (Array.isArray(v) && !f.multi) return `${f.label} takes a single value.`;
-  for (const item of list) {
-    const msg = checkScalar(f, item);
-    if (msg) return msg;
+/** Template route context: admin.templates, the template, and its If-Match. */
+function adminTemplate(request: Request, id: unknown, needsIfMatch = true): { c: Ctx; t: Template } | Response {
+  const c = ctx(request);
+  if (c instanceof Response) return c;
+  if (!hasPermission(c, 'admin.templates')) return needsTemplatesAdmin();
+  const t = templatesOf(c.world).get(String(id));
+  if (!t) return notFoundTemplate();
+  if (needsIfMatch) {
+    const pre = checkIfMatch(request, t.rowVersion);
+    if (pre) return pre;
   }
-  return null;
+  return { c, t };
 }
 
-function checkScalar(f: TemplateField, v: unknown): string | null {
-  const { regex, min, max, enum: options } = f.validation;
-  switch (f.type as FieldType) {
-    case 'text':
-    case 'lookup': {
-      if (typeof v !== 'string') return `${f.label} must be text.`;
-      if (regex && !new RegExp(`^(?:${regex})$`).test(v)) return `${f.label} does not match the expected format (${regex}).`;
-      if (min != null && v.length < min) return `${f.label} needs at least ${min} characters.`;
-      if (max != null && v.length > max) return `${f.label} allows at most ${max} characters.`;
-      return null;
-    }
-    case 'number': {
-      if (typeof v !== 'number' || !Number.isFinite(v)) return `${f.label} must be a number.`;
-      if (min != null && v < min) return `${f.label} must be at least ${min}.`;
-      if (max != null && v > max) return `${f.label} must be at most ${max}.`;
-      return null;
-    }
-    case 'money': {
-      const m = v as { amount?: unknown; currency?: unknown };
-      if (!m || typeof m !== 'object' || typeof m.amount !== 'string' || !/^-?\d+(\.\d{1,4})?$/.test(m.amount)) return `${f.label} must be an amount.`;
-      const n = Number(m.amount);
-      if (min != null && n < min) return `${f.label} must be at least ${min}.`;
-      if (max != null && n > max) return `${f.label} must be at most ${max}.`;
-      return null;
-    }
-    case 'date':
-      return typeof v === 'string' && DATE_RE.test(v) && !Number.isNaN(Date.parse(v)) ? null : `${f.label} must be a date (YYYY-MM-DD).`;
-    case 'datetime':
-      return typeof v === 'string' && !Number.isNaN(Date.parse(v)) ? null : `${f.label} must be a date and time.`;
-    case 'boolean':
-      return typeof v === 'boolean' ? null : `${f.label} must be yes or no.`;
-    case 'enum':
-      return typeof v === 'string' && (options ?? []).includes(v) ? null : `${f.label}: "${String(v)}" is not one of the options.`;
-    case 'user': {
-      const p = v as { id?: unknown };
-      return p && typeof p === 'object' && typeof p.id === 'string' ? null : `${f.label} must be a user.`;
-    }
-    default:
-      return null;
-  }
-}
+/* ------------------------------------------------------------------ metadata (T4.02) */
 
 function metaOf(world: MockWorld, docId: string): MockMetadata {
-  return metadataOf(world).get(docId) ?? { templateId: null, values: {}, updatedAt: world.documents.get(docId)!.doc.createdAt, updatedBy: null };
+  return metadataOf(world).get(docId) ?? { templateId: null, values: {}, metadataVersion: 1, updatedAt: null, updatedBy: null };
+}
+
+const fieldDefs = (t: Template | undefined): FieldDef[] => (t?.fields ?? []).map((f) => ({ ...f, validation: f.validation as FieldDef['validation'] }));
+
+function userIdsOf(t: Template | undefined, values: Record<string, FieldValue>): string[] {
+  const out: string[] = [];
+  for (const f of t?.fields ?? []) {
+    if (f.type !== 'user') continue;
+    const v = values[f.key];
+    for (const x of Array.isArray(v) ? v : v != null ? [v] : []) if (typeof x === 'string') out.push(x);
+  }
+  return out;
+}
+
+function userSummaries(world: MockWorld, ids: string[]) {
+  return [...new Set(ids)].map((id) => world.dir.users.find((u) => u.user.id === id)?.user).filter((u): u is NonNullable<typeof u> => !!u);
 }
 
 function tagsOfDoc(world: MockWorld, docId: string): Tag[] {
@@ -213,263 +190,322 @@ function tagsOfDoc(world: MockWorld, docId: string): Tag[] {
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 
-/** Resolves user values' display names (reads show them; writes may send only the id). */
-function withNames(world: MockWorld, values: MetadataValues, template: Template | undefined): MetadataValues {
-  if (!template) return values;
-  const out: MetadataValues = { ...values };
-  for (const f of template.fields) {
-    if (f.type !== 'user' || isEmpty(out[f.key])) continue;
-    const name = (p: unknown) => {
-      const id = (p as { id: string }).id;
-      return { id, displayName: world.dir.users.find((u) => u.user.id === id)?.user.displayName ?? (p as { displayName?: string }).displayName ?? id };
-    };
-    const v = out[f.key];
-    out[f.key] = Array.isArray(v) ? v.map(name) : name(v);
-  }
-  return out;
-}
-
-function metadataBody(c: DocCtx): DocumentMetadata {
-  const m = metaOf(c.world, c.md.doc.id);
-  const t = m.templateId ? templatesOf(c.world).get(m.templateId) : undefined;
+function metadataBody(world: MockWorld, docId: string): DocumentMetadata {
+  const m = metaOf(world, docId);
+  const t = m.templateId ? templatesOf(world).get(m.templateId) : undefined;
+  const values: Record<string, FieldValue> = {};
+  for (const f of t?.fields ?? []) if (!f.retired || !isEmpty(m.values[f.key])) values[f.key] = m.values[f.key] ?? null;
   return {
-    documentId: c.md.doc.id,
-    template: t ? { id: t.id, key: t.key, name: t.name, fields: t.fields } : null,
-    values: withNames(c.world, m.values, t),
-    tags: tagsOfDoc(c.world, c.md.doc.id),
-    rowVersion: c.md.rowVersion,
+    documentId: docId,
+    template: t ? { id: t.id, key: t.key, name: t.name, status: t.status } : null,
+    values,
+    tags: tagsOfDoc(world, docId),
+    users: userSummaries(world, userIdsOf(t, values)),
     updatedAt: m.updatedAt,
     updatedBy: m.updatedBy,
+    metadataVersion: m.metadataVersion,
   };
 }
 
-const metadataResponse = (c: DocCtx) => HttpResponse.json(metadataBody(c), { headers: { ETag: etagOf(c.md.rowVersion) } });
+const metadataResponse = (c: DocCtx) => {
+  const body = metadataBody(c.world, c.md.doc.id);
+  return HttpResponse.json(body, { headers: { ETag: etagOf(body.metadataVersion) } });
+};
 
 function addHistory(c: DocCtx, action: MetadataHistoryEntry['action'], changes: MetadataChange[]) {
-  if (!changes.length) return;
   const h = historyOf(c.world);
   const list = h.get(c.md.doc.id) ?? [];
-  list.unshift({ id: newId(c.world), at: iso(), actor: c.user, action, changes });
+  list.unshift({ id: newId(c.world), occurredAt: iso(), actor: c.user, action, changes });
   h.set(c.md.doc.id, list);
 }
 
-const same = (a: MetadataValue | undefined, b: MetadataValue | undefined) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
-
 function saveMeta(c: DocCtx, next: Partial<MockMetadata>) {
   const m = metaOf(c.world, c.md.doc.id);
-  metadataOf(c.world).set(c.md.doc.id, { ...m, ...next, updatedAt: iso(), updatedBy: c.user });
-  bumpDoc(c.md);
+  metadataOf(c.world).set(c.md.doc.id, { ...m, ...next, metadataVersion: m.metadataVersion + 1, updatedAt: iso(), updatedBy: c.user });
 }
 
-/** Editing metadata: editMeta, not trashed; a lock held by someone else does not block it (D-22, Q-05). */
-function editCtx(request: Request, id: unknown): DocCtx | Response {
-  return docCtx(request, id, 'editMeta');
+const metadataInvalid = (errors: { field: string; code: string; message: string }[]) =>
+  problem(422, 'METADATA_INVALID', 'Some values are invalid', errors.map((e) => e.message).join('; '), {
+    errors: errors.map((e) => ({ path: `values.${e.field}`, field: e.field, code: e.code, message: e.message })),
+  });
+
+/** Unknown user ids in `user` values (CORE: `unknown_user`). */
+function unknownUsers(world: MockWorld, t: Template | undefined, values: Record<string, FieldValue>) {
+  const known = new Set(world.dir.users.map((u) => u.user.id));
+  return (t?.fields ?? [])
+    .filter((f) => f.type === 'user' && userIdsOf({ ...t!, fields: [f] }, values).some((id) => !known.has(id)))
+    .map((f) => ({ field: f.key, code: 'unknown_user', message: `${f.label}: unknown user` }));
 }
 
-/* ------------------------------------------------------------------ links */
+/* ------------------------------------------------------------------ links (T4.04) */
 
-function linkBody(world: MockWorld, l: MockLink, selfId: string): DocumentLink | null {
+function linkBody(c: Ctx, l: MockLink, selfId: string): DocumentLink | null {
   const otherId = l.fromId === selfId ? l.toId : l.fromId;
-  const other = world.documents.get(otherId);
-  if (!other || other.doc.status === 'trashed') return null;
+  const other = c.world.documents.get(otherId);
+  if (!other || other.doc.status === 'trashed' || !canRead(c, otherId)) return null;
   return {
     id: l.id,
     type: l.type,
     direction: l.fromId === selfId ? 'outgoing' : 'incoming',
-    document: { id: other.doc.id, name: other.doc.name, mime: other.doc.currentVersion?.mime ?? null },
+    document: {
+      id: other.doc.id,
+      name: other.doc.name,
+      status: other.doc.status,
+      mime: other.doc.currentVersion?.mime ?? null,
+      folderId: other.doc.folderId,
+      rights: rightsFor(c.world, c.me, 'document', other.doc.id),
+    },
     createdAt: l.createdAt,
     createdBy: l.createdBy,
-  };
+  } as DocumentLink;
 }
-
-const canRead = (c: Ctx, docId: string) => rightsFor(c.world, c.me, 'document', docId).includes('readMeta');
-
-const hasPermission = (c: Ctx, p: string) => permissionsOf(c.world.dir, c.me).includes(p);
 
 export const phase4Handlers: HttpHandler[] = [
   /* -------------------------------------------------------------- templates (T4.01) */
   http.get('*/api/v1/templates', ({ request }) => {
     const c = ctx(request);
     if (c instanceof Response) return c;
-    const all = new URL(request.url).searchParams.get('includeRetired') === 'true';
+    const url = new URL(request.url);
+    const status = url.searchParams.get('status') ?? 'active';
+    if (status !== 'active' && !hasPermission(c, 'admin.templates')) return needsTemplatesAdmin();
+    const q = (url.searchParams.get('q') ?? '').toLowerCase();
     const items = [...templatesOf(c.world).values()]
-      .filter((t) => all || t.status === 'active')
+      .filter((t) => (status === 'all' || t.status === status) && t.name.toLowerCase().includes(q))
       .sort((a, b) => a.name.localeCompare(b.name))
-      .map((t) => summaryOf(c.world, t));
-    return HttpResponse.json({ items });
+      .map(summaryOf);
+    return HttpResponse.json({ items, nextCursor: null });
   }),
 
   http.get('*/api/v1/templates/:id', ({ request, params }) => {
     const c = ctx(request);
     if (c instanceof Response) return c;
     const t = templatesOf(c.world).get(String(params.id));
-    if (!t) return notFoundTemplate();
-    return HttpResponse.json(templateBody(c.world, t), { headers: { ETag: etagOf(t.rowVersion) } });
+    if (!t || (t.status === 'draft' && !hasPermission(c, 'admin.templates'))) return notFoundTemplate();
+    return templateResponse(c.world, t);
   }),
 
   http.post('*/api/v1/templates', async ({ request }) => {
     const c = ctx(request);
     if (c instanceof Response) return c;
     if (!hasPermission(c, 'admin.templates')) return needsTemplatesAdmin();
-    const body = await jsonBody<CreateTemplateRequest>(request);
-    if (!body) return problem(400, 'VALIDATION_FAILED', 'The request is invalid', 'Send a JSON object.');
-    const errors: FieldError[] = [];
-    if (!isValidKey(body.key ?? '')) errors.push({ path: 'key', code: 'INVALID_KEY', message: 'The key must start with a lower-case letter and use letters, digits or _.' });
-    if (!body.name?.trim()) errors.push({ path: 'name', code: 'REQUIRED', message: 'A name is required.' });
-    errors.push(...checkFields(body.fields ?? []));
-    if (errors.length) return invalid(errors);
-    if ([...templatesOf(c.world).values()].some((t) => t.key === body.key))
-      return problem(409, 'TEMPLATE_KEY_TAKEN', 'A template with this key already exists', `The key "${body.key}" is taken; keys are unique per workspace.`, {
-        errors: [{ path: 'key', code: 'TEMPLATE_KEY_TAKEN', message: `The key "${body.key}" is already used.` }],
-      });
+    const body = await jsonBody<CreateTemplate>(request);
+    if (!body || typeof body.name !== 'string') return badRequest([{ path: 'name', message: 'A name is required' }]);
+    const key = body.key ?? suggestKey(body.name);
+    const errors: PathError[] = [];
+    if (!body.name.trim()) errors.push({ path: 'name', message: 'A name is required' });
+    if (!KEY_RE.test(key)) errors.push({ path: 'key', message: 'Keys are lowercase letters, digits and _, starting with a letter (≤ 63)' });
+    const fields: TemplateField[] = [];
+    (body.fields ?? []).forEach((f, i) => {
+      const r = newField(c.world, f, i);
+      if (Array.isArray(r)) errors.push(...r.map((e) => ({ ...e, path: `fields.${i}.${e.path}` })));
+      else if (fields.some((x) => x.key === r.key)) errors.push({ path: `fields.${i}.key`, message: `The key "${r.key}" is used twice` });
+      else fields.push(r);
+    });
+    if (errors.length) return badRequest(errors);
+    const all = [...templatesOf(c.world).values()];
+    if (all.some((t) => t.key === key)) return conflict(`A template with the key "${key}" already exists`, 'NAME_CONFLICT');
+    if (all.some((t) => t.name.toLowerCase() === body.name.trim().toLowerCase())) return conflict(`A template named "${body.name.trim()}" already exists`, 'NAME_CONFLICT');
     const now = iso();
     const t: Template = {
       id: newId(c.world),
-      key: body.key,
+      key,
       name: body.name.trim(),
       description: body.description?.trim() || null,
-      status: 'active',
-      fields: (body.fields ?? []).map((f, i) => toField(c.world, f, i)),
-      documentCount: 0,
+      docType: body.docType ?? null,
+      status: body.status ?? 'active',
+      fields,
+      inUse: false,
+      classificationRules: body.classificationRules ?? null,
+      extractionHints: body.extractionHints ?? null,
       rowVersion: 1,
       createdAt: now,
       updatedAt: now,
     };
     templatesOf(c.world).set(t.id, t);
-    return HttpResponse.json(templateBody(c.world, t), { status: 201, headers: { ETag: etagOf(t.rowVersion), Location: `/api/v1/templates/${t.id}` } });
+    return templateResponse(c.world, t, 201);
   }),
 
-  http.put('*/api/v1/templates/:id', async ({ request, params }) => {
-    const c = ctx(request);
-    if (c instanceof Response) return c;
-    if (!hasPermission(c, 'admin.templates')) return needsTemplatesAdmin();
-    const t = templatesOf(c.world).get(String(params.id));
-    if (!t) return notFoundTemplate();
-    const pre = checkIfMatch(request, t.rowVersion);
-    if (pre) return pre;
-    const body = await jsonBody<UpdateTemplateRequest>(request);
-    if (!body) return problem(400, 'VALIDATION_FAILED', 'The request is invalid', 'Send a JSON object.');
-    const errors: FieldError[] = [];
-    if (!body.name?.trim()) errors.push({ path: 'name', code: 'REQUIRED', message: 'A name is required.' });
-    errors.push(...checkFields(body.fields ?? []));
-    if (errors.length) return invalid(errors);
-    // D-21: additive only. Existing fields keep key, type and multi; options are never removed; no field disappears.
-    const breaking: FieldError[] = [];
-    const byId = new Map(t.fields.map((f) => [f.id, f]));
-    const kept = new Set<string>();
-    body.fields.forEach((f, i) => {
-      if (!f.id) return;
-      const old = byId.get(f.id);
-      if (!old) return breaking.push({ path: `fields[${i}].id`, code: 'UNKNOWN_FIELD', message: `Field ${i + 1} does not belong to this template.` });
-      kept.add(f.id);
-      if (old.key !== f.key) breaking.push({ path: `fields[${i}].key`, code: 'FIELD_IMMUTABLE', message: `${old.label}: the key cannot change.` });
-      if (old.type !== f.type) breaking.push({ path: `fields[${i}].type`, code: 'FIELD_IMMUTABLE', message: `${old.label}: the type cannot change.` });
-      if (old.multi !== ((f.type === 'enum' || f.type === 'user') && !!f.multi))
-        breaking.push({ path: `fields[${i}].multi`, code: 'FIELD_IMMUTABLE', message: `${old.label}: single / multiple cannot change.` });
-      const removed = (old.validation.enum ?? []).filter((o) => !(f.validation?.enum ?? []).includes(o));
-      if (removed.length) breaking.push({ path: `fields[${i}].validation.enum`, code: 'OPTION_REMOVED', message: `${old.label}: options cannot be removed (${removed.join(', ')}).` });
-    });
-    for (const old of t.fields) if (!kept.has(old.id)) breaking.push({ path: 'fields', code: 'FIELD_REMOVED', message: `${old.label} cannot be removed; retire it instead.` });
-    if (breaking.length) return invalid(breaking, 'TEMPLATE_CHANGE_NOT_ADDITIVE', 'This change would break existing data');
-    t.name = body.name.trim();
-    t.description = body.description?.trim() || null;
-    t.status = body.status === 'retired' ? 'retired' : 'active';
-    t.fields = body.fields.map((f, i) => toField(c.world, f, i, f.id));
-    t.rowVersion++;
-    t.updatedAt = iso();
-    return HttpResponse.json(templateBody(c.world, t), { headers: { ETag: etagOf(t.rowVersion) } });
+  http.patch('*/api/v1/templates/:id', async ({ request, params }) => {
+    const r = adminTemplate(request, params.id);
+    if (r instanceof Response) return r;
+    const { c, t } = r;
+    const body = await jsonBody<UpdateTemplate>(request);
+    if (!body) return badRequest([{ path: '', message: 'Send a JSON object' }]);
+    if (body.name !== undefined) {
+      if (!body.name.trim()) return badRequest([{ path: 'name', message: 'A name is required' }]);
+      if ([...templatesOf(c.world).values()].some((x) => x.id !== t.id && x.name.toLowerCase() === body.name!.trim().toLowerCase()))
+        return conflict(`A template named "${body.name.trim()}" already exists`, 'NAME_CONFLICT');
+      t.name = body.name.trim();
+    }
+    if (body.description !== undefined) t.description = body.description?.trim() || null;
+    if (body.status !== undefined) {
+      if (body.status === 'draft' && usage(c.world, t.id).count > 0) return conflict('A template in use cannot go back to draft');
+      t.status = body.status;
+    }
+    if (body.fieldOrder) {
+      const first = body.fieldOrder.map((id) => t.fields.find((f) => f.id === id)).filter((f): f is TemplateField => !!f);
+      const rest = [...t.fields].sort((a, b) => a.position - b.position).filter((f) => !first.includes(f));
+      t.fields = renumber([...first, ...rest]);
+    }
+    touch(t);
+    return templateResponse(c.world, t);
+  }),
+
+  http.delete('*/api/v1/templates/:id', ({ request, params }) => {
+    const r = adminTemplate(request, params.id);
+    if (r instanceof Response) return r;
+    if (usage(r.c.world, r.t.id).count > 0) return conflict('The template is in use; retire it instead');
+    templatesOf(r.c.world).delete(r.t.id);
+    return new HttpResponse(null, { status: 204 });
+  }),
+
+  http.post('*/api/v1/templates/:id/fields', async ({ request, params }) => {
+    const r = adminTemplate(request, params.id);
+    if (r instanceof Response) return r;
+    const { c, t } = r;
+    const body = await jsonBody<CreateTemplateField>(request);
+    if (!body) return badRequest([{ path: '', message: 'Send a JSON object' }]);
+    const f = newField(c.world, body, t.fields.length);
+    if (Array.isArray(f)) return badRequest(f);
+    if (t.fields.some((x) => x.key === f.key)) return conflict(`The key "${f.key}" is already used in this template`, 'NAME_CONFLICT');
+    const sorted = [...t.fields].sort((a, b) => a.position - b.position);
+    const at = body.position !== undefined ? Math.max(0, Math.min(body.position, sorted.length)) : sorted.length;
+    sorted.splice(at, 0, f);
+    t.fields = renumber(sorted);
+    touch(t);
+    return templateResponse(c.world, t, 201);
+  }),
+
+  http.patch('*/api/v1/templates/:id/fields/:fieldId', async ({ request, params }) => {
+    const r = adminTemplate(request, params.id);
+    if (r instanceof Response) return r;
+    const { c, t } = r;
+    const old = t.fields.find((f) => f.id === String(params.fieldId));
+    if (!old) return problem(404, 'NOT_FOUND', 'Field not found');
+    const body = await jsonBody<UpdateTemplateField>(request);
+    if (!body) return badRequest([{ path: '', message: 'Send a JSON object' }]);
+    const inUse = usage(c.world, t.id).used.has(old.key);
+    const frozen = (['key', 'type', 'multi'] as const).filter((k) => body[k] !== undefined && body[k] !== old[k]);
+    if (inUse && frozen.length) return conflict(`${old.label} is in use: its ${frozen.join(', ')} cannot change (retire it and add a new field)`);
+    const next: TemplateField = {
+      ...old,
+      ...Object.fromEntries(Object.entries(body).filter(([k, v]) => v !== undefined && k !== 'position')),
+      label: body.label !== undefined ? body.label.trim() : old.label,
+      help: body.help !== undefined ? body.help?.trim() || null : old.help,
+    } as TemplateField;
+    if (!next.label) return badRequest([{ path: 'label', message: 'A label is required' }]);
+    const errors = checkFieldDefinition({ key: next.key, type: next.type, multi: next.multi, validation: next.validation as FieldDef['validation'], defaultValue: next.defaultValue });
+    if (errors.length) return badRequest(errors);
+    if (next.key !== old.key && t.fields.some((x) => x.key === next.key)) return conflict(`The key "${next.key}" is already used in this template`, 'NAME_CONFLICT');
+    let fields = t.fields.map((f) => (f.id === old.id ? next : f));
+    if (body.position !== undefined) {
+      const sorted = [...fields].sort((a, b) => a.position - b.position).filter((f) => f.id !== old.id);
+      sorted.splice(Math.max(0, Math.min(body.position, sorted.length)), 0, next);
+      fields = renumber(sorted);
+    }
+    t.fields = fields;
+    touch(t);
+    return templateResponse(c.world, t);
+  }),
+
+  http.delete('*/api/v1/templates/:id/fields/:fieldId', ({ request, params }) => {
+    const r = adminTemplate(request, params.id);
+    if (r instanceof Response) return r;
+    const { c, t } = r;
+    const old = t.fields.find((f) => f.id === String(params.fieldId));
+    if (!old) return problem(404, 'NOT_FOUND', 'Field not found');
+    if (usage(c.world, t.id).used.has(old.key)) return conflict(`${old.label} is in use; retire it instead`);
+    t.fields = renumber([...t.fields].sort((a, b) => a.position - b.position).filter((f) => f.id !== old.id));
+    touch(t);
+    return templateResponse(c.world, t);
   }),
 
   /* -------------------------------------------------------------- metadata (T4.02, T4.05) */
   http.get('*/api/v1/documents/:id/metadata', ({ request, params }) => {
-    const c = docCtx(request, params.id);
+    const c = docCtx(request, params.id, 'readMeta');
     if (c instanceof Response) return c;
     return metadataResponse(c);
   }),
 
   http.put('*/api/v1/documents/:id/metadata', async ({ request, params }) => {
-    const c = editCtx(request, params.id);
+    const c = docCtx(request, params.id, 'editMeta');
     if (c instanceof Response) return c;
-    const pre = checkIfMatch(request, c.md.rowVersion);
-    if (pre) return pre;
-    const body = await jsonBody<{ values?: MetadataValues }>(request);
-    if (!body || typeof body.values !== 'object' || body.values === null) return problem(400, 'VALIDATION_FAILED', 'The request is invalid', 'Send {values}.');
     const m = metaOf(c.world, c.md.doc.id);
+    const pre = checkIfMatch(request, m.metadataVersion);
+    if (pre) return pre;
+    const body = await jsonBody<{ values?: Record<string, unknown> }>(request);
+    if (!body || typeof body.values !== 'object' || body.values === null) return badRequest([{ path: 'values', message: 'Send {values}' }]);
     const t = m.templateId ? templatesOf(c.world).get(m.templateId) : undefined;
-    if (!t) return problem(409, 'NO_TEMPLATE', 'The document has no template', 'Choose a template first.');
-    const active = t.fields.filter((f) => !f.retired);
-    const errors: FieldError[] = [];
-    for (const key of Object.keys(body.values)) {
-      if (!t.fields.some((f) => f.key === key)) errors.push({ path: `values.${key}`, code: 'UNKNOWN_FIELD', message: `"${key}" is not a field of ${t.name}.` });
+    const result = validateMetadata(fieldDefs(t), body.values);
+    const errors = [...result.errors, ...unknownUsers(c.world, t, result.values as Record<string, FieldValue>)];
+    if (errors.length) return metadataInvalid(errors);
+    const next: Record<string, FieldValue> = {};
+    for (const f of t?.fields ?? []) {
+      const v = f.retired ? m.values[f.key] : (result.values[f.key] as FieldValue);
+      if (!isEmpty(v)) next[f.key] = v!;
     }
-    for (const f of active) {
-      const msg = checkValue(f, body.values[f.key]);
-      if (msg) errors.push({ path: `values.${f.key}`, code: isEmpty(body.values[f.key]) ? 'REQUIRED' : 'INVALID_VALUE', message: msg });
-    }
-    if (errors.length) return invalid(errors);
-    const next: MetadataValues = {};
-    // Retired fields keep their stored values (they are not edited any more).
-    for (const f of t.fields) {
-      const v = f.retired ? m.values[f.key] : body.values[f.key];
-      if (!isEmpty(v)) next[f.key] = f.type === 'user' ? (Array.isArray(v) ? v.map((p) => ({ id: (p as { id: string }).id, displayName: '' })) : { id: (v as { id: string }).id, displayName: '' }) : v!;
-    }
-    const named = withNames(c.world, next, t);
-    const before = withNames(c.world, m.values, t);
-    const changes = t.fields
-      .filter((f) => !same(before[f.key], named[f.key]))
-      .map((f) => ({ field: f.key, label: f.label, before: before[f.key] ?? null, after: named[f.key] ?? null }));
+    const changes: MetadataChange[] = (t?.fields ?? [])
+      .filter((f) => !sameValue((m.values[f.key] ?? null) as MetadataValue, (next[f.key] ?? null) as MetadataValue))
+      .map((f) => ({ field: f.key, label: f.label, type: f.type, before: m.values[f.key] ?? null, after: next[f.key] ?? null }));
     if (changes.length) {
-      saveMeta(c, { values: named });
-      addHistory(c, 'metadata.updated', changes);
+      saveMeta(c, { values: next });
+      addHistory(c, 'document.metadata_updated', changes);
     }
     return metadataResponse(c);
   }),
 
   http.put('*/api/v1/documents/:id/template', async ({ request, params }) => {
-    const c = editCtx(request, params.id);
+    const c = docCtx(request, params.id, 'editMeta');
     if (c instanceof Response) return c;
-    const pre = checkIfMatch(request, c.md.rowVersion);
-    if (pre) return pre;
-    const body = await jsonBody<ChangeTemplateRequest>(request);
-    if (!body || body.templateId === undefined) return problem(400, 'VALIDATION_FAILED', 'The request is invalid', 'Send {templateId, mapping}.');
     const m = metaOf(c.world, c.md.doc.id);
+    const pre = checkIfMatch(request, m.metadataVersion);
+    if (pre) return pre;
+    const body = await jsonBody<ChangeTemplate>(request);
+    if (!body || body.templateId === undefined) return badRequest([{ path: 'templateId', message: 'Send {templateId, mapping?}' }]);
     const from = m.templateId ? templatesOf(c.world).get(m.templateId) : undefined;
     const to = body.templateId ? templatesOf(c.world).get(body.templateId) : undefined;
-    if (body.templateId && (!to || to.status !== 'active')) return problem(422, 'VALIDATION_FAILED', 'Unknown template', undefined, { errors: [{ path: 'templateId', code: 'UNKNOWN_TEMPLATE', message: 'This template does not exist or is retired.' }] });
-    const values: MetadataValues = {};
-    const errors: FieldError[] = [];
-    for (const [newKey, oldKey] of Object.entries(body.mapping ?? {})) {
-      const nf = to?.fields.find((f) => f.key === newKey);
-      const of = from?.fields.find((f) => f.key === oldKey);
-      if (!nf || !of) {
-        errors.push({ path: `mapping.${newKey}`, code: 'UNKNOWN_FIELD', message: `Cannot map ${oldKey} to ${newKey}.` });
-        continue;
+    if (body.templateId && (!to || to.status !== 'active')) return badRequest([{ path: 'templateId', message: 'The template does not exist or is not active' }]);
+    const values: Record<string, FieldValue> = {};
+    const errors: { field: string; code: string; message: string }[] = [];
+    if (from?.id === to?.id) Object.assign(values, m.values);
+    else {
+      for (const of of from?.fields ?? []) {
+        const v = m.values[of.key];
+        if (isEmpty(v)) continue;
+        const mapped = body.mapping && of.key in body.mapping ? body.mapping[of.key] : to?.fields.find((f) => f.key === of.key && f.type === of.type && !f.retired)?.key;
+        const nf = mapped ? to?.fields.find((f) => f.key === mapped && !f.retired) : undefined;
+        if (!mapped) continue;
+        if (!nf) {
+          errors.push({ field: String(mapped), code: 'unknown_field', message: `"${String(mapped)}" is not a field of ${to?.name ?? 'the template'}` });
+          continue;
+        }
+        const r = normalizeFieldValue({ ...nf, validation: nf.validation as FieldDef['validation'] }, v);
+        if (r.error) errors.push(r.error);
+        else values[nf.key] = r.value as FieldValue;
       }
-      if (!canMapField(of, nf)) {
-        errors.push({ path: `mapping.${newKey}`, code: 'TYPE_MISMATCH', message: `${of.label} (${of.type}) cannot move to ${nf.label} (${nf.type}).` });
-        continue;
-      }
-      const v = m.values[oldKey];
-      if (!isEmpty(v)) values[newKey] = nf.multi && !Array.isArray(v) ? [v as never] : v!;
     }
-    if (errors.length) return invalid(errors);
-    const before = withNames(c.world, m.values, from);
-    const changes: MetadataChange[] = [{ field: '$template', label: 'Template', before: from?.name ?? null, after: to?.name ?? null }];
-    for (const f of from?.fields ?? []) if (!isEmpty(before[f.key])) changes.push({ field: f.key, label: f.label, before: before[f.key]!, after: null });
-    for (const f of to?.fields ?? []) if (!isEmpty(values[f.key])) changes.push({ field: f.key, label: f.label, before: null, after: values[f.key]! });
-    saveMeta(c, { templateId: to?.id ?? null, values: withNames(c.world, values, to) });
-    addHistory(c, 'template.changed', changes);
+    for (const nf of to?.fields ?? []) if (isEmpty(values[nf.key]) && !isEmpty(nf.defaultValue)) values[nf.key] = nf.defaultValue;
+    if (errors.length) return metadataInvalid(errors);
+    const changes: MetadataChange[] = [];
+    if (from?.id !== to?.id) changes.push({ field: 'template', label: 'Template', type: null, before: from?.name ?? null, after: to?.name ?? null });
+    for (const f of from?.fields ?? []) if (!isEmpty(m.values[f.key]) && from?.id !== to?.id) changes.push({ field: f.key, label: f.label, type: f.type, before: m.values[f.key], after: null });
+    for (const f of to?.fields ?? []) if (!isEmpty(values[f.key]) && from?.id !== to?.id) changes.push({ field: f.key, label: f.label, type: f.type, before: null, after: values[f.key] });
+    saveMeta(c, { templateId: to?.id ?? null, values });
+    c.md.doc.template = to ? { id: to.id, key: to.key, name: to.name, status: to.status } : null;
+    if (changes.length) addHistory(c, 'document.template_changed', changes);
     return metadataResponse(c);
   }),
 
   http.get('*/api/v1/documents/:id/metadata/history', ({ request, params }) => {
-    const c = docCtx(request, params.id);
+    const c = docCtx(request, params.id, 'readMeta');
     if (c instanceof Response) return c;
     const url = new URL(request.url);
     const limit = Math.min(Math.max(Number(url.searchParams.get('limit') ?? 50) || 50, 1), 200);
     const offset = Number(url.searchParams.get('cursor') ?? 0) || 0;
     const all = historyOf(c.world).get(c.md.doc.id) ?? [];
-    return HttpResponse.json({ items: all.slice(offset, offset + limit), nextCursor: offset + limit < all.length ? String(offset + limit) : null });
+    const items = all.slice(offset, offset + limit);
+    const ids = items.flatMap((e) => e.changes.filter((x) => x.type === 'user').flatMap((x) => [x.before, x.after].flat()).filter((v): v is string => typeof v === 'string'));
+    return HttpResponse.json({ items, nextCursor: offset + limit < all.length ? String(offset + limit) : null, users: userSummaries(c.world, ids) });
   }),
 
   /* -------------------------------------------------------------- tags (T4.03) */
@@ -478,10 +514,10 @@ export const phase4Handlers: HttpHandler[] = [
     if (c instanceof Response) return c;
     const url = new URL(request.url);
     const q = (url.searchParams.get('q') ?? '').trim().toLowerCase();
-    const limit = Math.min(Number(url.searchParams.get('limit') ?? 20) || 20, 100);
+    const limit = Math.min(Number(url.searchParams.get('limit') ?? 20) || 20, 50);
     const items = [...tagsOf(c.world).values()]
       .filter((t) => t.name.toLowerCase().includes(q))
-      .sort((a, b) => Number(b.name.toLowerCase().startsWith(q)) - Number(a.name.toLowerCase().startsWith(q)) || (b.usageCount ?? 0) - (a.usageCount ?? 0) || a.name.localeCompare(b.name))
+      .sort((a, b) => Number(b.name.toLowerCase().startsWith(q)) - Number(a.name.toLowerCase().startsWith(q)) || a.name.localeCompare(b.name))
       .slice(0, limit);
     return HttpResponse.json({ items });
   }),
@@ -489,82 +525,83 @@ export const phase4Handlers: HttpHandler[] = [
   http.post('*/api/v1/tags', async ({ request }) => {
     const c = ctx(request);
     if (c instanceof Response) return c;
-    const body = await jsonBody<{ name?: string }>(request);
-    const name = body?.name?.trim().replace(/\s+/g, ' ') ?? '';
-    if (!name || name.length > 64)
-      return invalid([{ path: 'name', code: name ? 'TOO_LONG' : 'REQUIRED', message: name ? 'A tag has at most 64 characters.' : 'A tag name is required.' }]);
+    const body = await jsonBody<{ name?: string; color?: string | null }>(request);
+    const name = body?.name?.trim() ?? '';
+    if (!name || name.length > 64 || name.includes(',')) return badRequest([{ path: 'name', message: 'A tag name has 1–64 characters and no commas' }]);
     const existing = [...tagsOf(c.world).values()].find((t) => t.name.toLowerCase() === name.toLowerCase());
     if (existing) return HttpResponse.json(existing);
-    const tag: Tag = { id: newId(c.world), name, usageCount: 0 };
+    const tag: Tag = { id: newId(c.world), name, color: body?.color ?? null };
     tagsOf(c.world).set(tag.id, tag);
     return HttpResponse.json(tag, { status: 201 });
   }),
 
   http.put('*/api/v1/documents/:id/tags', async ({ request, params }) => {
-    const c = editCtx(request, params.id);
+    const c = docCtx(request, params.id, 'editMeta');
     if (c instanceof Response) return c;
-    const pre = checkIfMatch(request, c.md.rowVersion);
-    if (pre) return pre;
-    const body = await jsonBody<{ tagIds?: string[] }>(request);
-    if (!body || !Array.isArray(body.tagIds)) return problem(400, 'VALIDATION_FAILED', 'The request is invalid', 'Send {tagIds}.');
+    const body = await jsonBody<{ tags?: string[] }>(request);
+    if (!body || !Array.isArray(body.tags)) return badRequest([{ path: 'tags', message: 'Send {tags: names}' }]);
+    const names = body.tags.map((n) => String(n).trim());
+    const bad = names.findIndex((n) => !n || n.length > 64 || n.includes(','));
+    if (bad >= 0) return badRequest([{ path: `tags.${bad}`, message: 'A tag name has 1–64 characters and no commas' }]);
     const tags = tagsOf(c.world);
-    const unknown = body.tagIds.filter((id) => !tags.has(id));
-    if (unknown.length) return invalid([{ path: 'tagIds', code: 'UNKNOWN_TAG', message: 'Unknown tag.' }]);
+    const ids: string[] = [];
+    for (const n of names) {
+      let tag = [...tags.values()].find((t) => t.name.toLowerCase() === n.toLowerCase());
+      if (!tag) {
+        tag = { id: newId(c.world), name: n, color: null };
+        tags.set(tag.id, tag);
+      }
+      if (!ids.includes(tag.id)) ids.push(tag.id);
+    }
     const before = tagsOfDoc(c.world, c.md.doc.id).map((t) => t.name);
-    const ids = [...new Set(body.tagIds)];
-    const prev = new Set(docTagsOf(c.world).get(c.md.doc.id) ?? []);
-    for (const id of ids) if (!prev.has(id)) tags.get(id)!.usageCount = (tags.get(id)!.usageCount ?? 0) + 1;
-    for (const id of prev) if (!ids.includes(id) && tags.get(id)) tags.get(id)!.usageCount = Math.max(0, (tags.get(id)!.usageCount ?? 1) - 1);
     docTagsOf(c.world).set(c.md.doc.id, ids);
     const after = tagsOfDoc(c.world, c.md.doc.id).map((t) => t.name);
-    if (!same(before, after)) {
-      bumpDoc(c.md);
-      addHistory(c, 'tags.changed', [{ field: '$tags', label: 'Tags', before, after }]);
-    }
-    return metadataResponse(c);
+    if (JSON.stringify(before) !== JSON.stringify(after)) addHistory(c, 'document.tags_changed', [{ field: 'tags', label: 'Tags', type: null, before, after }]);
+    return HttpResponse.json({ tags: tagsOfDoc(c.world, c.md.doc.id) });
   }),
 
   /* -------------------------------------------------------------- links (T4.04) */
   http.get('*/api/v1/documents/:id/links', ({ request, params }) => {
-    const c = docCtx(request, params.id);
+    const c = docCtx(request, params.id, 'readMeta');
     if (c instanceof Response) return c;
     const self = c.md.doc.id;
     const items = [...linksOf(c.world).values()]
       .filter((l) => l.fromId === self || l.toId === self)
-      .filter((l) => canRead(c, l.fromId === self ? l.toId : l.fromId))
-      .map((l) => linkBody(c.world, l, self))
+      .map((l) => linkBody(c, l, self))
       .filter((l): l is DocumentLink => !!l)
-      .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
     return HttpResponse.json({ items });
   }),
 
   http.post('*/api/v1/documents/:id/links', async ({ request, params }) => {
-    const c = editCtx(request, params.id);
+    const c = docCtx(request, params.id, 'editMeta');
     if (c instanceof Response) return c;
-    const body = await jsonBody<CreateLinkRequest>(request);
-    if (!body || !LINK_TYPES.includes(body.type))
-      return invalid([{ path: 'type', code: 'INVALID_TYPE', message: 'Unknown link type.' }]);
+    const body = await jsonBody<CreateDocumentLink>(request);
+    if (!body || !(LINK_TYPES as readonly string[]).includes(body.type)) return badRequest([{ path: 'type', message: 'Unknown link type' }]);
+    if (body.targetId === c.md.doc.id) return badRequest([{ path: 'targetId', message: 'A document cannot link to itself' }]);
     const target = c.world.documents.get(String(body.targetId));
     if (!target || target.doc.status === 'trashed' || !canRead(c, target.doc.id)) return notFoundDoc();
-    if (target.doc.id === c.md.doc.id) return invalid([{ path: 'targetId', code: 'SELF_LINK', message: 'A document cannot link to itself.' }]);
-    const dup = [...linksOf(c.world).values()].find((l) => l.fromId === c.md.doc.id && l.toId === target.doc.id && l.type === body.type);
-    if (dup) return problem(409, 'LINK_EXISTS', 'This link already exists');
-    const link: MockLink = { id: newId(c.world), fromId: c.md.doc.id, toId: target.doc.id, type: body.type, createdAt: iso(), createdBy: c.user };
+    const self = c.md.doc.id;
+    const dup = [...linksOf(c.world).values()].find(
+      (l) => l.type === body.type && ((l.fromId === self && l.toId === target.doc.id) || (body.type === 'related' && l.fromId === target.doc.id && l.toId === self)),
+    );
+    if (dup) return conflict('These documents are already linked this way');
+    const link: MockLink = { id: newId(c.world), fromId: self, toId: target.doc.id, type: body.type, createdAt: iso(), createdBy: c.user };
     linksOf(c.world).set(link.id, link);
-    addHistory(c, 'link.created', [{ field: '$links', label: 'Links', before: null, after: `${body.type}: ${target.doc.name}` }]);
-    return HttpResponse.json(linkBody(c.world, link, c.md.doc.id), { status: 201 });
+    addHistory(c, 'document.link_added', [{ field: 'links', label: 'Links', type: null, before: null, after: `${link.type}: ${target.doc.name}` }]);
+    return HttpResponse.json(linkBody(c, link, self), { status: 201 });
   }),
 
   http.delete('*/api/v1/documents/:id/links/:linkId', ({ request, params }) => {
-    const c = editCtx(request, params.id);
+    const c = docCtx(request, params.id, 'editMeta');
     if (c instanceof Response) return c;
     const link = linksOf(c.world).get(String(params.linkId));
     const self = c.md.doc.id;
-    if (!link || (link.fromId !== self && link.toId !== self)) return problem(404, 'NOT_FOUND', 'Link not found');
-    const other = link.fromId === self ? link.toId : link.fromId;
-    if (!canRead(c, other)) return aclDenied();
+    if (!link || (link.fromId !== self && link.toId !== self) || !canRead(c, link.fromId === self ? link.toId : link.fromId))
+      return problem(404, 'NOT_FOUND', 'Link not found');
     linksOf(c.world).delete(link.id);
-    addHistory(c, 'link.deleted', [{ field: '$links', label: 'Links', before: `${link.type}: ${c.world.documents.get(other)?.doc.name ?? other}`, after: null }]);
+    const other = c.world.documents.get(link.fromId === self ? link.toId : link.fromId);
+    addHistory(c, 'document.link_removed', [{ field: 'links', label: 'Links', type: null, before: `${link.type}: ${other?.doc.name ?? ''}`, after: null }]);
     return new HttpResponse(null, { status: 204 });
   }),
 
@@ -581,7 +618,8 @@ export const phase4Handlers: HttpHandler[] = [
       .filter((md) => md.doc.status !== 'trashed' && md.doc.name.toLowerCase().includes(needle) && canRead(c, md.doc.id))
       .sort((a, b) => a.doc.name.localeCompare(b.doc.name))
       .slice(0, limit)
-      .map((md) => ({ id: md.doc.id, name: md.doc.name, mime: md.doc.currentVersion?.mime ?? null, folderPath: c.world.folders.get(md.doc.folderId)?.path ?? '' }));
-    return HttpResponse.json({ items });
+      .map((md) => listItem(c.world, md, rightsFor(c.world, c.me, 'document', md.doc.id)));
+    return HttpResponse.json({ items, nextCursor: null });
   }),
 ];
+

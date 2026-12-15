@@ -1,86 +1,82 @@
 /**
- * Phase 4 (Metadata) shapes, typed by hand: templates and fields (T4.01), document metadata (T4.02), tags (T4.03),
- * links (T4.04) and metadata history (T4.05). CORE builds these endpoints in parallel; every name and shape here is
- * an assumption recorded in docs/planning/phase4-interfaces-ui.md so integration can swap them for the generated
- * model (Orval) with a rename at most.
+ * Phase 4 (Metadata) view model and its conversions to and from CORE's wire shapes (T4.01–T4.05,
+ * docs/planning/phase4-interfaces.md). The wire types are generated (`Template`, `TemplateField`, `DocumentMetadata`,
+ * `Tag`, `DocumentLink`, `MetadataHistoryPage`, …); the web app's forms work on the view below, which is what
+ * `@dms/ui` DynamicForm takes:
+ * - long text is `text` + `multiline` (wire: type `longtext`); enum options are a list of values (wire: `options`);
+ *   text length bounds are `min` / `max` (wire: `minLength` / `maxLength`);
+ * - money amounts are decimal strings (wire: numbers); user values carry their display name (wire: the user id, with
+ *   `users[]` on the side).
  */
-import type { UserSummary } from '../generated/model';
+import { KEY_RE, suggestKey } from '@dms/domain/metadata';
+import type {
+  FieldValidation,
+  FieldValue,
+  MetadataHistoryEntry,
+  Tag,
+  Template,
+  TemplateField,
+  TemplateFieldType,
+  TemplateRef,
+  TemplateStatus,
+  UserSummary,
+} from '../generated/model';
 
-/* ------------------------------------------------------------------ templates (T4.01, D-21) */
+/* ------------------------------------------------------------------ view model: templates */
 
-/** The D-21 field types (CONC list). Long text is `text` + `multiline`; multi-select is `enum` + `multi`. */
+/** The field kinds the editor offers (D-21). Long text is `text` + `multiline`; multi-select is `enum` + `multi`. */
 export const FIELD_TYPES = ['text', 'number', 'money', 'date', 'datetime', 'boolean', 'enum', 'lookup', 'user'] as const;
 export type FieldType = (typeof FIELD_TYPES)[number];
 
-/** `template_field.validation` (CONC jsonb): only the keys that apply to the field's type are set. */
-export interface FieldValidation {
-  /** ECMAScript-compatible pattern, anchored by the validator (`^(?:…)$`). text and lookup. */
+/** Validation rules as the form uses them; only the keys that apply to the field's type are set. */
+export interface FieldRules {
+  /** text, lookup: the whole value must match (`^(?:regex)$`). */
   regex?: string | null;
-  /** number / money: minimum and maximum value; text: minimum and maximum length. */
+  /** number / money: the value; text: the length. */
   min?: number | null;
   max?: number | null;
-  /** enum: the allowed values, in display order. Additive: values can be added, never removed (D-21). */
+  /** enum: the allowed values, in display order. */
   enum?: string[] | null;
-  /** money: ISO 4217 currency of the field (default EUR). */
+  /** money: ISO 4217 code (default EUR). */
   currency?: string | null;
 }
 
-export interface TemplateField {
+export interface FormField {
   id: string;
-  /** Stable machine key, unique in the template (`^[a-z][a-zA-Z0-9_]*$`). Immutable once saved. */
+  /** `^[a-z][a-z0-9_]{0,62}$`; frozen once the field is in use (D-21). */
   key: string;
   label: string;
-  /** Immutable once saved (D-21: a breaking change needs a new template key). */
   type: FieldType;
   required: boolean;
-  /** enum and user: several values. Immutable once saved. */
   multi: boolean;
-  /** text only: shown as a multi-line text area (long text). */
+  /** text shown as a text area (wire type `longtext`). */
   multiline: boolean;
+  /** Help text (wire `help`). */
   description: string | null;
-  validation: FieldValidation;
-  /** 0-based display order. */
+  validation: FieldRules;
+  /** 0-based display order (wire `position`). */
   sortOrder: number;
-  /** Retired fields keep their values but are hidden from new edits (D-21 "retire a field"). */
   retired: boolean;
-  /** True once any document holds a value for this field (the UI then shows why some edits are locked). */
-  inUse?: boolean;
+  /** Some document has a value: key, type (incl. multiline) and multi are frozen. */
+  inUse: boolean;
 }
 
-export type TemplateStatus = 'active' | 'retired';
-
-export interface Template {
+export interface FormTemplate {
   id: string;
-  /** Unique per tenant (D-21), immutable. */
   key: string;
   name: string;
   description: string | null;
   status: TemplateStatus;
-  /** Ordered by `sortOrder`, retired fields included. */
-  fields: TemplateField[];
-  /** Documents using the template. */
-  documentCount: number;
+  /** By position, retired fields included. */
+  fields: FormField[];
+  /** A document uses the template (it cannot be deleted, only retired). */
+  inUse: boolean;
   rowVersion: number;
   createdAt: string;
   updatedAt: string;
 }
 
-export interface TemplateSummary {
-  id: string;
-  key: string;
-  name: string;
-  description: string | null;
-  status: TemplateStatus;
-  fieldCount: number;
-  documentCount: number;
-  updatedAt: string;
-}
-
-export interface TemplateList {
-  items: TemplateSummary[];
-}
-
-/** A field in `POST /templates` and `PUT /templates/{id}`: with `id` = an existing field, without = a new one. */
+/** A field in the editor: with `id` = saved on the server, without = new. */
 export interface TemplateFieldInput {
   id?: string;
   key: string;
@@ -90,7 +86,7 @@ export interface TemplateFieldInput {
   multi: boolean;
   multiline: boolean;
   description: string | null;
-  validation: FieldValidation;
+  validation: FieldRules;
   retired: boolean;
 }
 
@@ -98,15 +94,11 @@ export interface CreateTemplateRequest {
   key: string;
   name: string;
   description: string | null;
-  /** Array order = `sortOrder`. */
+  /** Array order = display order. */
   fields: TemplateFieldInput[];
 }
 
-/**
- * `PUT /templates/{id}` (If-Match): the whole definition. The server checks it is additive (D-21) and answers 422
- * `TEMPLATE_CHANGE_NOT_ADDITIVE` with per-field errors (`fields[3].type`) otherwise. Fields left out are an error
- * (retire them instead).
- */
+/** The editor's whole definition; `saveTemplate` turns it into CORE's PATCH / per-field calls. */
 export interface UpdateTemplateRequest {
   name: string;
   description: string | null;
@@ -114,133 +106,63 @@ export interface UpdateTemplateRequest {
   fields: TemplateFieldInput[];
 }
 
-/* ------------------------------------------------------------------ metadata (T4.02) */
+/* ------------------------------------------------------------------ view model: values */
 
-/** money: a decimal string (no float rounding) and its currency. */
-export interface MoneyValue {
+/** money in the form: a decimal string (no float rounding while typing) and its currency. */
+export interface MoneyInput {
   amount: string;
   currency: string;
 }
 
-/** user: the principal; `displayName` is filled by the server on reads and ignored on writes. */
+/** user in the form: the user id and its display name. */
 export interface PrincipalValue {
   id: string;
   displayName: string;
 }
 
-/**
- * A field value on the wire: text / lookup / enum → string, date → `YYYY-MM-DD`, datetime → ISO 8601 UTC,
- * number → number, boolean → boolean, money → `MoneyValue`, user → `PrincipalValue`; `multi` fields → an array.
- * `null` (or a missing key) = no value.
- */
-export type MetadataScalar = string | number | boolean | MoneyValue | PrincipalValue;
+export type MetadataScalar = string | number | boolean | MoneyInput | PrincipalValue;
 export type MetadataValue = MetadataScalar | MetadataScalar[] | null;
-export type MetadataValues = Record<string, MetadataValue>;
+/** Values keyed by field key. */
+export type FormValues = Record<string, MetadataValue>;
 
-export interface TemplateRef {
-  id: string;
-  key: string;
-  name: string;
-}
-
-export interface Tag {
-  id: string;
-  name: string;
-  /** Number of documents with the tag (autocomplete ordering); optional. */
-  usageCount?: number;
-}
-
-/**
- * `GET /documents/{id}/metadata` (+ `ETag` = the document's `W/"<row_version>"`, D-22). Values are keyed by field
- * key; `template` carries the full definition so the form renders without a second call.
- */
-export interface DocumentMetadata {
+/** `GET /documents/{id}/metadata` with the template's fields, in the form's shapes. */
+export interface MetadataView {
   documentId: string;
-  template: (TemplateRef & { fields: TemplateField[] }) | null;
-  values: MetadataValues;
+  template: (TemplateRef & { fields: FormField[] }) | null;
+  values: FormValues;
   tags: Tag[];
-  rowVersion: number;
-  updatedAt: string;
+  /** The metadata ETag is `W/"<metadataVersion>"` (not the document row version). */
+  metadataVersion: number;
+  updatedAt: string | null;
   updatedBy: UserSummary | null;
 }
 
-/** `PUT /documents/{id}/metadata` (If-Match): the whole value set of the current template. */
-export interface PutMetadataRequest {
-  values: MetadataValues;
-}
+/* ------------------------------------------------------------------ view model: history */
 
-/**
- * `PUT /documents/{id}/template` (If-Match): switch template. `mapping` = new field key → old field key whose value
- * moves over (types must match); old values not mapped are dropped (they stay in the history). `templateId: null`
- * removes the template.
- */
-export interface ChangeTemplateRequest {
-  templateId: string | null;
-  mapping: Record<string, string>;
-}
-
-/** `PUT /documents/{id}/tags` (If-Match): the full set, by tag id. */
-export interface PutTagsRequest {
-  tagIds: string[];
-}
-
-export interface TagList {
-  items: Tag[];
-}
-
-/* ------------------------------------------------------------------ links (T4.04, D-21) */
-
-/** CONC list + `reply_to` (D-21). */
-export const LINK_TYPES = ['related', 'reference', 'attachment_of', 'supersedes', 'email_parent', 'reply_to'] as const;
-export type LinkType = (typeof LINK_TYPES)[number];
-
-export interface DocumentLink {
-  id: string;
-  type: LinkType;
-  /** `outgoing`: this document → `document`; `incoming`: `document` → this one. */
-  direction: 'outgoing' | 'incoming';
-  /** The other end (only links whose both ends the caller can read are listed). */
-  document: { id: string; name: string; mime: string | null };
-  createdAt: string;
-  createdBy: UserSummary | null;
-}
-
-export interface DocumentLinkList {
-  items: DocumentLink[];
-}
-
-export interface CreateLinkRequest {
-  targetId: string;
-  type: LinkType;
-}
-
-/* ------------------------------------------------------------------ history (T4.05) */
-
-export interface MetadataChange {
-  /** Field key, or `$template` / `$tags` / `$links` for the non-field changes. */
+export interface HistoryChange {
+  /** Field key, or `template` / `tags`. */
   field: string;
-  /** The field label at the time of the change (fallback: the key). */
   label: string;
+  /** The field type at the time of the change (null for `template` and `tags`). */
+  type: FieldType | null;
   before: MetadataValue;
   after: MetadataValue;
 }
 
-export type MetadataHistoryAction = 'metadata.updated' | 'template.changed' | 'tags.changed' | 'link.created' | 'link.deleted';
-
-export interface MetadataHistoryEntry {
+export interface HistoryItem {
   id: string;
   at: string;
   actor: UserSummary | null;
-  action: MetadataHistoryAction;
-  changes: MetadataChange[];
+  action: MetadataHistoryEntry['action'];
+  changes: HistoryChange[];
 }
 
-export interface MetadataHistoryPage {
-  items: MetadataHistoryEntry[];
+export interface HistoryPage {
+  items: HistoryItem[];
   nextCursor: string | null;
 }
 
-/* ------------------------------------------------------------------ document name search (link picker) */
+/* ------------------------------------------------------------------ link picker */
 
 export interface DocumentNameHit {
   id: string;
@@ -253,30 +175,150 @@ export interface DocumentNameHits {
   items: DocumentNameHit[];
 }
 
-/* ------------------------------------------------------------------ helpers */
+/** CORE's link types (D-21), in the order the picker lists them. */
+export const LINK_TYPES = ['related', 'reference', 'attachment_of', 'supersedes', 'email_parent', 'reply_to'] as const;
 
-const KEY_RE = /^[a-z][a-zA-Z0-9_]*$/;
+/* ------------------------------------------------------------------ keys */
 
-/** True for a valid field or template key (camelCase or snake_case, starts with a lower-case letter, ≤ 64). */
+/** True for a valid template or field key (CORE: `^[a-z][a-z0-9_]{0,62}$`). */
 export function isValidKey(key: string): boolean {
-  return KEY_RE.test(key) && key.length <= 64;
+  return KEY_RE.test(key);
 }
 
-/** A key derived from a label: "Invoice no" → "invoiceNo", "Montant TTC" → "montantTtc". */
+/** The key CORE derives from a label: "Invoice no" → "invoice_no" (reserved search keys get `_field`). */
 export function keyFromLabel(label: string): string {
-  const words = label
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .replace(/[^A-Za-z0-9]+/g, ' ')
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean);
-  const key = words.map((w, i) => (i === 0 ? w.toLowerCase() : w[0]!.toUpperCase() + w.slice(1).toLowerCase())).join('');
-  const safe = /^[a-z]/.test(key) ? key : key ? `f${key}` : '';
-  return safe.slice(0, 64);
+  return label.trim() ? suggestKey(label) : '';
 }
 
-/** The field types two fields need to share for a value to move over on a template change. */
-export function canMapField(from: Pick<TemplateField, 'type' | 'multi'>, to: Pick<TemplateField, 'type' | 'multi'>): boolean {
-  return from.type === to.type && (from.multi === to.multi || (!from.multi && to.multi));
+/** Whether a value of field `from` can move to field `to` on a template change (CORE: same type, multi-compatible). */
+export function canMapField(from: Pick<FormField, 'type' | 'multi' | 'multiline'>, to: Pick<FormField, 'type' | 'multi' | 'multiline'>): boolean {
+  return from.type === to.type && from.multiline === to.multiline && (from.multi === to.multi || (!from.multi && to.multi));
+}
+
+/* ------------------------------------------------------------------ wire → view */
+
+const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
+const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+
+export function toFieldType(t: TemplateFieldType): { type: FieldType; multiline: boolean } {
+  return t === 'longtext' ? { type: 'text', multiline: true } : { type: t, multiline: false };
+}
+
+function toRules(type: TemplateFieldType, v: FieldValidation): FieldRules {
+  const out: FieldRules = {};
+  if (v.regex) out.regex = v.regex;
+  if (type === 'text' || type === 'longtext' || type === 'lookup') {
+    if (v.minLength !== undefined) out.min = v.minLength;
+    if (v.maxLength !== undefined) out.max = v.maxLength;
+  } else if (type === 'number' || type === 'money') {
+    if (num(v.min) !== null) out.min = num(v.min);
+    if (num(v.max) !== null) out.max = num(v.max);
+  }
+  if (v.options) out.enum = v.options.map((o) => o.value);
+  if (v.currency) out.currency = v.currency;
+  return out;
+}
+
+export function toFormField(f: TemplateField): FormField {
+  return {
+    id: f.id,
+    key: f.key,
+    label: f.label,
+    ...toFieldType(f.type),
+    required: f.required,
+    multi: f.multi,
+    description: f.help ?? null,
+    validation: toRules(f.type, f.validation),
+    sortOrder: f.position,
+    retired: f.retired,
+    inUse: f.inUse,
+  };
+}
+
+export function toFormTemplate(t: Template): FormTemplate {
+  return {
+    id: t.id,
+    key: t.key,
+    name: t.name,
+    description: t.description ?? null,
+    status: t.status,
+    fields: [...t.fields].sort((a, b) => a.position - b.position).map(toFormField),
+    inUse: t.inUse,
+    rowVersion: t.rowVersion,
+    createdAt: t.createdAt,
+    updatedAt: t.updatedAt,
+  };
+}
+
+/** A wire value in the form's shapes: money amounts as strings, user ids with their display names. */
+export function toFormValue(type: FieldType | null, v: unknown, users: readonly UserSummary[] = []): MetadataValue {
+  if (v === null || v === undefined) return null;
+  if (Array.isArray(v)) return v.map((x) => toFormValue(type, x, users) as MetadataScalar).filter((x) => x !== null);
+  if (isObject(v) && 'amount' in v) {
+    const amount = typeof v.amount === 'number' ? String(v.amount) : String(v.amount ?? '');
+    return { amount, currency: typeof v.currency === 'string' ? v.currency : 'EUR' };
+  }
+  if (type === 'user' && typeof v === 'string') return { id: v, displayName: users.find((u) => u.id === v)?.displayName ?? v };
+  if (typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean') return v;
+  return String(v);
+}
+
+/** Money amounts shown with the field's decimals (2 by default) when the form opens. */
+function withDecimals(f: FormField, v: MetadataValue): MetadataValue {
+  if (f.type !== 'money' || !isObject(v) || typeof v.amount !== 'string' || v.amount === '') return v;
+  const n = Number(v.amount);
+  return Number.isFinite(n) ? { ...(v as MoneyInput), amount: n.toFixed(2) } : v;
+}
+
+export function toFormValues(fields: readonly FormField[], values: Record<string, FieldValue | undefined>, users: readonly UserSummary[]): FormValues {
+  const byKey = new Map(fields.map((f) => [f.key, f]));
+  const out: FormValues = {};
+  for (const [k, v] of Object.entries(values)) {
+    const f = byKey.get(k);
+    out[k] = f ? withDecimals(f, toFormValue(f.type, v, users)) : toFormValue(null, v, users);
+  }
+  return out;
+}
+
+/* ------------------------------------------------------------------ view → wire */
+
+export function toWireType(f: Pick<TemplateFieldInput, 'type' | 'multiline'>): TemplateFieldType {
+  return f.type === 'text' && f.multiline ? 'longtext' : f.type;
+}
+
+/** The form's rules as CORE's `validation` (only the keys that apply to the type). */
+export function toWireValidation(f: Pick<TemplateFieldInput, 'type' | 'multiline' | 'validation'>): FieldValidation {
+  const v = f.validation;
+  const out: FieldValidation = {};
+  if ((f.type === 'text' || f.type === 'lookup') && v.regex) out.regex = v.regex;
+  if (f.type === 'text' || f.type === 'lookup') {
+    if (v.min != null) out.minLength = v.min;
+    if (v.max != null) out.maxLength = v.max;
+  }
+  if (f.type === 'number' || f.type === 'money') {
+    if (v.min != null) out.min = v.min;
+    if (v.max != null) out.max = v.max;
+  }
+  if (f.type === 'money' && v.currency) out.currency = v.currency;
+  if (f.type === 'enum') out.options = (v.enum ?? []).map((value) => ({ value, label: value }));
+  return out;
+}
+
+/** A form value on the wire: money amounts as numbers, users as ids. */
+export function toWireValue(v: MetadataValue | undefined): FieldValue {
+  if (v === null || v === undefined) return null;
+  if (Array.isArray(v)) return v.map((x) => toWireValue(x)) as FieldValue;
+  if (isObject(v) && 'amount' in v) {
+    const m = v as unknown as MoneyInput;
+    const n = Number(m.amount);
+    return { amount: Number.isFinite(n) ? n : (m.amount as unknown as number), currency: m.currency };
+  }
+  if (isObject(v) && 'id' in v) return (v as unknown as PrincipalValue).id;
+  return v as FieldValue;
+}
+
+export function toWireValues(values: FormValues): Record<string, FieldValue> {
+  const out: Record<string, FieldValue> = {};
+  for (const [k, v] of Object.entries(values)) out[k] = toWireValue(v);
+  return out;
 }
