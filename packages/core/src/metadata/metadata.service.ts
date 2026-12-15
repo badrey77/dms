@@ -27,6 +27,7 @@ import { TenantDb } from '../platform/database.js';
 import { OutboxService } from '../platform/outbox.service.js';
 import { DocumentAccessService, type DocumentRecord } from '../repository/document-access.service.js';
 import { checkIfMatch, templateRef } from '../repository/documents.service.js';
+import { bumpMetadataVersion, metadataStamp, setDocumentTemplate } from '../repository/document-metadata-columns.js';
 import { deleteAllValues, loadFields, readValues, writeValues, type FieldRow } from './field-values.js';
 import { documentTags } from './tags.service.js';
 
@@ -82,7 +83,7 @@ export class MetadataService {
       const changed = active.filter((f) => !sameValue(before[f.key], result.values[f.key]));
       if (!changed.length) return this.toResult(trx, doc);
       await writeValues(trx, id, changed.map((f) => ({ field: f, value: result.values[f.key] ?? null })));
-      const version = await this.bump(trx, id, doc.templateId);
+      const version = await this.bump(trx, id);
       const changes = changed.map((f) => change(f, before[f.key] ?? null, result.values[f.key] ?? null));
       await this.audit.record(trx, {
         action: 'document.metadata_updated',
@@ -158,8 +159,8 @@ export class MetadataService {
       }
       await deleteAllValues(trx, id);
       await writeValues(trx, id, activeNew.filter((f) => values[f.key] !== null && values[f.key] !== undefined).map((f) => ({ field: f, value: values[f.key]! })));
-      await trx.updateTable('document').set({ template_id: target?.id ?? null }).where('id', '=', id).execute();
-      const version = await this.bump(trx, id, target?.id ?? null);
+      await setDocumentTemplate(trx, id, target?.id ?? null);
+      const version = await this.bump(trx, id);
       const fromName = doc.templateId ? ((await templateRef(trx, doc.templateId))?.name ?? null) : null;
       const changes: StoredChange[] = [{ field: 'template', label: 'Template', type: null, before: fromName, after: target?.name ?? null }];
       const moved = new Set([...source.values()].map((f) => f.key));
@@ -242,7 +243,7 @@ export class MetadataService {
     const changed = fields.filter((f) => !f.retired && !sameValue(before[f.key], result.values[f.key]));
     if (!changed.length) return this.toResult(trx, doc);
     await writeValues(trx, doc.id, changed.map((f) => ({ field: f, value: result.values[f.key] ?? null })));
-    const version = await this.bump(trx, doc.id, doc.templateId);
+    const version = await this.bump(trx, doc.id);
     await this.audit.record(trx, {
       action: 'document.metadata_updated',
       resourceType: 'document',
@@ -265,15 +266,8 @@ export class MetadataService {
     return a.document;
   }
 
-  private async bump(trx: Tx, id: string, _templateId: string | null): Promise<number> {
-    const me = this.ctx.requirePrincipal().userId;
-    const r = await trx
-      .updateTable('document')
-      .set({ metadata_version: sql<number>`metadata_version + 1`, metadata_updated_at: sql<Date>`now()`, metadata_updated_by: me })
-      .where('id', '=', id)
-      .returning('metadata_version')
-      .executeTakeFirstOrThrow();
-    return r.metadata_version;
+  private bump(trx: Tx, id: string): Promise<number> {
+    return bumpMetadataVersion(trx, id, this.ctx.requirePrincipal().userId);
   }
 
   /** `user` field values that are not users of the tenant. */
@@ -296,9 +290,9 @@ export class MetadataService {
       if (!f.retired) values[f.key] = (v ?? null) as FieldValue;
       else if (v !== undefined && v !== null) values[f.key] = v as FieldValue;
     }
-    const meta = await trx.selectFrom('document').select(['metadata_updated_at', 'metadata_updated_by']).where('id', '=', doc.id).executeTakeFirstOrThrow();
+    const meta = await metadataStamp(trx, doc.id);
     const userIds = fields.filter((f) => f.type === 'user').flatMap((f) => (Array.isArray(stored[f.key]) ? (stored[f.key] as string[]) : stored[f.key] ? [stored[f.key] as string] : []));
-    const users = await this.users.summaries(trx, [...userIds, meta.metadata_updated_by]);
+    const users = await this.users.summaries(trx, [...userIds, meta.updatedBy]);
     return {
       etag: doc.metadataVersion,
       metadata: {
@@ -307,8 +301,8 @@ export class MetadataService {
         values,
         tags: await documentTags(trx, doc.id),
         users: [...new Set(userIds)].map((u) => users.get(u)).filter((u) => !!u),
-        updatedAt: meta.metadata_updated_at?.toISOString() ?? null,
-        updatedBy: meta.metadata_updated_by ? (users.get(meta.metadata_updated_by) ?? null) : null,
+        updatedAt: meta.updatedAt?.toISOString() ?? null,
+        updatedBy: meta.updatedBy ? (users.get(meta.updatedBy) ?? null) : null,
         metadataVersion: doc.metadataVersion,
       },
     };

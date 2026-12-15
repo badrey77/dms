@@ -23,6 +23,7 @@ import { AuthorizationService } from '../iam/authorization.service.js';
 import { AppError } from '../platform/errors.js';
 import { TenantDb } from '../platform/database.js';
 import { checkIfMatch } from '../repository/documents.service.js';
+import { templateUsedByDocuments } from '../repository/document-metadata-columns.js';
 import { fieldsInUse, loadFields, type FieldRow } from './field-values.js';
 
 export interface TemplateResult {
@@ -347,7 +348,7 @@ export class TemplatesService {
   }
 
   private async templateInUse(trx: Tx, id: string): Promise<boolean> {
-    const doc = await trx.selectFrom('document').select('id').where('template_id', '=', id).limit(1).executeTakeFirst();
+    const doc = await templateUsedByDocuments(trx, id);
     if (doc) return true;
     const fields = await trx.selectFrom('template_field').select('id').where('template_id', '=', id).execute();
     return (await fieldsInUse(trx, fields.map((f) => f.id))).size > 0;
@@ -367,7 +368,7 @@ export class TemplatesService {
   private async toResult(trx: Tx, row: TemplateRow): Promise<TemplateResult> {
     const fields = await loadFields(trx, row.id);
     const used = await fieldsInUse(trx, fields.map((f) => f.id));
-    const docUses = await trx.selectFrom('document').select('id').where('template_id', '=', row.id).limit(1).executeTakeFirst();
+    const docUses = await templateUsedByDocuments(trx, row.id);
     return {
       etag: row.row_version,
       template: {
