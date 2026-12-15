@@ -162,10 +162,10 @@ function Details({ doc, meta }: { doc: Document; meta: WithEtag<DocumentMetadata
   return (
     <div className="flex flex-col gap-5">
       <section aria-labelledby="meta-fields" className="flex flex-col gap-3">
-        <h3 id="meta-fields" className="m-0 label-mono text-muted flex items-center gap-1.5">
+        <h2 id="meta-fields" className="m-0 label-mono text-muted flex items-center gap-1.5">
           <Icon name="template" size={14} />
           {t('metadata.fields')}
-        </h3>
+        </h2>
         {canEdit && !editing ? (
           <Select
             label={t('metadata.template')}

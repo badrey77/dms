@@ -109,18 +109,20 @@ export function TagsSection({ documentId, meta, canEdit }: { documentId: string;
     const list: Array<{ id: string; name: string; create?: boolean }> = (suggestions.data?.items ?? [])
       .filter((x) => !current.some((c) => c.id === x.id))
       .map((x) => ({ id: x.id, name: x.name }));
-    if (typed && !(suggestions.data?.items ?? []).some((x) => x.name.toLowerCase() === typed.toLowerCase()) && !current.some((c) => c.name.toLowerCase() === typed.toLowerCase())) {
+    // "Create …" only once the suggestions for exactly this text are in, so an existing tag is never shadowed.
+    const settled = q === typed && !suggestions.isFetching && !!suggestions.data;
+    if (typed && settled && !(suggestions.data?.items ?? []).some((x) => x.name.toLowerCase() === typed.toLowerCase()) && !current.some((c) => c.name.toLowerCase() === typed.toLowerCase())) {
       list.push({ id: CREATE, name: typed, create: true });
     }
     return list;
-  }, [suggestions.data, current, typed]);
+  }, [suggestions.data, suggestions.isFetching, q, current, typed]);
 
   return (
     <section aria-labelledby="meta-tags">
-      <h3 id="meta-tags" className={sectionTitle}>
+      <h2 id="meta-tags" className={sectionTitle}>
         <Icon name="tag" size={14} />
         {t('metadata.tags.title')}
-      </h3>
+      </h2>
       {current.length === 0 ? (
         <p className="m-0 text-sm text-muted">{t('metadata.tags.none')}</p>
       ) : (
@@ -299,10 +301,10 @@ export function LinksSection({ documentId, canEdit }: { documentId: string; canE
   return (
     <section aria-labelledby="meta-links">
       <div className="flex items-center justify-between gap-2 mb-2">
-        <h3 id="meta-links" className={sectionTitle.replace('mb-2', 'mb-0')}>
+        <h2 id="meta-links" className={sectionTitle.replace('mb-2', 'mb-0')}>
           <Icon name="link" size={14} />
           {t('metadata.links.title')}
-        </h3>
+        </h2>
         {canEdit && (
           <Button onPress={() => setAdding(true)}>
             <Icon name="plus" />
@@ -381,7 +383,7 @@ export function HistoryView({ documentId, fields }: { documentId: string; fields
   if (history.isPending) return <Spinner label={t('metadata.history.loading')} />;
   if (history.error) return <Banner tone="danger">{problemMessage(history.error, t)}</Banner>;
   const entries: MetadataHistoryEntry[] = history.data.pages.flatMap((p) => p.items);
-  if (entries.length === 0) return <EmptyState icon="history" title={t('metadata.history.empty')} />;
+  if (entries.length === 0) return <EmptyState icon="history" headingLevel={2} title={t('metadata.history.empty')} />;
   return (
     <div className="flex flex-col gap-3">
       <ol aria-label={t('metadata.history.list')} className="m-0 p-0 list-none flex flex-col gap-3">
