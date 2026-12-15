@@ -26,11 +26,14 @@ const q = (session, query, extra = '') => api(session, 'GET', `/api/v1/search?q=
 const names = (r) => r.items.map((i) => i.document.name);
 
 try {
-  const [admin, alice, bob, maria, ivan] = await Promise.all(['admin', 'alice', 'bob', 'maria', 'ivan'].map((u) => signIn('acme', u)));
+  // One sign-in at a time: concurrent OIDC callbacks of one tenant sometimes fail ("invalid response encountered").
+  const sessions = [];
+  for (const u of ['admin', 'alice', 'bob', 'maria', 'ivan']) sessions.push(await signIn('acme', u));
+  const [admin, alice, bob, maria, ivan] = sessions;
   const gina = await signIn('globex', 'gina', 'demo', 'globex-sso');
 
   console.log('\n1. query language');
-  const step2 = await api(maria, 'POST', '/api/v1/search', { q: 'vendor:"Acme SA" amount:[1000 TO 5000]' });
+  const step2 = await api(maria, 'POST', '/api/v1/search', { q: 'vendor:"Acme SA" amount:[1000 TO 5000]', limit: 100 });
   check('vendor:"Acme SA" amount:[1000 TO 5000] finds ACME INV-4471', names(step2).includes('ACME INV-4471'), `${step2.totalEstimate} hits`);
   const inv = step2.items.find((i) => i.document.name === 'ACME INV-4471')?.document;
   check('every hit has vendor Acme SA and an amount in range', step2.items.every((i) => i.document.fields.some((f) => f.key === 'vendor' && f.value === 'Acme SA')));

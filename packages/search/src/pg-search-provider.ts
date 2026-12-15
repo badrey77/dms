@@ -156,6 +156,37 @@ export function snippetHtml(raw: string): string {
   return esc.replaceAll(START, '<mark>').replaceAll(STOP, '</mark>').replace(/\s+/g, ' ').trim();
 }
 
+function editDistance(a: string, b: string): number {
+  const prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    let diag = prev[0]!;
+    prev[0] = i;
+    for (let j = 1; j <= b.length; j++) {
+      const tmp = prev[j]!;
+      prev[j] = Math.min(prev[j]! + 1, prev[j - 1]! + 1, diag + (a[i - 1] === b[j - 1] ? 0 : 1));
+      diag = tmp;
+    }
+  }
+  return prev[b.length]!;
+}
+
+/**
+ * Name highlight for fuzzy terms (`acmee~`), which have no tsquery for `ts_headline`: the words of the name within
+ * edit distance 1 (2 for terms longer than 5) of a term are marked. Null when nothing is close.
+ */
+export function fuzzyNameSnippet(name: string, terms: readonly string[]): string | null {
+  const ts = terms.flatMap(lexemes);
+  if (!ts.length) return null;
+  let marked = false;
+  const raw = name.replace(/[\p{L}\p{N}]+/gu, (w) => {
+    const lw = w.toLowerCase();
+    if (!ts.some((t) => lw === t || editDistance(lw, t) <= (t.length > 5 ? 2 : 1))) return w;
+    marked = true;
+    return `${START}${w}${STOP}`;
+  });
+  return marked ? snippetHtml(raw) : null;
+}
+
 const HEADLINE_OPTS = sql`'StartSel=' || chr(1) || ', StopSel=' || chr(2) || ', MaxWords=20, MinWords=8, MaxFragments=2, FragmentDelimiter=" … "'`;
 const NAME_HEADLINE_OPTS = sql`'StartSel=' || chr(1) || ', StopSel=' || chr(2) || ', HighlightAll=true'`;
 
@@ -196,7 +227,7 @@ export class PgSearchProvider implements SearchProvider<Tx> {
        offset ${req.offset} limit ${req.limit}`.execute(trx);
     const ids = page.rows.map((r) => r.id);
     const [highlights, agg] = await Promise.all([
-      this.highlights(trx, ids, rq),
+      this.highlights(trx, ids, rq, req.fuzzy),
       req.facets ? this.facets(trx, base, req.facetFields ?? []) : this.count(trx, base).then((total) => ({ total, facets: null })),
     ]);
     return {
@@ -270,10 +301,18 @@ export class PgSearchProvider implements SearchProvider<Tx> {
     };
   }
 
-  private async highlights(trx: Tx, ids: string[], rq: Sql | null): Promise<Map<string, ProviderHighlight[]>> {
+  private async highlights(trx: Tx, ids: string[], rq: Sql | null, fuzzy: readonly string[] = []): Promise<Map<string, ProviderHighlight[]>> {
     const out = new Map<string, ProviderHighlight[]>();
-    if (!ids.length || !rq) return out;
+    if (!ids.length) return out;
     const idList = sql`${sql.val(ids)}::uuid[]`;
+    if (fuzzy.length) {
+      const rows = await sql<{ id: string; name: string }>`select sd.id, sd.name from search_document sd where sd.id = any(${idList})`.execute(trx);
+      for (const r of rows.rows) {
+        const snippet = fuzzyNameSnippet(r.name, fuzzy);
+        if (snippet) out.set(r.id, [{ field: 'name', page: null, snippet }]);
+      }
+    }
+    if (!rq) return out;
     const [pages, names] = await Promise.all([
       sql<{ document_id: string; page_no: number; snip: string }>`
         select distinct on (sp.document_id) sp.document_id, sp.page_no, ts_headline(${cfg}, sp.text, ${rq}, ${HEADLINE_OPTS}) as snip
@@ -285,6 +324,7 @@ export class PgSearchProvider implements SearchProvider<Tx> {
           from search_document sd
          where sd.id = any(${idList}) and to_tsvector(${cfg}, sd.name) @@ ${rq}`.execute(trx),
     ]);
+    // A tsquery name highlight replaces the fuzzy one (it marks every term).
     for (const r of names.rows) out.set(r.id, [{ field: 'name', page: null, snippet: snippetHtml(r.snip) }]);
     for (const r of pages.rows) {
       const list = out.get(r.document_id) ?? [];
