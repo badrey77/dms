@@ -1,4 +1,4 @@
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import type { EventEnvelope } from '@dms/contracts';
 import { sql, type Tx } from '@dms/db';
 import type { MetadataValue, ScalarValue } from '@dms/domain/metadata';
@@ -75,9 +75,11 @@ export class SearchIndexer {
 
   constructor(
     @Inject(SEARCH_PROVIDER) private readonly provider: SearchProvider<Tx>,
-    private readonly content: ContentService,
-    private readonly renditions: RenditionService,
-    @Inject(BLOB_STORE) private readonly store: BlobStore,
+    // PIPE providers (PipeModule, global in the api and the worker). Optional so that the standalone CLIs
+    // (tenant:create, audit:verify), which load CoreModule alone, can still build the module graph.
+    @Optional() private readonly content?: ContentService,
+    @Optional() private readonly renditions?: RenditionService,
+    @Optional() @Inject(BLOB_STORE) private readonly store?: BlobStore,
   ) {}
 
   async handle(trx: Tx, env: Pick<EventEnvelope, 'type' | 'aggregate' | 'payload' | 'documentId'>): Promise<void> {
@@ -169,6 +171,7 @@ export class SearchIndexer {
   /** Page text of a version from its `ocr_text` blobs (`page.text_blob_sha256`). */
   async pageTexts(trx: Tx, versionId: string): Promise<SearchPageText[]> {
     const out: SearchPageText[] = [];
+    if (!this.content || !this.renditions || !this.store) throw new Error('SearchIndexer needs PipeModule (content, renditions, blob store)');
     for (const p of await this.content.pages(trx, versionId)) {
       if (!p.textBlobSha256) continue;
       try {

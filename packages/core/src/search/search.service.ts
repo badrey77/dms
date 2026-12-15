@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import {
   SEARCH_DEFAULT_LIMIT,
   decodeCursor,
@@ -61,7 +61,8 @@ export class SearchService {
     private readonly users: UsersService,
     private readonly audit: AuditService,
     @Inject(SEARCH_PROVIDER) private readonly provider: SearchProvider<Tx>,
-    @Inject(PIPE_JOB_QUEUE) private readonly queue: JobQueue,
+    // Optional: the standalone CLIs (tenant:create, audit:verify) load CoreModule without PipeModule.
+    @Optional() @Inject(PIPE_JOB_QUEUE) private readonly queue: JobQueue | undefined,
   ) {}
 
   async search(req: SearchRequest, opts: { savedSearchId?: string } = {}): Promise<SearchResponse> {
@@ -216,9 +217,11 @@ export class SearchService {
     const principal = await this.authz.requirePermission('admin.pipeline', { type: 'search' });
     const tenantId = this.ctx.tenantContext().tenantId;
     // The worker creates its queues at start-up; creating it here too (idempotent) keeps the API independent of that.
-    await this.queue.createQueue(SEARCH_REINDEX);
+    if (!this.queue) throw new AppError('SERVICE_UNAVAILABLE', 'The job queue is not available');
+    const queue = this.queue;
+    await queue.createQueue(SEARCH_REINDEX);
     await this.db.tx(async (trx) => {
-      await this.queue.send(SEARCH_REINDEX, { requestedBy: principal.userId }, { tenantId, tx: trx, singletonKey: `search.reindex:${tenantId}`, singletonSeconds: 60 });
+      await queue.send(SEARCH_REINDEX, { requestedBy: principal.userId }, { tenantId, tx: trx, singletonKey: `search.reindex:${tenantId}`, singletonSeconds: 60 });
       await this.audit.record(trx, { action: 'search.reindex_requested', resourceType: 'search', details: {} });
     });
     return { queued: true };
