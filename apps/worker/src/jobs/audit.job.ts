@@ -47,9 +47,12 @@ export class AuditJobs implements OnModuleInit, OnApplicationBootstrap, OnApplic
   }
 
   onApplicationBootstrap(): void {
-    if (!this.registry.registered.includes(AUDIT_SEAL.name)) return;
-    this.#timer = setInterval(() => void this.tick(), AUDIT_SEAL_TICK_MS);
-    this.#timer.unref();
+    // After the registry has registered the handlers (its hook may run after this one).
+    void this.registry.ready.then(() => {
+      if (!this.registry.registered.includes(AUDIT_SEAL.name)) return;
+      this.#timer = setInterval(() => void this.tick(), AUDIT_SEAL_TICK_MS);
+      this.#timer.unref();
+    });
   }
 
   onApplicationShutdown(): void {

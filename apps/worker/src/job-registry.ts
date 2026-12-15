@@ -31,6 +31,12 @@ export class JobRegistry implements OnApplicationBootstrap, OnApplicationShutdow
   private readonly created = new Set<string>();
   private started = false;
   readonly registered: string[] = [];
+  #ready!: () => void;
+  /**
+   * Resolves once the queue is started and every handler is registered (`registered` is final). Providers that
+   * depend on it start from `ready.then(…)` in their own bootstrap hook: Nest does not order hooks across providers.
+   */
+  readonly ready: Promise<void> = new Promise((resolve) => (this.#ready = resolve));
 
   constructor(
     @Inject(JOB_QUEUE) private readonly queue: JobQueue,
@@ -134,6 +140,7 @@ export class JobRegistry implements OnApplicationBootstrap, OnApplicationShutdow
     await this.queue.start();
     this.started = true;
     for (const run of this.pending.splice(0)) await run();
+    this.#ready();
   }
 
   async onApplicationShutdown(): Promise<void> {

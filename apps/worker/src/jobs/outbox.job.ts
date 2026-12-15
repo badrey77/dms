@@ -65,7 +65,14 @@ export class OutboxJobs implements OnModuleInit, OnApplicationBootstrap, OnAppli
     await this.registry.tenantCron({ name: 'processed-prune', cron: '25 3 * * *', target: PROCESSED_PRUNE, payloadFor: () => ({ days: 7 }) });
   }
 
-  async onApplicationBootstrap(): Promise<void> {
+  onApplicationBootstrap(): void {
+    // After the registry has started the queue and registered the handlers (its hook may run after this one).
+    void this.registry.ready
+      .then(() => this.startRelay())
+      .catch((e: unknown) => this.#log.error(`outbox relay did not start: ${(e as Error).message}`));
+  }
+
+  private async startRelay(): Promise<void> {
     // Only the replica that consumes the search queue relays (WORKER_QUEUES); several relays are safe (SKIP LOCKED).
     if (!this.registry.registered.includes(SEARCH_CONSUMER.name)) return;
     this.#relayDb = RelayDb.connect({ connectionString: this.env.DATABASE_URL_RELAY });
