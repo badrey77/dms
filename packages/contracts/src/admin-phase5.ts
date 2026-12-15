@@ -4,6 +4,7 @@
  */
 import { z } from 'zod';
 import { AclEntrySchema } from './acl.js';
+import { RightsSchema } from './rights.js';
 import { AdminUserSchema } from './admin.js';
 
 // ---- invitations (T5.07) ----
@@ -46,6 +47,8 @@ export const AdminFolderSchema = z
     entries: z.array(AclEntrySchema),
     /** Whether the calling administrator can read the folder through the ACL (no break-glass). */
     adminCanRead: z.boolean(),
+    /** The calling administrator's effective rights on the folder through the ACL; empty = no admin access. */
+    callerRights: RightsSchema,
   })
   .meta({ id: 'AdminFolder' });
 export type AdminFolder = z.infer<typeof AdminFolderSchema>;

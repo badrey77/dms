@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { AdminFolderAclName } from './adminFolderAclName';
+import type { AdminFolderCallerRightsItem } from './adminFolderCallerRightsItem';
 import type { AclEntry } from './aclEntry';
 import type { AdminFolderParentId } from './adminFolderParentId';
 
@@ -14,6 +15,7 @@ export interface AdminFolder {
   aclId: string;
   aclName: AdminFolderAclName;
   adminCanRead: boolean;
+  callerRights: AdminFolderCallerRightsItem[];
   /**
    * @minimum -9007199254740991
    * @maximum 9007199254740991

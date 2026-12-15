@@ -305,6 +305,7 @@ export class ResourceAclService {
           inherited: f.parent_id ? f.acl_inherited : false,
           entries: byAcl.get(f.acl_id) ?? [],
           adminCanRead: ((masks.get(f.acl_id) ?? 0) & Rights.READ_META) !== 0,
+          callerRights: toWireNames(masks.get(f.acl_id) ?? 0),
         })),
         truncated,
       };

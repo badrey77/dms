@@ -194,6 +194,27 @@
           "adminCanRead": {
             "type": "boolean"
           },
+          "callerRights": {
+            "items": {
+              "enum": [
+                "readMeta",
+                "readContent",
+                "download",
+                "annotate",
+                "editMeta",
+                "editContent",
+                "create",
+                "delete",
+                "manageAcl",
+                "viewUnredacted",
+                "redact",
+                "startWorkflow",
+                "manageRecords"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          },
           "depth": {
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
@@ -242,7 +263,8 @@
           "aclName",
           "inherited",
           "entries",
-          "adminCanRead"
+          "adminCanRead",
+          "callerRights"
         ],
         "type": "object"
       },

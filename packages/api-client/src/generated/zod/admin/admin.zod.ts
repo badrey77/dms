@@ -25,6 +25,7 @@ export const listAdminFoldersResponse = zod.object({
   "aclId": zod.string().uuid().regex(listAdminFoldersResponseItemsItemAclIdRegExp),
   "aclName": zod.string().nullable(),
   "adminCanRead": zod.boolean(),
+  "callerRights": zod.array(zod.enum(['readMeta', 'readContent', 'download', 'annotate', 'editMeta', 'editContent', 'create', 'delete', 'manageAcl', 'viewUnredacted', 'redact', 'startWorkflow', 'manageRecords'])),
   "depth": zod.number().min(listAdminFoldersResponseItemsItemDepthMin).max(listAdminFoldersResponseItemsItemDepthMax),
   "entries": zod.array(zod.object({
   "preset": zod.union([zod.enum(['viewer', 'reader', 'contributor', 'editor', 'owner']),zod.null()]),

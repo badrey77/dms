@@ -21,6 +21,7 @@ export * from './activityPage';
 export * from './activityPageNextCursor';
 export * from './adminFolder';
 export * from './adminFolderAclName';
+export * from './adminFolderCallerRightsItem';
 export * from './adminFolderParentId';
 export * from './adminFolderTree';
 export * from './adminUser';
