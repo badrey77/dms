@@ -57,6 +57,8 @@ export { PrincipalDirectory, type PrincipalAttributes } from './iam/principal-di
 export { GroupSyncService, normalizeClaimGroups } from './iam/group-sync.service.js';
 export { PrincipalsService, type PrincipalKey } from './iam/principals.service.js';
 export { IdentityAdminService } from './iam/identity-admin.service.js';
+export { InvitationsService, INVITATION_LIFESPAN_SECONDS } from './iam/invitations.service.js';
+export { TenantIdentityService, type TenantIdentity } from './tenancy/tenant-identity.service.js';
 export { PreferencesService, type PreferencesResult } from './iam/preferences.service.js';
 
 // repository

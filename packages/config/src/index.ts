@@ -44,6 +44,8 @@ export const envSchema = z.object({
   /** Keycloak (D-35). PUBLIC is the issuer the browser sees; INTERNAL is how this process reaches it. */
   KEYCLOAK_PUBLIC_URL: z.string().url().default('http://auth.localhost:8180'),
   KEYCLOAK_INTERNAL_URL: z.string().url().default('http://localhost:8180'),
+  /** Admin REST base (defaults to KEYCLOAK_INTERNAL_URL); tests point it at a fake Keycloak (T5.07). */
+  KEYCLOAK_ADMIN_URL: z.string().url().optional(),
   /** How Keycloak reaches itself (brokered IdP token/JWKS calls from inside its container). */
   KEYCLOAK_SELF_URL: z.string().url().default('http://localhost:8080'),
   KEYCLOAK_ADMIN_USER: z.string().default('admin'),

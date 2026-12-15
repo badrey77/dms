@@ -4,6 +4,7 @@ import {
   newId,
   type AclEntry,
   type AclEntryInput,
+  type AdminFolderTree,
   type EffectiveRights,
   type NamedAcl,
   type ResourceAcl,
@@ -11,7 +12,7 @@ import {
 } from '@dms/contracts';
 import { AclChanged, AclReassigned } from '@dms/contracts/events';
 import { applyDocumentOverlays, effectiveMask, folderRights, principalSet, type AclEntry as DomainAclEntry, type PrincipalType } from '@dms/domain/acl';
-import { Rights, fromWireNames, presetOf, toWireNames } from '@dms/domain/rights';
+import { PRESETS, Rights, fromWireNames, presetOf, toWireNames } from '@dms/domain/rights';
 import { sql, type Tx } from '@dms/db';
 import { AuditService } from '../audit/audit.service.js';
 import { RequestContext } from '../context/request-context.js';
@@ -24,12 +25,15 @@ import { TenantDb } from '../platform/database.js';
 import { OutboxService } from '../platform/outbox.service.js';
 import { dropOrphanAcl, repointInheritingSubtree } from './acl-inheritance.js';
 import { DocumentAccessService } from './document-access.service.js';
+import { folderDisplayPaths } from './documents.service.js';
 import { FolderAccess } from './folder-access.js';
 import { isUniqueViolation } from './folders.service.js';
 
 export type AclResourceKind = 'folder' | 'document';
 
 const NIL = '00000000-0000-0000-0000-000000000000';
+/** `GET /admin/folders` returns at most this many folders (`truncated` beyond). */
+export const ADMIN_TREE_LIMIT = 5000;
 
 interface Target {
   kind: AclResourceKind;
@@ -251,6 +255,119 @@ export class ResourceAclService {
       if (isAclNameConflict(e)) throw new AppError('NAME_CONFLICT', `An ACL named "${input.name}" already exists`);
       throw e;
     }
+  }
+
+  // ---- admin folders (T5.08) ----
+
+  /**
+   * `GET /admin/folders` (admin.acls): every non-trashed folder, readable or not, with its ACL entries and whether
+   * the caller can read it. Folders only: no document is listed.
+   */
+  async adminTree(): Promise<AdminFolderTree> {
+    const principal = await this.authz.requirePermission('admin.acls', { type: 'folder' });
+    return this.db.read(async (trx) => {
+      const rows = await trx
+        .selectFrom('folder')
+        .select(['id', 'parent_id', 'name', 'path', 'acl_id', 'acl_inherited', sql<number>`nlevel(path)`.as('depth')])
+        .where('deleted_at', 'is', null)
+        .orderBy('path')
+        .limit(ADMIN_TREE_LIMIT + 1)
+        .execute();
+      const truncated = rows.length > ADMIN_TREE_LIMIT;
+      const folders = rows.slice(0, ADMIN_TREE_LIMIT);
+      const aclIds = [...new Set(folders.map((f) => f.acl_id))];
+      const [entryRows, acls, masks, paths] = await Promise.all([
+        aclIds.length ? trx.selectFrom('acl_entry').select(['acl_id', 'principal_type', 'principal_id', 'allow_mask', 'deny_mask']).where('acl_id', 'in', aclIds).execute() : [],
+        aclIds.length ? trx.selectFrom('acl').select(['id', 'name']).where('id', 'in', aclIds).execute() : [],
+        this.authz.masksForAcls(trx, aclIds, this.authz.principalSetOf(principal)),
+        folderDisplayPaths(trx, folders.map((f) => f.path)),
+      ]);
+      const names = await this.principals.resolve(trx, entryRows.map((e) => ({ type: e.principal_type as PrincipalType, id: e.principal_id })));
+      const order: Record<PrincipalType, number> = { everyone: 0, role: 1, group: 2, user: 3 };
+      const byAcl = new Map<string, AclEntry[]>();
+      for (const e of entryRows) {
+        const mask = e.allow_mask & ~e.deny_mask;
+        const list = byAcl.get(e.acl_id) ?? [];
+        list.push({ principal: names.get(PrincipalsService.key({ type: e.principal_type as PrincipalType, id: e.principal_id }))!, rights: toWireNames(mask), preset: presetOf(mask) });
+        byAcl.set(e.acl_id, list);
+      }
+      for (const list of byAcl.values()) list.sort((a, b) => order[a.principal.type] - order[b.principal.type] || a.principal.displayName.localeCompare(b.principal.displayName));
+      const aclNames = new Map(acls.map((a) => [a.id, a.name]));
+      return {
+        items: folders.map((f) => ({
+          id: f.id,
+          parentId: f.parent_id,
+          name: f.name,
+          path: paths.get(f.path) ?? '/',
+          depth: Number(f.depth),
+          aclId: f.acl_id,
+          aclName: f.parent_id && !f.acl_inherited ? (aclNames.get(f.acl_id) ?? null) : null,
+          inherited: f.parent_id ? f.acl_inherited : false,
+          entries: byAcl.get(f.acl_id) ?? [],
+          adminCanRead: ((masks.get(f.acl_id) ?? 0) & Rights.READ_META) !== 0,
+        })),
+        truncated,
+      };
+    });
+  }
+
+  /**
+   * `POST /admin/folders/{id}/take-ownership` (admin.acls, reason required): give the Administrator role Owner on
+   * the folder. Its own private ACL is edited in place; an inherited or named ACL is copied first (breaking
+   * inheritance, the subtree that inherits follows). High-severity audit; ACL caches flushed.
+   */
+  async takeOwnership(folderId: string, reason: string): Promise<ResourceAcl> {
+    await this.authz.requirePermission('admin.acls', { type: 'folder', id: folderId });
+    const tenantId = this.ctx.requireTenant().id;
+    return this.db.tx(async (trx) => {
+      const exists = await trx.selectFrom('folder').select('id').where('id', '=', folderId).where('deleted_at', 'is', null).forUpdate().executeTakeFirst();
+      if (!exists) throw new AppError('NOT_FOUND', 'Folder not found');
+      const t = await this.reload(trx, 'folder', folderId);
+      const adminRole = await trx.selectFrom('role').select('id').where('key', '=', 'admin').executeTakeFirst();
+      if (!adminRole) throw new AppError('CONFLICT', 'The Administrator role does not exist');
+      const acl = await aclRow(trx, t.aclId);
+      const before = await this.entries(trx, t.aclId);
+      const owner = PRESETS.owner;
+      const current = before.find((e) => e.principalType === 'role' && e.principalId === adminRole.id);
+      const already = current !== undefined && (current.allowMask & owner) === owner && (current.denyMask & owner) === 0;
+      const merged = before.map((e) => ({ principalType: e.principalType, principalId: e.principalId, mask: e.allowMask & ~e.denyMask }));
+      const i = merged.findIndex((e) => e.principalType === 'role' && e.principalId === adminRole.id);
+      if (i >= 0) merged[i] = { ...merged[i]!, mask: merged[i]!.mask | owner };
+      else merged.push({ principalType: 'role', principalId: adminRole.id, mask: owner });
+      let mode: 'unchanged' | 'in_place' | 'copied' = 'unchanged';
+      if (!already) {
+        const ownPrivate = !t.inherited && (acl.name === null || t.isRoot);
+        if (ownPrivate) {
+          await trx.deleteFrom('acl_entry').where('acl_id', '=', t.aclId).execute();
+          await insertEntries(trx, t.aclId, merged);
+          const r = await trx.updateTable('acl').set({ row_version: sql<number>`row_version + 1` }).where('id', '=', t.aclId).returning('row_version').executeTakeFirstOrThrow();
+          await this.outbox.emit(trx, AclChanged, { aggregateId: t.aclId, payload: { aclId: t.aclId, rowVersion: r.row_version } });
+          mode = 'in_place';
+        } else {
+          const fresh = await this.newAcl(trx, merged, acl.row_version + 1);
+          await this.reassign(trx, t, fresh, false, t.inherited ? 'break_inheritance' : 'named_acl');
+          mode = 'copied';
+        }
+      }
+      const after = await this.reload(trx, 'folder', folderId);
+      await this.audit.record(trx, {
+        action: 'folder.ownership_taken',
+        resourceType: 'folder',
+        resourceId: folderId,
+        details: {
+          severity: 'high',
+          reason,
+          name: t.name,
+          mode,
+          fromAclId: t.aclId,
+          toAclId: after.aclId,
+          before: summarize(before),
+          after: summarize(await this.entries(trx, after.aclId)),
+        },
+      });
+      if (mode !== 'unchanged') await this.cache.notify(trx, tenantId, null);
+      return this.view(trx, after);
+    });
   }
 
   // ---- internals ----

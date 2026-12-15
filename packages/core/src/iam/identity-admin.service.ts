@@ -348,6 +348,11 @@ export class IdentityAdminService {
 
   // ---- internals ----
 
+  /** The AdminUser DTO in an open transaction (invitations, T5.07). */
+  adminUserIn(trx: Tx, id: string): Promise<AdminUser> {
+    return this.adminUser(trx, id);
+  }
+
   private async adminUser(trx: Tx, id: string): Promise<AdminUser> {
     const u = (await this.adminUsers(trx, [id])).get(id);
     if (!u) throw new AppError('NOT_FOUND', 'User not found');

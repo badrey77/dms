@@ -21,6 +21,9 @@ import { ProblemFilter } from './http/problem.filter.js';
 import { MeController } from './me/me.controller.js';
 import { DocumentMetadataController } from './metadata/document-metadata.controller.js';
 import { TagsController } from './metadata/tags.controller.js';
+import { SavedSearchesController } from './search/saved-searches.controller.js';
+import { SearchController } from './search/search.controller.js';
+import { Phase5AdminController } from './admin/phase5-admin.controller.js';
 import { TemplatesController } from './metadata/templates.controller.js';
 import { AclController } from './acl/acl.controller.js';
 import { IdentityAdminController } from './admin/identity-admin.controller.js';
@@ -52,6 +55,9 @@ export const API_CONTROLLERS = [
   DocumentMetadataController,
   TemplatesController,
   TagsController,
+  SearchController,
+  SavedSearchesController,
+  Phase5AdminController,
   ContentController,
   UploadsController,
   IngestController,
