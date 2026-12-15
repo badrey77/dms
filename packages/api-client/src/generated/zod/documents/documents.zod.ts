@@ -18,6 +18,8 @@ export const listDocumentsQueryLimitMax = 200;
 
 export const listDocumentsQueryTrashedByRegExpTwo = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const listDocumentsQueryFolderIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const listDocumentsQueryQMax = 100;
+
 
 
 export const listDocumentsQueryParams = zod.object({
@@ -26,7 +28,8 @@ export const listDocumentsQueryParams = zod.object({
   "status": zod.enum(['captured', 'processing', 'review', 'filed', 'in_workflow', 'active', 'retained', 'disposition_pending', 'disposed', 'failed', 'trashed']).optional(),
   "trashedBy": zod.union([zod.literal("me"),zod.string().uuid().regex(listDocumentsQueryTrashedByRegExpTwo)]).optional(),
   "checkedOutBy": zod.literal("me").optional(),
-  "folderId": zod.string().uuid().regex(listDocumentsQueryFolderIdRegExp).optional()
+  "folderId": zod.string().uuid().regex(listDocumentsQueryFolderIdRegExp).optional(),
+  "q": zod.string().min(1).max(listDocumentsQueryQMax).optional()
 })
 
 export const listDocumentsResponseItemsItemCurrentVersionNoMinOne = -9007199254740991;
@@ -121,6 +124,7 @@ export const deleteDocumentResponseLockLockedByIdRegExp = new RegExp('^([0-9a-fA
 export const deleteDocumentResponseRowVersionMin = -9007199254740991;
 export const deleteDocumentResponseRowVersionMax = 9007199254740991;
 
+export const deleteDocumentResponseTemplateIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const deleteDocumentResponseUpdatedAtRegExp = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$');
 
 
@@ -167,6 +171,12 @@ export const deleteDocumentResponse = zod.object({
   "rights": zod.array(zod.enum(['readMeta', 'readContent', 'download', 'annotate', 'editMeta', 'editContent', 'create', 'delete', 'manageAcl', 'viewUnredacted', 'redact', 'startWorkflow', 'manageRecords'])),
   "rowVersion": zod.number().min(deleteDocumentResponseRowVersionMin).max(deleteDocumentResponseRowVersionMax),
   "status": zod.enum(['captured', 'processing', 'review', 'filed', 'in_workflow', 'active', 'retained', 'disposition_pending', 'disposed', 'failed', 'trashed']),
+  "template": zod.union([zod.object({
+  "id": zod.string().uuid().regex(deleteDocumentResponseTemplateIdRegExp),
+  "key": zod.string(),
+  "name": zod.string(),
+  "status": zod.enum(['draft', 'active', 'retired'])
+}),zod.null()]),
   "updatedAt": zod.string().datetime({}).regex(deleteDocumentResponseUpdatedAtRegExp)
 })
 
@@ -203,6 +213,7 @@ export const getDocumentResponseLockLockedByIdRegExp = new RegExp('^([0-9a-fA-F]
 export const getDocumentResponseRowVersionMin = -9007199254740991;
 export const getDocumentResponseRowVersionMax = 9007199254740991;
 
+export const getDocumentResponseTemplateIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const getDocumentResponseUpdatedAtRegExp = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$');
 
 
@@ -249,6 +260,12 @@ export const getDocumentResponse = zod.object({
   "rights": zod.array(zod.enum(['readMeta', 'readContent', 'download', 'annotate', 'editMeta', 'editContent', 'create', 'delete', 'manageAcl', 'viewUnredacted', 'redact', 'startWorkflow', 'manageRecords'])),
   "rowVersion": zod.number().min(getDocumentResponseRowVersionMin).max(getDocumentResponseRowVersionMax),
   "status": zod.enum(['captured', 'processing', 'review', 'filed', 'in_workflow', 'active', 'retained', 'disposition_pending', 'disposed', 'failed', 'trashed']),
+  "template": zod.union([zod.object({
+  "id": zod.string().uuid().regex(getDocumentResponseTemplateIdRegExp),
+  "key": zod.string(),
+  "name": zod.string(),
+  "status": zod.enum(['draft', 'active', 'retired'])
+}),zod.null()]),
   "updatedAt": zod.string().datetime({}).regex(getDocumentResponseUpdatedAtRegExp)
 })
 
@@ -297,6 +314,7 @@ export const renameDocumentResponseLockLockedByIdRegExp = new RegExp('^([0-9a-fA
 export const renameDocumentResponseRowVersionMin = -9007199254740991;
 export const renameDocumentResponseRowVersionMax = 9007199254740991;
 
+export const renameDocumentResponseTemplateIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const renameDocumentResponseUpdatedAtRegExp = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$');
 
 
@@ -343,6 +361,12 @@ export const renameDocumentResponse = zod.object({
   "rights": zod.array(zod.enum(['readMeta', 'readContent', 'download', 'annotate', 'editMeta', 'editContent', 'create', 'delete', 'manageAcl', 'viewUnredacted', 'redact', 'startWorkflow', 'manageRecords'])),
   "rowVersion": zod.number().min(renameDocumentResponseRowVersionMin).max(renameDocumentResponseRowVersionMax),
   "status": zod.enum(['captured', 'processing', 'review', 'filed', 'in_workflow', 'active', 'retained', 'disposition_pending', 'disposed', 'failed', 'trashed']),
+  "template": zod.union([zod.object({
+  "id": zod.string().uuid().regex(renameDocumentResponseTemplateIdRegExp),
+  "key": zod.string(),
+  "name": zod.string(),
+  "status": zod.enum(['draft', 'active', 'retired'])
+}),zod.null()]),
   "updatedAt": zod.string().datetime({}).regex(renameDocumentResponseUpdatedAtRegExp)
 })
 
@@ -463,6 +487,7 @@ export const checkinDocumentResponseLockLockedByIdRegExp = new RegExp('^([0-9a-f
 export const checkinDocumentResponseRowVersionMin = -9007199254740991;
 export const checkinDocumentResponseRowVersionMax = 9007199254740991;
 
+export const checkinDocumentResponseTemplateIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const checkinDocumentResponseUpdatedAtRegExp = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$');
 
 
@@ -509,6 +534,12 @@ export const checkinDocumentResponse = zod.object({
   "rights": zod.array(zod.enum(['readMeta', 'readContent', 'download', 'annotate', 'editMeta', 'editContent', 'create', 'delete', 'manageAcl', 'viewUnredacted', 'redact', 'startWorkflow', 'manageRecords'])),
   "rowVersion": zod.number().min(checkinDocumentResponseRowVersionMin).max(checkinDocumentResponseRowVersionMax),
   "status": zod.enum(['captured', 'processing', 'review', 'filed', 'in_workflow', 'active', 'retained', 'disposition_pending', 'disposed', 'failed', 'trashed']),
+  "template": zod.union([zod.object({
+  "id": zod.string().uuid().regex(checkinDocumentResponseTemplateIdRegExp),
+  "key": zod.string(),
+  "name": zod.string(),
+  "status": zod.enum(['draft', 'active', 'retired'])
+}),zod.null()]),
   "updatedAt": zod.string().datetime({}).regex(checkinDocumentResponseUpdatedAtRegExp)
 })
 
@@ -549,6 +580,250 @@ export const checkoutDocumentResponse = zod.object({
   "email": zod.string().nullable(),
   "id": zod.string().uuid().regex(checkoutDocumentResponseLockedByIdRegExp)
 })
+})
+
+/**
+ * @summary Links whose other end the caller can read (hidden ends are left out)
+ */
+export const listDocumentLinksPathIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+
+
+export const listDocumentLinksParams = zod.object({
+  "id": zod.string().uuid().regex(listDocumentLinksPathIdRegExp)
+})
+
+export const listDocumentLinksResponseItemsItemCreatedAtRegExp = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$');
+export const listDocumentLinksResponseItemsItemCreatedByIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const listDocumentLinksResponseItemsItemDocumentFolderIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const listDocumentLinksResponseItemsItemDocumentIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const listDocumentLinksResponseItemsItemIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+
+
+export const listDocumentLinksResponse = zod.object({
+  "items": zod.array(zod.object({
+  "createdAt": zod.string().datetime({}).regex(listDocumentLinksResponseItemsItemCreatedAtRegExp),
+  "createdBy": zod.object({
+  "displayName": zod.string(),
+  "email": zod.string().nullable(),
+  "id": zod.string().uuid().regex(listDocumentLinksResponseItemsItemCreatedByIdRegExp)
+}),
+  "direction": zod.enum(['outgoing', 'incoming']),
+  "document": zod.object({
+  "folderId": zod.string().uuid().regex(listDocumentLinksResponseItemsItemDocumentFolderIdRegExp),
+  "id": zod.string().uuid().regex(listDocumentLinksResponseItemsItemDocumentIdRegExp),
+  "mime": zod.string().nullable(),
+  "name": zod.string(),
+  "rights": zod.array(zod.enum(['readMeta', 'readContent', 'download', 'annotate', 'editMeta', 'editContent', 'create', 'delete', 'manageAcl', 'viewUnredacted', 'redact', 'startWorkflow', 'manageRecords'])),
+  "status": zod.enum(['captured', 'processing', 'review', 'filed', 'in_workflow', 'active', 'retained', 'disposition_pending', 'disposed', 'failed', 'trashed'])
+}),
+  "id": zod.string().uuid().regex(listDocumentLinksResponseItemsItemIdRegExp),
+  "type": zod.enum(['related', 'reference', 'supersedes', 'attachment_of', 'reply_to', 'email_parent'])
+}))
+})
+
+/**
+ * @summary Link to another document (EDIT_META here, READ_META on the target; 404 when it is hidden)
+ */
+export const createDocumentLinkPathIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+
+
+export const createDocumentLinkParams = zod.object({
+  "id": zod.string().uuid().regex(createDocumentLinkPathIdRegExp)
+})
+
+export const createDocumentLinkBodyTargetIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+
+
+export const createDocumentLinkBody = zod.object({
+  "targetId": zod.string().uuid().regex(createDocumentLinkBodyTargetIdRegExp),
+  "type": zod.enum(['related', 'reference', 'supersedes', 'attachment_of', 'reply_to', 'email_parent'])
+})
+
+/**
+ * @summary Remove a link of this document (EDIT_META; its other end must be readable)
+ */
+export const deleteDocumentLinkPathIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const deleteDocumentLinkPathLinkIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+
+
+export const deleteDocumentLinkParams = zod.object({
+  "id": zod.string().uuid().regex(deleteDocumentLinkPathIdRegExp),
+  "linkId": zod.string().uuid().regex(deleteDocumentLinkPathLinkIdRegExp)
+})
+
+/**
+ * @summary Template, field values, tags; ETag = metadataVersion (READ_META)
+ */
+export const getDocumentMetadataPathIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+
+
+export const getDocumentMetadataParams = zod.object({
+  "id": zod.string().uuid().regex(getDocumentMetadataPathIdRegExp)
+})
+
+export const getDocumentMetadataResponseDocumentIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const getDocumentMetadataResponseMetadataVersionMin = -9007199254740991;
+export const getDocumentMetadataResponseMetadataVersionMax = 9007199254740991;
+
+export const getDocumentMetadataResponseTagsItemIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const getDocumentMetadataResponseTemplateIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const getDocumentMetadataResponseUpdatedAtRegExpOne = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$');
+export const getDocumentMetadataResponseUpdatedByIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const getDocumentMetadataResponseUsersItemIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const getDocumentMetadataResponseValuesCurrencyRegExp = new RegExp('^[A-Z]{3}$');
+export const getDocumentMetadataResponseValuesItemCurrencyRegExp = new RegExp('^[A-Z]{3}$');
+
+
+export const getDocumentMetadataResponse = zod.object({
+  "documentId": zod.string().uuid().regex(getDocumentMetadataResponseDocumentIdRegExp),
+  "metadataVersion": zod.number().min(getDocumentMetadataResponseMetadataVersionMin).max(getDocumentMetadataResponseMetadataVersionMax),
+  "tags": zod.array(zod.object({
+  "color": zod.string().nullable(),
+  "id": zod.string().uuid().regex(getDocumentMetadataResponseTagsItemIdRegExp),
+  "name": zod.string()
+})),
+  "template": zod.union([zod.object({
+  "id": zod.string().uuid().regex(getDocumentMetadataResponseTemplateIdRegExp),
+  "key": zod.string(),
+  "name": zod.string(),
+  "status": zod.enum(['draft', 'active', 'retired'])
+}),zod.null()]),
+  "updatedAt": zod.union([zod.string().datetime({}).regex(getDocumentMetadataResponseUpdatedAtRegExpOne),zod.null()]),
+  "updatedBy": zod.union([zod.object({
+  "displayName": zod.string(),
+  "email": zod.string().nullable(),
+  "id": zod.string().uuid().regex(getDocumentMetadataResponseUpdatedByIdRegExp)
+}),zod.null()]),
+  "users": zod.array(zod.object({
+  "displayName": zod.string(),
+  "email": zod.string().nullable(),
+  "id": zod.string().uuid().regex(getDocumentMetadataResponseUsersItemIdRegExp)
+})),
+  "values": zod.record(zod.string(), zod.union([zod.union([zod.string(),zod.number(),zod.boolean(),zod.object({
+  "amount": zod.number(),
+  "currency": zod.string().regex(getDocumentMetadataResponseValuesCurrencyRegExp)
+}).describe('An amount and its ISO 4217 currency')]),zod.array(zod.union([zod.string(),zod.number(),zod.boolean(),zod.object({
+  "amount": zod.number(),
+  "currency": zod.string().regex(getDocumentMetadataResponseValuesItemCurrencyRegExp)
+}).describe('An amount and its ISO 4217 currency')])),zod.null()]))
+})
+
+/**
+ * @summary Replace the field values (whole set; EDIT_META, If-Match). 422 METADATA_INVALID with errors per field
+ */
+export const updateDocumentMetadataPathIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+
+
+export const updateDocumentMetadataParams = zod.object({
+  "id": zod.string().uuid().regex(updateDocumentMetadataPathIdRegExp)
+})
+
+export const updateDocumentMetadataHeader = zod.object({
+  "If-Match": zod.string().describe('ETag of the metadata, W\/\"<metadataVersion>\"')
+})
+
+export const updateDocumentMetadataBody = zod.object({
+  "values": zod.record(zod.string(), zod.unknown())
+})
+
+export const updateDocumentMetadataResponseDocumentIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const updateDocumentMetadataResponseMetadataVersionMin = -9007199254740991;
+export const updateDocumentMetadataResponseMetadataVersionMax = 9007199254740991;
+
+export const updateDocumentMetadataResponseTagsItemIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const updateDocumentMetadataResponseTemplateIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const updateDocumentMetadataResponseUpdatedAtRegExpOne = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$');
+export const updateDocumentMetadataResponseUpdatedByIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const updateDocumentMetadataResponseUsersItemIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const updateDocumentMetadataResponseValuesCurrencyRegExp = new RegExp('^[A-Z]{3}$');
+export const updateDocumentMetadataResponseValuesItemCurrencyRegExp = new RegExp('^[A-Z]{3}$');
+
+
+export const updateDocumentMetadataResponse = zod.object({
+  "documentId": zod.string().uuid().regex(updateDocumentMetadataResponseDocumentIdRegExp),
+  "metadataVersion": zod.number().min(updateDocumentMetadataResponseMetadataVersionMin).max(updateDocumentMetadataResponseMetadataVersionMax),
+  "tags": zod.array(zod.object({
+  "color": zod.string().nullable(),
+  "id": zod.string().uuid().regex(updateDocumentMetadataResponseTagsItemIdRegExp),
+  "name": zod.string()
+})),
+  "template": zod.union([zod.object({
+  "id": zod.string().uuid().regex(updateDocumentMetadataResponseTemplateIdRegExp),
+  "key": zod.string(),
+  "name": zod.string(),
+  "status": zod.enum(['draft', 'active', 'retired'])
+}),zod.null()]),
+  "updatedAt": zod.union([zod.string().datetime({}).regex(updateDocumentMetadataResponseUpdatedAtRegExpOne),zod.null()]),
+  "updatedBy": zod.union([zod.object({
+  "displayName": zod.string(),
+  "email": zod.string().nullable(),
+  "id": zod.string().uuid().regex(updateDocumentMetadataResponseUpdatedByIdRegExp)
+}),zod.null()]),
+  "users": zod.array(zod.object({
+  "displayName": zod.string(),
+  "email": zod.string().nullable(),
+  "id": zod.string().uuid().regex(updateDocumentMetadataResponseUsersItemIdRegExp)
+})),
+  "values": zod.record(zod.string(), zod.union([zod.union([zod.string(),zod.number(),zod.boolean(),zod.object({
+  "amount": zod.number(),
+  "currency": zod.string().regex(updateDocumentMetadataResponseValuesCurrencyRegExp)
+}).describe('An amount and its ISO 4217 currency')]),zod.array(zod.union([zod.string(),zod.number(),zod.boolean(),zod.object({
+  "amount": zod.number(),
+  "currency": zod.string().regex(updateDocumentMetadataResponseValuesItemCurrencyRegExp)
+}).describe('An amount and its ISO 4217 currency')])),zod.null()]))
+})
+
+/**
+ * @summary Metadata, template and tag changes with before/after, who and when (from the audit log)
+ */
+export const getDocumentMetadataHistoryPathIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+
+
+export const getDocumentMetadataHistoryParams = zod.object({
+  "id": zod.string().uuid().regex(getDocumentMetadataHistoryPathIdRegExp)
+})
+
+export const getDocumentMetadataHistoryQueryCursorMax = 512;
+
+export const getDocumentMetadataHistoryQueryLimitDefault = 50;
+export const getDocumentMetadataHistoryQueryLimitMax = 200;
+
+
+
+export const getDocumentMetadataHistoryQueryParams = zod.object({
+  "cursor": zod.string().min(1).max(getDocumentMetadataHistoryQueryCursorMax).optional(),
+  "limit": zod.number().min(1).max(getDocumentMetadataHistoryQueryLimitMax).default(getDocumentMetadataHistoryQueryLimitDefault)
+})
+
+export const getDocumentMetadataHistoryResponseItemsItemActorIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const getDocumentMetadataHistoryResponseItemsItemOccurredAtRegExp = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$');
+export const getDocumentMetadataHistoryResponseUsersItemIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+
+
+export const getDocumentMetadataHistoryResponse = zod.object({
+  "items": zod.array(zod.object({
+  "action": zod.enum(['document.metadata_updated', 'document.template_changed', 'document.tags_changed']),
+  "actor": zod.union([zod.object({
+  "displayName": zod.string(),
+  "email": zod.string().nullable(),
+  "id": zod.string().uuid().regex(getDocumentMetadataHistoryResponseItemsItemActorIdRegExp)
+}),zod.null()]),
+  "changes": zod.array(zod.object({
+  "after": zod.unknown(),
+  "before": zod.unknown(),
+  "field": zod.string(),
+  "label": zod.string(),
+  "type": zod.union([zod.enum(['text', 'longtext', 'number', 'money', 'date', 'datetime', 'boolean', 'enum', 'user', 'lookup']),zod.null()])
+})),
+  "id": zod.string(),
+  "occurredAt": zod.string().datetime({}).regex(getDocumentMetadataHistoryResponseItemsItemOccurredAtRegExp)
+})),
+  "nextCursor": zod.string().nullable(),
+  "users": zod.array(zod.object({
+  "displayName": zod.string(),
+  "email": zod.string().nullable(),
+  "id": zod.string().uuid().regex(getDocumentMetadataHistoryResponseUsersItemIdRegExp)
+}))
 })
 
 /**
@@ -595,6 +870,7 @@ export const moveDocumentResponseLockLockedByIdRegExp = new RegExp('^([0-9a-fA-F
 export const moveDocumentResponseRowVersionMin = -9007199254740991;
 export const moveDocumentResponseRowVersionMax = 9007199254740991;
 
+export const moveDocumentResponseTemplateIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const moveDocumentResponseUpdatedAtRegExp = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$');
 
 
@@ -641,6 +917,12 @@ export const moveDocumentResponse = zod.object({
   "rights": zod.array(zod.enum(['readMeta', 'readContent', 'download', 'annotate', 'editMeta', 'editContent', 'create', 'delete', 'manageAcl', 'viewUnredacted', 'redact', 'startWorkflow', 'manageRecords'])),
   "rowVersion": zod.number().min(moveDocumentResponseRowVersionMin).max(moveDocumentResponseRowVersionMax),
   "status": zod.enum(['captured', 'processing', 'review', 'filed', 'in_workflow', 'active', 'retained', 'disposition_pending', 'disposed', 'failed', 'trashed']),
+  "template": zod.union([zod.object({
+  "id": zod.string().uuid().regex(moveDocumentResponseTemplateIdRegExp),
+  "key": zod.string(),
+  "name": zod.string(),
+  "status": zod.enum(['draft', 'active', 'retired'])
+}),zod.null()]),
   "updatedAt": zod.string().datetime({}).regex(moveDocumentResponseUpdatedAtRegExp)
 })
 
@@ -677,6 +959,7 @@ export const restoreDocumentResponseLockLockedByIdRegExp = new RegExp('^([0-9a-f
 export const restoreDocumentResponseRowVersionMin = -9007199254740991;
 export const restoreDocumentResponseRowVersionMax = 9007199254740991;
 
+export const restoreDocumentResponseTemplateIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const restoreDocumentResponseUpdatedAtRegExp = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$');
 
 
@@ -723,7 +1006,117 @@ export const restoreDocumentResponse = zod.object({
   "rights": zod.array(zod.enum(['readMeta', 'readContent', 'download', 'annotate', 'editMeta', 'editContent', 'create', 'delete', 'manageAcl', 'viewUnredacted', 'redact', 'startWorkflow', 'manageRecords'])),
   "rowVersion": zod.number().min(restoreDocumentResponseRowVersionMin).max(restoreDocumentResponseRowVersionMax),
   "status": zod.enum(['captured', 'processing', 'review', 'filed', 'in_workflow', 'active', 'retained', 'disposition_pending', 'disposed', 'failed', 'trashed']),
+  "template": zod.union([zod.object({
+  "id": zod.string().uuid().regex(restoreDocumentResponseTemplateIdRegExp),
+  "key": zod.string(),
+  "name": zod.string(),
+  "status": zod.enum(['draft', 'active', 'retired'])
+}),zod.null()]),
   "updatedAt": zod.string().datetime({}).regex(restoreDocumentResponseUpdatedAtRegExp)
+})
+
+/**
+ * @summary Replace the tags (names; unknown names are created) (EDIT_META)
+ */
+export const setDocumentTagsPathIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+
+
+export const setDocumentTagsParams = zod.object({
+  "id": zod.string().uuid().regex(setDocumentTagsPathIdRegExp)
+})
+
+export const setDocumentTagsBodyTagsItemMax = 64;
+
+
+export const setDocumentTagsBodyTagsItemRegExp = new RegExp('^[^,]+$');
+export const setDocumentTagsBodyTagsMax = 50;
+
+
+
+export const setDocumentTagsBody = zod.object({
+  "tags": zod.array(zod.string().min(1).max(setDocumentTagsBodyTagsItemMax).regex(setDocumentTagsBodyTagsItemRegExp)).max(setDocumentTagsBodyTagsMax)
+})
+
+export const setDocumentTagsResponseTagsItemIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+
+
+export const setDocumentTagsResponse = zod.object({
+  "tags": zod.array(zod.object({
+  "color": zod.string().nullable(),
+  "id": zod.string().uuid().regex(setDocumentTagsResponseTagsItemIdRegExp),
+  "name": zod.string()
+}))
+})
+
+/**
+ * @summary Set, change or remove the template, moving values by mapping (EDIT_META, If-Match = metadata ETag)
+ */
+export const changeDocumentTemplatePathIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+
+
+export const changeDocumentTemplateParams = zod.object({
+  "id": zod.string().uuid().regex(changeDocumentTemplatePathIdRegExp)
+})
+
+export const changeDocumentTemplateHeader = zod.object({
+  "If-Match": zod.string().describe('ETag of the metadata, W\/\"<metadataVersion>\"')
+})
+
+export const changeDocumentTemplateBodyMappingRegExpTwo = new RegExp('^[a-z][a-z0-9_]{0,62}$');
+export const changeDocumentTemplateBodyTemplateIdRegExpOne = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+
+
+export const changeDocumentTemplateBody = zod.object({
+  "mapping": zod.record(zod.string(), zod.union([zod.string().regex(changeDocumentTemplateBodyMappingRegExpTwo),zod.null()])).optional(),
+  "templateId": zod.union([zod.string().uuid().regex(changeDocumentTemplateBodyTemplateIdRegExpOne),zod.null()]),
+  "values": zod.record(zod.string(), zod.unknown()).optional()
+})
+
+export const changeDocumentTemplateResponseDocumentIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const changeDocumentTemplateResponseMetadataVersionMin = -9007199254740991;
+export const changeDocumentTemplateResponseMetadataVersionMax = 9007199254740991;
+
+export const changeDocumentTemplateResponseTagsItemIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const changeDocumentTemplateResponseTemplateIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const changeDocumentTemplateResponseUpdatedAtRegExpOne = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$');
+export const changeDocumentTemplateResponseUpdatedByIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const changeDocumentTemplateResponseUsersItemIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const changeDocumentTemplateResponseValuesCurrencyRegExp = new RegExp('^[A-Z]{3}$');
+export const changeDocumentTemplateResponseValuesItemCurrencyRegExp = new RegExp('^[A-Z]{3}$');
+
+
+export const changeDocumentTemplateResponse = zod.object({
+  "documentId": zod.string().uuid().regex(changeDocumentTemplateResponseDocumentIdRegExp),
+  "metadataVersion": zod.number().min(changeDocumentTemplateResponseMetadataVersionMin).max(changeDocumentTemplateResponseMetadataVersionMax),
+  "tags": zod.array(zod.object({
+  "color": zod.string().nullable(),
+  "id": zod.string().uuid().regex(changeDocumentTemplateResponseTagsItemIdRegExp),
+  "name": zod.string()
+})),
+  "template": zod.union([zod.object({
+  "id": zod.string().uuid().regex(changeDocumentTemplateResponseTemplateIdRegExp),
+  "key": zod.string(),
+  "name": zod.string(),
+  "status": zod.enum(['draft', 'active', 'retired'])
+}),zod.null()]),
+  "updatedAt": zod.union([zod.string().datetime({}).regex(changeDocumentTemplateResponseUpdatedAtRegExpOne),zod.null()]),
+  "updatedBy": zod.union([zod.object({
+  "displayName": zod.string(),
+  "email": zod.string().nullable(),
+  "id": zod.string().uuid().regex(changeDocumentTemplateResponseUpdatedByIdRegExp)
+}),zod.null()]),
+  "users": zod.array(zod.object({
+  "displayName": zod.string(),
+  "email": zod.string().nullable(),
+  "id": zod.string().uuid().regex(changeDocumentTemplateResponseUsersItemIdRegExp)
+})),
+  "values": zod.record(zod.string(), zod.union([zod.union([zod.string(),zod.number(),zod.boolean(),zod.object({
+  "amount": zod.number(),
+  "currency": zod.string().regex(changeDocumentTemplateResponseValuesCurrencyRegExp)
+}).describe('An amount and its ISO 4217 currency')]),zod.array(zod.union([zod.string(),zod.number(),zod.boolean(),zod.object({
+  "amount": zod.number(),
+  "currency": zod.string().regex(changeDocumentTemplateResponseValuesItemCurrencyRegExp)
+}).describe('An amount and its ISO 4217 currency')])),zod.null()]))
 })
 
 /**

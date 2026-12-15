@@ -3,3 +3,5 @@ export * from './generated/zod/auth/auth.zod';
 export * from './generated/zod/me/me.zod';
 export * from './generated/zod/folders/folders.zod';
 export * from './generated/zod/documents/documents.zod';
+export * from './generated/zod/templates/templates.zod';
+export * from './generated/zod/tags/tags.zod';

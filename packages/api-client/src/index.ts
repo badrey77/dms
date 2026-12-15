@@ -4,6 +4,9 @@ export * from './generated/endpoints/auth/auth';
 export * from './generated/endpoints/me/me';
 export * from './generated/endpoints/folders/folders';
 export * from './generated/endpoints/documents/documents';
+// Phase 4: templates (T4.01) and tags (T4.03); document metadata, tags, links and history are in documents.
+export * from './generated/endpoints/templates/templates';
+export * from './generated/endpoints/tags/tags';
 // Hand-written: endpoints not in the contract yet (uploads, ingest, content) + ETag-aware reads.
 export * from './phase1/types';
 export * from './phase1/api';
