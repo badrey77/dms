@@ -30,6 +30,13 @@ module.exports = {
       to: { path: '^packages/db/(src|dist)/platform' },
     },
     {
+      name: 'relay-tx-only-from-events',
+      comment: 'RelayDb (dms_relay) bypasses RLS: only the outbox relay (@dms/events) and the worker wiring may import it (D-33, D-34)',
+      severity: 'error',
+      from: { path: '^(apps|packages)/', pathNot: '^(packages/(events|db)|apps/worker)/' },
+      to: { path: '^packages/db/(src|dist)/relay' },
+    },
+    {
       name: 'no-raw-pg-connections',
       comment: 'Queries run only inside Db.tx / Db.platformTx (D-33); apps and core never open pg connections',
       severity: 'error',

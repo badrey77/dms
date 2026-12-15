@@ -355,6 +355,15 @@ export interface PlatformAuditEvent {
   tenant_id: string | null;
 }
 
+export interface ProcessedEvent {
+  consumer: string;
+  event_id: string;
+  event_type: string;
+  id: string;
+  processed_at: Generated<Timestamp>;
+  tenant_id: string;
+}
+
 export interface RecentDocument {
   document_id: string;
   id: string;
@@ -404,6 +413,62 @@ export interface Role {
   system: Generated<boolean>;
   tenant_id: string;
   updated_at: Generated<Timestamp>;
+}
+
+export interface SavedSearch {
+  created_at: Generated<Timestamp>;
+  id: string;
+  name: string;
+  owner_id: string;
+  query: Json;
+  row_version: Generated<number>;
+  tenant_id: string;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface SavedSearchShare {
+  created_at: Generated<Timestamp>;
+  id: string;
+  principal_id: string;
+  principal_type: string;
+  saved_search_id: string;
+  tenant_id: string;
+}
+
+export interface SearchDocument {
+  acl_id: string;
+  content_chars: Generated<number>;
+  content_truncated: Generated<boolean>;
+  created_by: string | null;
+  doc_created_at: Timestamp;
+  doc_updated_at: Timestamp;
+  fields: Generated<Json>;
+  folder_id: string;
+  folder_path: string;
+  id: string;
+  indexed_at: Generated<Timestamp>;
+  meta_text: Generated<string>;
+  mime: string | null;
+  name: string;
+  page_count: number | null;
+  status: DocStatus;
+  tags: Generated<string[]>;
+  template_id: string | null;
+  tenant_id: string;
+  text_version_id: string | null;
+  tsv: string;
+  version_id: string | null;
+  version_no: number | null;
+}
+
+export interface SearchPage {
+  document_id: string;
+  id: string;
+  page_no: number;
+  tenant_id: string;
+  text: string;
+  tsv: string;
+  version_id: string;
 }
 
 export interface Tag {
@@ -545,6 +610,8 @@ export interface User {
   display_name: string;
   email: string | null;
   id: string;
+  invited_at: Timestamp | null;
+  invited_by: string | null;
   last_login_at: Timestamp | null;
   oidc_issuer: string;
   oidc_subject: string;
@@ -635,10 +702,15 @@ export interface DB {
   outbox_event: OutboxEvent;
   page: Page;
   platform_audit_event: PlatformAuditEvent;
+  processed_event: ProcessedEvent;
   recent_document: RecentDocument;
   rendition: Rendition;
   rendition_claim: RenditionClaim;
   role: Role;
+  saved_search: SavedSearch;
+  saved_search_share: SavedSearchShare;
+  search_document: SearchDocument;
+  search_page: SearchPage;
   tag: Tag;
   template: Template;
   template_field: TemplateField;

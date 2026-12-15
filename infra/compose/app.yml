@@ -12,6 +12,7 @@ x-api-image: &api-image
 x-db-env: &db-env
   DATABASE_URL_PLATFORM: postgres://dms_platform:dms_platform@postgres:5432/dms
   DATABASE_URL_OWNER: postgres://dms_owner:dms_owner@postgres:5432/dms
+  DATABASE_URL_RELAY: postgres://dms_relay:dms_relay@postgres:5432/dms
 
 x-app-env: &app-env
   NODE_ENV: development

@@ -17,6 +17,11 @@
       "types": "./dist/platform/index.d.ts",
       "default": "./dist/platform/index.js"
     },
+    "./relay": {
+      "@dms/source": "./src/relay/index.ts",
+      "types": "./dist/relay/index.d.ts",
+      "default": "./dist/relay/index.js"
+    },
     "./testing": {
       "@dms/source": "./src/testing/index.ts",
       "types": "./dist/testing/index.d.ts",

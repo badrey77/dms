@@ -26,6 +26,8 @@ export const envSchema = z.object({
     .url()
     .default('postgres://dms_platform:dms_platform@localhost:5432/dms'),
   DATABASE_URL_OWNER: z.string().url().default('postgres://dms_owner:dms_owner@localhost:5432/dms'),
+  /** Outbox relay (worker only): dms_relay, BYPASSRLS with narrow grants (T5.01, D-34). */
+  DATABASE_URL_RELAY: z.string().url().default('postgres://dms_relay:dms_relay@localhost:5432/dms'),
   DATABASE_POOL_MAX: z.coerce.number().int().positive().default(10),
 
   /** Tenancy (D-35). Tenant hosts are `<slug>.<BASE_DOMAIN>`; operators use `platform.<BASE_DOMAIN>`. */
