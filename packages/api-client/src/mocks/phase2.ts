@@ -59,12 +59,12 @@ function resource(c: Ctx, kind: Kind, id: string): { rights: Right[]; name: stri
   return rights.includes('readMeta') ? { rights, name: md.doc.name } : notFoundDoc();
 }
 
-function toPrincipal(world: MockWorld, type: PrincipalType, id: string | null): Principal {
+export function toPrincipal(world: MockWorld, type: PrincipalType, id: string | null): Principal {
   const p: Principal = { type, id: type === 'everyone' ? null : id, displayName: principalName(world.dir, type, id), secondary: null, status: null };
   if (type === 'user') {
     const u = world.dir.users.find((x) => x.user.id === id);
     p.secondary = u?.user.email ?? null;
-    p.status = u?.status ?? null;
+    p.status = u ? (u.status === 'disabled' ? 'disabled' : 'active') : null;
   }
   if (type === 'role') p.secondary = world.dir.roles.find((r) => r.id === id)?.key ?? null;
   if (type === 'group') p.secondary = 'idp';
@@ -136,7 +136,7 @@ export const phase2Handlers: HttpHandler[] = [
     const q = (new URL(request.url).searchParams.get('q') ?? '').trim().toLowerCase();
     const { dir } = c.world;
     const all: Principal[] = [
-      ...dir.users.filter((u) => u.status === 'active').map((u) => toPrincipal(c.world, 'user', u.user.id)),
+      ...dir.users.filter((u) => u.status !== 'disabled').map((u) => toPrincipal(c.world, 'user', u.user.id)),
       ...dir.groups.map((g) => toPrincipal(c.world, 'group', g.id)),
       ...dir.roles.map((r) => toPrincipal(c.world, 'role', r.id)),
       toPrincipal(c.world, 'everyone', null),

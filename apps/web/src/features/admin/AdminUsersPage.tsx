@@ -31,6 +31,7 @@ import { problemMessage } from '../../lib/problems';
 import { useAccess } from '../auth/access';
 import { useSession } from '../auth/session';
 import { ForbiddenPage } from '../errors/ErrorPages';
+import { InviteUserDialog } from './InviteUserDialog';
 
 /** Roles dialog: the user's role set as checkboxes; saves `PUT /users/{id}/roles {roleIds}`. */
 function UserRolesDialog({ user, onClose }: { user: AdminUser; onClose: () => void }) {
@@ -115,6 +116,7 @@ export function AdminUsersPage() {
     return () => clearTimeout(h);
   }, [q]);
   const [dialog, setDialog] = useState<null | { kind: 'roles' | 'deactivate'; user: AdminUser }>(null);
+  const [inviting, setInviting] = useState(false);
   const users = useQuery({
     queryKey: adminUsersQueryKey(debounced),
     queryFn: ({ signal }) => listAdminUsers({ q: debounced || undefined }, signal),
@@ -164,11 +166,18 @@ export function AdminUsersPage() {
         id: 'status',
         header: t('admin.users.columnStatus'),
         sortValue: (u) => u.status,
-        cell: (u) => (
-          <StatusPill tone={u.status === 'active' ? 'success' : 'danger'} icon={u.status === 'active' ? undefined : 'user-off'}>
-            {t(`admin.users.status.${u.status}`)}
-          </StatusPill>
-        ),
+        cell: (u) => {
+          // `invited` (T5.07) is not in the generated status union yet.
+          const status = u.status as string;
+          return (
+            <StatusPill
+              tone={status === 'active' ? 'success' : status === 'invited' ? 'primary' : 'danger'}
+              icon={status === 'disabled' ? 'user-off' : status === 'invited' ? 'mail' : undefined}
+            >
+              {t(`admin.users.status.${status}`, { defaultValue: status })}
+            </StatusPill>
+          );
+        },
       },
       {
         id: 'lastLogin',
@@ -187,7 +196,7 @@ export function AdminUsersPage() {
               <Icon name="key" />
               {t('admin.users.roles')}
             </Button>
-            {u.status === 'active' ? (
+            {u.status !== 'disabled' ? (
               <Button
                 variant="danger"
                 isDisabled={u.id === me.id}
@@ -213,7 +222,16 @@ export function AdminUsersPage() {
 
   return (
     <>
-      <PageHeader title={t('admin.users.title')} before={<div><ZonePill zone="admin">{t('nav.admin')}</ZonePill></div>} />
+      <PageHeader
+        title={t('admin.users.title')}
+        before={<div><ZonePill zone="admin">{t('nav.admin')}</ZonePill></div>}
+        actions={
+          <Button variant="primary" onPress={() => setInviting(true)}>
+            <Icon name="mail" />
+            {t('admin.invite.open')}
+          </Button>
+        }
+      />
       <div className="flex flex-col gap-3">
         <TextField label={t('admin.users.search')} type="search" value={q} onChange={setQ} className="max-w-sm" />
         {users.isPending ? (
@@ -232,6 +250,7 @@ export function AdminUsersPage() {
           />
         )}
       </div>
+      {inviting && <InviteUserDialog onClose={() => setInviting(false)} />}
       {dialog?.kind === 'roles' && <UserRolesDialog user={dialog.user} onClose={() => setDialog(null)} />}
       {dialog?.kind === 'deactivate' && (
         <AlertDialog

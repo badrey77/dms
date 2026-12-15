@@ -6,6 +6,7 @@ import { useAccess } from '../features/auth/access';
 import { useSession } from '../features/auth/session';
 import { SessionExpiryWarning } from '../features/auth/SessionExpiryWarning';
 import { useSignOut } from '../features/auth/useSignOut';
+import { GlobalSearch } from '../features/search/GlobalSearch';
 import { useOnlineStatus } from './useOnlineStatus';
 
 /** Skip link: first focusable element, visible on focus (SC 2.4.1). */
@@ -80,7 +81,10 @@ function TopBar() {
           {tenant.name}
         </span>
       </p>
-      <div className="ml-auto flex items-center gap-2">
+      <div className="flex-1 min-w-0 flex justify-center px-2">
+        <GlobalSearch />
+      </div>
+      <div className="flex items-center gap-2">
         <UserMenu />
       </div>
     </header>
@@ -125,12 +129,15 @@ function SideNav() {
   const items: NavItem[] = [
     { to: '/', label: t('nav.home'), icon: 'home', end: true },
     { to: '/browse', label: t('nav.browse'), icon: 'browse' },
+    { to: '/search', label: t('nav.search'), icon: 'search', end: true },
+    { to: '/search/saved', label: t('nav.savedSearches'), icon: 'bookmark' },
     { to: '/uploads', label: t('nav.uploads'), icon: 'inbox' },
     { to: '/trash', label: t('nav.trash'), icon: 'trash' },
   ];
   const admin: NavItem[] = [
     ...(can('admin.users') ? [{ to: '/admin/users', label: t('nav.adminUsers'), icon: 'users' as const }] : []),
     ...(can('admin.roles') ? [{ to: '/admin/roles', label: t('nav.adminRoles'), icon: 'key' as const }] : []),
+    ...(can('admin.acls') ? [{ to: '/admin/folders', label: t('nav.adminFolders'), icon: 'folder' as const }] : []),
     ...(can('admin.templates') ? [{ to: '/admin/templates', label: t('nav.adminTemplates'), icon: 'template' as const }] : []),
   ];
   return (

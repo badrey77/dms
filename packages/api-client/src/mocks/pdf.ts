@@ -55,9 +55,11 @@ function annualReport(n: number): string[] {
 
 function invoice(title: string, revision: number, n: number): string[] {
   if (n > 1) return [`Terms and conditions, part ${n - 1}`, '', 'Payment is due within 30 days of the invoice date.', 'Late payments bear interest at the legal rate.'];
+  // Phase 5 seed: invoices named after another vendor ("INV-5003 Globex.pdf") carry that vendor.
+  const vendor = /globex/i.test(title) ? 'Globex Ltd, 3 Harbour Road, Leeds' : /initech/i.test(title) ? 'Initech Inc, 40 Main Street, Austin' : 'Acme SA, 12 rue des Lilas, Lyon';
   return [
     `Invoice ${title.replace(/^.*?(INV-?\d+).*$/i, '$1')}`,
-    'Vendor: Acme SA, 12 rue des Lilas, Lyon',
+    `Vendor: ${vendor}`,
     '',
     revision === 1 ? 'Amount: 1 240,00 EUR (VAT 20 percent)' : `Amount: 1 488,00 EUR (VAT 20 percent, corrected r${revision})`,
     'Due date: 2026-12-31',

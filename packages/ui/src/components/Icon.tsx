@@ -52,6 +52,8 @@ const paths = {
   'arrow-up': 'M12 19V5M6 11l6-6 6 6',
   'arrow-down': 'M12 5v14M6 13l6 6 6-6',
   template: 'M4 4h16v16H4zM4 9h16M9 9v11',
+  bookmark: 'M6 3h12v18l-6-4.5L6 21z',
+  mail: 'M3 6h18v12H3zM3 7l9 6 9-6',
 } as const;
 
 export type IconName = keyof typeof paths;

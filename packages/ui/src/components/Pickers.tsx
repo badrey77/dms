@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 import {
   Button as RACButton,
   ComboBox as RACComboBox,
@@ -89,16 +89,40 @@ export interface ComboBoxProps<T extends object> extends Omit<RACComboBoxProps<T
   children: ReactNode | ((item: T) => ReactNode);
   /** Shown in the popover when there are no items (e.g. "No matches"). */
   emptyText?: string;
+  /** Hides the label visually (still the accessible name), e.g. the top bar's search box. */
+  hideLabel?: boolean;
+  /** Leaves out the chevron button (a pure autocomplete, e.g. search suggestions). */
+  hideButton?: boolean;
+  /** Ref of the text input (e.g. to focus it from a keyboard shortcut). */
+  inputRef?: Ref<HTMLInputElement>;
+  /** `aria-keyshortcuts` of the input. */
+  keyShortcuts?: string;
+  /** Extra classes of the input. */
+  inputClassName?: string;
 }
 
 /**
  * Labelled autocomplete (React Aria ComboBox). With `items` + `inputValue` / `onInputChange` it drives async
  * search (e.g. the principal picker); arrow keys, Enter and Escape follow the ARIA combobox pattern.
  */
-export function ComboBox<T extends object>({ label, description, errorMessage, placeholder, children, emptyText, className, ...props }: ComboBoxProps<T>) {
+export function ComboBox<T extends object>({
+  label,
+  description,
+  errorMessage,
+  placeholder,
+  children,
+  emptyText,
+  hideLabel,
+  hideButton,
+  inputRef,
+  keyShortcuts,
+  inputClassName,
+  className,
+  ...props
+}: ComboBoxProps<T>) {
   return (
     <RACComboBox {...props} className={withClass(className, 'flex flex-col gap-1')}>
-      <Label className={fieldLabel}>
+      <Label className={cx(fieldLabel, hideLabel && 'sr-only')}>
         {label}
         {props.isRequired && (
           <span aria-hidden="true" className="text-danger">
@@ -108,10 +132,17 @@ export function ComboBox<T extends object>({ label, description, errorMessage, p
         )}
       </Label>
       <div className="relative flex">
-        <Input placeholder={placeholder} className={cx(control, 'flex-1 pr-8 placeholder:text-muted')} />
-        <RACButton className="absolute right-0 top-0 h-full w-8 inline-flex items-center justify-center text-muted cursor-pointer" aria-label={label}>
-          <Icon name="chevron-down" size={14} />
-        </RACButton>
+        <Input
+          ref={inputRef}
+          placeholder={placeholder}
+          aria-keyshortcuts={keyShortcuts}
+          className={cx(control, 'flex-1 placeholder:text-muted', !hideButton && 'pr-8', inputClassName)}
+        />
+        {!hideButton && (
+          <RACButton className="absolute right-0 top-0 h-full w-8 inline-flex items-center justify-center text-muted cursor-pointer" aria-label={label}>
+            <Icon name="chevron-down" size={14} />
+          </RACButton>
+        )}
       </div>
       {description && (
         <Text slot="description" className="text-xs text-muted">
