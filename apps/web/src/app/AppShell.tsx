@@ -131,6 +131,7 @@ function SideNav() {
   const admin: NavItem[] = [
     ...(can('admin.users') ? [{ to: '/admin/users', label: t('nav.adminUsers'), icon: 'users' as const }] : []),
     ...(can('admin.roles') ? [{ to: '/admin/roles', label: t('nav.adminRoles'), icon: 'key' as const }] : []),
+    ...(can('admin.templates') ? [{ to: '/admin/templates', label: t('nav.adminTemplates'), icon: 'template' as const }] : []),
   ];
   return (
     <nav aria-label={t('nav.main')} className="w-14 md:w-56 shrink-0 border-r border-subtle bg-surface py-3 flex flex-col gap-4">
