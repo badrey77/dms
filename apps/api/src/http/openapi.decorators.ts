@@ -9,7 +9,7 @@ const DESCRIPTIONS: Record<number, string> = {
   404: 'Not found, or no READ_META right (NOT_FOUND, TENANT_NOT_FOUND)',
   409: 'Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT)',
   412: 'ETag mismatch (VERSION_CONFLICT)',
-  422: 'Idempotency-Key reused with another request (IDEMPOTENCY_KEY_REUSED)',
+  422: 'Unprocessable (IDEMPOTENCY_KEY_REUSED; METADATA_INVALID with errors[] = {path, field, code, message})',
   428: 'If-Match required (PRECONDITION_REQUIRED)',
   501: 'Not implemented yet (NOT_IMPLEMENTED)',
 };

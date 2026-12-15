@@ -18,6 +18,7 @@ import {
   type RecentDocument,
   type RecentDocumentsPage,
   type RecentDocumentsQuery,
+  type TemplateRef,
 } from '@dms/contracts';
 import { AclReassigned, DocumentLocked, DocumentMoved, DocumentRenamed, DocumentUnlocked, DocumentVersionCreated } from '@dms/contracts/events';
 import { applyDocumentOverlays, decide, type PrincipalSet } from '@dms/domain/acl';
@@ -487,6 +488,7 @@ export class DocumentsService {
         query = query.where(sql<SqlBool>`d.id = any(${sql.val(locked.map((l) => l.document_id))}::uuid[])`);
       }
       if (q.folderId) query = query.where('d.folder_id', '=', q.folderId);
+      if (q.q) query = query.where(sql<SqlBool>`strpos(lower(d.name), lower(${q.q})) > 0`);
       if (trash) {
         query = query.orderBy('d.trashed_at', 'desc').orderBy('d.id', 'desc');
         if (q.cursor) {
@@ -619,6 +621,7 @@ export class DocumentsService {
         lock: a.lock ? toLockDto(a.lock, users) : null,
         legalHold: d.legalHold,
         rights: a.rights,
+        template: await templateRef(trx, d.templateId),
         createdAt: d.createdAt.toISOString(),
         updatedAt: d.updatedAt.toISOString(),
         createdBy: userOrUnknown(users, d.createdBy),
@@ -634,6 +637,13 @@ export class DocumentsService {
     const v = toVersionRecord(r);
     return toVersionDto(v, await this.users.summaries(trx, [v.createdBy]));
   }
+}
+
+/** `{id, key, name, status}` of a template (Document.template, DocumentMetadata.template). */
+export async function templateRef(trx: Tx, templateId: string | null): Promise<TemplateRef | null> {
+  if (!templateId) return null;
+  const t = await trx.selectFrom('template').select(['id', 'key', 'name', 'status']).where('id', '=', templateId).executeTakeFirst();
+  return t ? { id: t.id, key: t.key, name: t.name, status: t.status as TemplateRef['status'] } : null;
 }
 
 export function checkIfMatch(ifMatch: string | undefined, rowVersion: number, what: string): void {

@@ -26,6 +26,8 @@ export const DocumentListQuerySchema = PageQuerySchema.extend({
   trashedBy: z.union([z.literal('me'), z.uuid()]).optional(),
   checkedOutBy: z.literal('me').optional(),
   folderId: z.uuid().optional(),
+  /** Name contains (case-insensitive), e.g. the link picker (T4.04). */
+  q: z.string().trim().min(1).max(100).optional(),
 });
 export type DocumentListQuery = z.infer<typeof DocumentListQuerySchema>;
 

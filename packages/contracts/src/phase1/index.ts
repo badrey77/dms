@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { UserSummarySchema } from '../iam.js';
 import { PageQuerySchema, cursorPage } from '../pagination.js';
 import { RightsSchema } from '../rights.js';
+import { TemplateRefSchema } from '../template-ref.js';
 
 /** Document lifecycle statuses (D-10). */
 export const DOCUMENT_STATUSES = [
@@ -65,6 +66,8 @@ export const DocumentSchema = z
     lock: DocumentLockSchema.nullable(),
     legalHold: z.boolean(),
     rights: RightsSchema,
+    /** The document's metadata template (T4.02); null when it has none. */
+    template: TemplateRefSchema.nullable(),
     createdAt: dateTime(),
     updatedAt: dateTime(),
     createdBy: UserSummarySchema,

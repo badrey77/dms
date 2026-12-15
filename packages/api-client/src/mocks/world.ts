@@ -180,6 +180,7 @@ export function createDoc(world: MockWorld, input: NewDocInput): MockDoc {
       legalHold: false,
       failureReason: null,
       rights: [...ALL_RIGHTS],
+      template: null,
       rowVersion: 1,
       createdAt: iso(now),
       updatedAt: iso(now),

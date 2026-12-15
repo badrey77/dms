@@ -38,6 +38,8 @@ export const ERROR_CODES = {
   FOLDER_NOT_EMPTY: { status: 409, title: 'The folder is not empty' },
   INVALID_MOVE: { status: 409, title: 'The item cannot be moved there' },
   PERMISSION_REQUIRED: { status: 403, title: 'A system permission is required' },
+  // Phase 4: per-field errors in `errors[]` ({path: 'values.<key>', field: '<key>', code, message}).
+  METADATA_INVALID: { status: 422, title: 'Some metadata values are invalid' },
   // content and capture (PIPE, Phase 1+)
   UPLOAD_EXPIRED: { status: 410, title: 'The upload expired' },
   UPLOAD_NOT_COMPLETE: { status: 409, title: 'The upload is not complete' },
@@ -68,7 +70,15 @@ export const ProblemSchema = z
     detail: z.string().optional(),
     instance: z.string().optional(),
     errors: z
-      .array(z.object({ path: z.string(), message: z.string(), code: z.string().optional() }))
+      .array(
+        z.object({
+          path: z.string(),
+          message: z.string(),
+          code: z.string().optional(),
+          /** Metadata field key (422 `METADATA_INVALID`). */
+          field: z.string().optional(),
+        }),
+      )
       .optional(),
   })
   .meta({ id: 'Problem' });

@@ -29,20 +29,30 @@ import type {
   BreakGlass,
   BreakGlassGrant,
   CancelCheckoutParams,
+  ChangeTemplate,
   Checkin,
   CheckinAccepted,
+  CreateDocumentLink,
   Document,
+  DocumentLink,
+  DocumentLinks,
   DocumentListPage,
   DocumentLock,
+  DocumentMetadata,
+  DocumentTags,
   DocumentVersion,
   DocumentVersionsPage,
+  GetDocumentMetadataHistoryParams,
   ListDocumentActivityParams,
   ListDocumentVersionsParams,
   ListDocumentsParams,
+  MetadataHistoryPage,
   Move,
   Problem,
   RestoreVersionDto,
-  UpdateDocument
+  SetDocumentTags,
+  UpdateDocument,
+  UpdateMetadata
 } from '../../model';
 
 import { apiFetch } from '../../../http/fetcher';
@@ -723,6 +733,481 @@ export const useCheckoutDocument = <TError = ErrorType<Problem>,
       return useMutation(mutationOptions, queryClient);
     }
     /**
+ * @summary Links whose other end the caller can read (hidden ends are left out)
+ */
+export const listDocumentLinks = (
+    id: string,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+      
+      
+      return apiFetch<DocumentLinks>(
+      {url: `/api/v1/documents/${id}/links`, method: 'GET', signal
+    },
+      options);
+    }
+  
+
+
+
+export const getListDocumentLinksQueryKey = (id?: string,) => {
+    return [
+    `/api/v1/documents/${id}/links`
+    ] as const;
+    }
+
+    
+export const getListDocumentLinksQueryOptions = <TData = Awaited<ReturnType<typeof listDocumentLinks>>, TError = ErrorType<Problem>>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listDocumentLinks>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListDocumentLinksQueryKey(id);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listDocumentLinks>>> = ({ signal }) => listDocumentLinks(id, requestOptions, signal);
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(id), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listDocumentLinks>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListDocumentLinksQueryResult = NonNullable<Awaited<ReturnType<typeof listDocumentLinks>>>
+export type ListDocumentLinksQueryError = ErrorType<Problem>
+
+
+export function useListDocumentLinks<TData = Awaited<ReturnType<typeof listDocumentLinks>>, TError = ErrorType<Problem>>(
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listDocumentLinks>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listDocumentLinks>>,
+          TError,
+          Awaited<ReturnType<typeof listDocumentLinks>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListDocumentLinks<TData = Awaited<ReturnType<typeof listDocumentLinks>>, TError = ErrorType<Problem>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listDocumentLinks>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listDocumentLinks>>,
+          TError,
+          Awaited<ReturnType<typeof listDocumentLinks>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListDocumentLinks<TData = Awaited<ReturnType<typeof listDocumentLinks>>, TError = ErrorType<Problem>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listDocumentLinks>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Links whose other end the caller can read (hidden ends are left out)
+ */
+
+export function useListDocumentLinks<TData = Awaited<ReturnType<typeof listDocumentLinks>>, TError = ErrorType<Problem>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listDocumentLinks>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListDocumentLinksQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * @summary Link to another document (EDIT_META here, READ_META on the target; 404 when it is hidden)
+ */
+export const createDocumentLink = (
+    id: string,
+    createDocumentLink: BodyType<CreateDocumentLink>,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+      
+      
+      return apiFetch<DocumentLink>(
+      {url: `/api/v1/documents/${id}/links`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: createDocumentLink, signal
+    },
+      options);
+    }
+  
+
+
+export const getCreateDocumentLinkMutationOptions = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createDocumentLink>>, TError,{id: string;data: BodyType<CreateDocumentLink>}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createDocumentLink>>, TError,{id: string;data: BodyType<CreateDocumentLink>}, TContext> => {
+
+const mutationKey = ['createDocumentLink'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createDocumentLink>>, {id: string;data: BodyType<CreateDocumentLink>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  createDocumentLink(id,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateDocumentLinkMutationResult = NonNullable<Awaited<ReturnType<typeof createDocumentLink>>>
+    export type CreateDocumentLinkMutationBody = BodyType<CreateDocumentLink>
+    export type CreateDocumentLinkMutationError = ErrorType<Problem>
+
+    /**
+ * @summary Link to another document (EDIT_META here, READ_META on the target; 404 when it is hidden)
+ */
+export const useCreateDocumentLink = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createDocumentLink>>, TError,{id: string;data: BodyType<CreateDocumentLink>}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createDocumentLink>>,
+        TError,
+        {id: string;data: BodyType<CreateDocumentLink>},
+        TContext
+      > => {
+
+      const mutationOptions = getCreateDocumentLinkMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * @summary Remove a link of this document (EDIT_META; its other end must be readable)
+ */
+export const deleteDocumentLink = (
+    id: string,
+    linkId: string,
+ options?: SecondParameter<typeof apiFetch>,) => {
+      
+      
+      return apiFetch<void>(
+      {url: `/api/v1/documents/${id}/links/${linkId}`, method: 'DELETE'
+    },
+      options);
+    }
+  
+
+
+export const getDeleteDocumentLinkMutationOptions = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteDocumentLink>>, TError,{id: string;linkId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteDocumentLink>>, TError,{id: string;linkId: string}, TContext> => {
+
+const mutationKey = ['deleteDocumentLink'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteDocumentLink>>, {id: string;linkId: string}> = (props) => {
+          const {id,linkId} = props ?? {};
+
+          return  deleteDocumentLink(id,linkId,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteDocumentLinkMutationResult = NonNullable<Awaited<ReturnType<typeof deleteDocumentLink>>>
+    
+    export type DeleteDocumentLinkMutationError = ErrorType<Problem>
+
+    /**
+ * @summary Remove a link of this document (EDIT_META; its other end must be readable)
+ */
+export const useDeleteDocumentLink = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteDocumentLink>>, TError,{id: string;linkId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteDocumentLink>>,
+        TError,
+        {id: string;linkId: string},
+        TContext
+      > => {
+
+      const mutationOptions = getDeleteDocumentLinkMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * @summary Template, field values, tags; ETag = metadataVersion (READ_META)
+ */
+export const getDocumentMetadata = (
+    id: string,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+      
+      
+      return apiFetch<DocumentMetadata>(
+      {url: `/api/v1/documents/${id}/metadata`, method: 'GET', signal
+    },
+      options);
+    }
+  
+
+
+
+export const getGetDocumentMetadataQueryKey = (id?: string,) => {
+    return [
+    `/api/v1/documents/${id}/metadata`
+    ] as const;
+    }
+
+    
+export const getGetDocumentMetadataQueryOptions = <TData = Awaited<ReturnType<typeof getDocumentMetadata>>, TError = ErrorType<Problem>>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDocumentMetadata>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetDocumentMetadataQueryKey(id);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getDocumentMetadata>>> = ({ signal }) => getDocumentMetadata(id, requestOptions, signal);
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(id), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getDocumentMetadata>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetDocumentMetadataQueryResult = NonNullable<Awaited<ReturnType<typeof getDocumentMetadata>>>
+export type GetDocumentMetadataQueryError = ErrorType<Problem>
+
+
+export function useGetDocumentMetadata<TData = Awaited<ReturnType<typeof getDocumentMetadata>>, TError = ErrorType<Problem>>(
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDocumentMetadata>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getDocumentMetadata>>,
+          TError,
+          Awaited<ReturnType<typeof getDocumentMetadata>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetDocumentMetadata<TData = Awaited<ReturnType<typeof getDocumentMetadata>>, TError = ErrorType<Problem>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDocumentMetadata>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getDocumentMetadata>>,
+          TError,
+          Awaited<ReturnType<typeof getDocumentMetadata>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetDocumentMetadata<TData = Awaited<ReturnType<typeof getDocumentMetadata>>, TError = ErrorType<Problem>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDocumentMetadata>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Template, field values, tags; ETag = metadataVersion (READ_META)
+ */
+
+export function useGetDocumentMetadata<TData = Awaited<ReturnType<typeof getDocumentMetadata>>, TError = ErrorType<Problem>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDocumentMetadata>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetDocumentMetadataQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * @summary Replace the field values (whole set; EDIT_META, If-Match). 422 METADATA_INVALID with errors per field
+ */
+export const updateDocumentMetadata = (
+    id: string,
+    updateMetadata: BodyType<UpdateMetadata>,
+ options?: SecondParameter<typeof apiFetch>,) => {
+      
+      
+      return apiFetch<DocumentMetadata>(
+      {url: `/api/v1/documents/${id}/metadata`, method: 'PUT',
+      headers: {'Content-Type': 'application/json', },
+      data: updateMetadata
+    },
+      options);
+    }
+  
+
+
+export const getUpdateDocumentMetadataMutationOptions = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateDocumentMetadata>>, TError,{id: string;data: BodyType<UpdateMetadata>}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateDocumentMetadata>>, TError,{id: string;data: BodyType<UpdateMetadata>}, TContext> => {
+
+const mutationKey = ['updateDocumentMetadata'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateDocumentMetadata>>, {id: string;data: BodyType<UpdateMetadata>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateDocumentMetadata(id,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateDocumentMetadataMutationResult = NonNullable<Awaited<ReturnType<typeof updateDocumentMetadata>>>
+    export type UpdateDocumentMetadataMutationBody = BodyType<UpdateMetadata>
+    export type UpdateDocumentMetadataMutationError = ErrorType<Problem>
+
+    /**
+ * @summary Replace the field values (whole set; EDIT_META, If-Match). 422 METADATA_INVALID with errors per field
+ */
+export const useUpdateDocumentMetadata = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateDocumentMetadata>>, TError,{id: string;data: BodyType<UpdateMetadata>}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateDocumentMetadata>>,
+        TError,
+        {id: string;data: BodyType<UpdateMetadata>},
+        TContext
+      > => {
+
+      const mutationOptions = getUpdateDocumentMetadataMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * @summary Metadata, template and tag changes with before/after, who and when (from the audit log)
+ */
+export const getDocumentMetadataHistory = (
+    id: string,
+    params?: GetDocumentMetadataHistoryParams,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+      
+      
+      return apiFetch<MetadataHistoryPage>(
+      {url: `/api/v1/documents/${id}/metadata/history`, method: 'GET',
+        params, signal
+    },
+      options);
+    }
+  
+
+
+
+export const getGetDocumentMetadataHistoryQueryKey = (id?: string,
+    params?: GetDocumentMetadataHistoryParams,) => {
+    return [
+    `/api/v1/documents/${id}/metadata/history`, ...(params ? [params]: [])
+    ] as const;
+    }
+
+    
+export const getGetDocumentMetadataHistoryQueryOptions = <TData = Awaited<ReturnType<typeof getDocumentMetadataHistory>>, TError = ErrorType<Problem>>(id: string,
+    params?: GetDocumentMetadataHistoryParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDocumentMetadataHistory>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetDocumentMetadataHistoryQueryKey(id,params);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getDocumentMetadataHistory>>> = ({ signal }) => getDocumentMetadataHistory(id,params, requestOptions, signal);
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(id), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getDocumentMetadataHistory>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetDocumentMetadataHistoryQueryResult = NonNullable<Awaited<ReturnType<typeof getDocumentMetadataHistory>>>
+export type GetDocumentMetadataHistoryQueryError = ErrorType<Problem>
+
+
+export function useGetDocumentMetadataHistory<TData = Awaited<ReturnType<typeof getDocumentMetadataHistory>>, TError = ErrorType<Problem>>(
+ id: string,
+    params: undefined |  GetDocumentMetadataHistoryParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDocumentMetadataHistory>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getDocumentMetadataHistory>>,
+          TError,
+          Awaited<ReturnType<typeof getDocumentMetadataHistory>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetDocumentMetadataHistory<TData = Awaited<ReturnType<typeof getDocumentMetadataHistory>>, TError = ErrorType<Problem>>(
+ id: string,
+    params?: GetDocumentMetadataHistoryParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDocumentMetadataHistory>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getDocumentMetadataHistory>>,
+          TError,
+          Awaited<ReturnType<typeof getDocumentMetadataHistory>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetDocumentMetadataHistory<TData = Awaited<ReturnType<typeof getDocumentMetadataHistory>>, TError = ErrorType<Problem>>(
+ id: string,
+    params?: GetDocumentMetadataHistoryParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDocumentMetadataHistory>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Metadata, template and tag changes with before/after, who and when (from the audit log)
+ */
+
+export function useGetDocumentMetadataHistory<TData = Awaited<ReturnType<typeof getDocumentMetadataHistory>>, TError = ErrorType<Problem>>(
+ id: string,
+    params?: GetDocumentMetadataHistoryParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDocumentMetadataHistory>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetDocumentMetadataHistoryQueryOptions(id,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
  * @summary Move a document (EDIT_META on it, CREATE on the target folder; If-Match); an inherited ACL follows
  */
 export const moveDocument = (
@@ -846,6 +1331,134 @@ export const useRestoreDocument = <TError = ErrorType<Problem>,
       > => {
 
       const mutationOptions = getRestoreDocumentMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * @summary Replace the tags (names; unknown names are created) (EDIT_META)
+ */
+export const setDocumentTags = (
+    id: string,
+    setDocumentTags: BodyType<SetDocumentTags>,
+ options?: SecondParameter<typeof apiFetch>,) => {
+      
+      
+      return apiFetch<DocumentTags>(
+      {url: `/api/v1/documents/${id}/tags`, method: 'PUT',
+      headers: {'Content-Type': 'application/json', },
+      data: setDocumentTags
+    },
+      options);
+    }
+  
+
+
+export const getSetDocumentTagsMutationOptions = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setDocumentTags>>, TError,{id: string;data: BodyType<SetDocumentTags>}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof setDocumentTags>>, TError,{id: string;data: BodyType<SetDocumentTags>}, TContext> => {
+
+const mutationKey = ['setDocumentTags'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setDocumentTags>>, {id: string;data: BodyType<SetDocumentTags>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  setDocumentTags(id,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SetDocumentTagsMutationResult = NonNullable<Awaited<ReturnType<typeof setDocumentTags>>>
+    export type SetDocumentTagsMutationBody = BodyType<SetDocumentTags>
+    export type SetDocumentTagsMutationError = ErrorType<Problem>
+
+    /**
+ * @summary Replace the tags (names; unknown names are created) (EDIT_META)
+ */
+export const useSetDocumentTags = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setDocumentTags>>, TError,{id: string;data: BodyType<SetDocumentTags>}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof setDocumentTags>>,
+        TError,
+        {id: string;data: BodyType<SetDocumentTags>},
+        TContext
+      > => {
+
+      const mutationOptions = getSetDocumentTagsMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * @summary Set, change or remove the template, moving values by mapping (EDIT_META, If-Match = metadata ETag)
+ */
+export const changeDocumentTemplate = (
+    id: string,
+    changeTemplate: BodyType<ChangeTemplate>,
+ options?: SecondParameter<typeof apiFetch>,) => {
+      
+      
+      return apiFetch<DocumentMetadata>(
+      {url: `/api/v1/documents/${id}/template`, method: 'PUT',
+      headers: {'Content-Type': 'application/json', },
+      data: changeTemplate
+    },
+      options);
+    }
+  
+
+
+export const getChangeDocumentTemplateMutationOptions = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeDocumentTemplate>>, TError,{id: string;data: BodyType<ChangeTemplate>}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof changeDocumentTemplate>>, TError,{id: string;data: BodyType<ChangeTemplate>}, TContext> => {
+
+const mutationKey = ['changeDocumentTemplate'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof changeDocumentTemplate>>, {id: string;data: BodyType<ChangeTemplate>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  changeDocumentTemplate(id,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ChangeDocumentTemplateMutationResult = NonNullable<Awaited<ReturnType<typeof changeDocumentTemplate>>>
+    export type ChangeDocumentTemplateMutationBody = BodyType<ChangeTemplate>
+    export type ChangeDocumentTemplateMutationError = ErrorType<Problem>
+
+    /**
+ * @summary Set, change or remove the template, moving values by mapping (EDIT_META, If-Match = metadata ETag)
+ */
+export const useChangeDocumentTemplate = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeDocumentTemplate>>, TError,{id: string;data: BodyType<ChangeTemplate>}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof changeDocumentTemplate>>,
+        TError,
+        {id: string;data: BodyType<ChangeTemplate>},
+        TContext
+      > => {
+
+      const mutationOptions = getChangeDocumentTemplateMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

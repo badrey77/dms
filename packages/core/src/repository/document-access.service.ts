@@ -27,6 +27,10 @@ export interface DocumentRecord {
   createdAt: Date;
   updatedAt: Date;
   rowVersion: number;
+  /** Metadata template (T4.02). */
+  templateId: string | null;
+  /** ETag of the metadata (T4.02), separate from rowVersion. */
+  metadataVersion: number;
 }
 
 export interface VersionRecord {
@@ -192,6 +196,8 @@ export async function selectDocument(trx: Tx, id: string, forUpdate: boolean): P
       'created_at',
       'updated_at',
       'row_version',
+      'template_id',
+      'metadata_version',
     ])
     .where('id', '=', id)
     .where('deleted_at', 'is', null);
@@ -217,6 +223,8 @@ export function toDocumentRecord(r: {
   created_at: Date;
   updated_at: Date;
   row_version: number;
+  template_id: string | null;
+  metadata_version: number;
 }): DocumentRecord {
   return {
     id: r.id,
@@ -235,6 +243,8 @@ export function toDocumentRecord(r: {
     createdAt: r.created_at,
     updatedAt: r.updated_at,
     rowVersion: r.row_version,
+    templateId: r.template_id,
+    metadataVersion: r.metadata_version,
   };
 }
 

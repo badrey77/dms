@@ -5,6 +5,7 @@ import { eventEnvelopeSchema, type EventActor, type EventEnvelope, type TraceCon
 import { REPOSITORY_EVENTS } from './repository.js';
 import { PIPE_EVENTS } from './pipeline.js';
 import { IAM_EVENTS } from './iam.js';
+import { METADATA_EVENTS } from './metadata.js';
 
 export { defineEvent, type EventDefinition } from './define.js';
 
@@ -26,9 +27,9 @@ export const UserProvisioned = defineEvent({
 
 /**
  * Every known event. Each context keeps its definitions in its own file and is spread here
- * (CORE: repository.ts, iam.ts; PIPE: pipeline.ts).
+ * (CORE: repository.ts, iam.ts, metadata.ts; PIPE: pipeline.ts).
  */
-export const EVENTS = [TenantProvisioned, UserProvisioned, ...REPOSITORY_EVENTS, ...IAM_EVENTS, ...PIPE_EVENTS] as const;
+export const EVENTS = [TenantProvisioned, UserProvisioned, ...REPOSITORY_EVENTS, ...IAM_EVENTS, ...METADATA_EVENTS, ...PIPE_EVENTS] as const;
 export type KnownEvent = (typeof EVENTS)[number];
 export type KnownEventType = KnownEvent['type'];
 export type PayloadOf<T extends KnownEventType> = z.infer<

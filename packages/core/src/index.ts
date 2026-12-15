@@ -175,3 +175,11 @@ export { StageError, classifyError } from './pipeline/errors.js';
 export type { StageHandler, StageContext, StageOutcome } from './pipeline/stage.js';
 export { NormalizeStage, EAGER_PAGES } from './pipeline/stages/normalize.stage.js';
 export { loadJob } from './capture/ingest-jobs.js';
+
+// metadata (Phase 4)
+export { MetadataModule } from './metadata/metadata.module.js';
+export { TemplatesService, type TemplateResult } from './metadata/templates.service.js';
+export { MetadataService, type MetadataResult } from './metadata/metadata.service.js';
+export { TagsService, documentTags } from './metadata/tags.service.js';
+export { loadFields, readValues, type FieldRow } from './metadata/field-values.js';
+export { DocumentLinksService } from './repository/links.service.js';

@@ -8,6 +8,7 @@
 
 export type ProblemErrorsItem = {
   code?: string;
+  field?: string;
   message: string;
   path: string;
 };
