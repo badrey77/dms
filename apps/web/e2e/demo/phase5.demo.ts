@@ -188,7 +188,7 @@ test.describe('Phase 5 demo', () => {
     const a = alice.page;
     const found = await apiCall(a, 'GET', `/api/v1/search?q=acme&limit=1`);
     expect(found.status).toBe(200);
-    const doc = (found.json as { items: Array<{ id: string; name: string }> }).items[0]!;
+    const doc = (found.json as { items: Array<{ document: { id: string; name: string } }> }).items[0]!.document;
     const current = await apiCall(a, 'GET', `/api/v1/documents/${doc.id}`);
     const rowVersion = (current.json as { rowVersion: number }).rowVersion;
     const newName = `Renamed ${RUN}.pdf`;

@@ -1,4 +1,4 @@
-import { adminFoldersQueryKey, isApiError, listAdminFolders, takeFolderOwnership, type AdminFolder } from '@dms/api-client';
+import { adminFoldersQueryKey, isApiError, listAdminFolders, takeFolderOwnership, type AdminFolderRow } from '@dms/api-client';
 import { Banner, Button, DataTable, Dialog, Icon, LinkButton, Spinner, StatusPill, TextAreaField, ZonePill, useToast, type DataTableColumn } from '@dms/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState, type FormEvent } from 'react';
@@ -13,16 +13,16 @@ import { PermissionsDialog } from '../permissions/PermissionsDialog';
 import { presetLabel, principalLabel } from '../permissions/rights';
 
 type Access = 'none' | 'read' | 'manage';
-const accessOf = (f: AdminFolder): Access => (f.callerRights.includes('manageAcl') ? 'manage' : f.callerRights.includes('readMeta') ? 'read' : 'none');
+const accessOf = (f: AdminFolderRow): Access => (f.callerRights.includes('manageAcl') ? 'manage' : f.callerRights.includes('readMeta') ? 'read' : 'none');
 
 /** "/" → the tenant root's name; "/HR/Private" → "HR / Private". */
 const pathLabel = (path: string, rootName: string) => (path === '/' ? rootName : path.split('/').filter(Boolean).join(' / '));
-const displayPath = (f: AdminFolder) => pathLabel(f.path, f.name);
+const displayPath = (f: AdminFolderRow) => pathLabel(f.path, f.name);
 
-const whoHasWhat = (f: AdminFolder, t: TFunction) => f.entries.map((e) => `${principalLabel(e.principal, t)}: ${presetLabel(e.rights, t)}`).join(' · ');
+const whoHasWhat = (f: AdminFolderRow, t: TFunction) => f.entries.map((e) => `${principalLabel(e.principal, t)}: ${presetLabel(e.rights, t)}`).join(' · ');
 
 /** Take ownership (T5.45): a required reason, then `POST /admin/folders/{id}/take-ownership`; audited (high severity). */
-function TakeOwnershipDialog({ folder, onClose, onDone }: { folder: AdminFolder; onClose: () => void; onDone: (f: AdminFolder) => void }) {
+function TakeOwnershipDialog({ folder, onClose, onDone }: { folder: AdminFolderRow; onClose: () => void; onDone: (f: AdminFolderRow) => void }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const { toast } = useToast();
@@ -30,10 +30,10 @@ function TakeOwnershipDialog({ folder, onClose, onDone }: { folder: AdminFolder;
   const [error, setError] = useState<string | null>(null);
   const take = useMutation({
     mutationFn: () => takeFolderOwnership(folder.id, reason.trim()),
-    onSuccess: async (f) => {
+    onSuccess: async (acl) => {
       await qc.invalidateQueries({ queryKey: adminFoldersQueryKey });
       toast({ tone: 'success', title: t('admin.folders.taken', { path: displayPath(folder) }) });
-      onDone(f);
+      onDone({ ...folder, inherited: acl.inherited, entries: acl.entries, callerRights: acl.rights });
     },
   });
   const submit = (e: FormEvent) => {
@@ -87,11 +87,11 @@ export function AdminFoldersPage() {
   const { t } = useTranslation();
   const access = useAccess();
   const folders = useQuery({ queryKey: adminFoldersQueryKey, queryFn: ({ signal }) => listAdminFolders(signal), enabled: access.can('admin.acls') });
-  const [dialog, setDialog] = useState<null | { kind: 'permissions' | 'take'; folder: AdminFolder }>(null);
+  const [dialog, setDialog] = useState<null | { kind: 'permissions' | 'take'; folder: AdminFolderRow }>(null);
   const qc = useQueryClient();
   const byId = useMemo(() => new Map((folders.data?.items ?? []).map((f) => [f.id, f])), [folders.data]);
 
-  const columns = useMemo<DataTableColumn<AdminFolder>[]>(
+  const columns = useMemo<DataTableColumn<AdminFolderRow>[]>(
     () => [
       {
         id: 'folder',

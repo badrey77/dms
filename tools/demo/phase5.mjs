@@ -148,7 +148,9 @@ try {
       const no = `INV-${5000 + i}`;
       const amount = 200 + ((i * 137) % 9800);
       const name = `${vendor} ${no}.pdf`;
-      invoiceMeta[name] = { values: pick({ invoice_no: no, vendor, date: `2026-${String((i % 12) + 1).padStart(2, '0')}-${String((i % 27) + 1).padStart(2, '0')}`, amount, paid: i % 2 === 0 }), tags: [i % 2 === 0 ? 'paid' : 'unpaid'] };
+      // Paid and unpaid alternate within every vendor (the "paid" facet narrows `vendor:"Acme SA"` in step 2).
+      const paid = (i / 3) % 4 < 2;
+      invoiceMeta[name] = { values: pick({ invoice_no: no, vendor, date: `2026-${String((i % 12) + 1).padStart(2, '0')}-${String((i % 27) + 1).padStart(2, '0')}`, amount, paid }), tags: [paid ? 'paid' : 'unpaid'] };
       files.push({ folderId: invoices.id, name, lines: [`${vendor} - Invoice ${no}`, `Total due: ${amount}.00 EUR`, `Vendor: ${vendor}`] });
     } else if (kind === 1) {
       const topic = TOPICS[i % TOPICS.length];

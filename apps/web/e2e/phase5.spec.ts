@@ -93,7 +93,7 @@ test('Phase 5 journey on mocks: search, facets, fuzzy, scope, hit page, saved se
   await signInAs(page, 'Alice Martin');
   const id = await page.evaluate(async () => {
     const res = await fetch('/api/v1/search?q=%22Vendor%20list%22&limit=1');
-    return ((await res.json()) as { items: Array<{ id: string }> }).items[0]!.id;
+    return ((await res.json()) as { items: Array<{ document: { id: string } }> }).items[0]!.document.id;
   });
   await page.goto(`${acme}/documents/${id}`);
   await page.getByRole('button', { name: 'Rename' }).first().click();
@@ -107,7 +107,7 @@ test('Phase 5 journey on mocks: search, facets, fuzzy, scope, hit page, saved se
   // Step 8: admin invites Nina (finance); 409 for an existing email.
   await signInAs(page, 'Ada Admin');
   await inviteUser(page, { email: 'nina@acme.test', name: 'Nina', role: 'Indexer', group: 'finance' });
-  await expect(page.getByRole('row').filter({ hasText: 'nina@acme.test' }).getByText('Invited')).toBeVisible();
+  await expect(page.getByRole('row').filter({ hasText: 'nina@acme.test' }).getByText('Active')).toBeVisible();
   await expectInviteConflict(page, 'nina@acme.test');
 
   // Step 9: Admin → Folders: HR / Private has no admin access; take ownership with a reason.

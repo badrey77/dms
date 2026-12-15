@@ -220,6 +220,7 @@
     "failedWith": "Échec : {{reason}}"
   },
   "problems": {
+    "EXTERNAL_IDP_MANAGED": "Les utilisateurs de cet espace viennent de son fournisseur d’identité (authentification unique) : ajoutez-les là-bas, pas ici.",
     "NETWORK": "Le serveur est injoignable. Vérifiez votre connexion et réessayez.",
     "UNKNOWN": "Une erreur s’est produite. Réessayez.",
     "DOCUMENT_LOCKED": "Le document est extrait par quelqu’un d’autre.",
@@ -586,8 +587,7 @@
       "noRoles": "Aucun rôle",
       "status": {
         "active": "Actif",
-        "disabled": "Désactivé",
-        "invited": "Invité"
+        "disabled": "Désactivé"
       },
       "roles": "Rôles…",
       "rolesFor": "Rôles de {{name}}…",
@@ -1014,12 +1014,14 @@
       "template": "Type de document",
       "tags": "Étiquettes",
       "author": "Auteur",
-      "modified": "Modifié"
+      "modified": "Modifié",
+      "status": "Statut"
     },
     "modified": {
       "7d": "7 derniers jours",
       "30d": "30 derniers jours",
-      "365d": "12 derniers mois"
+      "365d": "12 derniers mois",
+      "older": "Il y a plus d’un an"
     }
   },
   "savedSearches": {

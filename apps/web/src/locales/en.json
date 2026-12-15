@@ -220,6 +220,7 @@
     "failedWith": "Failed: {{reason}}"
   },
   "problems": {
+    "EXTERNAL_IDP_MANAGED": "Users of this workspace come from its identity provider (single sign-on): add them there, not here.",
     "NETWORK": "The server could not be reached. Check your connection and try again.",
     "UNKNOWN": "Something went wrong. Try again.",
     "DOCUMENT_LOCKED": "The document is checked out by someone else.",
@@ -586,8 +587,7 @@
       "noRoles": "No roles",
       "status": {
         "active": "Active",
-        "disabled": "Disabled",
-        "invited": "Invited"
+        "disabled": "Disabled"
       },
       "roles": "Roles…",
       "rolesFor": "Roles of {{name}}…",
@@ -1014,12 +1014,14 @@
       "template": "Document type",
       "tags": "Tags",
       "author": "Author",
-      "modified": "Modified"
+      "modified": "Modified",
+      "status": "Status"
     },
     "modified": {
       "7d": "Last 7 days",
       "30d": "Last 30 days",
-      "365d": "Last 12 months"
+      "365d": "Last 12 months",
+      "older": "Older than a year"
     }
   },
   "savedSearches": {

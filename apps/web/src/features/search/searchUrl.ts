@@ -1,4 +1,4 @@
-import { SEARCH_SORTS, type SavedSearchQuery, type SearchFilters, type SearchSort } from '@dms/api-client';
+import { SEARCH_SORTS, type SavedSearchState, type FacetFilters, type SearchSortOption } from '@dms/api-client';
 
 /**
  * S10's whole state lives in the URL (UI plan §1.2, §3.3): `/search?q=&folder=&f.<key>=<value>…&sort=&preview=`.
@@ -7,16 +7,16 @@ import { SEARCH_SORTS, type SavedSearchQuery, type SearchFilters, type SearchSor
 export interface SearchUrlState {
   q: string;
   folderId: string | null;
-  filters: SearchFilters;
-  sort: SearchSort;
+  filters: FacetFilters;
+  sort: SearchSortOption;
   /** Document shown in the preview pane. */
   preview: string | null;
 }
 
 export function readSearchUrl(params: URLSearchParams): SearchUrlState {
-  const filters: SearchFilters = {};
+  const filters: FacetFilters = {};
   for (const [k, v] of params) if (k.startsWith('f.') && v) (filters[k.slice(2)] ??= []).push(v);
-  const sort = params.get('sort') as SearchSort | null;
+  const sort = params.get('sort') as SearchSortOption | null;
   return {
     q: params.get('q') ?? '',
     folderId: params.get('folder') || null,
@@ -42,6 +42,6 @@ export function searchHref(state: Partial<SearchUrlState>): string {
 }
 
 /** The search a saved search stores (no preview). */
-export const toSavedQuery = (s: SearchUrlState): SavedSearchQuery => ({ q: s.q, folderId: s.folderId, filters: s.filters, sort: s.sort });
+export const toSavedQuery = (s: SearchUrlState): SavedSearchState => ({ q: s.q, folderId: s.folderId, filters: s.filters, sort: s.sort });
 
-export const hasFilters = (filters: SearchFilters) => Object.values(filters).some((v) => v.length > 0);
+export const hasFilters = (filters: FacetFilters) => Object.values(filters).some((v) => v.length > 0);

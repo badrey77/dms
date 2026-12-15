@@ -21,11 +21,12 @@ export * from './phase3/api';
 // docs/planning/phase4-interfaces.md §12.
 export * from './phase4/types';
 export * from './phase4/api';
-// Hand-written: Phase 5 endpoints (search, suggest, saved searches, invitations, admin folders) and the query tokenizer,
-// see docs/planning/phase5-interfaces-ui.md.
+// Phase 5 adapter over the generated model (search, suggest, saved searches, invitations, admin folders) and the query
+// tokenizer, see docs/planning/phase5-interfaces.md §12.
 export * from './phase5/types';
 export * from './phase5/query';
 export * from './phase5/api';
+export * from './phase5/wire';
 export * as schemas from './schemas';
 export {
   ApiError,

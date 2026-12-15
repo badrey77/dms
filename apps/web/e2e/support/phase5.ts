@@ -123,7 +123,7 @@ export async function runSavedSearch(page: Page, name: string) {
   return countOf(page);
 }
 
-/** Step 8: Admin → Users → Invite user; the user is listed as Invited. */
+/** Step 8: Admin → Users → Invite user; the user is listed at once (pre-provisioned, Active). */
 export async function inviteUser(page: Page, user: { email: string; name: string; role?: string; group: string }) {
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Users' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Users' })).toBeVisible();

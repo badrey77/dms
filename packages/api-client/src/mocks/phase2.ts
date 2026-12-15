@@ -71,7 +71,7 @@ export function toPrincipal(world: MockWorld, type: PrincipalType, id: string | 
   return p;
 }
 
-function aclBody(world: MockWorld, kind: Kind, id: string, callerRights: Right[]): ResourceAcl {
+export function aclBody(world: MockWorld, kind: Kind, id: string, callerRights: Right[]): ResourceAcl {
   const source = aclSourceOf(world, kind, id);
   const inherited = source !== id;
   const fromNode = inherited && source ? world.folders.get(source) : undefined;

@@ -1,27 +1,28 @@
 /**
- * Phase 5 wire shapes, hand-typed while CORE builds T5.04–T5.08 in parallel. Every shape here is an assumption,
- * recorded in docs/planning/phase5-interfaces-ui.md so integration can align it with `openapi.json`.
+ * Phase 5 view shapes used by the web app (search URL state, results, facets, saved searches, admin folder rows).
+ * The wire shapes are generated from `openapi.json`; `./wire` adapts between the two
+ * (docs/planning/phase5-interfaces.md §12).
  */
-import type { AdminUser, Principal, PrincipalType, TemplateRef, UserSummary } from '../generated/model';
+import type { Principal, PrincipalType, TemplateRef, UserSummary } from '../generated/model';
 import type { Right } from '../phase2/types';
 
 /* ------------------------------------------------------------------ search (T5.04) */
 
 /** Sort orders of `GET /search` (`relevance` is the default). */
 export const SEARCH_SORTS = ['relevance', 'modified', 'name'] as const;
-export type SearchSort = (typeof SEARCH_SORTS)[number];
+export type SearchSortOption = (typeof SEARCH_SORTS)[number];
 
 /** Facet filters: facet key → selected values (sent as repeated `f.<key>=<value>` query parameters). */
-export type SearchFilters = Record<string, string[]>;
+export type FacetFilters = Record<string, string[]>;
 
 /** What a search asks for; the URL of S10 and a saved search's `query` hold exactly this. */
-export interface SearchRequest {
+export interface SearchState {
   /** Query language (T5.03): text, "phrase", field:value, field:[a TO b], field:>n, word~. */
   q: string;
   /** Folder scope: the folder and its whole subtree. */
   folderId?: string | null;
-  filters?: SearchFilters;
-  sort?: SearchSort;
+  filters?: FacetFilters;
+  sort?: SearchSortOption;
   cursor?: string | null;
   limit?: number;
 }
@@ -31,19 +32,19 @@ export interface SearchRequest {
  * `</mark>` (`ts_headline` StartSel / StopSel). Everything else is text: the UI never injects it as HTML.
  * `page` = the 1-based page of a full-text hit; null when the match is in the name, tags or fields.
  */
-export interface SearchHighlight {
+export interface HitHighlight {
   page: number | null;
   snippet: string;
 }
 
 /** A field shown under a result (the template's first fields, formatted by the server). */
-export interface SearchHitField {
+export interface HitField {
   key: string;
   label: string;
   value: string;
 }
 
-export interface SearchHit {
+export interface SearchResultItem {
   /** Document id. */
   id: string;
   name: string;
@@ -55,11 +56,11 @@ export interface SearchHit {
   status: string;
   template: TemplateRef | null;
   tags: string[];
-  fields: SearchHitField[];
+  fields: HitField[];
   updatedAt: string;
   /** Higher = better; only meaningful within one response. */
   score: number;
-  highlights: SearchHighlight[];
+  highlights: HitHighlight[];
 }
 
 export interface SearchFacetValue {
@@ -80,7 +81,7 @@ export interface SearchFacet {
 }
 
 export interface SearchResultPage {
-  items: SearchHit[];
+  items: SearchResultItem[];
   nextCursor: string | null;
   /** Estimated number of matches the caller can read. */
   totalEstimate: number;
@@ -97,42 +98,37 @@ export interface SearchSuggestion {
   documentId: string | null;
 }
 
-export interface SearchSuggestions {
+export interface SearchSuggestionList {
   items: SearchSuggestion[];
 }
 
 /* ------------------------------------------------------------------ saved searches (T5.05) */
 
 /** The stored query of a saved search (same as S10's URL state, without paging). */
-export interface SavedSearchQuery {
+export interface SavedSearchState {
   q: string;
   folderId: string | null;
-  filters: SearchFilters;
-  sort: SearchSort;
+  filters: FacetFilters;
+  sort: SearchSortOption;
 }
 
-export interface SavedSearchShare {
+export interface SavedSearchSharee {
   type: Extract<PrincipalType, 'user' | 'group'>;
   id: string;
   displayName: string;
 }
 
-export interface SavedSearch {
+export interface SavedSearchItem {
   id: string;
   name: string;
-  query: SavedSearchQuery;
+  query: SavedSearchState;
   owner: UserSummary;
   /** Users and groups it is shared with (read and run only; they run it with their own rights). */
-  sharedWith: SavedSearchShare[];
+  sharedWith: SavedSearchSharee[];
   /** True when the caller owns it (rename, share, delete). */
   mine: boolean;
   createdAt: string;
   updatedAt: string;
-}
-
-export interface SavedSearchPage {
-  items: SavedSearch[];
-  nextCursor: string | null;
 }
 
 export interface SavedSearchShareInput {
@@ -140,13 +136,13 @@ export interface SavedSearchShareInput {
   id: string;
 }
 
-export interface CreateSavedSearch {
+export interface SavedSearchCreate {
   name: string;
-  query: SavedSearchQuery;
+  query: SavedSearchState;
   sharedWith?: SavedSearchShareInput[];
 }
 
-export interface UpdateSavedSearch {
+export interface SavedSearchUpdate {
   name?: string;
   sharedWith?: SavedSearchShareInput[];
 }
@@ -164,12 +160,6 @@ export interface CreateInvitation {
   groupIds: string[];
 }
 
-/** User statuses once invitations exist: `invited` until the first sign-in. */
-export type UserStatusWithInvite = AdminUser['status'] | 'invited';
-
-/** `POST /users/invitations` → 201 with the pre-provisioned user (`status: invited`). */
-export type InvitedUser = Omit<AdminUser, 'status'> & { status: UserStatusWithInvite };
-
 /* ------------------------------------------------------------------ admin folders (T5.08) */
 
 export interface AdminFolderEntry {
@@ -177,7 +167,7 @@ export interface AdminFolderEntry {
   rights: Right[];
 }
 
-export interface AdminFolder {
+export interface AdminFolderRow {
   id: string;
   parentId: string | null;
   name: string;
@@ -192,12 +182,4 @@ export interface AdminFolder {
   entries: AdminFolderEntry[];
   /** The caller's own rights on the folder; empty = "No admin access" (take ownership to get in). */
   callerRights: Right[];
-}
-
-export interface AdminFolderList {
-  items: AdminFolder[];
-}
-
-export interface TakeOwnership {
-  reason: string;
 }

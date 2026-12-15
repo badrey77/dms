@@ -6,9 +6,9 @@ import {
   search,
   searchQueryKey,
   useGetFolder,
-  type SearchHit,
+  type SearchResultItem,
   type SearchResultPage,
-  type SearchSort,
+  type SearchSortOption,
 } from '@dms/api-client';
 import { Button, EmptyState, Icon, LinkButton, Option, Select, Spinner, StatusPill, cx } from '@dms/ui';
 import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query';
@@ -24,7 +24,7 @@ import { FacetPanel, ScopeDialog, Snippet } from './SearchParts';
 import { hasFilters, readSearchUrl, searchUrlParams, toSavedQuery, type SearchUrlState } from './searchUrl';
 
 /** Where opening a hit goes: its first full-text hit page, with Find prefilled with the matched words. */
-export function hitHref(hit: SearchHit, q: string): string {
+export function hitHref(hit: SearchResultItem, q: string): string {
   const h = hit.highlights.find((x) => x.page !== null);
   const find = (h && firstMark(h.snippet)) ?? (freeText(parseQuery(q)) || null);
   return documentHref(hit.id, { page: h?.page ?? null, find: h ? find : null });
@@ -38,7 +38,7 @@ function ScopeLabel({ folderId }: { folderId: string }) {
   return <span className="font-semibold text-ink">{folder.data.parentId ? names.join(' / ') : folder.data.name}</span>;
 }
 
-function ResultItem({ hit, q, isPreviewed, onPreview }: { hit: SearchHit; q: string; isPreviewed: boolean; onPreview: () => void }) {
+function ResultItem({ hit, q, isPreviewed, onPreview }: { hit: SearchResultItem; q: string; isPreviewed: boolean; onPreview: () => void }) {
   const { t, i18n } = useTranslation();
   const date = new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium' });
   const pageHits = hit.highlights.filter((h) => h.page !== null);
@@ -101,7 +101,7 @@ function ResultItem({ hit, q, isPreviewed, onPreview }: { hit: SearchHit; q: str
   );
 }
 
-function PreviewPane({ hit, q, onClose }: { hit: SearchHit; q: string; onClose: () => void }) {
+function PreviewPane({ hit, q, onClose }: { hit: SearchResultItem; q: string; onClose: () => void }) {
   const { t } = useTranslation();
   const h = hit.highlights.find((x) => x.page !== null);
   const page = h?.page ?? 1;
@@ -202,7 +202,7 @@ export function SearchPage() {
             label={t('search.sort.label')}
             className="ml-auto"
             selectedKey={state.sort}
-            onSelectionChange={(k) => update({ sort: k as SearchSort })}
+            onSelectionChange={(k) => update({ sort: k as SearchSortOption })}
             items={(['relevance', 'modified', 'name'] as const).map((id) => ({ id, label: t(`search.sort.${id}`) }))}
           >
             {(o) => <Option id={o.id}>{o.label}</Option>}

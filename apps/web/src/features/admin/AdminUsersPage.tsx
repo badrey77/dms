@@ -166,18 +166,12 @@ export function AdminUsersPage() {
         id: 'status',
         header: t('admin.users.columnStatus'),
         sortValue: (u) => u.status,
-        cell: (u) => {
-          // `invited` (T5.07) is not in the generated status union yet.
-          const status = u.status as string;
-          return (
-            <StatusPill
-              tone={status === 'active' ? 'success' : status === 'invited' ? 'primary' : 'danger'}
-              icon={status === 'disabled' ? 'user-off' : status === 'invited' ? 'mail' : undefined}
-            >
-              {t(`admin.users.status.${status}`, { defaultValue: status })}
-            </StatusPill>
-          );
-        },
+        // An invited user (T5.07) is pre-provisioned active: the first sign-in attaches the identity to it.
+        cell: (u) => (
+          <StatusPill tone={u.status === 'active' ? 'success' : 'danger'} icon={u.status === 'disabled' ? 'user-off' : undefined}>
+            {t(`admin.users.status.${u.status}`, { defaultValue: u.status })}
+          </StatusPill>
+        ),
       },
       {
         id: 'lastLogin',

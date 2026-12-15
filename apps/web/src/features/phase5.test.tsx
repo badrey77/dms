@@ -108,7 +108,7 @@ describe('admin (T5.44, T5.45)', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Send invitation' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     const row = (await screen.findByText('nina@acme.test')).closest('[role="row"]') as HTMLElement;
-    expect(within(row).getByText('Invited')).toBeInTheDocument();
+    expect(within(row).getByText('Active')).toBeInTheDocument();
     expect(within(row).getByText('finance')).toBeInTheDocument();
   }, 30_000);
 

@@ -1,4 +1,4 @@
-import { deleteSavedSearch, listSavedSearches, savedSearchesQueryKey, type SavedSearch } from '@dms/api-client';
+import { deleteSavedSearch, listSavedSearches, savedSearchesQueryKey, type SavedSearchItem } from '@dms/api-client';
 import { AlertDialog, Button, DataTable, EmptyState, Icon, Link, Spinner, useToast, type DataTableColumn } from '@dms/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
@@ -8,7 +8,7 @@ import { problemMessage } from '../../lib/problems';
 import { SavedSearchDialog } from './SavedSearchDialog';
 import { searchHref } from './searchUrl';
 
-const runHref = (s: SavedSearch) => searchHref(s.query);
+const runHref = (s: SavedSearchItem) => searchHref(s.query);
 
 /**
  * Saved searches S11 (T5.43): the caller's own and those shared with them. Run = the search page with the saved
@@ -19,17 +19,17 @@ export function SavedSearchesPage() {
   const qc = useQueryClient();
   const { toast } = useToast();
   const list = useQuery({ queryKey: savedSearchesQueryKey, queryFn: ({ signal }) => listSavedSearches(signal) });
-  const [dialog, setDialog] = useState<null | { mode: 'rename' | 'share' | 'delete'; saved: SavedSearch }>(null);
+  const [dialog, setDialog] = useState<null | { mode: 'rename' | 'share' | 'delete'; saved: SavedSearchItem }>(null);
   const date = useMemo(() => new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium' }), [i18n.language]);
 
   const remove = useMutation({
-    mutationFn: (s: SavedSearch) => deleteSavedSearch(s.id),
+    mutationFn: (s: SavedSearchItem) => deleteSavedSearch(s.id),
     onSuccess: (_d, s) => toast({ tone: 'success', title: t('savedSearches.done.delete', { name: s.name }) }),
     onError: (e) => toast({ tone: 'danger', title: t('savedSearches.deleteFailed'), description: problemMessage(e, t) }),
     onSettled: () => qc.invalidateQueries({ queryKey: savedSearchesQueryKey }),
   });
 
-  const columns = useMemo<DataTableColumn<SavedSearch>[]>(
+  const columns = useMemo<DataTableColumn<SavedSearchItem>[]>(
     () => [
       {
         id: 'name',

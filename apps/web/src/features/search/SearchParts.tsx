@@ -1,4 +1,4 @@
-import { getListFolderChildrenQueryOptions, splitSnippet, useGetRootFolder, type SearchFacet, type SearchFilters } from '@dms/api-client';
+import { getListFolderChildrenQueryOptions, splitSnippet, useGetRootFolder, type SearchFacet, type FacetFilters } from '@dms/api-client';
 import { Button, Checkbox, Dialog, Spinner, Tree, TreeItem } from '@dms/ui';
 import { useQuery } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
@@ -82,7 +82,7 @@ function FacetGroup({ facet, selected, onChange }: { facet: SearchFacet; selecte
  * focus on it (the groups stay mounted while the next page loads; SC 3.2.2); the result count is announced by the
  * page's status region.
  */
-export function FacetPanel({ facets, filters, onChange }: { facets: SearchFacet[]; filters: SearchFilters; onChange: (filters: SearchFilters) => void }) {
+export function FacetPanel({ facets, filters, onChange }: { facets: SearchFacet[]; filters: FacetFilters; onChange: (filters: FacetFilters) => void }) {
   const { t } = useTranslation();
   const heading = useRef<HTMLHeadingElement>(null);
   const active = Object.values(filters).some((v) => v.length > 0);

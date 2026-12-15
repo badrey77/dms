@@ -1,32 +1,31 @@
 import { http, HttpResponse, type HttpHandler } from 'msw';
-import type { FieldValue, Group, Template } from '../generated/model';
+import type {
+  AdminFolder as WireAdminFolder,
+  FieldValue,
+  Group,
+  ModifiedBucket,
+  SavedSearch as WireSavedSearch,
+  SavedSearchQuery as WireSavedSearchQuery,
+  SearchFacets as WireSearchFacets,
+  SearchFilters as WireSearchFilters,
+  SearchResponse,
+  SearchSort,
+  Suggestion,
+  Template,
+} from '../generated/model';
 import { RIGHT_PRESETS, type Right } from '../phase2/types';
 import { parseQuery, type QueryTerm } from '../phase5/query';
-import type {
-  AdminFolder,
-  CreateInvitation,
-  CreateSavedSearch,
-  SavedSearch,
-  SavedSearchQuery,
-  SearchFacet,
-  SearchFilters,
-  SearchHighlight,
-  SearchHit,
-  SearchResultPage,
-  SearchSort,
-  SearchSuggestion,
-  UpdateSavedSearch,
-} from '../phase5/types';
-import { SEARCH_SORTS } from '../phase5/types';
+import type { CreateInvitation, FacetFilters, HitHighlight, SavedSearchState, SearchFacet, SearchSortOption } from '../phase5/types';
+import { fromWireFilters, fromWireSavedQuery, fromWireSort } from '../phase5/wire';
 import { problem } from './common';
 import { MOCK_IDS, permissionsOf, toAdminUser, type MockUser } from './identity';
 import { mockPageLines } from './pdf';
 import { ctx, type Ctx } from './phase1';
-import { toPrincipal } from './phase2';
-import { aclSourceOf, contentRevision, effectiveEntries, newId, rightsFor, setAcl, type MockDoc, type MockSavedSearch, type MockWorld } from './world';
+import { aclBody, toPrincipal } from './phase2';
+import { aclSourceOf, contentRevision, effectiveEntries, newId, rightsFor, setAcl, toChildItem, type MockDoc, type MockSavedSearch, type MockWorld } from './world';
 
 /**
- * Phase 5 mock routes, speaking the shapes the UI assumes (docs/planning/phase5-interfaces-ui.md): search with
+ * Phase 5 mock routes, speaking the API's wire shapes (docs/planning/phase5-interfaces.md): search with
  * the query language, ACL filtering, folder subtree scope, disjunctive facets and `<mark>` highlights with the hit
  * page (the text comes from the same generator as the page text layer, so the viewer's Find finds it), suggest,
  * saved searches (owner + shares, run with the caller's rights), invitations and the admin folder tree with take
@@ -136,13 +135,6 @@ function fieldText(v: FieldValue): string {
   return String(v);
 }
 
-function formatField(v: FieldValue): string {
-  if (v && typeof v === 'object' && !Array.isArray(v) && 'amount' in v) {
-    return `${new Intl.NumberFormat('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(v.amount))} ${v.currency ?? ''}`.trim();
-  }
-  return fieldText(v);
-}
-
 function indexFor(c: Ctx): Indexed[] {
   const { world } = c;
   const out: Indexed[] = [];
@@ -241,7 +233,7 @@ function fieldTermMatches(d: Indexed, t: Extract<QueryTerm, { kind: 'field' | 'r
 interface Evaluated {
   d: Indexed;
   score: number;
-  highlights: SearchHighlight[];
+  highlights: HitHighlight[];
 }
 
 function evaluate(d: Indexed, terms: QueryTerm[]): Evaluated | null {
@@ -264,7 +256,7 @@ function evaluate(d: Indexed, terms: QueryTerm[]): Evaluated | null {
     score += (inName ? 3 : 0) + (inMeta ? 2 : 0) + Math.min(pageHits, 5);
   }
   // Highlights: the first matching line of up to three pages, then the name when nothing in the content matched.
-  const highlights: SearchHighlight[] = [];
+  const highlights: HitHighlight[] = [];
   if (text.length) {
     for (let p = 0; p < d.pages.length && highlights.length < 3; p++) {
       for (const line of d.pages[p]!) {
@@ -301,7 +293,7 @@ interface FacetDef {
 }
 
 const FACETS: FacetDef[] = [
-  { key: 'template', label: 'Document type', kind: 'multi', of: (d) => (d.template ? [[d.template.key, d.template.name]] : []) },
+  { key: 'template', label: 'Document type', kind: 'multi', of: (d) => (d.template ? [[d.template.id, d.template.name]] : []) },
   { key: 'tags', label: 'Tags', kind: 'multi', of: (d) => d.tags.map((t) => [t, t]) },
   { key: 'author', label: 'Author', kind: 'multi', of: (d) => (d.md.doc.createdBy ? [[d.md.doc.createdBy.id, d.md.doc.createdBy.displayName]] : []) },
   {
@@ -314,7 +306,7 @@ const FACETS: FacetDef[] = [
 
 const facetMatches = (d: Indexed, def: FacetDef, selected: string[]) => !selected.length || def.of(d).some(([v]) => selected.includes(v));
 
-function buildFacets(base: Evaluated[], filters: SearchFilters): SearchFacet[] {
+function buildFacets(base: Evaluated[], filters: FacetFilters): SearchFacet[] {
   return FACETS.map((def) => {
     // Disjunctive counts: every other facet's filter applies, not this one's.
     const pool = base.filter((e) => FACETS.every((o) => o === def || facetMatches(e.d, o, filters[o.key] ?? [])));
@@ -334,27 +326,47 @@ function buildFacets(base: Evaluated[], filters: SearchFilters): SearchFacet[] {
 interface ParsedRequest {
   q: string;
   folderId: string | null;
-  filters: SearchFilters;
-  sort: SearchSort;
+  filters: FacetFilters;
+  sort: SearchSortOption;
   cursor: number;
   limit: number;
 }
 
+const csv = (v: string | null) => (v ? v.split(',').map((x) => x.trim()).filter(Boolean) : undefined);
+
+/** `GET /search` query parameters (lists comma-separated, like the API). */
 function fromUrl(url: URL): ParsedRequest {
-  const filters: SearchFilters = {};
-  for (const [k, v] of url.searchParams) if (k.startsWith('f.') && v) (filters[k.slice(2)] ??= []).push(v);
-  const sort = url.searchParams.get('sort') as SearchSort | null;
+  const p = url.searchParams;
+  const wire: WireSearchFilters = {
+    template: csv(p.get('template')),
+    tag: csv(p.get('tag')),
+    author: csv(p.get('author')),
+    modified: (p.get('modified') as ModifiedBucket | null) ?? undefined,
+  };
   return {
-    q: url.searchParams.get('q') ?? '',
-    folderId: url.searchParams.get('folderId'),
-    filters,
-    sort: sort && SEARCH_SORTS.includes(sort) ? sort : 'relevance',
-    cursor: Number(url.searchParams.get('cursor') ?? 0) || 0,
-    limit: Math.min(Math.max(Number(url.searchParams.get('limit') ?? 20) || 20, 1), 100),
+    q: p.get('q') ?? '',
+    folderId: p.get('folderId'),
+    filters: fromWireFilters(wire),
+    sort: fromWireSort((p.get('sort') as SearchSort | null) ?? undefined),
+    cursor: Number(p.get('cursor') ?? 0) || 0,
+    limit: Math.min(Math.max(Number(p.get('limit') ?? 20) || 20, 1), 100),
   };
 }
 
-function runSearch(c: Ctx, req: ParsedRequest): SearchResultPage | Response {
+/** API snippets are HTML-escaped with `<mark>…</mark>` as the only markup. */
+const escapeHtml = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const escapeSnippet = (snippet: string) =>
+  snippet
+    .split(/(<mark>|<\/mark>)/)
+    .map((part) => (part === '<mark>' || part === '</mark>' ? part : escapeHtml(part)))
+    .join('');
+
+function toWireFacets(facets: SearchFacet[]): WireSearchFacets {
+  const values = (key: string) => (facets.find((f) => f.key === key)?.values ?? []).map(({ value, label, count }) => ({ value, label, count }));
+  return { template: values('template'), tag: values('tags'), status: [], author: values('author'), modified: values('modified'), fields: [] };
+}
+
+function runSearch(c: Ctx, req: ParsedRequest): SearchResponse | Response {
   const terms = parseQuery(req.q);
   let scopePath: string | null = null;
   if (req.folderId) {
@@ -374,26 +386,37 @@ function runSearch(c: Ctx, req: ParsedRequest): SearchResultPage | Response {
     if (req.sort === 'modified') return b.d.md.doc.updatedAt.localeCompare(a.d.md.doc.updatedAt);
     return b.score - a.score || b.d.md.doc.updatedAt.localeCompare(a.d.md.doc.updatedAt);
   });
-  const items: SearchHit[] = sorted.slice(req.cursor, req.cursor + req.limit).map(({ d, score, highlights }) => ({
-    id: d.md.doc.id,
-    name: d.name,
-    folderId: d.md.doc.folderId,
-    folderPath: d.folderPath,
-    mime: d.md.doc.currentVersion?.mime ?? null,
-    pageCount: d.md.doc.currentVersion?.pageCount ?? null,
-    status: d.md.doc.status,
-    template: d.template ? { id: d.template.id, key: d.template.key, name: d.template.name, status: d.template.status } : null,
-    tags: d.tags,
-    fields: (d.template?.fields ?? [])
-      .filter((f) => !f.retired && d.values[f.key] !== null && d.values[f.key] !== undefined)
-      .slice(0, 3)
-      .map((f) => ({ key: f.key, label: f.label, value: formatField(d.values[f.key]!) })),
-    updatedAt: d.md.doc.updatedAt,
+  const rootName = c.world.folders.get(c.world.tenant.rootId)?.name ?? '';
+  const items = sorted.slice(req.cursor, req.cursor + req.limit).map(({ d, score, highlights }) => ({
+    document: {
+      ...toChildItem(d.md, rightsFor(c.world, c.me, 'document', d.md.doc.id)),
+      folderId: d.md.doc.folderId,
+      folderPath: `/${rootName}${d.folderPath === '/' ? '' : d.folderPath}`,
+      trashedAt: null,
+      trashedBy: null,
+      createdAt: d.md.doc.createdAt ?? d.md.doc.updatedAt,
+      createdBy: d.md.doc.createdBy ?? null,
+      template: d.template ? { id: d.template.id, key: d.template.key, name: d.template.name, status: d.template.status } : null,
+      tags: d.tags,
+      fields: (d.template?.fields ?? [])
+        .filter((f) => !f.retired && d.values[f.key] !== null && d.values[f.key] !== undefined)
+        .slice(0, 4)
+        .map((f) => ({ key: f.key, label: f.label, type: f.type, value: d.values[f.key] })),
+    },
     score,
-    highlights,
+    hitPage: highlights.find((h) => h.page !== null)?.page ?? null,
+    highlights: highlights.map((h) => ({ field: h.page === null ? 'name' : 'content', page: h.page, snippet: escapeSnippet(h.snippet) })),
   }));
   const next = req.cursor + req.limit < sorted.length ? String(req.cursor + req.limit) : null;
-  return { items, nextCursor: next, totalEstimate: sorted.length, facets };
+  return {
+    items,
+    nextCursor: next,
+    totalEstimate: sorted.length,
+    totalExact: true,
+    facets: toWireFacets(facets),
+    query: { q: req.q, ast: null },
+    tookMs: 1,
+  };
 }
 
 /* ------------------------------------------------------------------ saved searches */
@@ -404,21 +427,33 @@ function canSee(s: MockSavedSearch, me: MockUser): boolean {
   return s.ownerId === me.user.id || s.sharedWith.some((x) => (x.type === 'user' ? x.id === me.user.id : me.groups.includes(x.id)));
 }
 
-function savedBody(c: Ctx, s: MockSavedSearch): SavedSearch {
+const SORT_TO_WIRE: Record<SearchSortOption, SearchSort | undefined> = { relevance: undefined, modified: '-modified', name: 'name' };
+
+function wireQuery(q: SavedSearchState): WireSavedSearchQuery {
+  const f = q.filters;
+  const filters: WireSearchFilters = {
+    ...(f.template?.length ? { template: f.template } : {}),
+    ...(f.tags?.length ? { tag: f.tags } : {}),
+    ...(f.author?.length ? { author: f.author } : {}),
+    ...(f.modified?.length ? { modified: f.modified[0] as ModifiedBucket } : {}),
+  };
+  const sort = SORT_TO_WIRE[q.sort];
+  return { q: q.q, ...(q.folderId ? { folderId: q.folderId } : {}), filters, ...(sort ? { sort } : {}) };
+}
+
+function savedBody(c: Ctx, s: MockSavedSearch): WireSavedSearch {
   const { dir } = c.world;
   const owner = dir.users.find((u) => u.user.id === s.ownerId)?.user ?? { id: s.ownerId, displayName: 'Unknown user', email: null };
   return {
     id: s.id,
     name: s.name,
-    query: s.query,
+    query: wireQuery(s.query),
     owner,
-    sharedWith: s.sharedWith.map((x) => ({
-      ...x,
-      displayName: x.type === 'user' ? (dir.users.find((u) => u.user.id === x.id)?.user.displayName ?? 'Unknown user') : (dir.groups.find((g) => g.id === x.id)?.name ?? 'Unknown group'),
-    })),
+    sharedWith: s.sharedWith.map((x) => toPrincipal(c.world, x.type, x.id)),
     mine: s.ownerId === c.user.id,
     createdAt: s.createdAt,
     updatedAt: s.updatedAt,
+    rowVersion: 1,
   };
 }
 
@@ -427,7 +462,8 @@ function checkShares(c: Ctx, shares: unknown): Array<{ type: 'user' | 'group'; i
   if (!Array.isArray(shares)) return badRequest([{ path: 'sharedWith', message: 'sharedWith must be an array' }]);
   const out: Array<{ type: 'user' | 'group'; id: string }> = [];
   for (const [i, s] of shares.entries()) {
-    const x = s as { type?: string; id?: string };
+    const w = s as { principalType?: string; principalId?: string };
+    const x = { type: w.principalType, id: w.principalId };
     const ok =
       (x.type === 'user' && c.world.dir.users.some((u) => u.user.id === x.id)) || (x.type === 'group' && c.world.dir.groups.some((g) => g.id === x.id));
     if (!ok || !x.id) return badRequest([{ path: `sharedWith.${i}`, message: 'Share with an existing user or group' }]);
@@ -436,15 +472,9 @@ function checkShares(c: Ctx, shares: unknown): Array<{ type: 'user' | 'group'; i
   return out;
 }
 
-function checkQuery(q: unknown): SavedSearchQuery | Response {
-  const x = q as Partial<SavedSearchQuery> | null;
-  if (!x || typeof x.q !== 'string') return badRequest([{ path: 'query.q', message: 'query.q is required' }]);
-  return {
-    q: x.q,
-    folderId: x.folderId ?? null,
-    filters: x.filters && typeof x.filters === 'object' ? x.filters : {},
-    sort: x.sort && SEARCH_SORTS.includes(x.sort) ? x.sort : 'relevance',
-  };
+function checkQuery(q: unknown): SavedSearchState | Response {
+  if (!q || typeof q !== 'object') return badRequest([{ path: 'query', message: 'query is required' }]);
+  return fromWireSavedQuery(q as WireSavedSearchQuery);
 }
 
 const nameTaken = (c: Ctx, name: string, except?: string) =>
@@ -466,22 +496,25 @@ function folderOrder(world: MockWorld): string[] {
   return out;
 }
 
-function adminFolder(c: Ctx, id: string, depth: number): AdminFolder {
+/** The API's admin folder row: display path from the root's name, depth = ltree level (root 1). */
+function adminFolder(c: Ctx, id: string, depth: number): WireAdminFolder {
   const { world } = c;
   const node = world.folders.get(id)!;
+  const rootName = world.folders.get(world.tenant.rootId)?.name ?? '';
   const source = aclSourceOf(world, 'folder', id);
-  const inherited = source !== id;
-  const from = inherited && source ? world.folders.get(source) : undefined;
+  const callerRights = rightsFor(world, c.me, 'folder', id);
   return {
     id,
     parentId: node.parentId,
     name: node.name,
-    path: node.path,
-    depth,
-    inherited,
-    inheritedFrom: from ? { id: from.id, path: from.path } : null,
-    entries: effectiveEntries(world, 'folder', id).map((e) => ({ principal: toPrincipal(world, e.type, e.id), rights: e.rights })),
-    callerRights: rightsFor(world, c.me, 'folder', id),
+    path: `/${rootName}${node.path === '/' ? '' : node.path}`,
+    depth: depth + 1,
+    aclId: (source && world.aclIds.get(source)) ?? 'none',
+    aclName: null,
+    inherited: source !== id,
+    entries: aclBody(world, 'folder', id, callerRights).entries,
+    adminCanRead: callerRights.includes('readMeta'),
+    callerRights,
   };
 }
 
@@ -504,12 +537,12 @@ export const phase5Handlers: HttpHandler[] = [
   http.post('*/api/v1/search', async ({ request }) => {
     const c = ctx(request);
     if (c instanceof Response) return c;
-    const body = (await jsonBody<{ q?: string; folderId?: string | null; filters?: SearchFilters; sort?: SearchSort; cursor?: string; limit?: number }>(request)) ?? {};
+    const body = (await jsonBody<{ q?: string; folderId?: string; filters?: WireSearchFilters; sort?: SearchSort; cursor?: string; limit?: number }>(request)) ?? {};
     const res = runSearch(c, {
       q: body.q ?? '',
       folderId: body.folderId ?? null,
-      filters: body.filters ?? {},
-      sort: body.sort && SEARCH_SORTS.includes(body.sort) ? body.sort : 'relevance',
+      filters: fromWireFilters(body.filters),
+      sort: fromWireSort(body.sort),
       cursor: Number(body.cursor ?? 0) || 0,
       limit: Math.min(Math.max(body.limit ?? 20, 1), 100),
     });
@@ -524,22 +557,22 @@ export const phase5Handlers: HttpHandler[] = [
     const limit = Math.min(Math.max(Number(url.searchParams.get('limit') ?? 8) || 8, 1), 20);
     if (!q) return HttpResponse.json({ items: [] });
     const index = indexFor(c);
-    const items: SearchSuggestion[] = [];
+    const items: Suggestion[] = [];
     const seen = new Set<string>();
-    const query = (text: string, detail: string) => {
-      if (seen.has(text)) return;
-      seen.add(text);
-      items.push({ kind: 'query', text, detail, documentId: null });
+    const query = (kind: Suggestion['kind'], insert: string, label: string) => {
+      if (seen.has(insert)) return;
+      seen.add(insert);
+      items.push({ kind, label, insert });
     };
     // Words of names and contents that start with q ("acme" → "acme"), then tags and vendors.
     const vocabulary = new Map<string, number>();
     for (const d of index) for (const w of words([d.metaText, ...d.pages.slice(0, 2).flat()].join(' '))) if (w.startsWith(q) && w.length > 2) vocabulary.set(w, (vocabulary.get(w) ?? 0) + 1);
-    for (const [w] of [...vocabulary.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3)) query(w, 'Full text');
-    for (const t of new Set(index.flatMap((d) => d.tags))) if (t.toLowerCase().startsWith(q)) query(`tag:${t}`, 'Tag');
+    for (const [w] of [...vocabulary.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3)) query('value', w, w);
+    for (const t of new Set(index.flatMap((d) => d.tags))) if (t.toLowerCase().startsWith(q)) query('tag', `tag:${t}`, t);
     for (const v of new Set(index.map((d) => d.values.vendor).filter((v): v is string => typeof v === 'string')))
-      if (v.toLowerCase().includes(q)) query(`vendor:"${v}"`, 'Vendor');
+      if (v.toLowerCase().includes(q)) query('value', `vendor:"${v}"`, v);
     const docs = index.filter((d) => d.name.toLowerCase().includes(q)).slice(0, 5);
-    for (const d of docs) items.push({ kind: 'document', text: d.name, detail: d.folderPath, documentId: d.md.doc.id });
+    for (const d of docs) items.push({ kind: 'document', label: d.name, insert: d.name, documentId: d.md.doc.id });
     return HttpResponse.json({ items: items.slice(0, limit) });
   }),
 
@@ -551,7 +584,7 @@ export const phase5Handlers: HttpHandler[] = [
       .filter((s) => canSee(s, c.me))
       .sort((a, b) => a.name.localeCompare(b.name))
       .map((s) => savedBody(c, s));
-    return HttpResponse.json({ items, nextCursor: null });
+    return HttpResponse.json({ items });
   }),
 
   http.get('*/api/v1/saved-searches/:id', ({ request, params }) => {
@@ -565,7 +598,7 @@ export const phase5Handlers: HttpHandler[] = [
   http.post('*/api/v1/saved-searches', async ({ request }) => {
     const c = ctx(request);
     if (c instanceof Response) return c;
-    const body = await jsonBody<CreateSavedSearch>(request);
+    const body = await jsonBody<{ name?: string; query?: unknown; sharedWith?: unknown }>(request);
     const name = body?.name?.trim() ?? '';
     if (!name || name.length > 200) return badRequest([{ path: 'name', message: 'Name is required (at most 200 characters)' }]);
     const query = checkQuery(body?.query);
@@ -585,7 +618,7 @@ export const phase5Handlers: HttpHandler[] = [
     const s = savedOf(c.world).get(String(params.id));
     if (!s || !canSee(s, c.me)) return problem(404, 'NOT_FOUND', 'Saved search not found');
     if (s.ownerId !== c.user.id) return problem(403, 'FORBIDDEN', 'Only the owner can change a saved search');
-    const body = (await jsonBody<UpdateSavedSearch>(request)) ?? {};
+    const body = (await jsonBody<{ name?: string; sharedWith?: unknown }>(request)) ?? {};
     if (body.name !== undefined) {
       const name = body.name.trim();
       if (!name || name.length > 200) return badRequest([{ path: 'name', message: 'Name is required (at most 200 characters)' }]);
@@ -627,18 +660,19 @@ export const phase5Handlers: HttpHandler[] = [
     for (const id of body?.groupIds ?? []) if (!dir.groups.some((g) => g.id === id)) errors.push({ path: 'groupIds', message: `Unknown group ${id}` });
     if (errors.length) return badRequest(errors);
     if (dir.users.some((u) => (u.user.email ?? '').toLowerCase() === email)) {
-      return problem(409, 'USER_EXISTS', 'User already exists', `A user with the email ${email} already exists.`, { field: 'email' });
+      return problem(409, 'EMAIL_TAKEN', 'Email already in use', `A user with the email ${email} already exists.`);
     }
     const u: MockUser = {
       user: { id: newId(c.world), displayName, email },
       username: email.split('@')[0]!,
       groups: [...new Set(body?.groupIds ?? [])],
       roles: [...new Set(body?.roleIds ?? [])],
-      status: 'invited',
+      status: 'active',
       lastLoginAt: null,
     };
     dir.users.push(u);
-    return HttpResponse.json(toAdminUser(dir, u), { status: 201, headers: { Location: `/api/v1/users/${u.user.id}` } });
+    const invitation = { user: toAdminUser(dir, u), emailSent: true, expiresAt: new Date(Date.now() + 72 * 3600_000).toISOString() };
+    return HttpResponse.json(invitation, { status: 201, headers: { Location: `/api/v1/users/${u.user.id}` } });
   }),
 
   http.get('*/api/v1/groups', ({ request }) => {
@@ -664,7 +698,7 @@ export const phase5Handlers: HttpHandler[] = [
     if (c instanceof Response) return c;
     if (!hasPermission(c, 'admin.acls')) return forbidden('admin.acls');
     const items = folderOrder(c.world).map((id) => adminFolder(c, id, depthOf(c.world, id)));
-    return HttpResponse.json({ items });
+    return HttpResponse.json({ items, truncated: false });
   }),
 
   http.post('*/api/v1/admin/folders/:id/take-ownership', async ({ request, params }) => {
@@ -675,7 +709,7 @@ export const phase5Handlers: HttpHandler[] = [
     if (!c.world.folders.has(id)) return problem(404, 'NOT_FOUND', 'Folder not found');
     const body = await jsonBody<{ reason?: string }>(request);
     const reason = body?.reason?.trim() ?? '';
-    if (!reason) return badRequest([{ path: 'reason', message: 'A reason is required' }]);
+    if (reason.length < 3) return badRequest([{ path: 'reason', message: 'A reason is required' }]);
     const adminRole = c.world.dir.roles.find((r) => r.key === 'admin')?.id ?? MOCK_IDS.roleAdmin;
     // Copy-on-break when inherited, then the Administrator role gets Owner.
     const entries = effectiveEntries(c.world, 'folder', id).map((e) => ({ ...e, rights: [...e.rights] }));
@@ -692,6 +726,6 @@ export const phase5Handlers: HttpHandler[] = [
       resourceId: id,
       details: { reason, severity: 'high' },
     });
-    return HttpResponse.json(adminFolder(c, id, depthOf(c.world, id)));
+    return HttpResponse.json(aclBody(c.world, 'folder', id, rightsFor(c.world, c.me, 'folder', id)));
   }),
 ];

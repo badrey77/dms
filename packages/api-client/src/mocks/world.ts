@@ -3,7 +3,7 @@ import type { FolderChildItem, IngestErrorCode, StageName } from '../phase1/type
 import { RIGHT_PRESETS, type Right } from '../phase2/types';
 import type { Preferences } from '../generated/model';
 import type { FieldValue, LinkType, MetadataHistoryEntry, Tag, Template, TemplateField } from '../generated/model';
-import type { SavedSearchQuery } from '../phase5/types';
+import type { SavedSearchState } from '../phase5/types';
 import type { MockFolderNode, MockTenant } from './data';
 import { buildDirectory, MOCK_IDS, principalKey, principalKeys, type MockDirectory, type MockUser, type StoredEntry } from './identity';
 
@@ -110,7 +110,7 @@ export interface MockWorld {
 export interface MockSavedSearch {
   id: string;
   name: string;
-  query: SavedSearchQuery;
+  query: SavedSearchState;
   ownerId: string;
   sharedWith: Array<{ type: 'user' | 'group'; id: string }>;
   createdAt: string;

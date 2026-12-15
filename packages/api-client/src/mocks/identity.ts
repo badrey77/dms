@@ -17,8 +17,7 @@ export interface MockUser {
   groups: string[];
   /** Role ids. */
   roles: string[];
-  /** `invited`: pre-provisioned by `POST /users/invitations` (Phase 5), until the first sign-in. */
-  status: 'active' | 'disabled' | 'invited';
+  status: 'active' | 'disabled';
   lastLoginAt: string | null;
 }
 
@@ -175,8 +174,7 @@ export function toAdminUser(dir: MockDirectory, u: MockUser): AdminUser {
     id: u.user.id,
     displayName: u.user.displayName,
     email: u.user.email ?? null,
-    // `invited` (Phase 5) is not in the generated union yet; the web app reads it through `InvitedUser`.
-    status: u.status as AdminUser['status'],
+    status: u.status,
     roles: roleRefsOf(dir, u),
     groups: groupRefsOf(dir, u),
     permissions: permissionsOf(dir, u),

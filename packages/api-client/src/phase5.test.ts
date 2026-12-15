@@ -16,7 +16,7 @@ import {
   listSavedSearches,
   parseQuery,
   search,
-  searchParams,
+  searchQueryParams,
   serializeQuery,
   splitSnippet,
   suggest,
@@ -71,8 +71,9 @@ describe('query tokenizer (T5.03 client side)', () => {
     expect(firstMark('nothing')).toBeNull();
   });
 
-  it('puts facet filters in repeated f.<key> parameters', () => {
-    expect(searchParams({ q: 'acme', filters: { tags: ['paid', 'q4'] }, sort: 'name' }).toString()).toBe('q=acme&f.tags=paid&f.tags=q4&sort=name&limit=20');
+  it('maps URL facet filters to the API parameters (POST when a field filter is set)', () => {
+    expect(searchQueryParams({ q: 'acme', filters: { tags: ['paid', 'q4'] }, sort: 'modified' })?.toString()).toBe('q=acme&tag=paid%2Cq4&sort=-modified&limit=20');
+    expect(searchQueryParams({ q: 'acme', filters: { 'field.vendor': ['Acme SA'] } })).toBeNull();
   });
 });
 
@@ -86,7 +87,7 @@ describe('search mocks (T5.04)', () => {
     expect(res.totalEstimate).toBe(res.items.length);
     const tags = res.facets.find((f) => f.key === 'tags')!;
     expect(tags.values.find((v) => v.value === 'paid')!.count).toBeGreaterThan(0);
-    expect(res.facets.find((f) => f.key === 'template')!.values[0]).toMatchObject({ value: 'invoice', label: 'Invoice' });
+    expect(res.facets.find((f) => f.key === 'template')!.values[0]).toMatchObject({ label: 'Invoice' });
 
     const paid = await search({ q: 'vendor:"Acme SA" amount:[1000 TO 5000]', filters: { tags: ['paid'] } });
     expect(paid.totalEstimate).toBeLessThan(res.totalEstimate);
@@ -103,17 +104,17 @@ describe('search mocks (T5.04)', () => {
     expect(firstMark(fuzzy.items[0]!.highlights[0]!.snippet)?.toLowerCase()).toBe('acme');
     const scope = await folderId(['Finance', 'Invoices 2026']);
     const scoped = await search({ q: 'acmee~', folderId: scope });
-    expect(scoped.items.every((i) => i.folderPath === '/Finance/Invoices 2026')).toBe(true);
+    expect(scoped.items.every((i) => i.folderPath.endsWith('/Finance/Invoices 2026'))).toBe(true);
     expect(scoped.totalEstimate).toBeLessThan(fuzzy.totalEstimate);
   });
 
   it('never returns or counts documents the caller cannot read', async () => {
     setMockUser('acme', 'bob');
     const res = await search({ q: 'acme' });
-    expect(res.items.every((i) => !i.folderPath.startsWith('/Finance'))).toBe(true);
+    expect(res.items.every((i) => !i.folderPath.includes('/Finance'))).toBe(true);
     expect(res.items.map((i) => i.name)).toContain('Acme settlement.pdf');
     const template = res.facets.find((f) => f.key === 'template');
-    expect(template?.values.find((v) => v.value === 'invoice')).toBeUndefined();
+    expect(template?.values.find((v) => v.label === 'Invoice')).toBeUndefined();
   });
 
   it('suggests completions and documents', async () => {
@@ -151,7 +152,7 @@ describe('saved searches (T5.05)', () => {
 describe('invitations and admin folders (T5.07, T5.08)', () => {
   beforeEach(() => setMockUser('acme', 'admin'));
 
-  it('invites a user (status invited) and answers 409 for an existing email', async () => {
+  it('invites a user (pre-provisioned, active) and answers 409 for an existing email', async () => {
     const roles = await listRoles();
     const groups = await listGroupOptions();
     const nina = await inviteUser({
@@ -160,11 +161,11 @@ describe('invitations and admin folders (T5.07, T5.08)', () => {
       roleIds: [roles.items.find((r) => r.key === 'indexer')!.id],
       groupIds: [groups.items.find((g) => g.name === 'finance')!.id],
     });
-    expect(nina).toMatchObject({ status: 'invited', email: 'nina@acme.test', groups: [{ name: 'finance' }] });
+    expect(nina).toMatchObject({ status: 'active', email: 'nina@acme.test', groups: [{ name: 'finance' }] });
     expect((await listAdminUsers({ q: 'nina' })).items).toHaveLength(1);
     const again = await inviteUser({ email: 'NINA@acme.test', displayName: 'Nina 2', roleIds: [], groupIds: [] }).catch((e: unknown) => e);
     expect(again).toBeInstanceOf(ApiError);
-    expect(again).toMatchObject({ status: 409 });
+    expect(again).toMatchObject({ status: 409, code: 'EMAIL_TAKEN' });
   });
 
   it('lists every folder with its permissions, marks HR / Private, and takes ownership with a reason', async () => {
@@ -178,7 +179,7 @@ describe('invitations and admin folders (T5.07, T5.08)', () => {
 
     await expect(takeFolderOwnership(priv.id, '  ')).rejects.toMatchObject({ status: 400 });
     const taken = await takeFolderOwnership(priv.id, 'Audit request #12');
-    expect(taken.callerRights).toContain('manageAcl');
+    expect(taken.rights).toContain('manageAcl');
     expect(taken.entries.map((e) => e.principal.displayName)).toEqual(['hr', 'Administrator']);
 
     setMockUser('acme', 'alice');

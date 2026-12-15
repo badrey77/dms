@@ -5,8 +5,8 @@ import {
   savedSearchesQueryKey,
   updateSavedSearch,
   type Principal,
-  type SavedSearch,
-  type SavedSearchQuery,
+  type SavedSearchItem,
+  type SavedSearchState,
   type SavedSearchShareInput,
 } from '@dms/api-client';
 import { Banner, Button, Dialog, Icon, IconButton, TextField, useToast } from '@dms/ui';
@@ -20,8 +20,8 @@ import { principalKey } from '../permissions/rights';
 type Share = SavedSearchShareInput & { displayName: string };
 
 export type SavedSearchDialogProps =
-  | { mode: 'create'; query: SavedSearchQuery; onClose: () => void; onSaved?: (s: SavedSearch) => void }
-  | { mode: 'rename' | 'share'; saved: SavedSearch; onClose: () => void; onSaved?: (s: SavedSearch) => void };
+  | { mode: 'create'; query: SavedSearchState; onClose: () => void; onSaved?: (s: SavedSearchItem) => void }
+  | { mode: 'rename' | 'share'; saved: SavedSearchItem; onClose: () => void; onSaved?: (s: SavedSearchItem) => void };
 
 /** Users and groups the search is shared with, with a principal picker (T5.43; same picker as the Permissions dialog). */
 function SharePicker({ shares, onChange }: { shares: Share[]; onChange: (s: Share[]) => void }) {
