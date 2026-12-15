@@ -1,12 +1,13 @@
 # Phase 5 interfaces (Search, Invite user, Admin folders)
 
-Status: **CORE draft, built on `phase-5`** (T5.01–T5.08, T5.90). `packages/contracts/openapi.json` is the contract for
-HTTP shapes; the Zod sources are `packages/contracts/src/search.ts`, `saved-searches.ts`, `invitations.ts` and
-`admin-folders.ts`. The query language is pure TS in **`@dms/domain/search-query`** (`parseSearchQuery`,
+Status: **integrated on `phase-5`** (CORE T5.01–T5.08, T5.90; UI T5.40–T5.45). `packages/contracts/openapi.json` is
+the contract for HTTP shapes; the Zod sources are `packages/contracts/src/search.ts` (search, suggest, saved
+searches) and `admin-phase5.ts` (invitations, admin folders). The query language is pure TS in **`@dms/domain/search-query`** (`parseSearchQuery`,
 `formatSearchQuery`), so the web app's QueryInput can parse, highlight and rebuild exactly what the server runs.
 
 Sections: §1 query language, §2 search API, §3 suggest, §4 saved searches, §5 indexing (outbox relay, consumers,
-projection, reindex), §6 invite user, §7 admin folders, §8 errors, §9 audit, §10 demo data, §11 known gaps.
+projection, reindex), §6 invite user, §7 admin folders, §8 errors, §9 audit, §10 demo data, §11 known gaps,
+§12 web app (screens, URL state, the api-client adapter).
 
 ## 0. Coordination rules
 
@@ -98,7 +99,7 @@ SearchResponse = {
   tookMs: number,
 }
 SearchHit = {
-  document: SearchHitDocument,        // id, name, folderId, folderPath ('/Finance/Invoices 2026'), status, mime, pageCount,
+  document: SearchHitDocument,        // id, name, folderId, folderPath ('/Acme Corp/Finance/Invoices 2026'), status, mime, pageCount,
                                       // versionNo, createdAt, updatedAt, createdBy: UserSummary|null, template: TemplateRef|null,
                                       // tags: string[], fields: {key, label, type, value}[] (up to 4 searchable fields with a value),
                                       // rights: Right[] (after overlays)
@@ -233,11 +234,12 @@ Invitation = { user: AdminUser, emailSent: boolean, expiresAt: string }
 | `POST /admin/folders/{id}/take-ownership` | `takeFolderOwnership` | `admin.acls` | 200 `ResourceAcl` (the folder's new ACL) + `ETag` |
 
 ```ts
-AdminFolderTree = { items: AdminFolder[], truncated: boolean }      // every live folder, root first, by path; ≤ 5,000
-AdminFolder = { id, parentId, name, path /* '/Finance/Invoices 2026' */, depth /* root 0 */,
-                inherited: boolean, inheritedFrom: {id, name} | null, aclId, aclName: string | null,
+AdminFolderTree = { items: AdminFolder[], truncated: boolean }      // every live folder, ordered by ltree path; ≤ 5,000
+AdminFolder = { id, parentId, name, path /* display path from the root: '/Acme Corp/Finance/Invoices 2026' */,
+                depth /* ltree level: root 1 */, inherited: boolean, aclId, aclName: string | null,
                 entries: AclEntry[] /* {principal: {type, id, displayName, …}, rights, preset} */,
-                adminCanRead: boolean /* the caller holds readMeta there */, rights: Right[] /* the caller's */ }
+                adminCanRead: boolean /* the caller holds readMeta there */,
+                callerRights: Right[] /* the caller's effective rights through the ACL; [] = no admin access */ }
 TakeOwnership = { reason: string (3..500) }
 ```
 
@@ -283,3 +285,32 @@ See `docs/demo/phase-5.md`.
   admin base URL for invitations; take-ownership edits the folder's own ACL in place (`mode: in_place`) or copies a
   shared/inherited ACL and reassigns the folder (`mode: copied`); `POST /admin/search/reindex` creates the queue
   before sending (pg-boss must be installed, i.e. the worker ran once).
+
+## 12. Web app (T5.40–T5.45)
+
+Screens: `/search` (S10: QueryInput with chips, facets, snippets, preview pane, scope "Search in…"),
+`/search/saved` (S11), the top-bar global search (`/` focuses it unless typing in a field), Admin → Users → **Invite
+user**, Admin → **Folders** (`admin.acls`) with **Take ownership…**.
+
+**api-client.** `packages/api-client/src/phase5/api.ts` calls the operations above with the generated wire types and
+adapts them (`phase5/wire.ts`) to the view shapes of `phase5/types.ts` (named `SearchResultItem`, `SearchState`,
+`FacetFilters`, `SavedSearchItem`, `AdminFolderRow`, … so they do not clash with the generated `SearchHit`,
+`SavedSearch`, `AdminFolder`). The MSW mocks (`mocks/phase5.ts`, sample `dms.mock.sample=phase5`) speak the wire
+shapes, so mock e2e runs go through the same adapter.
+
+| View | Wire (§2–§7) |
+|---|---|
+| S10 URL `/search?q=&folder=&f.<key>=<v>…&sort=&preview=` | `GET /search` (`template`, `tag`, `author`, `status` comma-separated, `modified`); `POST /search` when a `f.field.<key>` filter is set or a value contains a comma |
+| facet keys `template`, `tags`, `author`, `modified` (single), `status`, `field.<key>` | `filters.template/tag/author/modified/status/fields[key]`; `SearchFacets` object → ordered groups, zero counts hidden unless selected |
+| sort `relevance` / `modified` (newest first) / `name` | omitted (server default) / `-modified` / `name` |
+| hit `{id, name, folderPath, fields[{key,label,value: string}] (≤ 3), highlights[{page, snippet}]}` | `SearchHit.document` + `highlights`: snippets HTML-unescaped to text (the UI splits on the literal `<mark>`/`</mark>` and renders text nodes only); content highlights first, `hitPage` leading |
+| opening a hit | `/documents/{id}?page=<first highlight page>&find=<first marked text>` |
+| suggestion `{kind: document\|query, text, detail}` | `document` → `label` + `documentId`; `tag`/`field`/`value` → `query` with `text = insert`, `detail = label` |
+| saved search `{query: {q, folderId, filters, sort}, sharedWith[{type, id, displayName}], mine}` | `SavedSearch` (`query` mapped like S10's URL; shares sent as `{principalType, principalId}`); a saved search is run by opening S10 with its query (the caller's rights) |
+| invite → the new user, listed **Active** | `201 Invitation` → `.user` (pre-provisioned active; the first sign-in attaches the identity). `409 EMAIL_TAKEN` shown on the email field; `422 EXTERNAL_IDP_MANAGED` shown as a banner |
+| folder row `{path '/HR/Private' (root '/'), depth (root 0), inheritedFrom, entries, callerRights}`, tree order with children by name | `AdminFolder` (root segment stripped from `path`, `inheritedFrom` = nearest non-inheriting ancestor); `callerRights` empty → "No admin access" → **Take ownership…** (reason required) → Permissions dialog from the returned `ResourceAcl` |
+
+Known gaps (UI): no field-name/value autocomplete inside the QueryInput (the top bar suggests), no "Advanced" form
+builder, no filter box in long facet lists, the `/` shortcut cannot be turned off yet (SC 2.1.4), Admin → Folders
+is an indented grid rather than an expandable tree, and there is no "Invited" status (an invited user is active
+until disabled; the invitation email's link expires after 72 h).
