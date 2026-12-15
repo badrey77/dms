@@ -42,6 +42,13 @@ const STOP = '\u0002';
 type Sql = RawBuilder<unknown>;
 const cfg = sql.raw(`'${SEARCH_CONFIG}'::regconfig`);
 
+/**
+ * A name's words split like the query side (`lexemes`): the text parser keeps "report.pdf" or "a_b" as one token,
+ * so "report" would not match a document named "report.pdf" without these extra lexemes.
+ */
+const wordsOnly = (v: string) => v.replace(/[^\p{L}\p{N}]+/gu, ' ');
+const nameTsv = (col: Sql) => sql`(to_tsvector(${cfg}, ${col}) || to_tsvector(${cfg}, regexp_replace(${col}, '[^[:alnum:]]+', ' ', 'g')))`;
+
 /** Letters and digits only, for building `to_tsquery` input safely. */
 function lexemes(v: string): string[] {
   return v
@@ -112,7 +119,7 @@ export function predSql(p: Pred): Sql {
     case 'text': {
       const q = tsQuery(p.mode, p.value);
       if (!q) return sql`false`;
-      if (p.scope === 'name') return sql`(to_tsvector(${cfg}, sd.name) @@ ${q})`;
+      if (p.scope === 'name') return sql`(${nameTsv(sql`sd.name`)} @@ ${q})`;
       if (p.scope === 'content') return sql`exists (select 1 from search_page sp where sp.document_id = sd.id and sp.tsv @@ ${q})`;
       return sql`(sd.tsv @@ ${q})`;
     }
@@ -322,7 +329,7 @@ export class PgSearchProvider implements SearchProvider<Tx> {
       sql<{ id: string; snip: string }>`
         select sd.id, ts_headline(${cfg}, sd.name, ${rq}, ${NAME_HEADLINE_OPTS}) as snip
           from search_document sd
-         where sd.id = any(${idList}) and to_tsvector(${cfg}, sd.name) @@ ${rq}`.execute(trx),
+         where sd.id = any(${idList}) and ${nameTsv(sql`sd.name`)} @@ ${rq}`.execute(trx),
     ]);
     // A tsquery name highlight replaces the fuzzy one (it marks every term).
     for (const r of names.rows) out.set(r.id, [{ field: 'name', page: null, snippet: snippetHtml(r.snip) }]);
@@ -380,6 +387,7 @@ export class PgSearchProvider implements SearchProvider<Tx> {
     }
     const content = parts.join('\n');
     const tsv = sql`setweight(to_tsvector(${cfg}, ${[doc.name, ...doc.tags].join(' ')}), 'A')
+      || setweight(to_tsvector(${cfg}, ${wordsOnly(doc.name)}), 'A')
       || setweight(to_tsvector(${cfg}, ${doc.fieldText}), 'B')
       || setweight(to_tsvector(${cfg}, ${content}), 'C')`;
     const values = {
