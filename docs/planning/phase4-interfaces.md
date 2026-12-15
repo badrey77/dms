@@ -191,7 +191,8 @@ audit rows `document.metadata_updated`, `document.template_changed` and `documen
 
 ```ts
 MetadataHistoryEntry = { id /* audit id */, occurredAt, action, actor: UserSummary|null, changes: MetadataChange[] }
-MetadataChange = { field: string /* field key, or 'template' / 'tags' */, label: string, before: unknown, after: unknown }
+MetadataChange = { field: string /* field key, or 'template' / 'tags' */, label: string,
+                  type: TemplateFieldType|null /* null for 'template' and 'tags' */, before: unknown, after: unknown }
 ```
 
 `before` / `after` are normalized values (§1.1; `null` = no value). Template changes have a `template` change

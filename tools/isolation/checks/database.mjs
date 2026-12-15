@@ -5,7 +5,7 @@
  */
 import { fileURLToPath } from 'node:url';
 
-const TENANT_TABLES_WITHOUT_TENANT = ['folder', 'document', 'document_version', 'acl', 'acl_entry', 'group', 'group_member', 'role', 'user_role', 'audit_event', 'audit_seal', 'file_blob', 'outbox_event'];
+const TENANT_TABLES_WITHOUT_TENANT = ['folder', 'document', 'document_version', 'acl', 'acl_entry', 'group', 'group_member', 'role', 'user_role', 'audit_event', 'audit_seal', 'file_blob', 'outbox_event', 'template', 'template_field', 'field_value', 'tag', 'document_tag', 'document_link'];
 
 export default {
   name: 'database',

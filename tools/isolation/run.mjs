@@ -62,6 +62,21 @@ async function collectIds(admin) {
   ids.ingestJobs = jobs.items.map((j) => j.id);
   ids.uploads = jobs.items.flatMap((j) => j.items.map((i) => i.uploadId));
   ids.rootName = root.name;
+  // Phase 4: templates (and a field), tags, and a link of the first document when there is one.
+  const templates = await api(admin, 'GET', '/api/v1/templates?status=all&limit=50');
+  ids.templates = templates.items.map((t) => t.id);
+  ids.fields = [];
+  if (ids.templates.length) ids.fields = (await api(admin, 'GET', `/api/v1/templates/${ids.templates[0]}`)).fields.map((f) => f.id);
+  ids.tags = (await api(admin, 'GET', '/api/v1/tags?limit=50')).items.map((t) => t.id);
+  ids.links = [];
+  for (const d of ids.documents) {
+    const links = await api(admin, 'GET', `/api/v1/documents/${d}/links`);
+    if (links.items.length) {
+      ids.links = links.items.map((l) => l.id);
+      ids.linkDocument = d;
+      break;
+    }
+  }
   return ids;
 }
 

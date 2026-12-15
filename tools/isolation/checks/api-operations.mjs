@@ -7,7 +7,7 @@
 import { randomUUID } from 'node:crypto';
 
 /** Creation routes without any tenant-scoped input: calling them would only create globex data. */
-const SKIP = new Set(['createGroup', 'createRole', 'createUpload', 'logout', 'login', 'authCallback']);
+const SKIP = new Set(['createGroup', 'createRole', 'createUpload', 'logout', 'login', 'authCallback', 'createTemplate', 'createTag']);
 const PUBLIC = new Set(['getLiveness', 'getReadiness', 'login', 'authCallback', 'getSession']);
 
 function pick(ids) {
@@ -19,6 +19,7 @@ function pick(ids) {
     groups: ids.groups[0] ?? randomUUID(),
     ingest: ids.ingestJobs[0] ?? randomUUID(),
     roles: ids.roles[0],
+    templates: ids.templates?.[0] ?? randomUUID(),
     uploads: ids.uploads[0] ?? randomUUID(),
     users: ids.users[0],
   };
@@ -45,6 +46,14 @@ function bodyFor(opId, ids) {
     completeUpload: {},
     createFolder: { parentId: folder, name: `probe-${randomUUID().slice(0, 8)}` },
     createIngestJob: { uploadIds: ids.uploads.length ? ids.uploads.slice(0, 1) : [randomUUID()], targetFolderId: folder },
+    // Phase 4 (T4.01-T4.04)
+    updateTemplate: { name: 'probe' },
+    addTemplateField: { label: 'probe', type: 'text' },
+    updateTemplateField: { label: 'probe' },
+    updateDocumentMetadata: { values: {} },
+    changeDocumentTemplate: { templateId: ids.templates?.[0] ?? null },
+    setDocumentTags: { tags: ['probe'] },
+    createDocumentLink: { targetId: ids.documents[1] ?? ids.documents[0], type: 'related' },
     createNamedAcl: { name: `probe-${randomUUID().slice(0, 8)}`, entries: [{ principalType: 'user', principalId: user, rights: ['readMeta'] }] },
   };
   return b[opId];
@@ -72,7 +81,21 @@ function queryFor(params, ids) {
 
 function leaks(body, ctx) {
   const ids = ctx.acme.ids;
-  const needles = [ctx.acme.tenantId, ...ids.folders, ...ids.documents, ...ids.users, ...ids.groups, ...ids.roles, ids.aclId, ids.rootName, '@acme.test'].filter(Boolean);
+  const needles = [
+    ctx.acme.tenantId,
+    ...ids.folders,
+    ...ids.documents,
+    ...ids.users,
+    ...ids.groups,
+    ...ids.roles,
+    ...(ids.templates ?? []),
+    ...(ids.fields ?? []),
+    ...(ids.tags ?? []),
+    ...(ids.links ?? []),
+    ids.aclId,
+    ids.rootName,
+    '@acme.test',
+  ].filter(Boolean);
   return needles.filter((n) => body.includes(n));
 }
 
@@ -90,7 +113,9 @@ export default {
         const seg = path.split('/')[3];
         const url =
           path
-            .replace('{id}', byPrefix[seg] ?? randomUUID())
+            .replace('{id}', path.includes('{linkId}') && ids.linkDocument ? ids.linkDocument : (byPrefix[seg] ?? randomUUID()))
+            .replace('{fieldId}', ids.fields?.[0] ?? randomUUID())
+            .replace('{linkId}', ids.links?.[0] ?? randomUUID())
             .replace('{n}', '1')
             .replace('{kind}', 'normalized_pdf') + queryFor(params, ids);
         const needsBody = !!op.requestBody;
