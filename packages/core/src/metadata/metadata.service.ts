@@ -26,6 +26,7 @@ import { AppError } from '../platform/errors.js';
 import { TenantDb } from '../platform/database.js';
 import { OutboxService } from '../platform/outbox.service.js';
 import { DocumentAccessService, type DocumentRecord } from '../repository/document-access.service.js';
+import { DocumentLinksService } from '../repository/links.service.js';
 import { checkIfMatch, templateRef } from '../repository/documents.service.js';
 import { bumpMetadataVersion, metadataStamp, setDocumentTemplate } from '../repository/document-metadata-columns.js';
 import { deleteAllValues, loadFields, readValues, writeValues, type FieldRow } from './field-values.js';
@@ -56,6 +57,7 @@ export class MetadataService {
     private readonly users: UsersService,
     private readonly audit: AuditService,
     private readonly outbox: OutboxService,
+    private readonly links: DocumentLinksService,
   ) {}
 
   async get(id: string): Promise<MetadataResult> {
@@ -209,13 +211,21 @@ export class MetadataService {
         q = q.where((eb) => eb(eb.tuple(eb.ref('occurred_at'), eb.ref('id')), '<', eb.tuple(eb.val(new Date(c.t)), eb.val(c.id))));
       }
       const rows = await q.execute();
-      const pageRows = rows.slice(0, page.limit);
+      const raw = rows.slice(0, page.limit);
+      // Link entries show the other document's current name, and only when the caller can read it (like the links list).
+      const otherEnd = (r: (typeof raw)[number]) => {
+        const d = (r.details ?? {}) as { from?: string; to?: string };
+        return d.from === id ? d.to : d.from;
+      };
+      const linkRows = raw.filter((r) => LINK_ACTIONS.has(r.action));
+      const readable = linkRows.length ? await this.links.readableEnds(trx, linkRows.map(otherEnd).filter((x): x is string => !!x)) : new Map<string, { name: string }>();
+      const pageRows = raw.filter((r) => !LINK_ACTIONS.has(r.action) || readable.has(otherEnd(r) ?? ''));
       const items: MetadataHistoryEntry[] = pageRows.map((r) => ({
         id: r.id,
         occurredAt: r.occurred_at.toISOString(),
         action: r.action as MetadataHistoryEntry['action'],
         actor: null,
-        changes: readChanges(r.details),
+        changes: LINK_ACTIONS.has(r.action) ? linkChange(r.action, r.details, readable.get(otherEnd(r)!)!.name) : readChanges(r.details),
       }));
       const userValueIds = items.flatMap((e) =>
         e.changes.filter((c) => c.type === 'user').flatMap((c) => [c.before, c.after].flatMap((v) => (Array.isArray(v) ? v : [v])).filter((v): v is string => typeof v === 'string')),
@@ -224,7 +234,7 @@ export class MetadataService {
       pageRows.forEach((r, i) => {
         items[i]!.actor = r.actor_type === 'user' && r.actor_id ? (users.get(r.actor_id) ?? null) : null;
       });
-      const last = pageRows.at(-1);
+      const last = raw.at(-1);
       return {
         items,
         nextCursor: rows.length > page.limit && last ? encodeCursor({ t: last.occurred_at.toISOString(), id: last.id }) : null,
@@ -323,6 +333,16 @@ function invalid(errors: readonly FieldError[]): AppError {
   return new AppError('METADATA_INVALID', errors.length === 1 ? errors[0]!.message : `${errors.length} values are invalid`, {
     errors: errors.map((e) => ({ path: `values.${e.field}`, field: e.field, code: e.code, message: e.message })),
   });
+}
+
+const LINK_ACTIONS = new Set(['document.link_added', 'document.link_removed']);
+
+/** A link added or removed as one `links` change: `"<type>: <document name>"` after (added) or before (removed). */
+function linkChange(action: string, details: unknown, name: string): MetadataChange[] {
+  const type = String((details as { type?: unknown } | null)?.type ?? 'related');
+  const text = `${type}: ${name}`;
+  const added = action === 'document.link_added';
+  return [{ field: 'links', label: 'Links', type: null, before: added ? null : text, after: added ? text : null }];
 }
 
 function readChanges(details: unknown): MetadataChange[] {

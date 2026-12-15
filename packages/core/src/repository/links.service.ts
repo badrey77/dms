@@ -116,7 +116,8 @@ export class DocumentLinksService {
    * The documents among `ids` the caller may see (READ_META after overlays; not trashed, not deleted, in-capture
    * documents only for their uploader and reviewers), by primary key with the D-16 rights.
    */
-  private async readableEnds(trx: Tx, ids: readonly string[]): Promise<Map<string, EndRow & { rights: ReturnType<typeof toWireNames> }>> {
+  /** The documents among `ids` the caller can read (READ_META after overlays; not trashed, not hidden in capture). */
+  async readableEnds(trx: Tx, ids: readonly string[]): Promise<Map<string, EndRow & { rights: ReturnType<typeof toWireNames> }>> {
     const out = new Map<string, EndRow & { rights: ReturnType<typeof toWireNames> }>();
     const unique = [...new Set(ids)];
     if (!unique.length) return out;

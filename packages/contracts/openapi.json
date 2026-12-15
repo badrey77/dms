@@ -3409,7 +3409,9 @@
             "enum": [
               "document.metadata_updated",
               "document.template_changed",
-              "document.tags_changed"
+              "document.tags_changed",
+              "document.link_added",
+              "document.link_removed"
             ],
             "type": "string"
           },

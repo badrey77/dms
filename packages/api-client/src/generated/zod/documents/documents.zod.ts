@@ -802,7 +802,7 @@ export const getDocumentMetadataHistoryResponseUsersItemIdRegExp = new RegExp('^
 
 export const getDocumentMetadataHistoryResponse = zod.object({
   "items": zod.array(zod.object({
-  "action": zod.enum(['document.metadata_updated', 'document.template_changed', 'document.tags_changed']),
+  "action": zod.enum(['document.metadata_updated', 'document.template_changed', 'document.tags_changed', 'document.link_added', 'document.link_removed']),
   "actor": zod.union([zod.object({
   "displayName": zod.string(),
   "email": zod.string().nullable(),

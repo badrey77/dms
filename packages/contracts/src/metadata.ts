@@ -273,7 +273,7 @@ export const FIELD_ERROR_CODES = [
 
 export const MetadataChangeSchema = z
   .object({
-    /** Field key, or `template` / `tags`. */
+    /** Field key, or `template` / `tags` / `links` (a link added or removed: `"<type>: <document name>"`). */
     field: z.string(),
     label: z.string(),
     /** Field type of `before` / `after` (null for `template` and `tags`). */
@@ -284,7 +284,13 @@ export const MetadataChangeSchema = z
   .meta({ id: 'MetadataChange' });
 export type MetadataChange = z.infer<typeof MetadataChangeSchema>;
 
-export const METADATA_HISTORY_ACTIONS = ['document.metadata_updated', 'document.template_changed', 'document.tags_changed'] as const;
+export const METADATA_HISTORY_ACTIONS = [
+  'document.metadata_updated',
+  'document.template_changed',
+  'document.tags_changed',
+  'document.link_added',
+  'document.link_removed',
+] as const;
 
 export const MetadataHistoryEntrySchema = z
   .object({

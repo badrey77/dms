@@ -14,4 +14,6 @@ export const MetadataHistoryEntryAction = {
   documentmetadata_updated: 'document.metadata_updated',
   documenttemplate_changed: 'document.template_changed',
   documenttags_changed: 'document.tags_changed',
+  documentlink_added: 'document.link_added',
+  documentlink_removed: 'document.link_removed',
 } as const;
