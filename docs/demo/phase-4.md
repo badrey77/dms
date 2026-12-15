@@ -6,10 +6,14 @@ in **acme**: **admin** builds the template, **alice** fills it in (password `dem
 
 Automated version: `pnpm demo:verify 4` runs, against the seeded stack, the cross-tenant probe,
 `pnpm test:isolation` (every OpenAPI operation, including the 18 new ones, must answer 404 across tenants), the
-Phase 4 API probes (`tools/demo/phase4-probe.mjs`), then the browser script `apps/web/e2e/demo/phase4.demo.ts` when
-it exists. The probes use a throw-away template `_probe-…` and document `_probe-….pdf` (maria, Finance) and delete
-both at the end; they only add and remove one link on `ACME INV-4471`. So the stack still has **no Invoice
-template** afterwards and step 1 can be done by hand.
+Phase 4 API probes (`tools/demo/phase4-probe.mjs`), then the browser script `apps/web/e2e/demo/phase4.demo.ts`
+(steps 1–5 as admin and alice, axe on every new screen). The probes use a throw-away template `_probe-…` and
+document `_probe-….pdf` (maria, Finance) and delete both at the end. The **browser script does the walkthrough for
+real**: it creates the "Invoice" template (or "Invoice <run id>" when one exists) and fills ACME INV-4471. To do the
+steps by hand afterwards, run `pnpm demo:phase4` again first (it resets the data).
+
+Last run on `phase-4`: cross-tenant probe all PASS; isolation 196 passed, 0 failed (1 known WARN: `POST /acls` from
+globex is refused by validation before the lookup); 21/21 Phase 4 API checks; 6/6 browser steps.
 
 API reference for this phase: [`docs/planning/phase4-interfaces.md`](../planning/phase4-interfaces.md).
 
@@ -50,12 +54,15 @@ data (and says so when an Invoice template is already there from an earlier walk
 3. Open the same document in a **second tab**, change the amount, save. Back in the first tab change something and
    save. Expected: **conflict dialog** (412 `VERSION_CONFLICT`: the metadata ETag changed) offering to reload; no data is
    silently overwritten. Renaming the document does not cause this conflict (metadata has its own version).
-4. **Tags**: type `q` → suggestions start with **q3**; add **q4** (new tag, created on save) and **paid**. **Links**:
+4. **Tags**: type `q` → suggestions start with **q3**; add **q4** ("Create tag “q4”": a new name, created when the
+   set is saved) and **paid** (suggested). Tags are saved at once, by name, and do not touch the metadata ETag. **Links**:
    **Add link → scan-receipt.png**, type **related**. Expected: the link shows on INV-4471 (outgoing) and on
    scan-receipt.png (incoming). bob (hr only) opening scan-receipt.png does **not** see the link: the Finance end is
    hidden from him, and is left out rather than shown as "forbidden".
-5. **Metadata → History**: one entry per save, newest first: tags (q4, paid added), the amount change (before → after),
-   the first save (Invoice no, Date, Amount from empty), and "Template: none → Invoice", each with **who** and **when**.
+5. **Metadata → History**: one entry per change, newest first: **Link added** ("related: scan-receipt.png"), **Tags
+   changed** (before → after sets), the amount change (before → after), the first save (Invoice no, Date, Amount from
+   empty), and **Template changed** (none → Invoice), each with **who** and **when**. A link entry is only shown to
+   users who can read the other document.
 
 ## What the probes check (`pnpm demo:verify 4`)
 
@@ -67,7 +74,8 @@ data (and says so when an Invoice template is already there from an earlier walk
 - tags: `PUT /documents/{id}/tags` → q4 + paid
 - links: target in HR (hidden from maria) → 404; link to INV-4471 → 201 and alice sees it incoming on INV-4471; bob
   gets 404 on the Finance document; delete → 204
-- history: tags, metadata and template entries newest first; amount 1250 → 1300 by maria
+- history: link removed / added, tags, metadata and template entries newest first; the link entry reads
+  "related: ACME INV-4471"; amount 1250 → 1300 by maria
 
 ## Known gaps (by design for Phase 4)
 
@@ -76,3 +84,6 @@ data (and says so when an Invoice template is already there from an earlier walk
 - Tag names are tenant-wide (anyone with `editMeta` on some document can create one); autocomplete shows no usage
   counts so it cannot reveal documents the user cannot read.
 - Template `classification_rules` and `extraction_hints` are stored but unused until classification / extraction.
+- The template editor locks key, type, long text, single / multiple and currency on every saved field (CORE allows these
+  changes until a document holds a value); there is no "draft" status in the editor (templates are created active).
+- The Activity tab shows only the link type for link changes (the other document may be hidden from its readers).
