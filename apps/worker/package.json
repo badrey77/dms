@@ -8,10 +8,13 @@
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "lint": "eslint src",
-    "test": "vitest run",
+    "test": "vitest run --exclude \"**/*.int.test.ts\"",
+    "test:int": "vitest run --passWithNoTests .int.test.ts",
     "start": "node dist/main.js"
   },
   "devDependencies": {
+    "@dms/search": "workspace:^",
+    "@dms/testing": "workspace:*",
     "@types/node": "^22.13.0",
     "vitest": "^3.0.5"
   },

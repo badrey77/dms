@@ -309,6 +309,12 @@ importers:
         specifier: ^7.8.2
         version: 7.8.2
     devDependencies:
+      '@dms/search':
+        specifier: workspace:^
+        version: link:../../packages/search
+      '@dms/testing':
+        specifier: workspace:*
+        version: link:../../packages/testing
       '@types/node':
         specifier: ^22.13.0
         version: 22.20.7
