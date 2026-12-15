@@ -12,6 +12,7 @@ WORKDIR /repo
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY tooling/tsconfig/package.json tooling/tsconfig/
 COPY tooling/eslint-config/package.json tooling/eslint-config/
+COPY packages/domain/package.json packages/domain/
 COPY packages/ui/package.json packages/ui/
 COPY packages/api-client/package.json packages/api-client/
 COPY packages/viewer-core/package.json packages/viewer-core/
@@ -20,10 +21,14 @@ RUN --mount=type=cache,id=pnpm,target=/pnpm/store,sharing=locked \
     pnpm install --frozen-lockfile --filter @dms/web... --ignore-scripts
 
 COPY tooling/tsconfig tooling/tsconfig
+COPY packages/domain packages/domain
 COPY packages/ui packages/ui
 COPY packages/api-client packages/api-client
 COPY packages/viewer-core packages/viewer-core
 COPY apps/web apps/web
+
+# @dms/domain (metadata validation, used by the api-client) resolves to its build output.
+RUN pnpm --filter @dms/domain build
 
 ARG VITE_MOCK=0
 RUN if [ "$VITE_MOCK" = "1" ]; then \
