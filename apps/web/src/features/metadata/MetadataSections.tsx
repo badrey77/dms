@@ -24,7 +24,7 @@ import {
 } from '@dms/api-client';
 import { Banner, Button, ComboBox, Dialog, EmptyState, Icon, IconButton, Link, Option, Select, Spinner, formatFieldValue, useToast } from '@dms/ui';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { problemMessage } from '../../lib/problems';
 import { documentHref } from '../viewer/paths';
@@ -58,6 +58,12 @@ export function TagsSection({ documentId, meta, canEdit }: { documentId: string;
   const qc = useQueryClient();
   const { toast } = useToast();
   const [input, setInput] = useState('');
+  // Remounted after each change: closes the suggestions and resets the combobox; focus goes back to its input.
+  const [resetKey, setResetKey] = useState(0);
+  const addRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (resetKey > 0) addRef.current?.querySelector('input')?.focus();
+  }, [resetKey]);
   const q = useDebounced(input.trim());
   const suggestions = useQuery({ queryKey: ['/api/v1/tags', q], queryFn: ({ signal }) => searchTags(q, signal), enabled: canEdit, staleTime: 10_000 });
   const current = meta.data.tags;
@@ -80,6 +86,9 @@ export function TagsSection({ documentId, meta, canEdit }: { documentId: string;
       toast({ tone: 'success', title: 'add' in change ? t('metadata.tags.added', { name: change.add.name }) : t('metadata.tags.removed') });
     },
     onError: (e) => toast({ tone: 'danger', title: t('metadata.tags.failed'), description: problemMessage(e, t) }),
+    onSettled: (_r, _e, change) => {
+      if ('add' in change) setResetKey((k) => k + 1);
+    },
   });
 
   const add = useMutation({
@@ -135,9 +144,10 @@ export function TagsSection({ documentId, meta, canEdit }: { documentId: string;
         </ul>
       )}
       {canEdit && (
+        <div ref={addRef} className="mt-2">
         <ComboBox
+          key={resetKey}
           label={t('metadata.tags.add')}
-          className="mt-2"
           items={items}
           inputValue={input}
           onInputChange={setInput}
@@ -174,6 +184,7 @@ export function TagsSection({ documentId, meta, canEdit }: { documentId: string;
             </Option>
           )}
         </ComboBox>
+        </div>
       )}
     </section>
   );
