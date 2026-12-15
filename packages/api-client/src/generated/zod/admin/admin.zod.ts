@@ -9,6 +9,101 @@ import * as zod from 'zod';
 
 
 /**
+ * @summary Every folder (also those the caller cannot read) with its permissions, for administrators (admin.acls). No documents
+ */
+export const listAdminFoldersResponseItemsItemAclIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const listAdminFoldersResponseItemsItemDepthMin = -9007199254740991;
+export const listAdminFoldersResponseItemsItemDepthMax = 9007199254740991;
+
+export const listAdminFoldersResponseItemsItemEntriesItemPrincipalIdRegExpOne = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const listAdminFoldersResponseItemsItemIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const listAdminFoldersResponseItemsItemParentIdRegExpOne = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+
+
+export const listAdminFoldersResponse = zod.object({
+  "items": zod.array(zod.object({
+  "aclId": zod.string().uuid().regex(listAdminFoldersResponseItemsItemAclIdRegExp),
+  "aclName": zod.string().nullable(),
+  "adminCanRead": zod.boolean(),
+  "depth": zod.number().min(listAdminFoldersResponseItemsItemDepthMin).max(listAdminFoldersResponseItemsItemDepthMax),
+  "entries": zod.array(zod.object({
+  "preset": zod.union([zod.enum(['viewer', 'reader', 'contributor', 'editor', 'owner']),zod.null()]),
+  "principal": zod.object({
+  "displayName": zod.string(),
+  "id": zod.union([zod.string().uuid().regex(listAdminFoldersResponseItemsItemEntriesItemPrincipalIdRegExpOne),zod.null()]),
+  "secondary": zod.string().nullable(),
+  "status": zod.union([zod.enum(['active', 'disabled']),zod.null()]),
+  "type": zod.enum(['user', 'group', 'role', 'everyone'])
+}),
+  "rights": zod.array(zod.enum(['readMeta', 'readContent', 'download', 'annotate', 'editMeta', 'editContent', 'create', 'delete', 'manageAcl', 'viewUnredacted', 'redact', 'startWorkflow', 'manageRecords']))
+})),
+  "id": zod.string().uuid().regex(listAdminFoldersResponseItemsItemIdRegExp),
+  "inherited": zod.boolean(),
+  "name": zod.string(),
+  "parentId": zod.union([zod.string().uuid().regex(listAdminFoldersResponseItemsItemParentIdRegExpOne),zod.null()]),
+  "path": zod.string()
+})),
+  "truncated": zod.boolean()
+})
+
+/**
+ * @summary Give the Administrator role Owner on a folder (admin.acls, reason required; breaks inheritance when needed; high-severity audit)
+ */
+export const takeFolderOwnershipPathIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+
+
+export const takeFolderOwnershipParams = zod.object({
+  "id": zod.string().uuid().regex(takeFolderOwnershipPathIdRegExp)
+})
+
+export const takeFolderOwnershipBodyReasonMin = 3;
+export const takeFolderOwnershipBodyReasonMax = 500;
+
+
+
+export const takeFolderOwnershipBody = zod.object({
+  "reason": zod.string().min(takeFolderOwnershipBodyReasonMin).max(takeFolderOwnershipBodyReasonMax)
+})
+
+export const takeFolderOwnershipResponseAclIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const takeFolderOwnershipResponseEntriesItemPrincipalIdRegExpOne = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const takeFolderOwnershipResponseInheritedFromIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const takeFolderOwnershipResponseResourceIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const takeFolderOwnershipResponseRowVersionMin = -9007199254740991;
+export const takeFolderOwnershipResponseRowVersionMax = 9007199254740991;
+
+
+
+export const takeFolderOwnershipResponse = zod.object({
+  "aclId": zod.string().uuid().regex(takeFolderOwnershipResponseAclIdRegExp),
+  "aclName": zod.string().nullable(),
+  "entries": zod.array(zod.object({
+  "preset": zod.union([zod.enum(['viewer', 'reader', 'contributor', 'editor', 'owner']),zod.null()]),
+  "principal": zod.object({
+  "displayName": zod.string(),
+  "id": zod.union([zod.string().uuid().regex(takeFolderOwnershipResponseEntriesItemPrincipalIdRegExpOne),zod.null()]),
+  "secondary": zod.string().nullable(),
+  "status": zod.union([zod.enum(['active', 'disabled']),zod.null()]),
+  "type": zod.enum(['user', 'group', 'role', 'everyone'])
+}),
+  "rights": zod.array(zod.enum(['readMeta', 'readContent', 'download', 'annotate', 'editMeta', 'editContent', 'create', 'delete', 'manageAcl', 'viewUnredacted', 'redact', 'startWorkflow', 'manageRecords']))
+})),
+  "inherited": zod.boolean(),
+  "inheritedFrom": zod.union([zod.object({
+  "id": zod.string().uuid().regex(takeFolderOwnershipResponseInheritedFromIdRegExp),
+  "name": zod.string(),
+  "type": zod.enum(['folder', 'document'])
+}),zod.null()]),
+  "resource": zod.object({
+  "id": zod.string().uuid().regex(takeFolderOwnershipResponseResourceIdRegExp),
+  "name": zod.string(),
+  "type": zod.enum(['folder', 'document'])
+}),
+  "rights": zod.array(zod.enum(['readMeta', 'readContent', 'download', 'annotate', 'editMeta', 'editContent', 'create', 'delete', 'manageAcl', 'viewUnredacted', 'redact', 'startWorkflow', 'manageRecords'])),
+  "rowVersion": zod.number().min(takeFolderOwnershipResponseRowVersionMin).max(takeFolderOwnershipResponseRowVersionMax)
+})
+
+/**
  * @summary Groups (local and from the identity provider) with member counts (admin.users)
  */
 export const listGroupsQueryCursorMax = 512;
@@ -401,6 +496,30 @@ export const listUsersResponse = zod.object({
   "status": zod.enum(['active', 'disabled'])
 })),
   "nextCursor": zod.string().nullable()
+})
+
+/**
+ * @summary Invite a user (admin.users): created in the workspace identity realm with a "set your password" email, and pre-provisioned with roles and groups. 409 EMAIL_TAKEN; 422 EXTERNAL_IDP_MANAGED when users come from an external identity provider
+ */
+export const inviteUserBodyDisplayNameMax = 200;
+
+export const inviteUserBodyEmailMax = 320;
+
+
+export const inviteUserBodyEmailRegExp = new RegExp('^(?:[A-Za-z0-9_\'+\\-]+\\.)\*[A-Za-z0-9_\'+\\-]\*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]\*\\.)+[A-Za-z]{2,}$');
+export const inviteUserBodyGroupIdsItemRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const inviteUserBodyGroupIdsMax = 100;
+
+export const inviteUserBodyRoleIdsItemRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const inviteUserBodyRoleIdsMax = 50;
+
+
+
+export const inviteUserBody = zod.object({
+  "displayName": zod.string().min(1).max(inviteUserBodyDisplayNameMax).optional(),
+  "email": zod.string().email().max(inviteUserBodyEmailMax).regex(inviteUserBodyEmailRegExp),
+  "groupIds": zod.array(zod.string().uuid().regex(inviteUserBodyGroupIdsItemRegExp)).max(inviteUserBodyGroupIdsMax).optional(),
+  "roleIds": zod.array(zod.string().uuid().regex(inviteUserBodyRoleIdsItemRegExp)).max(inviteUserBodyRoleIdsMax).optional()
 })
 
 /**

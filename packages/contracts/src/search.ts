@@ -31,7 +31,7 @@ export const SearchFiltersSchema = z
     author: z.array(z.uuid()).max(50).optional(),
     modified: ModifiedBucketSchema.optional(),
     /** Template field facet values (equality), by field key. */
-    fields: z.record(z.string().max(63), z.array(z.string().max(500)).max(50)).optional(),
+    fields: z.record(z.string(), z.array(z.string().max(500))).optional(),
   })
   .meta({ id: 'SearchFilters' });
 export type SearchFilters = z.infer<typeof SearchFiltersSchema>;

@@ -18,6 +18,8 @@ import { RequestContext } from '../context/request-context.js';
 import { PrincipalsService } from '../iam/principals.service.js';
 import { UsersService } from '../iam/users.service.js';
 import { TenantDb } from '../platform/database.js';
+import { FolderAccess } from '../repository/folder-access.js';
+import { Rights } from '@dms/domain/rights';
 import { AppError } from '../platform/errors.js';
 import { SearchCompiler } from './search-compiler.js';
 import { SearchService } from './search.service.js';
@@ -47,6 +49,7 @@ export class SavedSearchesService {
     private readonly users: UsersService,
     private readonly audit: AuditService,
     private readonly search: SearchService,
+    private readonly folders: FolderAccess,
   ) {}
 
   async list(q: SavedSearchListQuery): Promise<SavedSearchList> {
@@ -164,6 +167,8 @@ export class SavedSearchesService {
 
   /** The stored query must parse and resolve now (unknown fields are rejected up front). */
   private async validateQuery(trx: Tx, query: SavedSearchQuery): Promise<void> {
+    // A scope folder must exist and be readable now (404 otherwise, as for GET /search).
+    if (query.folderId) await this.folders.load(trx, query.folderId, Rights.READ_META);
     const fields = await trx.selectFrom('template_field').select(['key', 'label', 'type', 'template_id', 'sort_order']).where('searchable', '=', true).where('retired', '=', false).execute();
     const templates = await trx.selectFrom('template').select(['id', 'key', 'name']).execute();
     await new SearchCompiler({

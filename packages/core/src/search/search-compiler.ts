@@ -165,8 +165,11 @@ export class SearchCompiler {
         f.modified === 'older' ? { lower: null, upper: { value: ago(365), inclusive: false } } : { lower: { value: ago({ '7d': 7, '30d': 30, '365d': 365 }[f.modified]), inclusive: true }, upper: null };
       out.push({ k: 'date', column: 'modified', range });
     }
-    for (const [key, values] of Object.entries(f.fields ?? {})) {
+    const fieldFilters = Object.entries(f.fields ?? {});
+    if (fieldFilters.length > 20) throw invalid('At most 20 field filters');
+    for (const [key, values] of fieldFilters) {
       if (!values.length) continue;
+      if (values.length > 50) throw invalid(`${key}: at most 50 values`);
       const kind = this.kindOf(key);
       out.push(await this.fieldEq(key, kind, values));
     }

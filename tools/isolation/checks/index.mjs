@@ -11,6 +11,7 @@
 import apiOperations from './api-operations.mjs';
 import database from './database.mjs';
 import pipe from './pipe-harness.mjs';
+import search from './search.mjs';
 import storage from './storage.mjs';
 
-export const CHECKS = [apiOperations, database, storage, pipe];
+export const CHECKS = [apiOperations, database, storage, pipe, search];
