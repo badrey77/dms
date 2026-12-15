@@ -9,7 +9,8 @@ outbox, user invitations by email, and an admin folder tree with **take ownershi
 Automated version: `pnpm demo:verify 5` runs, against the seeded stack, the cross-tenant probe, `pnpm test:isolation`
 (every OpenAPI operation including the 13 new ones must answer 404 across tenants, plus a **search** module: globex
 searches, fuzzy searches and suggestions for acme's names find nothing), the Phase 5 API probes
-(`tools/demo/phase5-probe.mjs`), then the browser script `apps/web/e2e/demo/phase5.demo.ts` when it exists. The probes
+(`tools/demo/phase5-probe.mjs`), then the browser script `apps/web/e2e/demo/phase5.demo.ts` (steps 1–9 in Chromium;
+the invitation is read through Mailpit's API and completed on Keycloak's set-password page). The probes
 invite `invited.probe@acme.test` once (a second run reports the 409 as expected) and rename one report for the latency
 check, then rename it back.
 
@@ -29,41 +30,49 @@ pnpm demo:phase5
 |---|---|---|
 | template **Invoice** (Invoice no, Vendor, Date, Amount EUR, Paid) | tenant | fields and facets |
 | **ACME INV-4471**: Vendor "Acme SA", 1,240.00 EUR, tags paid, q4; **shared with bob** (Viewer) | Finance / Invoices 2026 | steps 2, 6 |
-| ~100 invoices of 6 vendors (template, amount, tag paid/unpaid), ~100 reports, ~100 HR letters | Finance, Finance / Invoices 2026, HR / Contracts | facets, paging, latency |
+| ~100 invoices of 6 vendors (template, amount, tag paid/unpaid alternating within each vendor), ~100 reports, ~100 HR letters | Finance, Finance / Invoices 2026, HR / Contracts | facets, paging, latency |
 | **Acme Corporation - framework contract** | Finance | fuzzy `acmee~` |
 | **HR / Private** (ACL: bob Owner only, *no* Administrator role) with "Salary review 2026 - confidential" | HR | step 9 |
 | saved search **Unpaid invoices** by alice, shared with the group finance | — | maria runs it with her rights |
 | role **Member** (no system permission) | — | step 8 |
 
 Documents go through the ingest pipeline (text extraction), then the worker's outbox relay and `search` consumer
-index them; the script waits until alice can find them (and queues `POST /admin/search/reindex` if that takes more
-than 2 minutes). `DMS_DEMO_DOCS=120 pnpm demo:phase5` generates fewer documents.
+index them live; the script waits until alice can find them (and queues `POST /admin/search/reindex` if that takes
+more than 2 minutes, which should not happen). At the end it prints the URLs: http://acme.localhost:8080/search,
+http://acme.localhost:8080/admin/folders and Mailpit http://localhost:8025. `DMS_DEMO_DOCS=120 pnpm demo:phase5` generates fewer documents.
 
 ## Checklist (MASTER_PLAN Phase 5 demo script)
 
 1. Log in as **alice**. Press `/`, type `acme`. Expected: suggestions (documents, tags, fields); Enter opens results
    with highlighted snippets (`<mark>`) and, for text hits, the page number.
-2. Search `vendor:"Acme SA" amount:[1000 TO 5000]`. Expected: only matching invoices (ACME INV-4471 and other Acme SA
-   invoices in that range). The **Type** and **Tags** facets show counts; tick **paid**. Expected: the count updates
-   (and is announced).
-3. Search `acmee~`. Expected: fuzzy matches on "Acme" (ACME INV-4471, Acme Corporation - framework contract). Set the
-   scope to **Finance / Invoices 2026**. Expected: only that subtree.
-4. Open a full-text hit. Expected: the viewer lands on the hit page with Find prefilled.
+2. Search `vendor:"Acme SA" amount:[1000 TO 5000]`. Expected: the two terms become chips; only matching invoices
+   (21: ACME INV-4471 and 20 generated Acme SA invoices in that range, newest first). The **Document type** and
+   **Tags** facets show counts; tick **paid**. Expected: the count drops (about half) and is announced. Facet counts
+   are those of the current results (conjunctive).
+3. **Clear all**, search `acmee~`. Expected: fuzzy matches on "Acme" in names (Acme SA invoices, ACME INV-4471,
+   Acme Corporation - framework contract), the matching word marked. **Search in…** → **Finance / Invoices 2026**.
+   Expected: only that subtree (the framework contract, in Finance, drops out).
+4. Search `acme`, open a hit's page link (`p. N`). Expected: the viewer lands on that page (no `page=` in the URL for
+   page 1) with Find prefilled with the marked word and "1 of N" matches.
 5. **Save search** "Big Acme invoices", shared with the group **finance**. Log in as **maria**: **Saved searches**
-   shows it (and "Unpaid invoices" from alice); running it uses *her* rights.
+   (Maria Manager) shows it (and "Unpaid invoices" from alice); **Run** opens Search with the stored query, with
+   *her* rights.
 6. Log in as **bob**, search `acme`. Expected: **no Finance results and no facet count includes them**, except
    ACME INV-4471, which is shared with him. `vendor:` suggestions only offer "Acme SA".
-7. Rename a document, then search its new name. Expected: found within 5 s (live indexing: outbox → NOTIFY → relay →
-   `consumer.search` job → projection).
+7. Rename a document, then search a word of its new name. Expected: found within 5 s, typically < 0.5 s (live
+   indexing: outbox → NOTIFY → relay → `consumer.search` job → projection). Words inside file names are searchable
+   ("report" finds "report.pdf").
 8. Log in as **admin**. **Admin → Users → Invite user**: Nina (`nina@acme.test`), role **Member**, group **finance**.
-   Expected: 201; the "Update your password" email arrives in **Mailpit** (http://localhost:8025); Nina sets her
-   password, signs in and sees Finance (her account was pre-provisioned with the group; first login attaches to it).
-   Inviting the same email again: 409 "A user with this email already exists". In **globex** (Globex SSO) the same
-   action is refused with 422: users come from the identity provider.
-9. **Admin → Folders**. Expected: every folder, including **HR / Private** marked "No admin access" with its
-   permissions (bob: Owner). **Take ownership**, reason "Audit request". Expected: the folder opens; the Administrator
-   role is Owner on it; **Audit** shows `folder.ownership_taken` (severity high) with the reason. Search now finds
-   "Salary review 2026" for the admin.
+   Expected: the user is listed at once with status **Active** (pre-provisioned with the group; there is no separate
+   "Invited" status); the "Update your password" email arrives in **Mailpit** (http://localhost:8025); Nina follows
+   the link, sets her password, signs in (username = her email) and sees Finance. Inviting the same email again:
+   "A user with this email already exists." on the email field (409 `EMAIL_TAKEN`). In **globex** (Globex SSO) the
+   same action is refused (422 `EXTERNAL_IDP_MANAGED`): users come from the identity provider.
+9. **Admin → Folders**. Expected: every folder in tree order, including **HR / Private** marked "No admin access"
+   with its permissions (Bob Brown: Owner). **Take ownership of HR / Private…**: an empty reason is refused; reason
+   "Audit request". Expected: the Permissions dialog opens on it with the Administrator role as Owner (the folder's
+   own ACL edited in place); the row no longer says "No admin access"; `GET /audit` has `folder.ownership_taken`
+   (severity high) with the reason. Search now finds "Salary review 2026" for the admin.
 
 ## What the probes check (`pnpm demo:verify 5`)
 
