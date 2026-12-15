@@ -1041,6 +1041,10 @@ Phases are sequential **demo milestones**. Streams overlap by working ahead:
 | T5.41 | UI | Facets (fieldset/legend, counts, Clear all) | M | T5.40 | ★ |
 | T5.42 | UI | Global search box + suggestions (`/` shortcut) | S | T5.04 | ★ |
 | T5.43 | UI | Saved searches (save, list S11, share) | S | T5.05 | ★ |
+| T5.07 | CORE | Invite user: `POST /users/invitations` (admin.users) creates the account in the tenant's Keycloak realm (admin API), sends Keycloak's "set your password" email (Mailpit in dev), pre-provisions the `user` row with roles/groups so the admin can grant access before first login; audited; 409 on existing email | M | T2.01 | ★ |
+| T5.08 | CORE | Admin folder tree: `GET /admin/folders` (admin.acls; all folders of the tenant incl. those the caller cannot read, with ACL summary: own/inherited, entries) and `POST /admin/folders/{id}/take-ownership` (adds an Owner entry for the Administrator role, breaking inheritance if needed; reason required; audited high severity) | M | T2.10 | ★ |
+| T5.44 | UI | Admin → Users: **Invite user** dialog (email, name, roles, groups) | S | T5.07 | ★ |
+| T5.45 | UI | Admin → Folders: tree of all folders with permissions summary, opens the Permissions dialog; **Take ownership** with reason for unreachable folders | M | T5.08 | ★ |
 | T5.90 | CORE | `pnpm demo:phase5` (≈ 300 seeded documents with metadata across Finance and HR) | S | — | ★ |
 
 **Demo script — Phase 5.**
@@ -1051,6 +1055,8 @@ Phases are sequential **demo milestones**. Streams overlap by working ahead:
 5. **Save search** "Big Acme invoices", shared with the finance group. Log in as `maria`: **Saved searches** shows it, and it runs with her rights.
 6. Log in as `bob` and search "acme". Expected: no Finance results, and no facet count includes them, except the one document shared with him in Phase 2.
 7. Rename a document, then search its new name within 5 s. Expected: found (live indexing).
+8. Log in as `admin`. **Admin → Users → Invite user**: "Nina" (nina@acme.test), role Member, group finance. Expected: the invitation email arrives in Mailpit; Nina sets her password, signs in and sees Finance.
+9. **Admin → Folders**. Expected: every folder, including one whose permissions exclude the Administrator role (seeded "HR / Private"), marked "No admin access". **Take ownership** with a reason. Expected: the folder opens; the audit log shows the action with the reason.
 
 ---
 
