@@ -102,9 +102,7 @@ export class SearchService {
       }
       const ids = res.hits.map((h) => h.documentId);
       const items = await this.documents.listItemsByIds(trx, ids, ps, principal.userId, readable, seesCapture);
-      const created = ids.length
-        ? await trx.selectFrom('document').select(['id', 'created_at', 'created_by']).where(sql<SqlBool>`id = any(${sql.val(ids)}::uuid[])`).execute()
-        : [];
+      const created = await this.documents.creationInfo(trx, ids);
       const createdBy = new Map(created.map((c) => [c.id, c]));
       const authorIds = [...created.map((c) => c.created_by), ...(res.facets?.author.map((a) => a.value) ?? [])];
       const users = await this.users.summaries(trx, authorIds);

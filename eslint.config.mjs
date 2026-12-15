@@ -15,7 +15,9 @@ export default [
   ...base,
   {
     files: ['apps/*/src/**/*.ts', 'packages/core/src/**/*.ts'],
-    ignores: ['**/*.test.ts', 'packages/core/src/repository/**'],
+    // The search indexer is the read-model projection of the repository tables (T5.02): it reads them without rights
+    // checks, by design, inside the event's tenant; visibility is re-checked on the live rows at query time.
+    ignores: ['**/*.test.ts', 'packages/core/src/repository/**', 'packages/core/src/search/search-indexer.ts'],
     rules: { 'no-restricted-syntax': ['error', ...repoTableAccess] },
   },
 ];
