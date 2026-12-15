@@ -8,17 +8,31 @@
   "types": "./dist/index.d.ts",
   "exports": {
     ".": {
+      "@dms/source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./contract": {
+      "@dms/source": "./src/contract.ts",
+      "types": "./dist/contract.d.ts",
+      "default": "./dist/contract.js"
     }
   },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "lint": "eslint src",
-    "test": "vitest run --passWithNoTests"
+    "test": "vitest run --passWithNoTests --exclude \"**/*.int.test.ts\"",
+    "test:int": "vitest run --passWithNoTests .int.test.ts"
+  },
+  "dependencies": {
+    "@dms/db": "workspace:^",
+    "@dms/domain": "workspace:^",
+    "kysely": "^0.28"
   },
   "devDependencies": {
-    "@types/node": "^22.13.0"
+    "@dms/testing": "workspace:*",
+    "@types/node": "^22.13.0",
+    "vitest": "^3.0.5"
   }
 }

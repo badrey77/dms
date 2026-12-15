@@ -584,10 +584,26 @@ importers:
         version: 3.2.7(@types/node@22.20.7)(jiti@2.7.0)(jsdom@26.1.0)(lightningcss@1.33.0)(msw@2.15.0(@types/node@22.20.7)(typescript@5.7.3))(tsx@4.23.15)(yaml@2.9.1)
 
   packages/search:
+    dependencies:
+      '@dms/db':
+        specifier: workspace:^
+        version: link:../db
+      '@dms/domain':
+        specifier: workspace:^
+        version: link:../domain
+      kysely:
+        specifier: ^0.28
+        version: 0.28.20
     devDependencies:
+      '@dms/testing':
+        specifier: workspace:*
+        version: link:../testing
       '@types/node':
         specifier: ^22.13.0
         version: 22.20.7
+      vitest:
+        specifier: ^3.0.5
+        version: 3.2.7(@types/node@22.20.7)(jiti@2.7.0)(jsdom@26.1.0)(lightningcss@1.33.0)(msw@2.15.0(@types/node@22.20.7)(typescript@5.7.3))(tsx@4.23.15)(yaml@2.9.1)
 
   packages/storage:
     dependencies:
