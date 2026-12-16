@@ -1,3 +1,6 @@
 mock-dist/
 playwright-report/
 test-results/
+
+# Not a secret: switches the console to MSW mocks (`vite --mode mock`).
+!.env.mock
