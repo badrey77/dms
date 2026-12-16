@@ -1,3 +1,4 @@
+import { getGetRootFolderQueryKey } from '@dms/api-client';
 import { problem } from '@dms/api-client/mocks';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -130,4 +131,39 @@ describe('browse (T1.41)', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'INV-4471.pdf' })).toBeInTheDocument();
     expect(router.state.location.pathname).toMatch(/^\/documents\//);
   });
+
+  it('recovers when the cached root folder no longer exists (tenant reseeded while the tab was open)', async () => {
+    localStorage.setItem('dms.mock.sample', '1');
+    const { queryClient } = renderApp('/browse');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Acme Corp' })).toBeInTheDocument();
+
+    // The cached root now points at a folder that is gone: folder and children both answer 404.
+    const STALE = '0190f2a0-0000-7000-8000-0000000000ff';
+    server.use(
+      http.get(`*/api/v1/folders/${STALE}`, () => problem(404, 'NOT_FOUND', 'Folder not found')),
+      http.get(`*/api/v1/folders/${STALE}/children`, () => problem(404, 'NOT_FOUND', 'Folder not found')),
+    );
+    const key = getGetRootFolderQueryKey();
+    const root = queryClient.getQueryData<{ id: string }>(key)!;
+    queryClient.setQueryData(key, { ...root, id: STALE });
+
+    // Browse fetches the root again instead of showing "Page not found".
+    await waitFor(() => expect(queryClient.getQueryData<{ id: string }>(key)?.id).toBe(root.id));
+    expect(await screen.findByRole('grid', { name: 'Contents of Acme Corp' })).toBeInTheDocument();
+    expect(screen.queryByText('NOT_FOUND')).not.toBeInTheDocument();
+  });
+
+  it('shows "folder not found" (not the app-wide error page) for a missing folder in the URL', async () => {
+    localStorage.setItem('dms.mock.sample', '1');
+    const GONE = '0190f2a0-0000-7000-8000-0000000000fe';
+    server.use(
+      http.get(`*/api/v1/folders/${GONE}`, () => problem(404, 'NOT_FOUND', 'Folder not found')),
+      http.get(`*/api/v1/folders/${GONE}/children`, () => problem(404, 'NOT_FOUND', 'Folder not found')),
+    );
+    renderApp(`/browse/${GONE}`);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Folder not found' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Go to the top folder' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Page not found' })).not.toBeInTheDocument();
+  });
 });
+

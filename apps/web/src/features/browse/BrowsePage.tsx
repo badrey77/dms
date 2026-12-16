@@ -1,6 +1,7 @@
 import {
   getListFolderChildrenQueryKey,
   isApiError,
+  type ApiError,
   listFolderChildren,
   thumbnailUrl,
   useGetFolder,
@@ -28,7 +29,7 @@ import {
   type SortDescriptor,
 } from '@dms/ui';
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { PageHeader } from '../../app/PageHeader';
@@ -180,6 +181,10 @@ function DetailsPanel({
 }
 
 /** Folder browser v1 (T1.41): tree + grid + breadcrumbs + details; new folder, upload, rename (F2); URL state. */
+function isNotFound(error: unknown): error is ApiError {
+  return isApiError(error) && (error.status === 404 || error.status === 400);
+}
+
 export function BrowsePage() {
   const { t, i18n } = useTranslation();
   const { user } = useSession();
@@ -190,6 +195,18 @@ export function BrowsePage() {
   const folderId = paramId ?? root.data?.id;
   const folder = useGetFolder(folderId ?? '', { query: { enabled: !!folderId } });
   const children = useChildren(folderId);
+
+  // On /browse the root id comes from a cached query (staleTime 5 min). If that folder no longer exists (the tenant was
+  // reseeded, or the tab outlived its data), fetch the root again once instead of showing "not found".
+  const staleRoot = !paramId && !!root.data && (isNotFound(folder.error) || isNotFound(children.error));
+  const rootRetriedFor = useRef<string | null>(null);
+  useEffect(() => {
+    if (staleRoot && root.data && rootRetriedFor.current !== root.data.id) {
+      rootRetriedFor.current = root.data.id;
+      void root.refetch();
+    }
+  }, [staleRoot, root]);
+  const awaitingFreshRoot = staleRoot && (rootRetriedFor.current !== root.data?.id || root.isFetching);
 
   const [dialog, setDialog] = useState<DialogState>(null);
   const ops = useItemOperations();
@@ -281,9 +298,10 @@ export function BrowsePage() {
     [t, user.id, date],
   );
 
-  const error = root.error ?? folder.error;
+  // The children query can fail before the folder query does (both 404 for a missing folder): treat them alike.
+  const error = awaitingFreshRoot ? null : (root.error ?? folder.error ?? children.error);
   if (isApiError(error) && error.status === 403) return <ForbiddenPage />;
-  if (isApiError(error) && (error.status === 404 || error.status === 400)) {
+  if (isNotFound(error)) {
     return (
       <div className="bg-surface border border-subtle rounded-card">
         <ErrorState
@@ -298,9 +316,8 @@ export function BrowsePage() {
     );
   }
   if (error) throw error; // route error boundary (offline / server error)
-  if (children.error) throw children.error;
 
-  if (!root.data || !folder.data) {
+  if (!root.data || !folder.data || awaitingFreshRoot) {
     return (
       <div className="flex flex-col gap-4" aria-busy="true">
         <Spinner label={t('browse.loadingFolder')} />
