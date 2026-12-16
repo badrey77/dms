@@ -77,13 +77,13 @@ async function signInIan(page: Page) {
   await expect(page.getByTestId('tenant-name')).toHaveText('Initech', { timeout: 30_000 });
 }
 
-/** Keycloak Admin API (Node can reach localhost:8180): ian has the password "demo" and must enrol TOTP again. */
-async function resetIan() {
+/** Keycloak Admin API (Node can reach localhost:8180), realm `t-initech` unless the path names another realm. */
+async function keycloakAdmin() {
   const form = new URLSearchParams({ grant_type: 'password', client_id: 'admin-cli', username: 'admin', password: 'admin' });
   const tokenRes = await fetch(`${KC}/realms/master/protocol/openid-connect/token`, { method: 'POST', body: form });
   const token = ((await tokenRes.json()) as { access_token: string }).access_token;
-  const kc = async (method: string, path: string, body?: unknown) => {
-    const res = await fetch(`${KC}/admin/realms/t-initech${path}`, {
+  return async (method: string, path: string, body?: unknown, realm = 't-initech') => {
+    const res = await fetch(`${KC}/admin/realms/${realm}${path}`, {
       method,
       headers: { authorization: `Bearer ${token}`, ...(body ? { 'content-type': 'application/json' } : {}) },
       body: body ? JSON.stringify(body) : undefined,
@@ -92,6 +92,28 @@ async function resetIan() {
     const text = await res.text();
     return text ? JSON.parse(text) : null;
   };
+}
+
+/**
+ * Re-runs: deleting the provider also deleted ines's broker link, so her next login would hit Keycloak's "account
+ * already exists" flow. Link her existing t-initech account to the re-added provider (a fresh stack has no ines yet).
+ */
+async function relinkInes() {
+  const kc = await keycloakAdmin();
+  const [local] = (await kc('GET', '/users?username=ines&exact=true')) as Array<{ id: string }>;
+  if (!local) return;
+  const idps = (await kc('GET', '/identity-provider/instances')) as Array<{ alias: string; displayName?: string }>;
+  const idp = idps.find((i) => i.displayName === IDP_NAME);
+  const [remote] = (await kc('GET', '/users?username=ines&exact=true', undefined, 'ext-initech')) as Array<{ id: string }>;
+  if (!idp || !remote) return;
+  const links = (await kc('GET', `/users/${local.id}/federated-identity`)) as Array<{ identityProvider: string }>;
+  if (links.some((l) => l.identityProvider === idp.alias)) return;
+  await kc('POST', `/users/${local.id}/federated-identity/${idp.alias}`, { identityProvider: idp.alias, userId: remote.id, userName: 'ines' });
+}
+
+/** ian has the password "demo" and must enrol TOTP again. */
+async function resetIan() {
+  const kc = await keycloakAdmin();
   const users = (await kc('GET', `/users?email=${encodeURIComponent(IAN)}&exact=true`)) as Array<{ id: string }>;
   if (!users[0]) throw new Error(`user ${IAN} not found in realm t-initech`);
   const id = users[0].id;
@@ -140,6 +162,13 @@ test.describe('Phase 7 demo', () => {
       const progress = operator.getByRole('dialog', { name: 'Creating the workspace' });
       await expect(progress.getByText('Active', { exact: true })).toBeVisible({ timeout: 90_000 });
       await progress.getByRole('button', { name: 'Close' }).click();
+    } else if (/Suspended/i.test((await grid.getByRole('row', { name: /Initech/ }).textContent()) ?? '')) {
+      // A previous run stopped between suspend and reactivate.
+      await operator.getByRole('link', { name: 'Initech' }).click();
+      await operator.getByRole('button', { name: 'Reactivate' }).click();
+      await operator.getByRole('alertdialog').getByRole('button', { name: 'Reactivate' }).click();
+      await expect(operator.getByRole('button', { name: 'Suspend' })).toBeVisible();
+      await operator.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Tenants' }).click();
     }
     await expect(grid.getByRole('row', { name: /Initech/ })).toContainText('Active');
   });
@@ -162,6 +191,7 @@ test.describe('Phase 7 demo', () => {
       clientId: 't-initech-broker',
       clientSecret: 'initech-broker-secret',
     });
+    await relinkInes();
 
     // A fresh browser: the Initech login now offers the provider; ines signs in through it.
     const { context, page } = await newPage(browser);
@@ -171,7 +201,7 @@ test.describe('Phase 7 demo', () => {
     await expect(page).toHaveURL(/\/realms\/ext-initech\//);
     await keycloakSignIn(page, 'ines', 'demo');
     // First broker login may ask to review the profile.
-    const review = page.locator('#kc-update-profile-form, #kc-register-form');
+    const review = page.locator('#kc-idp-review-profile-form, #kc-update-profile-form, #kc-register-form');
     await expect(review.or(page.getByTestId('tenant-name'))).toBeVisible({ timeout: 30_000 });
     if (await review.isVisible().catch(() => false)) await page.locator('input[type=submit], button[type=submit]').first().click();
     await expect(page.getByTestId('tenant-name')).toHaveText('Initech', { timeout: 30_000 });
@@ -203,8 +233,9 @@ test.describe('Phase 7 demo', () => {
     await dialog.getByRole('button', { name: 'Suspend workspace' }).click();
     await expect(operator.getByText(/demo suspension/)).toBeVisible();
 
-    // ian's next click: the sessions are revoked, so he may have to sign in again before the message shows.
-    await ian.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Browse' }).click().catch(() => undefined);
+    // ian's next request (a reload here: within 30 s of step 6 a click on Browse is answered from the query cache, no
+    // request). The sessions are revoked, so he may have to sign in again before the message shows.
+    await ian.reload();
     const message = ian.getByRole('heading', { level: 1, name: 'Workspace suspended' });
     await expect(message.or(ian.locator('#username'))).toBeVisible({ timeout: 30_000 });
     if (await ian.locator('#username').isVisible().catch(() => false)) {
