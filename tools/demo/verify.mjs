@@ -36,6 +36,9 @@ const probes = {
   // Phase 6: isolation (annotations, stamps, operations, version metadata + the annotations module), then annotations,
   // redaction marks, version rules, stamp catalogue and bulk operations. The browser script is the UI stream's phase6.demo.ts.
   6: ['tools/demo/cross-tenant-probe.mjs', 'tools/isolation/run.mjs', 'tools/demo/phase6-probe.mjs'],
+  // Phase 7: isolation (platform vs tenant tokens, tenant admin routes), then the platform API, quotas, metering + webhook,
+  // suspend/reactivate and support access (tools/demo/phase7-probe.mjs). The browser script is the UI stream's phase7.demo.ts.
+  7: ['tools/demo/cross-tenant-probe.mjs', 'tools/isolation/run.mjs', 'tools/demo/phase7-probe.mjs'],
 };
 for (const probe of probes[phase] ?? []) {
   console.log(`\n== Phase ${phase}: ${probe}`);
