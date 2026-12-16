@@ -84,7 +84,7 @@ interface State {
   seq: number;
 }
 
-const STEPS = ['rows', 'realm', 'kms', 'seed', 'invite', 'activate'];
+const STEPS = ['rows', 'realm', 'kms', 'seed', 'invite', 'active'];
 const id = (n: number) => `0190f2a0-0000-7000-8000-${(0x7000000000 + n).toString(16).padStart(12, '0')}`;
 
 function seed(): State {

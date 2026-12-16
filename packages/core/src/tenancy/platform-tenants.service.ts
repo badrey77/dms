@@ -100,7 +100,7 @@ export class PlatformTenantsService {
     return {
       ...base,
       adminEmail: settings.adminEmail ?? null,
-      provisioning: { attempts: r.provision_attempts, error: r.provision_error, steps: Object.keys((r.provision_steps ?? {}) as object) },
+      provisioning: { attempts: r.provision_attempts, error: r.provision_error, steps: ['rows', ...Object.keys((r.provision_steps ?? {}) as object).filter((s) => s !== 'rows')] }, // the rows exist: step 1 is done
       suspendedAt: r.suspended_at?.toISOString() ?? null,
       suspendedReason: r.suspended_reason,
       quota,
@@ -168,8 +168,9 @@ export class PlatformTenantsService {
     const r = await this.load(id);
     if (r.status === 'deleting' || r.status === 'deleted') throw new AppError('INVALID_TRANSITION', `Tenant is ${r.status}`);
     const plan = await this.quotas.plan(patch.plan ?? r.plan);
-    const overrides = patch.quotaOverrides ? { ...(await this.quotas.overridesOf(id)), ...patch.quotaOverrides } : await this.quotas.overridesOf(id);
-    // `null` in an override of a nullable metric means unlimited; to drop an override send the plan value again.
+    // `quotaOverrides` replaces the override set (the console sends the whole form; an absent key follows the plan).
+    // `null` in an override of a nullable metric means unlimited.
+    const overrides = patch.quotaOverrides ?? (await this.quotas.overridesOf(id));
     await this.platform.platformTx(async (trx) => {
       await trx
         .updateTable('tenant')

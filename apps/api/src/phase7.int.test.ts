@@ -424,6 +424,10 @@ describe('quotas and metering (T7.04, T7.05)', () => {
     expect((await as('admin').get('/api/v1/tenant/usage').expect(200)).body.quota.storageBytes).toBe(20 * 1024 * 1024);
     const d = (await platform().get(`/platform/v1/tenants/${acmeId}`).expect(200)).body;
     expect(d.overrides).toEqual({ storageBytes: 20 * 1024 * 1024 });
+    // quotaOverrides replaces the set: {} follows the plan again.
+    const cleared = (await platform().patch(`/platform/v1/tenants/${acmeId}`).send({ quotaOverrides: {} }).expect(200)).body;
+    expect(cleared.overrides).toEqual({});
+    expect(cleared.quota.storageBytes).not.toBe(20 * 1024 * 1024);
   });
 
   it('user cap: JIT login and invitations are refused over the limit', async () => {

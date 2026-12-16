@@ -19,7 +19,7 @@ host is 404. Every mutating route writes a `platform_audit_event` (also `GET /au
 | `GET /tenants?limit&cursor&status&q` | list: status, domain, plan, storage used, users |
 | `POST /tenants` | `{slug, name, plan?, adminEmail}` -> **202** with the tenant (status `provisioning`); 409 `SLUG_TAKEN`, 422 on a reserved or invalid slug |
 | `GET /tenants/{id}` | detail: quota (effective + overrides), usage, provisioning steps/attempts/error |
-| `PATCH /tenants/{id}` | `{name?, plan?, quotaOverrides?}`; overrides are re-applied on a plan change |
+| `PATCH /tenants/{id}` | `{name?, plan?, quotaOverrides?}`; `quotaOverrides` replaces the whole override set (`{}` = follow the plan); overrides are re-applied on a plan change |
 | `POST /tenants/{id}/suspend` | `{reason}`; revokes web sessions, Keycloak `logout-all`; emits `tenant.suspended` |
 | `POST /tenants/{id}/reactivate` | emits `tenant.reactivated` |
 | `POST /tenants/{id}/retry-provisioning` | for status `failed`; 202 |
