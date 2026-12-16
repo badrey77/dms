@@ -13,7 +13,7 @@ export const ISSUER: string = import.meta.env.VITE_PLATFORM_ISSUER ?? 'http://au
 
 const KEY = 'dms.console.tokens';
 const PENDING = 'dms.console.pkce';
-const SIGNED_OUT = 'dms.console.mockSignedOut';
+const MOCK_SIGNED_IN = 'dms.console.mockSignedIn';
 
 export interface Tokens {
   accessToken: string;
@@ -33,7 +33,7 @@ export const browserNavigation = {
 };
 
 export function loadTokens(): Tokens | null {
-  if (MOCK) return sessionStorage.getItem(SIGNED_OUT) === '1' || localStorage.getItem(SIGNED_OUT) === '1' ? null : { accessToken: 'mock-operator-token', expiresAt: Number.MAX_SAFE_INTEGER };
+  if (MOCK) return sessionStorage.getItem(MOCK_SIGNED_IN) === '1' ? { accessToken: 'mock-operator-token', expiresAt: Number.MAX_SAFE_INTEGER } : null;
   try {
     const raw = sessionStorage.getItem(KEY);
     return raw ? (JSON.parse(raw) as Tokens) : null;
@@ -61,8 +61,7 @@ async function tokenRequest(body: Record<string, string>): Promise<Tokens> {
 /** Full-page redirect to the Keycloak login (PKCE S256), coming back to `returnTo` after the callback. */
 export async function signIn(returnTo = '/'): Promise<void> {
   if (MOCK) {
-    sessionStorage.removeItem(SIGNED_OUT);
-    localStorage.removeItem(SIGNED_OUT);
+    sessionStorage.setItem(MOCK_SIGNED_IN, '1');
     window.location.assign(returnTo);
     return;
   }
@@ -115,8 +114,7 @@ export async function refresh(): Promise<Tokens | null> {
 /** Ends the Keycloak session too (RP-initiated logout), returning to the console. */
 export function signOut(): void {
   if (MOCK) {
-    sessionStorage.setItem(SIGNED_OUT, '1');
-    localStorage.setItem(SIGNED_OUT, '1');
+    sessionStorage.removeItem(MOCK_SIGNED_IN);
     window.location.assign('/');
     return;
   }

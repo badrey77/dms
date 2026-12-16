@@ -13,7 +13,8 @@
     "test": "vitest run",
     "dev:mock": "vite --mode mock",
     "build:mock": "vite build --mode mock --outDir mock-dist",
-    "preview:mock": "vite preview --mode mock --outDir mock-dist --port 4174 --strictPort"
+    "preview:mock": "vite preview --mode mock --outDir mock-dist --port 4174 --strictPort",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@dms/api-client": "workspace:*",

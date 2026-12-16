@@ -22,7 +22,7 @@ export function AdminUsagePage() {
   const { t, i18n } = useTranslation();
   const access = useAccess();
   const allowed = access.can('admin.tenant');
-  const usage = useGetTenantUsage({ query: { enabled: allowed || access.isLoading, refetchInterval: 60_000 } });
+  const usage = useGetTenantUsage({ query: { enabled: allowed || access.isLoading, refetchInterval: 60_000, staleTime: 0 } });
   const nf = new Intl.NumberFormat(i18n.language);
   const pf = new Intl.NumberFormat(i18n.language, { style: 'percent', maximumFractionDigits: 0 });
 
