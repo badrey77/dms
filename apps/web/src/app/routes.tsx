@@ -40,6 +40,11 @@ export const routes: RouteObject[] = [
                 lazy: async () => ({ Component: (await import('../features/viewer/DocumentPage')).DocumentPage }),
               },
               {
+                // Version compare S6 (T6.42): two synced page columns and the metadata diff.
+                path: 'documents/:documentId/versions/compare',
+                lazy: async () => ({ Component: (await import('../features/viewer/ComparePage')).ComparePage }),
+              },
+              {
                 // Search S10 and saved searches S11 (T5.40–T5.43).
                 path: 'search',
                 lazy: async () => ({ Component: (await import('../features/search/SearchPage')).SearchPage }),

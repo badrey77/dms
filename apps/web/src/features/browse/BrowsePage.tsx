@@ -38,6 +38,7 @@ import { POLL_MS, useDocument } from '../documents/queries';
 import { DocumentStatusBadges, isProcessing } from '../documents/status';
 import { ForbiddenPage } from '../errors/ErrorPages';
 import { MoveDialog, TrashDialog } from '../files/MoveDialog';
+import { useBulkOperations } from '../files/bulk';
 import { useItemOperations, type OpItem } from '../files/operations';
 import { PermissionsDialog } from '../permissions/PermissionsDialog';
 import { UploadDialog } from '../upload/UploadDialog';
@@ -210,6 +211,7 @@ export function BrowsePage() {
 
   const [dialog, setDialog] = useState<DialogState>(null);
   const ops = useItemOperations();
+  const bulk = useBulkOperations();
   const [visibleColumns, setVisibleColumns] = useState<string[] | undefined>(readVisibleColumns);
 
   // URL state: ?sort=<column>&dir=asc|desc&sel=<id> (deep links restore the view; back/forward work).
@@ -530,7 +532,9 @@ export function BrowsePage() {
             setDialog(null);
             setSelection(new Set());
             updateSearch({ sel: null }, true);
-            void ops.move(moving, current.id, target);
+            // Several documents go through POST /operations (one progress toast); anything else one by one.
+            if (moving.length > 1 && moving.every((i) => i.kind === 'document')) void bulk.run('move', moving, current.id, target);
+            else void ops.move(moving, current.id, target);
           }}
         />
       )}
@@ -543,10 +547,12 @@ export function BrowsePage() {
             setDialog(null);
             setSelection(new Set());
             updateSearch({ sel: null }, true);
-            void ops.trash(trashing, current.id);
+            if (trashing.length > 1 && trashing.every((i) => i.kind === 'document')) void bulk.run('trash', trashing, current.id);
+            else void ops.trash(trashing, current.id);
           }}
         />
       )}
+      {bulk.dialog}
       {dialog?.kind === 'permissions' && (
         <PermissionsDialog
           kind={dialog.target.kind}

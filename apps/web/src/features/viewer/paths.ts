@@ -1,6 +1,6 @@
-export type ViewerTab = 'info' | 'metadata' | 'versions' | 'activity';
+export type ViewerTab = 'info' | 'metadata' | 'versions' | 'annotations' | 'activity';
 
-export const VIEWER_TABS: readonly ViewerTab[] = ['info', 'metadata', 'versions', 'activity'];
+export const VIEWER_TABS: readonly ViewerTab[] = ['info', 'metadata', 'versions', 'annotations', 'activity'];
 
 /** Viewer URL: `/documents/:id?v=<versionNo>&page=<n>&tab=<tab>&find=<text>` (v absent = current version). */
 export function documentHref(
@@ -14,4 +14,9 @@ export function documentHref(
   if (opts.find) q.set('find', opts.find);
   const s = q.toString();
   return `/documents/${encodeURIComponent(id)}${s ? `?${s}` : ''}`;
+}
+
+/** Version compare S6: `/documents/:id/versions/compare?a=&b=` (two version numbers). */
+export function compareHref(id: string, a: number, b: number): string {
+  return `/documents/${encodeURIComponent(id)}/versions/compare?a=${a}&b=${b}`;
 }

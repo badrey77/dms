@@ -15,6 +15,7 @@ import {
 } from '@dms/viewer-core';
 import { memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type Ref } from 'react';
 import { useTranslation } from 'react-i18next';
+import { AnnotationLayer } from './annotations/AnnotationLayer';
 import { HitLayer, WordLayer, type PageHit } from './PageLayers';
 import type { PdfDocument } from './pdf/pdfjs';
 import { usePageText } from './text';
@@ -330,6 +331,16 @@ export function PagesPane({
                   <PageText documentId={documentId} versionNo={versionNo} page={n} width={unrotated.width} height={unrotated.height} />
                 )}
                 <HitLayer hits={hits} activeHit={activeHit} width={unrotated.width} height={unrotated.height} />
+                <AnnotationLayer
+                  documentId={documentId}
+                  versionNo={versionNo}
+                  page={n}
+                  width={unrotated.width}
+                  height={unrotated.height}
+                  size={sizeOf(n)}
+                  zoom={zoom}
+                  rotation={rotation}
+                />
               </div>
             </div>
           );

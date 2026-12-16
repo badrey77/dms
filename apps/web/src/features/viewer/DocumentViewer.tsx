@@ -17,6 +17,9 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { Toolbar } from 'react-aria-components';
 import { useTranslation } from 'react-i18next';
+import { AnnotationToolbar } from './annotations/AnnotationToolbar';
+import { useAnnotationsApi } from './annotations/AnnotationsContext';
+import { boxOf } from './annotations/model';
 import type { PageHit } from './PageLayers';
 import { PagesPane, type PageSource, type PagesPaneHandle } from './PageViewer';
 import { usePdfDocument } from './pdf/usePdfDocument';
@@ -90,6 +93,9 @@ export function DocumentViewer({
   const query = useDebounced(find, 250);
   const [activeHit, setActiveHit] = useState(-1);
   const findInput = useRef<HTMLInputElement>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const ann = useAnnotationsApi();
+  const reveal = ann?.reveal ?? null;
 
   const showPages = view !== 'text';
   const showText = view !== 'pages';
@@ -186,6 +192,17 @@ export function DocumentViewer({
     if (initialPage > 1) requestAnimationFrame(() => goTo(initialPage));
   }, [goTo, initialPage, pageCount]);
 
+  // The Annotations tab asked to show a mark: scroll the pages (and the text) to it.
+  useEffect(() => {
+    if (!reveal) return;
+    const a = reveal.annotation;
+    setCurrent(a.page);
+    pagesRef.current?.scrollToPage(a.page, boxOf(a));
+    textRef.current?.scrollToPage(a.page);
+  }, [reveal]);
+
+  const textRoot = useCallback(() => rootRef.current?.querySelector<HTMLElement>('[data-testid="text-pane"]') ?? null, []);
+
   const onPaneCurrent = useCallback((page: number) => setCurrent(page), []);
 
   const onKeyDown = (e: KeyboardEvent) => {
@@ -219,7 +236,7 @@ export function DocumentViewer({
   return (
     // The handler only intercepts Ctrl+F bubbling from controls inside the viewer.
     // eslint-disable-next-line jsx-a11y/no-static-element-interactions
-    <div className="flex flex-col min-h-0 h-full" onKeyDown={onViewerKeyDown}>
+    <div ref={rootRef} className="flex flex-col min-h-0 h-full" onKeyDown={onViewerKeyDown}>
       <Toolbar aria-label={t('viewer.pageTools')} className="flex flex-wrap items-center gap-1 px-2 py-1 border-b border-subtle bg-surface">
         <IconButton aria-label={t('viewer.toggleThumbnails')} aria-pressed={showRail} onPress={() => setShowRail((s) => !s)}>
           <Icon name="image" />
@@ -294,6 +311,7 @@ export function DocumentViewer({
           </IconButton>
         </div>
       </Toolbar>
+      <AnnotationToolbar page={current} showText={showText} textRoot={textRoot} />
 
       <div className="flex flex-1 min-h-0">
         {showRail && (

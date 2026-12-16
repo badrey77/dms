@@ -67,7 +67,7 @@ const TextPage = memo(function TextPage({
             .map((h) => ({ index: h.index, start: Math.max(h.start, line.start) - line.start, end: Math.min(h.end, line.end) - line.start }));
           const runs = splitRuns(index.text.slice(line.start, line.end), inLine);
           return (
-            <p key={i} className="m-0 text-ink leading-6 whitespace-pre-wrap break-words">
+            <p key={i} data-line-start={line.start} className="m-0 text-ink leading-6 whitespace-pre-wrap break-words">
               {runs.map((r, j) =>
                 r.hit === null ? (
                   <span key={j}>{r.text}</span>
