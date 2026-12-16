@@ -32,7 +32,7 @@ export async function bothView(page: Page, docName: string) {
 
 /** Clicks a point of page `n` (fractions of the page), kept inside the visible part of the page column. */
 export async function pointOnPage(page: Page, docName: string, n: number, fx: number, fy: number): Promise<{ x: number; y: number }> {
-  const layer = page.locator(`[data-testid="annotation-layer"][data-page="${n}"]`);
+  const layer = page.locator(`[data-testid="annotation-layer"][data-annotation-page="${n}"]`);
   await layer.waitFor();
   await layer.scrollIntoViewIfNeeded();
   const box = (await layer.boundingBox())!;

@@ -341,7 +341,7 @@ export const AnnotationLayer = memo(function AnnotationLayer({
       height={height}
       style={{ pointerEvents: 'none', touchAction: drawing ? 'none' : undefined }}
       data-testid="annotation-layer"
-      data-page={page}
+      data-annotation-page={page}
     >
       <defs>
         <pattern
