@@ -39,7 +39,9 @@ Annotation {
 | rectangle | none | `{}` |
 | redaction | `{reasonCode, comment?}`; `reasonCode` in `pii, financial, health, legal, confidential, other` | same |
 
-`rects` is only accepted on highlights (400, `geometry.rects`). `payload` errors use paths `payload.*`.
+`rects` is only accepted on highlights (400, `geometry.rects`). `payload` errors use paths `payload.*`. A PATCH
+without `geometry` keeps the stored geometry (rects included); a PATCH with `geometry` replaces it whole, so the web
+client does not move or resize highlights.
 
 ## 2. Annotations API (T6.01)
 
@@ -113,7 +115,8 @@ Operation { id, type, status: queued|running|done|partial|failed, targetFolderId
 ## 5. Metadata as of a version (version compare, S6)
 
 `GET /documents/{id}/versions/{n}/metadata` (READ_META) returns `VersionMetadata`: `DocumentMetadata` (template, values by
-field key, tags, users, ...) plus `versionNo`, `asOf` (the version's creation time) and `reconstructed: true`. It is the
+field key, tags, users, ...) plus `versionNo`, `asOf` (the version's creation time), `reconstructed: true` and
+`fieldLabels` (key -> label from that version's template, for every key in `values`). It is the
 current metadata with every metadata, template and tag change audited **after** the version was created undone,
 newest first (so it needs the audit trail; there is no snapshot per version). Values only cover the fields of the
 template the document had then. Differences in `updatedAt`/`updatedBy`/`metadataVersion` are those of today. Compare
