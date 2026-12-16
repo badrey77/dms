@@ -4,6 +4,8 @@ import { AppShell } from './AppShell';
 import { AccountDisabledPage } from '../features/auth/AccountDisabledPage';
 import { useAccountDisabled } from '../features/auth/accountState';
 import { SessionGate } from '../features/auth/SessionGate';
+import { WorkspaceSuspendedPage } from '../features/errors/ErrorPages';
+import { useWorkspaceSuspended } from '../features/tenant/suspended';
 import { PreferencesEffects } from '../features/settings/preferences';
 
 declare module 'react-aria-components' {
@@ -25,9 +27,12 @@ export function RootLayout() {
 /** Everything behind authentication: session guard + app shell (or "Your account is disabled"). */
 export function ProtectedLayout() {
   const disabled = useAccountDisabled();
+  const suspended = useWorkspaceSuspended();
   return (
     <SessionGate>
-      {disabled ? (
+      {suspended ? (
+        <WorkspaceSuspendedPage />
+      ) : disabled ? (
         <AccountDisabledPage />
       ) : (
         <AppShell>

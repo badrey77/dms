@@ -51,6 +51,16 @@ export function isApiError(e: unknown, code?: string): boolean {
   return e instanceof ApiError && (code === undefined || e.code === code);
 }
 
+let bearerProvider: (() => string | null | undefined) | undefined;
+
+/**
+ * Bearer token source for SPAs that sign in themselves (the platform console, realm `platform`): the tenant web app
+ * keeps using the BFF cookie session and never sets this.
+ */
+export function setBearerTokenProvider(provider: (() => string | null | undefined) | undefined): void {
+  bearerProvider = provider;
+}
+
 export function readCookie(name: string): string | undefined {
   if (typeof document === 'undefined') return undefined;
   for (const part of document.cookie.split(';')) {
@@ -128,7 +138,10 @@ export async function apiFetch<T>(config: RequestConfig, options?: RequestInit, 
     }
   }
 
-  if (method !== 'GET' && method !== 'HEAD') {
+  const bearer = bearerProvider?.();
+  if (bearer) headers.set('Authorization', `Bearer ${bearer}`);
+
+  if (method !== 'GET' && method !== 'HEAD' && !bearer) {
     const csrf = readCookie(CSRF_COOKIE);
     if (csrf) headers.set(CSRF_HEADER, csrf);
   }
