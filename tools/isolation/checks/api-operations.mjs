@@ -7,7 +7,7 @@
 import { randomUUID } from 'node:crypto';
 
 /** Creation routes without any tenant-scoped input: calling them would only create globex data. */
-const SKIP = new Set(['createGroup', 'createRole', 'createUpload', 'logout', 'login', 'authCallback', 'createTemplate', 'createTag', 'reindexSearch']);
+const SKIP = new Set(['createGroup', 'createRole', 'createUpload', 'logout', 'login', 'authCallback', 'createTemplate', 'createTag', 'reindexSearch', 'createStamp', 'createOperation']);
 const PUBLIC = new Set(['getLiveness', 'getReadiness', 'login', 'authCallback', 'getSession']);
 
 function pick(ids) {
@@ -23,6 +23,8 @@ function pick(ids) {
     uploads: ids.uploads[0] ?? randomUUID(),
     users: ids.users[0],
     'saved-searches': ids.savedSearches?.[0] ?? randomUUID(),
+    stamps: ids.stamps?.[0] ?? randomUUID(),
+    operations: ids.operations?.[0] ?? randomUUID(),
   };
 }
 
@@ -62,6 +64,10 @@ function bodyFor(opId, ids) {
     runSavedSearch: {},
     inviteUser: { email: `probe-${randomUUID().slice(0, 8)}@example.test`, groupIds: ids.groups.slice(0, 1) },
     takeFolderOwnership: { reason: 'tenant isolation probe' },
+    // Phase 6 (T6.01-T6.03)
+    createAnnotation: { type: 'rectangle', geometry: { page: 1, x: 0.1, y: 0.1, w: 0.2, h: 0.2 } },
+    updateAnnotation: { color: '#000000' },
+    updateStamp: { label: 'probe' },
     createNamedAcl: { name: `probe-${randomUUID().slice(0, 8)}`, entries: [{ principalType: 'user', principalId: user, rights: ['readMeta'] }] },
   };
   return b[opId];
@@ -99,6 +105,8 @@ function leaks(body, ctx) {
     ...(ids.templates ?? []),
     ...(ids.fields ?? []),
     ...(ids.tags ?? []),
+    ...(ids.stamps ?? []),
+    ...(ids.annotations ?? []),
     ...(ids.links ?? []),
     ids.aclId,
     ids.rootName,
@@ -125,6 +133,7 @@ export default {
             .replace('{id}', path.includes('{linkId}') && ids.linkDocument ? ids.linkDocument : (byPrefix[seg] ?? randomUUID()))
             .replace('{fieldId}', ids.fields?.[0] ?? randomUUID())
             .replace('{linkId}', ids.links?.[0] ?? randomUUID())
+            .replace('{aid}', ids.annotations?.[0] ?? randomUUID())
             .replace('{n}', '1')
             .replace('{kind}', 'normalized_pdf') + queryFor(params, ids);
         const needsBody = !!op.requestBody;

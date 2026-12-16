@@ -8,10 +8,11 @@
  * Extension point (later streams): add a module file and append it here. PIPE's `run(ctx)` module (pipe.mjs) is
  * bound through pipe-harness.mjs, which builds the `ctx` PIPE expects (sql, listJobs, tenants).
  */
+import annotations from './annotations.mjs';
 import apiOperations from './api-operations.mjs';
 import database from './database.mjs';
 import pipe from './pipe-harness.mjs';
 import search from './search.mjs';
 import storage from './storage.mjs';
 
-export const CHECKS = [apiOperations, database, storage, pipe, search];
+export const CHECKS = [apiOperations, database, storage, pipe, search, annotations];
