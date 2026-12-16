@@ -148,7 +148,8 @@ function SupportSection({ tenant }: { tenant: PlatformTenantDetail }) {
       <p className="m-0 text-sm text-fg">Read-only access to the workspace, only after one of its administrators approves, for a limited time. Both audit logs record it.</p>
       {approved && (
         <Banner tone="info">
-          Access approved until {formatDate(approved.expiresAt)}. Sign in on <a href={`http://${tenant.domain}${window.location.port ? `:${window.location.port}` : ''}`}>{tenant.domain}</a> with this operator account.
+          Access approved until {formatDate(approved.expiresAt)}. Your operator token is accepted read-only (GET) on the API of{' '}
+          <code>{`${tenant.domain}${window.location.port ? `:${window.location.port}` : ''}`}</code> (<code>Authorization: Bearer</code>); there is no browser sign-in for operators on a workspace.
         </Banner>
       )}
       {grants.isPending ? <Spinner label="Loading support grants" /> : mine.length === 0 ? <p className="m-0 text-sm text-muted">No support access requested yet.</p> : <DataTable aria-label="Support access requests" columns={columns} rows={mine} getRowId={(g) => g.id} getRowText={(g) => g.reason} defaultSortDescriptor={{ column: 'requested', direction: 'descending' }} />}
