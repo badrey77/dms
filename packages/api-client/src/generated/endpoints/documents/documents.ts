@@ -52,7 +52,8 @@ import type {
   RestoreVersionDto,
   SetDocumentTags,
   UpdateDocument,
-  UpdateMetadata
+  UpdateMetadata,
+  VersionMetadata
 } from '../../model';
 
 import { apiFetch } from '../../../http/fetcher';
@@ -1650,6 +1651,105 @@ export function useGetDocumentVersion<TData = Awaited<ReturnType<typeof getDocum
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetDocumentVersionQueryOptions(id,n,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * @summary Metadata as it was when version v was created, rebuilt from the audit history (READ_META). For version compare; no ETag
+ */
+export const getDocumentVersionMetadata = (
+    id: string,
+    n: number,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+      
+      
+      return apiFetch<VersionMetadata>(
+      {url: `/api/v1/documents/${id}/versions/${n}/metadata`, method: 'GET', signal
+    },
+      options);
+    }
+  
+
+
+
+export const getGetDocumentVersionMetadataQueryKey = (id?: string,
+    n?: number,) => {
+    return [
+    `/api/v1/documents/${id}/versions/${n}/metadata`
+    ] as const;
+    }
+
+    
+export const getGetDocumentVersionMetadataQueryOptions = <TData = Awaited<ReturnType<typeof getDocumentVersionMetadata>>, TError = ErrorType<Problem>>(id: string,
+    n: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDocumentVersionMetadata>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetDocumentVersionMetadataQueryKey(id,n);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getDocumentVersionMetadata>>> = ({ signal }) => getDocumentVersionMetadata(id,n, requestOptions, signal);
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(id && n), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getDocumentVersionMetadata>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetDocumentVersionMetadataQueryResult = NonNullable<Awaited<ReturnType<typeof getDocumentVersionMetadata>>>
+export type GetDocumentVersionMetadataQueryError = ErrorType<Problem>
+
+
+export function useGetDocumentVersionMetadata<TData = Awaited<ReturnType<typeof getDocumentVersionMetadata>>, TError = ErrorType<Problem>>(
+ id: string,
+    n: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDocumentVersionMetadata>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getDocumentVersionMetadata>>,
+          TError,
+          Awaited<ReturnType<typeof getDocumentVersionMetadata>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetDocumentVersionMetadata<TData = Awaited<ReturnType<typeof getDocumentVersionMetadata>>, TError = ErrorType<Problem>>(
+ id: string,
+    n: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDocumentVersionMetadata>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getDocumentVersionMetadata>>,
+          TError,
+          Awaited<ReturnType<typeof getDocumentVersionMetadata>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetDocumentVersionMetadata<TData = Awaited<ReturnType<typeof getDocumentVersionMetadata>>, TError = ErrorType<Problem>>(
+ id: string,
+    n: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDocumentVersionMetadata>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Metadata as it was when version v was created, rebuilt from the audit history (READ_META). For version compare; no ETag
+ */
+
+export function useGetDocumentVersionMetadata<TData = Awaited<ReturnType<typeof getDocumentVersionMetadata>>, TError = ErrorType<Problem>>(
+ id: string,
+    n: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDocumentVersionMetadata>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetDocumentVersionMetadataQueryOptions(id,n,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

@@ -3,6 +3,8 @@ import { ApiHeader, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
 import { ZodResponse, createZodDto } from 'nestjs-zod';
 import {
+  DocumentVersionParamSchema,
+  VersionMetadataSchema,
   ChangeTemplateSchema,
   CreateDocumentLinkSchema,
   DocumentIdParamSchema,
@@ -32,6 +34,8 @@ class DocumentTagsDto extends createZodDto(DocumentTagsSchema, { codec: true }) 
 class DocumentLinksDto extends createZodDto(DocumentLinksSchema, { codec: true }) {}
 class DocumentLinkDto extends createZodDto(DocumentLinkSchema, { codec: true }) {}
 class CreateDocumentLinkDto extends createZodDto(CreateDocumentLinkSchema) {}
+class VersionMetadataDto extends createZodDto(VersionMetadataSchema, { codec: true }) {}
+class DocumentVersionParamDto extends createZodDto(DocumentVersionParamSchema) {}
 class DocumentIdParamDto extends createZodDto(DocumentIdParamSchema) {}
 class DocumentLinkParamDto extends createZodDto(DocumentLinkParamSchema) {}
 
@@ -95,6 +99,17 @@ export class DocumentMetadataController {
     const r = await this.metadata.changeTemplate(p.id, ifMatch, body);
     res.setHeader('ETag', toETag(r.etag));
     return r.metadata;
+  }
+
+  @Get(':id/versions/:n/metadata')
+  @ApiOperation({
+    operationId: 'getDocumentVersionMetadata',
+    summary: 'Metadata as it was when version v was created, rebuilt from the audit history (READ_META). For version compare; no ETag',
+  })
+  @ZodResponse({ status: 200, type: VersionMetadataDto })
+  @ApiProblem(400, 401, 404)
+  versionMetadata(@Param() p: DocumentVersionParamDto): Promise<VersionMetadataDto> {
+    return this.metadata.atVersion(p.id, p.n);
   }
 
   @Get(':id/metadata/history')

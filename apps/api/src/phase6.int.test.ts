@@ -99,7 +99,7 @@ beforeAll(async () => {
   folders.archive = await folder('Archive', acme.rootFolderId, [entry('group', groups.finance!), entry('role', adminRole)]);
   // Read-only for alice: her moves and deletes there fail ACL_DENIED.
   folders.readonly = await folder('Read only', acme.rootFolderId, [entry('group', groups.finance!, 'viewer'), entry('role', adminRole)]);
-  docs.inv = await ingest(folders.finance, 'ACME INV-4471', 3);
+  docs.inv = await ingest(folders.finance!, 'ACME INV-4471', 3);
 }, 600_000);
 
 afterAll(async () => {
@@ -313,7 +313,7 @@ describe('annotations (T6.01)', () => {
   it('the list query uses annotation_version_idx (EXPLAIN under forced RLS, with statistics)', async () => {
     // Forced RLS hides planner statistics from dms_api: load a realistic volume, ANALYZE as the owner, then EXPLAIN
     // in a tenant transaction exactly as the service runs it.
-    const doc = await ingest(folders.finance, 'Explain me', 1);
+    const doc = await ingest(folders.finance!, 'Explain me', 1);
     await acme.withTenant(async (trx) => {
       const dv = await trx.selectFrom('document_version').select('id').where('document_id', '=', doc).executeTakeFirstOrThrow();
       const extra: string[] = [];
@@ -370,10 +370,10 @@ describe('bulk operations (T6.03)', () => {
   const where = async (doc: string) => (await as('alice').get(`/api/v1/documents/${doc}`).expect(200)).body.folderId as string;
 
   it('moves documents as the requester: per-item results, rights and counts; only the requester reads it', async () => {
-    const a = await ingest(folders.finance, 'bulk a');
-    const b = await ingest(folders.finance, 'bulk b');
-    const c = await ingest(folders.finance, 'bulk c');
-    const ro = await ingest(folders.readonly, 'bulk readonly', 1, 'admin');
+    const a = await ingest(folders.finance!, 'bulk a');
+    const b = await ingest(folders.finance!, 'bulk b');
+    const c = await ingest(folders.finance!, 'bulk c');
+    const ro = await ingest(folders.readonly!, 'bulk readonly', 1, 'admin');
     const missing = newId();
     const accepted = await as('alice').post('/api/v1/operations').send({ type: 'move', documentIds: [a, b, c, ro, missing, a], targetFolderId: folders.archive }).expect(202);
     expect(accepted.body).toEqual({ id: expect.any(String), status: 'queued' });
@@ -404,9 +404,9 @@ describe('bulk operations (T6.03)', () => {
   });
 
   it('a read-only item fails with ACL_DENIED, a legal hold blocks trash, a target without CREATE is refused up front', async () => {
-    const hold = await ingest(folders.finance, 'bulk hold');
-    const ok = await ingest(folders.finance, 'bulk trash');
-    const viewOnly = await ingest(folders.readonly, 'bulk viewonly', 1, 'admin');
+    const hold = await ingest(folders.finance!, 'bulk hold');
+    const ok = await ingest(folders.finance!, 'bulk trash');
+    const viewOnly = await ingest(folders.readonly!, 'bulk viewonly', 1, 'admin');
     await acme.withTenant((trx) => trx.updateTable('document').set({ legal_hold: true }).where('id', '=', hold).execute());
     const op = await as('alice').post('/api/v1/operations').send({ type: 'trash', documentIds: [hold, ok, viewOnly] }).expect(202);
     await run(op.body.id);
@@ -429,5 +429,36 @@ describe('bulk operations (T6.03)', () => {
     await as('alice').post('/api/v1/operations').send({ type: 'move', documentIds: [newId()], targetFolderId: newId() }).expect(404);
     await as('alice').get(`/api/v1/operations/${newId()}`).expect(404);
     await as('alice').get('/api/v1/operations/not-a-uuid').expect(400);
+  });
+});
+
+// ---- version compare support ----
+
+describe('metadata as of a version', () => {
+  it('rebuilds the metadata a version had from the audit history', async () => {
+    const tpl = (await as('admin').post('/api/v1/templates').send({ name: 'Invoice', fields: [{ label: 'Vendor', type: 'text' }, { label: 'Paid', type: 'boolean' }] }).expect(201)).body.id as string;
+    const doc = await ingest(folders.finance!, 'Compare me', 2);
+    await as('alice').put(`/api/v1/documents/${doc}/template`).set('If-Match', 'W/"0"').send({ templateId: tpl }).expect(200);
+    await as('alice').put(`/api/v1/documents/${doc}/metadata`).set('If-Match', 'W/"1"').send({ values: { vendor: 'Acme SA', paid: false } }).expect(200);
+    await as('alice').put(`/api/v1/documents/${doc}/tags`).send({ tags: ['draft'] }).expect(200);
+    await new Promise((r) => setTimeout(r, 30));
+    await acme.withTenant(async (trx) => {
+      const v2 = newId();
+      await trx.insertInto('document_version').values({ tenant_id: acme.id, id: v2, document_id: doc, version_no: 2, original_blob_sha256: SHA1, mime: 'application/pdf', size_bytes: 1, page_count: 2, source: 'checkin' }).execute();
+      await trx.updateTable('document').set({ current_version_id: v2 }).where('id', '=', doc).execute();
+    });
+    await new Promise((r) => setTimeout(r, 30));
+    await as('alice').put(`/api/v1/documents/${doc}/metadata`).set('If-Match', 'W/"2"').send({ values: { vendor: 'Acme Corp', paid: true } }).expect(200);
+    await as('alice').put(`/api/v1/documents/${doc}/tags`).send({ tags: ['final', 'paid'] }).expect(200);
+    const v1 = (await as('vic').get(`/api/v1/documents/${doc}/versions/1/metadata`).expect(200)).body;
+    expect(v1).toMatchObject({ versionNo: 1, reconstructed: true, template: null, values: {}, tags: [] });
+    const v2 = (await as('vic').get(`/api/v1/documents/${doc}/versions/2/metadata`).expect(200)).body;
+    expect(v2).toMatchObject({ versionNo: 2, template: { id: tpl }, values: { vendor: 'Acme SA', paid: false } });
+    expect(v2.tags.map((t: { name: string }) => t.name)).toEqual(['draft']);
+    const now = (await as('vic').get(`/api/v1/documents/${doc}/metadata`).expect(200)).body;
+    expect(now.values).toMatchObject({ vendor: 'Acme Corp', paid: true });
+    await as('vic').get(`/api/v1/documents/${doc}/versions/9/metadata`).expect(404);
+    await as('ivan').get(`/api/v1/documents/${doc}/versions/1/metadata`).expect(404);
+    await as('gina', globex).get(`/api/v1/documents/${doc}/versions/1/metadata`).expect(404);
   });
 });

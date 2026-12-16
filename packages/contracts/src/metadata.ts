@@ -232,6 +232,19 @@ export const DocumentMetadataSchema = z
   .meta({ id: 'DocumentMetadata' });
 export type DocumentMetadata = z.infer<typeof DocumentMetadataSchema>;
 
+/**
+ * Metadata as it was when a version was created (T6.xx, version compare): the current metadata with every later
+ * metadata, template and tag change from the audit trail undone. `values` only holds the fields of that template.
+ */
+export const VersionMetadataSchema = DocumentMetadataSchema.extend({
+  versionNo: z.number().int(),
+  /** Creation time of the version: the instant the metadata is rebuilt for. */
+  asOf: dateTime(),
+  /** Always true: rebuilt from the audit history (changes made before audit existed for the document are not undone). */
+  reconstructed: z.boolean(),
+}).meta({ id: 'VersionMetadata' });
+export type VersionMetadata = z.infer<typeof VersionMetadataSchema>;
+
 /** `PUT /documents/{id}/metadata` (If-Match): the whole set of values; an absent key means "no value". */
 export const UpdateMetadataSchema = z.object({ values: MetadataValuesSchema }).meta({ id: 'UpdateMetadata' });
 export type UpdateMetadata = z.infer<typeof UpdateMetadataSchema>;

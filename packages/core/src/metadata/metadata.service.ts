@@ -12,6 +12,7 @@ import {
   type MetadataHistoryPage,
   type PageQuery,
   type TemplateFieldType,
+  type VersionMetadata,
 } from '@dms/contracts';
 import { DocumentMetadataUpdated, DocumentTemplateChanged } from '@dms/contracts/events';
 import { canEditMetadata } from '@dms/domain/lifecycle';
@@ -241,6 +242,67 @@ export class MetadataService {
         users: [...new Set(userValueIds)].map((u) => users.get(u)).filter((u) => !!u),
       };
     });
+  }
+
+  /**
+   * `GET /documents/{id}/versions/{v}/metadata` (READ_META): the metadata as it was when version `v` was created,
+   * rebuilt by undoing, newest first, every metadata, template and tag change audited after that instant.
+   */
+  async atVersion(id: string, versionNo: number): Promise<VersionMetadata> {
+    return this.db.read(async (trx) => {
+      const a = await this.access.loadIn(trx, id, Rights.READ_META, { version: versionNo });
+      const asOf = a.version!.createdAt;
+      const current = (await this.toResult(trx, a.document)).metadata;
+      const events = await trx
+        .selectFrom('audit_event')
+        .select(['action', 'details'])
+        .where('document_id', '=', id)
+        .where('outcome', '=', 'success')
+        .where('action', 'in', ['document.metadata_updated', 'document.template_changed', 'document.tags_changed'])
+        .where('occurred_at', '>', asOf)
+        .orderBy('occurred_at', 'desc')
+        .orderBy('id', 'desc')
+        .execute();
+      const values: Record<string, FieldValue> = { ...current.values };
+      let templateId = current.template?.id ?? null;
+      let tagNames: string[] | null = null;
+      for (const e of events) {
+        const d = (e.details ?? {}) as { fromTemplateId?: string | null };
+        if (e.action === 'document.template_changed') templateId = d.fromTemplateId ?? null;
+        for (const c of readChanges(e.details)) {
+          if (c.field === 'template') continue;
+          if (c.field === 'tags') tagNames = Array.isArray(c.before) ? (c.before as string[]) : [];
+          else values[c.field] = (c.before ?? null) as FieldValue;
+        }
+      }
+      const fields = templateId ? await loadFields(trx, templateId) : [];
+      const keys = new Set(fields.map((f) => f.key));
+      const kept: Record<string, FieldValue> = {};
+      for (const f of fields) {
+        const v = values[f.key] ?? null;
+        if (!f.retired || v !== null) kept[f.key] = v;
+      }
+      for (const [k, v] of Object.entries(values)) if (!keys.has(k) && v !== null && templateId === (current.template?.id ?? null)) kept[k] = v;
+      const tags = tagNames === null ? current.tags : await this.tagsByName(trx, tagNames);
+      const userIds = fields.filter((f) => f.type === 'user').flatMap((f) => (Array.isArray(kept[f.key]) ? (kept[f.key] as string[]) : kept[f.key] ? [kept[f.key] as string] : []));
+      const users = await this.users.summaries(trx, userIds);
+      return {
+        ...current,
+        template: templateId === (current.template?.id ?? null) ? current.template : await templateRef(trx, templateId),
+        values: kept,
+        tags,
+        users: [...new Set(userIds)].map((u) => users.get(u)).filter((u) => !!u),
+        versionNo,
+        asOf: asOf.toISOString(),
+        reconstructed: true,
+      };
+    });
+  }
+
+  private async tagsByName(trx: Tx, names: readonly string[]) {
+    if (!names.length) return [];
+    const rows = await trx.selectFrom('tag').select(['id', 'name', 'color']).where(sql<SqlBool>`lower(name) = any(${sql.val(names.map((n) => n.toLowerCase()))}::text[])`).execute();
+    return rows.sort((x, y) => x.name.toLowerCase().localeCompare(y.name.toLowerCase()));
   }
 
   // ---- helpers ----
