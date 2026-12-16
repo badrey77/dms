@@ -195,3 +195,56 @@ grants `dms_platform` access to `tenant_volume`. New routes (tag `platform`, ope
 | `DELETE /platform/v1/tenants/{id}/volumes/{role}` (404 nothing assigned) | `tenant.volume_unassigned` |
 
 Only new writes follow a mapping change; stored objects keep the volume of their `file_blob` row. The bucket must exist (infrastructure).
+
+## UI additions (T7.40 - T7.43)
+
+**Console** (`apps/console`, host `platform.localhost`, the edge already routes the host to the console and `/platform` to the API).
+
+| Route | What |
+|---|---|
+| `/` | signed out: "Platform console" with **Sign in**; signed in: redirects to `/tenants` |
+| `/tenants` | list (status, plan, storage used; polls every 2 s while a tenant is Provisioning), **New tenant** (name, slug, plan, first admin e-mail; the dialog follows `GET /tenants/{id}` until Active or Failed) |
+| `/tenants/:id` | status banners (suspended reason, failed + attempts, provisioning), overview + plan change, **quota overrides** (empty = plan value; storage and largest file are typed in MB), usage meters and three 30-day charts (`/tenants/{id}/usage`), volumes (`/tenants/{id}/volumes`), support access (request with reason, withdraw/revoke), Suspend (reason) / Reactivate / Retry provisioning |
+| `/audit` | `GET /platform/v1/audit?limit=100` |
+| `/signin-callback` | OIDC redirect URI (not under `/auth/`: the edge sends that prefix to the API) |
+
+* Sign-in: authorization code + PKCE (S256) from the browser against `http://auth.localhost:8180/realms/platform` (override `VITE_PLATFORM_ISSUER`),
+  client `dms-console`, tokens in `sessionStorage`, silent refresh with the refresh token; the access token goes out as `Authorization: Bearer`
+  through `setBearerTokenProvider` (new in `@dms/api-client`; the tenant web app never sets it and keeps the BFF cookie session).
+* Mock mode (`pnpm --filter @dms/console dev:mock`, `build:mock`): MSW, no Keycloak; "Sign in" is a flag in `sessionStorage`.
+  Knobs: `dms.mock.provisionMs` (Provisioning duration, default 1500; a slug containing `fail` fails once, then Retry succeeds).
+
+**Web admin** (permission `admin.tenant`, 403 page otherwise; nav entries under "Admin"):
+
+| Route | What |
+|---|---|
+| `/admin/idps` | list, **Add identity provider** (OIDC: issuer, client id/secret, scopes; SAML: SSO URL, entity id, certificate), **Test connection** (also per row: shows `ok:false` messages and the 422 `IDP_UNREACHABLE` problem as "Identity provider unreachable"), **Mappers** (group / attribute, `PUT .../mappers`), delete; links to Admin → Users for local invitations |
+| `/admin/branding` | rename (`PATCH /tenant`), logo upload (PNG/JPEG/WebP/SVG, 256 KiB, checked client-side too) and removal; the header shows the logo from the public `GET /api/v1/tenant/logo` (falls back to the DMS mark on 404) and the name from the session |
+| `/admin/support-access` | pending requests: **Approve** (1 h, 4 h, 1 day, 7 days), **Deny**, **Revoke** (approved) |
+| `/admin/usage` | the four meters against the quota (`GET /tenant/usage`, refetched each minute), "at 80%" warning and "quota reached" banners, other limits |
+
+* `QUOTA_EXCEEDED`: the upload dialog and every `problemMessage` use the server's `detail` ("Storage quota exceeded (20 MB)").
+* `TENANT_SUSPENDED` on any call (query or mutation) swaps the app for the full-page "Workspace suspended / This workspace is suspended ..." with a retry button.
+* `SUPPORT_ACCESS_READ_ONLY` (and `RATE_LIMITED`, `IDP_UNREACHABLE`) have messages in `problems.*`; a write during a support session shows it as the usual error toast/banner.
+
+**Login theme** (T7.43): `infra/keycloak/themes/dms/login` (parent `keycloak`), mounted by `infra/compose/core.yml`, selected by `loginTheme: "dms"` in the
+tenant realm template. `template.ftl` reads `realm.attributes['dms.tenantName']` / `['dms.logoUrl']` and falls back to the realm display name
+(provisioning sets it to the tenant name). Not exercised against a live Keycloak: if the login bean does not expose realm attributes in your Keycloak
+version only the logo is missing.
+
+**Contract notes / mismatches found**
+
+* `dms-console` was a *confidential* client with a dev secret: a browser SPA cannot hold a secret, so it is now a public client with PKCE
+  (`infra/keycloak/realms/platform.json`; `tools/demo/phase7.mjs` also flips an already-imported realm).
+* The hand-written permission list of the client (`PERMISSION_NAMES`) lacked `admin.tenant`; added (the mock admin role then holds it).
+* `GET /platform/v1/audit` answers `AuditPage` (tenant audit shape: `occurredAt`, `action`, `actor.displayName`, `details`) with `limit` and `before` (a number), not `cursor`.
+* `GET /platform/v1/tenants/{id}` embeds `usage` as a full `TenantUsage` (meters, plan, quota), which the console reuses for the meters.
+* The generated model gives `IdpOutput.config` as `{[key: string]: unknown}` and `CreateIdp.config` as a `oneOf`; the UI builds it from the `kind`.
+* `listPlatformTenants` takes no parameters in the generated client (the `status` / `q` filters are not in the OpenAPI document); the console filters nothing server-side yet.
+* The console's UI strings are English only (no i18n resources yet); the web admin pages are translated (en, fr).
+
+**Tests.** `pnpm --filter @dms/web test` (phase7.test.tsx: usage warning and quota reached, IdP unreachable then add/delete, support approve, rename, suspended page),
+`pnpm --filter @dms/console test` (sign-in, list, create with Provisioning to Active, quota/suspend/reactivate, support request and audit), mock Playwright
+`E2E_PORT=4392 pnpm --filter @dms/web test:e2e -- e2e/phase7.spec.ts` and `E2E_PORT=4393 pnpm --filter @dms/console test:e2e` (axe on every new route and dialog),
+real-stack `apps/web/e2e/demo/phase7.demo.ts` (steps 1, 2, 3 scripted through the Keycloak Admin API plus TOTP, 4, 6, 8; picked up by `pnpm demo:verify 7`).
+The demo script was written against the contract and not run against the live stack by the UI stream.

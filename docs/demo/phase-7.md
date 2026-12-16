@@ -8,7 +8,8 @@ the **platform** module: tenant tokens and sessions cannot reach `/platform/v1`,
 data without an approved grant, globex's admin routes only show globex data), the API probe
 `tools/demo/phase7-probe.mjs` (platform API, quota, metering and webhook, suspend/reactivate, support access; it restores
 what it changes and creates no tenant), then the browser script `apps/web/e2e/demo/phase7.demo.ts` when the UI stream has
-delivered it. Steps 2 to 3 (provisioning with the invitation email and TOTP) are covered by the integration test
+delivered it. The browser script covers steps 1, 2, 4, 6 and 8 (step 3 is scripted: the Keycloak Admin API gives ian a password and he
+enrols TOTP with a code computed from the displayed secret); the invitation e-mail itself is covered by the integration test
 `apps/api/src/phase7.int.test.ts` and by hand below.
 
 API reference: [`docs/planning/phase7-interfaces.md`](../planning/phase7-interfaces.md).
@@ -39,9 +40,9 @@ Client secret   initech-broker-secret
 
 ## Steps
 
-1. Open http://platform.localhost:8080 and sign in as `operator` / `demo`. Expected: the tenant list with Acme and
+1. Open http://platform.localhost:8080, press **Sign in** and sign in as `operator` / `demo`. Expected: the tenant list with Acme and
    Globex, each with status, plan and storage used.
-2. **New tenant**: slug `initech`, name "Initech", plan Trial, first admin `ian@initech.test`. Expected: status
+2. **Tenants → New tenant**: name "Initech" (the slug `initech` follows), plan Trial, first admin `ian@initech.test`. Expected: status
    *Provisioning*, then *Active* within about 30 s. Mailpit (http://localhost:8025) shows "Your Initech workspace is
    ready" (and Keycloak's action email).
 3. Open the email link, set a password and enrol TOTP (required for admins). Expected: you land on
@@ -52,13 +53,13 @@ Client secret   initech-broker-secret
    **Admin → Users**.
 5. ian: **Admin → Users → Invite** `lou@initech.test` (local account). Expected: an invitation email in Mailpit; lou
    sets a password and signs in.
-6. Operator: on Initech set the storage quota to 20 MB. As ian, upload `tools/demo/fixtures/big-25mb.pdf`. Expected:
+6. Operator: open Initech, in **Quota** type `20` in **Storage (MB)** and **Save quota**. As ian, upload `tools/demo/fixtures/big-25mb.pdf`. Expected:
    "Storage quota exceeded (20 MB)"; **Admin → Usage** shows the current use against 20 MB.
 7. `pnpm demo:meter-usage`. Expected: the sink at http://localhost:8099 lists `tenant.usage_reported` for acme, globex
    and initech, each with a valid signature.
-8. Operator: **Suspend** Initech. Expected: ian's next click shows "This workspace is suspended"; Acme users are
+8. Operator: on the Initech page press **Suspend** (a reason is required). Expected: ian's next click shows "This workspace is suspended"; Acme users are
    unaffected. **Reactivate**.
-9. (Optional) Operator: Initech → **Request support access** (reason "ticket 42"). ian approves it under
+9. (Optional) Operator: on the Initech page press **Request support access** (reason "ticket 42"). ian approves it under
    **Admin → Support access** for 1 h. The operator can browse Initech read-only; the Initech audit log and the platform
    audit log both record the session.
 
