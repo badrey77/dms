@@ -24,6 +24,9 @@ import { TagsController } from './metadata/tags.controller.js';
 import { SavedSearchesController } from './search/saved-searches.controller.js';
 import { SearchController } from './search/search.controller.js';
 import { Phase5AdminController } from './admin/phase5-admin.controller.js';
+import { AnnotationsController } from './annotations/annotations.controller.js';
+import { OperationsController } from './annotations/operations.controller.js';
+import { StampsController } from './annotations/stamps.controller.js';
 import { TemplatesController } from './metadata/templates.controller.js';
 import { AclController } from './acl/acl.controller.js';
 import { IdentityAdminController } from './admin/identity-admin.controller.js';
@@ -58,6 +61,9 @@ export const API_CONTROLLERS = [
   SearchController,
   SavedSearchesController,
   Phase5AdminController,
+  AnnotationsController,
+  StampsController,
+  OperationsController,
   ContentController,
   UploadsController,
   IngestController,

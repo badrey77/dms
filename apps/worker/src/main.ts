@@ -5,6 +5,7 @@ import { loadConfig } from '@dms/config';
 import { CoreModule, DatabaseService, PipeModule, TenantDirectory } from '@dms/core';
 import { loadWorkerConfig } from './config.js';
 import { AuditJobs } from './jobs/audit.job.js';
+import { OperationJobs } from './jobs/operations.job.js';
 import { OutboxJobs } from './jobs/outbox.job.js';
 import { PipelineJobs } from './jobs/pipeline.job.js';
 import { WorkerMetrics } from './ops/metrics.js';
@@ -29,7 +30,7 @@ async function bootstrap(): Promise<void> {
       metrics,
       queue,
       imports: [CoreModule.forRoot({ env, mode: 'standalone' }), PipeModule.forRoot({ env, queue })],
-      providers: [PipelineJobs, AuditJobs, OutboxJobs],
+      providers: [PipelineJobs, AuditJobs, OutboxJobs, OperationJobs],
       runnerProvider: { useFactory: (database: DatabaseService) => database.db, inject: [DatabaseService] },
       tenantsProvider: { useExisting: TenantDirectory },
     }),

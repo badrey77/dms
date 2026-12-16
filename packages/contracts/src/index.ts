@@ -22,6 +22,8 @@ export * from './template-ref.js';
 export * from './metadata.js';
 export * from './search.js';
 export * from './admin-phase5.js';
+export * from './annotations.js';
+export * from './operations.js';
 export type { EventEnvelope, EventActor, TraceContext } from './events/envelope.js';
 export * from './content/index.js';
 export * from './ingest/index.js';

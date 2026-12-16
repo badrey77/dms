@@ -5,3 +5,4 @@ export * from './repository.js';
 export * from './pipeline.js';
 export * from './iam.js';
 export * from './metadata.js';
+export * from './annotations.js';
