@@ -67,8 +67,14 @@ async function ensurePlatformRealm(token) {
   // The console client accepts the edge port in use; the CLI client is for scripts (direct grant, no secret).
   const clients = await kc(token, 'GET', '/platform/clients?clientId=dms-console');
   const origin = `http://platform.localhost:${PORT}`;
-  if (clients[0] && !(clients[0].redirectUris ?? []).includes(`${origin}/*`)) {
-    await kc(token, 'PUT', `/platform/clients/${clients[0].id}`, { ...clients[0], redirectUris: [...new Set([...(clients[0].redirectUris ?? []), `${origin}/*`])] });
+  // The console is a browser SPA: a public client with PKCE (a realm imported by an older build had it confidential).
+  if (clients[0] && (!(clients[0].redirectUris ?? []).includes(`${origin}/*`) || clients[0].publicClient !== true)) {
+    await kc(token, 'PUT', `/platform/clients/${clients[0].id}`, {
+      ...clients[0],
+      publicClient: true,
+      redirectUris: [...new Set([...(clients[0].redirectUris ?? []), `${origin}/*`])],
+      attributes: { ...(clients[0].attributes ?? {}), 'pkce.code.challenge.method': 'S256' },
+    });
   }
   const cli = await kc(token, 'GET', '/platform/clients?clientId=dms-platform-cli');
   if (!cli.length) {
