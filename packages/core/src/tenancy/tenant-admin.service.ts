@@ -55,7 +55,11 @@ export class TenantAdminService {
   }
 
   private async tenantAudit(action: string, resourceId: string | null, details: Record<string, unknown>): Promise<void> {
-    await this.database.db.tx(this.ctx.tenantContext(), (trx) => this.audit.record(trx, { action, resourceType: action.split('.')[0]!, resourceId, details }));
+    // audit_event.resource_id is a uuid: an identity provider is identified by its alias in the details.
+    const isUuid = resourceId !== null && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(resourceId);
+    await this.database.db.tx(this.ctx.tenantContext(), (trx) =>
+      this.audit.record(trx, { action, resourceType: action.split('.')[0]!, resourceId: isUuid ? resourceId : null, details: isUuid || resourceId === null ? details : { alias: resourceId, ...details } }),
+    );
   }
 
   // ---- settings and branding ----
@@ -304,7 +308,8 @@ export class TenantAdminService {
     if (!issuer) return { ok: false, message: 'No issuer configured' };
     try {
       const d = await discoverOidc(this.env, issuer);
-      const jwks = d.jwksUrl ? await fetch(d.jwksUrl, { signal: AbortSignal.timeout(8_000) }).catch(() => null) : null;
+      const jwksUrl = d.jwksUrl ? rewriteUrl(d.jwksUrl, { from: this.env.KEYCLOAK_SELF_URL, to: this.env.KEYCLOAK_INTERNAL_URL }) : '';
+      const jwks = jwksUrl ? await fetch(jwksUrl, { signal: AbortSignal.timeout(8_000) }).catch(() => null) : null;
       if (d.jwksUrl && !jwks?.ok) return { ok: false, message: `Discovery works but the signing keys (${d.jwksUrl}) cannot be fetched (${jwks?.status ?? 'unreachable'})`, details: { issuer: d.issuer } };
       if (d.issuer.replace(/\/$/, '') !== issuer.replace(/\/$/, '')) return { ok: false, message: `The provider announces the issuer ${d.issuer}, not ${issuer}`, details: { issuer: d.issuer } };
       return { ok: true, message: 'Discovery document and signing keys fetched', details: { issuer: d.issuer, authorizationEndpoint: d.authorizationUrl, jwksUri: d.jwksUrl } };

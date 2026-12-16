@@ -30,6 +30,11 @@ x-app-env: &app-env
   KEYCLOAK_ADMIN_PASSWORD: admin
   KEYCLOAK_SMTP_HOST: mailpit
   KEYCLOAK_SMTP_PORT: '1025'
+  # Phase 7: the API's own mail (first-admin "workspace ready") and the signed usage webhook (sink: tools/demo/webhook-sink.mjs).
+  NOTIFY_SMTP_HOST: mailpit
+  NOTIFY_SMTP_PORT: '1025'
+  USAGE_WEBHOOK_URL: http://webhook-sink:8099/hook
+  USAGE_WEBHOOK_SECRET: ${DMS_USAGE_WEBHOOK_SECRET:-dev-usage-webhook-secret}
   S3_ENDPOINT: http://minio:9000
   S3_PUBLIC_ENDPOINT: http://localhost:9000
   S3_ACCESS_KEY: ${DMS_S3_ACCESS_KEY:-dms-app}
@@ -110,6 +115,26 @@ services:
       context: ../..
       dockerfile: apps/console/Dockerfile
     profiles: [app]
+    restart: unless-stopped
+
+  # Phase 7 demo: receives the signed `tenant.usage_reported` webhooks of `pnpm demo:meter-usage` and lists them.
+  webhook-sink:
+    image: node:22-alpine
+    profiles: [app]
+    working_dir: /app
+    command: ['node', 'webhook-sink.mjs']
+    environment:
+      PORT: '8099'
+      USAGE_WEBHOOK_SECRET: ${DMS_USAGE_WEBHOOK_SECRET:-dev-usage-webhook-secret}
+    volumes:
+      - ../../tools/demo/webhook-sink.mjs:/app/webhook-sink.mjs:ro
+    ports:
+      - '8099:8099'
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -qO- http://127.0.0.1:8099/healthz >/dev/null || exit 1']
+      interval: 5s
+      timeout: 3s
+      retries: 12
     restart: unless-stopped
 
   edge:

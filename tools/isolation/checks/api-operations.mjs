@@ -133,6 +133,8 @@ export default {
             .replace('{id}', path.includes('{linkId}') && ids.linkDocument ? ids.linkDocument : (byPrefix[seg] ?? randomUUID()))
             .replace('{fieldId}', ids.fields?.[0] ?? randomUUID())
             .replace('{linkId}', ids.links?.[0] ?? randomUUID())
+            .replace('{alias}', 'acme-probe')
+            .replace('{gid}', randomUUID())
             .replace('{aid}', ids.annotations?.[0] ?? randomUUID())
             .replace('{n}', '1')
             .replace('{kind}', 'normalized_pdf') + queryFor(params, ids);

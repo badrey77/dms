@@ -74,7 +74,8 @@ export class QuotaService implements OnModuleInit, OnModuleDestroy {
 
   async onModuleDestroy(): Promise<void> {
     if (this.#timer) clearInterval(this.#timer);
-    await this.flushCalls().catch(() => undefined);
+    // Best effort and bounded: the pools may already be closing.
+    await Promise.race([this.flushCalls().catch(() => undefined), new Promise<void>((r) => setTimeout(r, 2000).unref())]);
   }
 
   // ---- plans ----
