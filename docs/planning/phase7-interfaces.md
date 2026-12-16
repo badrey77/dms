@@ -245,6 +245,6 @@ version only the logo is missing.
 
 **Tests.** `pnpm --filter @dms/web test` (phase7.test.tsx: usage warning and quota reached, IdP unreachable then add/delete, support approve, rename, suspended page),
 `pnpm --filter @dms/console test` (sign-in, list, create with Provisioning to Active, quota/suspend/reactivate, support request and audit), mock Playwright
-`E2E_PORT=4392 pnpm --filter @dms/web test:e2e -- e2e/phase7.spec.ts` and `E2E_PORT=4393 pnpm --filter @dms/console test:e2e` (axe on every new route and dialog),
+`E2E_PORT=4392 pnpm --filter @dms/web exec playwright test e2e/phase7.spec.ts` and `E2E_PORT=4393 pnpm --filter @dms/console test:e2e` (axe on every new route and dialog),
 real-stack `apps/web/e2e/demo/phase7.demo.ts` (steps 1, 2, 3 scripted through the Keycloak Admin API plus TOTP, 4, 6, 8; picked up by `pnpm demo:verify 7`).
 The demo script was written against the contract and not run against the live stack by the UI stream.
