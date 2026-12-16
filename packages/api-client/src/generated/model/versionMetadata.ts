@@ -5,6 +5,7 @@
  * Multi-tenant DMS API. The tenant is the Host (`<slug>.<domain>`). Versioned API under `/api/v1`; BFF auth under `/auth` (cookie `dms_sid`, CSRF header `X-CSRF-Token` = cookie `dms_csrf` on mutations); health under `/health`. Errors are RFC 9457 `application/problem+json` with a stable `code`.
  * OpenAPI spec version: 0.1.0
  */
+import type { VersionMetadataFieldLabels } from './versionMetadataFieldLabels';
 import type { Tag } from './tag';
 import type { VersionMetadataTemplate } from './versionMetadataTemplate';
 import type { VersionMetadataUpdatedAt } from './versionMetadataUpdatedAt';
@@ -17,6 +18,7 @@ export interface VersionMetadata {
   asOf: string;
   /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   documentId: string;
+  fieldLabels: VersionMetadataFieldLabels;
   /**
    * @minimum -9007199254740991
    * @maximum 9007199254740991

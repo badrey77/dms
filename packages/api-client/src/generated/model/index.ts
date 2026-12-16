@@ -501,6 +501,7 @@ export * from './uploadStatus';
 export * from './userSummary';
 export * from './userSummaryEmail';
 export * from './versionMetadata';
+export * from './versionMetadataFieldLabels';
 export * from './versionMetadataTemplate';
 export * from './versionMetadataUpdatedAt';
 export * from './versionMetadataUpdatedBy';

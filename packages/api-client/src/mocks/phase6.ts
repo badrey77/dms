@@ -305,6 +305,12 @@ export const phase6Handlers: HttpHandler[] = [
       versionNo: n,
       asOf: version.createdAt,
       reconstructed: true,
+      fieldLabels: Object.fromEntries(
+        Object.keys(values).map((k) => [
+          k,
+          (body.template ? c.world.templates?.get(body.template.id)?.fields.find((f) => f.key === k)?.label : undefined) ?? k,
+        ]),
+      ),
     };
     return HttpResponse.json(result);
   }),

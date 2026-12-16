@@ -1258,6 +1258,7 @@ export const getDocumentVersionMetadataResponseVersionNoMax = 9007199254740991;
 export const getDocumentVersionMetadataResponse = zod.object({
   "asOf": zod.string().datetime({}).regex(getDocumentVersionMetadataResponseAsOfRegExp),
   "documentId": zod.string().uuid().regex(getDocumentVersionMetadataResponseDocumentIdRegExp),
+  "fieldLabels": zod.record(zod.string(), zod.string()),
   "metadataVersion": zod.number().min(getDocumentVersionMetadataResponseMetadataVersionMin).max(getDocumentVersionMetadataResponseMetadataVersionMax),
   "reconstructed": zod.boolean(),
   "tags": zod.array(zod.object({

@@ -242,6 +242,8 @@ export const VersionMetadataSchema = DocumentMetadataSchema.extend({
   asOf: dateTime(),
   /** Always true: rebuilt from the audit history (changes made before audit existed for the document are not undone). */
   reconstructed: z.boolean(),
+  /** Display label of every key in `values`, from that version's template (keys of deleted fields map to themselves). */
+  fieldLabels: z.record(z.string(), z.string()),
 }).meta({ id: 'VersionMetadata' });
 export type VersionMetadata = z.infer<typeof VersionMetadataSchema>;
 

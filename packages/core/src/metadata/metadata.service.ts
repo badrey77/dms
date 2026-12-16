@@ -295,6 +295,7 @@ export class MetadataService {
         versionNo,
         asOf: asOf.toISOString(),
         reconstructed: true,
+        fieldLabels: Object.fromEntries(Object.keys(kept).map((k) => [k, fields.find((f) => f.key === k)?.label ?? k])),
       };
     });
   }

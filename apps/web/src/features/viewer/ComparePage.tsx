@@ -71,7 +71,7 @@ function metadataRows(
   for (const key of [...new Set([...Object.keys(a.values), ...Object.keys(b.values)])]) {
     rows.push({
       key,
-      label: humanize(key),
+      label: b.fieldLabels[key] ?? a.fieldLabels[key] ?? humanize(key),
       a: formatValue(a.values[key], a, locale),
       b: formatValue(b.values[key], b, locale),
     });

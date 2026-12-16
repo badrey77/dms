@@ -254,6 +254,9 @@ describe('annotations (T6.01)', () => {
     const moved = await as('alice').patch(annUrl(docs.inv!, made.rectangle)).set('If-Match', 'W/"0"').send({ geometry: geo(2, 0.1, 0.1, 0.2, 0.2) }).expect(200);
     expect(moved.body.page).toBe(2);
     await as('alice').patch(annUrl(docs.inv!, made.rectangle)).set('If-Match', 'W/"1"').send({}).expect(400);
+    // a payload-only change never touches the geometry (a highlight keeps its per-line rects).
+    const hl = await as('alice').patch(annUrl(docs.inv!, made.highlight)).set('If-Match', 'W/"0"').send({ payload: { text: 'Total TTC' } }).expect(200);
+    expect(hl.body.geometry.rects).toHaveLength(2);
     await as('carol').delete(annUrl(docs.inv!, made.note)).expect(204);
     await as('carol').delete(annUrl(docs.inv!, made.note)).expect(404);
     await as('alice').delete(annUrl(docs.inv!, made.stamp)).expect(204);
@@ -455,6 +458,8 @@ describe('metadata as of a version', () => {
     const v2 = (await as('vic').get(`/api/v1/documents/${doc}/versions/2/metadata`).expect(200)).body;
     expect(v2).toMatchObject({ versionNo: 2, template: { id: tpl }, values: { vendor: 'Acme SA', paid: false } });
     expect(v2.tags.map((t: { name: string }) => t.name)).toEqual(['draft']);
+    expect(v1.fieldLabels).toEqual({});
+    expect(Object.keys(v2.fieldLabels).sort()).toEqual(Object.keys(v2.values).sort());
     const now = (await as('vic').get(`/api/v1/documents/${doc}/metadata`).expect(200)).body;
     expect(now.values).toMatchObject({ vendor: 'Acme Corp', paid: true });
     await as('vic').get(`/api/v1/documents/${doc}/versions/9/metadata`).expect(404);
