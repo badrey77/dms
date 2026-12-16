@@ -51,6 +51,24 @@ export interface AclEntry {
   tenant_id: string;
 }
 
+export interface Annotation {
+  author_id: string | null;
+  color: string | null;
+  created_at: Generated<Timestamp>;
+  document_id: string;
+  geometry: Json;
+  id: string;
+  page_no: number;
+  payload: Generated<Json>;
+  row_version: Generated<number>;
+  status: Generated<string>;
+  tenant_id: string;
+  type: string;
+  updated_at: Generated<Timestamp>;
+  version_id: string;
+  version_no: number;
+}
+
 export interface AuditEvent {
   action: string;
   actor_id: string | null;
@@ -314,6 +332,33 @@ export interface IngestStageRun {
   tenant_id: string;
 }
 
+export interface Operation {
+  created_at: Generated<Timestamp>;
+  done_count: Generated<number>;
+  failed_count: Generated<number>;
+  finished_at: Timestamp | null;
+  id: string;
+  requester_id: string;
+  started_at: Timestamp | null;
+  status: Generated<string>;
+  target_folder_id: string | null;
+  tenant_id: string;
+  total: number;
+  type: string;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface OperationItem {
+  document_id: string;
+  error_code: string | null;
+  error_message: string | null;
+  id: string;
+  operation_id: string;
+  ordinal: number;
+  status: Generated<string>;
+  tenant_id: string;
+}
+
 export interface OutboxEvent {
   aggregate_id: string;
   aggregate_type: string;
@@ -469,6 +514,18 @@ export interface SearchPage {
   text: string;
   tsv: string;
   version_id: string;
+}
+
+export interface Stamp {
+  color: string;
+  created_at: Generated<Timestamp>;
+  created_by: string | null;
+  id: string;
+  label: string;
+  row_version: Generated<number>;
+  sort_order: Generated<number>;
+  tenant_id: string;
+  updated_at: Generated<Timestamp>;
 }
 
 export interface Tag {
@@ -681,6 +738,7 @@ export interface WebSession {
 export interface DB {
   acl: Acl;
   acl_entry: AclEntry;
+  annotation: Annotation;
   audit_event: AuditEvent;
   audit_seal: AuditSeal;
   break_glass_grant: BreakGlassGrant;
@@ -699,6 +757,8 @@ export interface DB {
   ingest_item: IngestItem;
   ingest_job: IngestJob;
   ingest_stage_run: IngestStageRun;
+  operation: Operation;
+  operation_item: OperationItem;
   outbox_event: OutboxEvent;
   page: Page;
   platform_audit_event: PlatformAuditEvent;
@@ -711,6 +771,7 @@ export interface DB {
   saved_search_share: SavedSearchShare;
   search_document: SearchDocument;
   search_page: SearchPage;
+  stamp: Stamp;
   tag: Tag;
   template: Template;
   template_field: TemplateField;
