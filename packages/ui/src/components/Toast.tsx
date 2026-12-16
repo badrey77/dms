@@ -3,6 +3,7 @@ import { cx } from '../utils';
 import type { Tone } from './Feedback';
 import { Icon } from './Icon';
 import { IconButton } from './Button';
+import { Progress } from './Feedback';
 
 export interface ToastOptions {
   tone?: Tone;
@@ -10,6 +11,8 @@ export interface ToastOptions {
   description?: string;
   /** ms before auto-dismiss. Defaults: 6000, and never for `danger` (user must dismiss). */
   timeout?: number | null;
+  /** A determinate progress bar (bulk operations); update it with `update(id, { progress })`. */
+  progress?: { value: number; max: number; label: string };
 }
 
 interface ToastEntry extends ToastOptions {
@@ -18,6 +21,8 @@ interface ToastEntry extends ToastOptions {
 
 interface ToastContextValue {
   toast: (options: ToastOptions) => number;
+  /** Replaces the options of a shown toast (progress, title, tone); restarts nothing, a gone toast is ignored. */
+  update: (id: number, options: Partial<ToastOptions>) => void;
   dismiss: (id: number) => void;
 }
 
@@ -50,7 +55,11 @@ export function ToastProvider({ children, label = 'Notifications', dismissLabel 
     setToasts((all) => [...all, { ...options, id }]);
     return id;
   }, []);
-  const value = useMemo(() => ({ toast, dismiss }), [toast, dismiss]);
+  const update = useCallback(
+    (id: number, options: Partial<ToastOptions>) => setToasts((all) => all.map((t) => (t.id === id ? { ...t, ...options } : t))),
+    [],
+  );
+  const value = useMemo(() => ({ toast, update, dismiss }), [toast, update, dismiss]);
 
   const polite = toasts.filter((t) => t.tone !== 'danger');
   const assertive = toasts.filter((t) => t.tone === 'danger');
@@ -103,6 +112,14 @@ function ToastItem({ entry, onDismiss, dismissLabel }: { entry: ToastEntry; onDi
       <div className="flex-1 min-w-0">
         <p className="m-0 font-semibold text-ink">{entry.title}</p>
         {entry.description && <p className="m-0 text-fg">{entry.description}</p>}
+        {entry.progress && (
+          <div className="mt-2">
+            <Progress label={entry.progress.label} value={(entry.progress.value / Math.max(1, entry.progress.max)) * 100} valueLabel={`${entry.progress.value} / ${entry.progress.max}`} />
+            <span role="status" className="sr-only">
+              {entry.progress.label}: {entry.progress.value} / {entry.progress.max}
+            </span>
+          </div>
+        )}
       </div>
       <IconButton aria-label={dismissLabel} onPress={() => onDismiss(entry.id)}>
         <Icon name="close" />
