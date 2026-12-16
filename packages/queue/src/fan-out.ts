@@ -8,6 +8,8 @@ import { registerPlatformWorker } from './tenant-tx.js';
  */
 export interface ActiveTenantProvider {
   listActiveTenantIds(): Promise<string[]>;
+  /** True when the tenant is suspended: its queued jobs are deferred, not run (D-39). Optional; absent = never. */
+  isSuspended?(tenantId: string): Promise<boolean>;
 }
 
 export interface FanOutOptions<P extends object> {

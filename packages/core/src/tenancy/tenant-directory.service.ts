@@ -112,9 +112,22 @@ export class TenantDirectory {
     return rows.map(toResolved);
   }
 
+  readonly #suspended = new Map<string, { until: number; value: boolean }>();
+
+  /** Suspended tenants defer their background jobs (T7.06); cached 5 s. */
+  async isSuspended(tenantId: string): Promise<boolean> {
+    const hit = this.#suspended.get(tenantId);
+    if (hit && hit.until > Date.now()) return hit.value;
+    const row = await this.platform.platformTx((trx) => trx.selectFrom('tenant').select('status').where('id', '=', tenantId).executeTakeFirst());
+    const value = row?.status === 'suspended';
+    this.#suspended.set(tenantId, { until: Date.now() + 5_000, value });
+    return value;
+  }
+
   /** Drop cached entries (after provisioning, suspension, domain changes). */
   invalidate(): void {
     this.#cache.clear();
+    this.#suspended.clear();
   }
 }
 

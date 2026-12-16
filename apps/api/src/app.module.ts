@@ -31,6 +31,9 @@ import { TemplatesController } from './metadata/templates.controller.js';
 import { AclController } from './acl/acl.controller.js';
 import { IdentityAdminController } from './admin/identity-admin.controller.js';
 import { AuditController } from './audit/audit.controller.js';
+import { TenantAdminController } from './admin/tenant-admin.controller.js';
+import { PlatformController } from './platform/platform.controller.js';
+import { RateLimitMiddleware } from './tenancy/rate-limit.middleware.js';
 import { TenantResolutionMiddleware } from './tenancy/tenant-resolution.middleware.js';
 
 export interface AppModuleOptions {
@@ -53,6 +56,8 @@ export const API_CONTROLLERS = [
   FoldersController,
   AclController,
   IdentityAdminController,
+  TenantAdminController,
+  PlatformController,
   AuditController,
   DocumentsController,
   DocumentMetadataController,
@@ -96,6 +101,6 @@ export class AppModule implements NestModule {
 
   configure(consumer: MiddlewareConsumer): void {
     // CLS (request id) is mounted first by ClsModule; then access logs, then tenant resolution (T0.13).
-    consumer.apply(RequestLoggingMiddleware, TenantResolutionMiddleware).forRoutes('*');
+    consumer.apply(RequestLoggingMiddleware, TenantResolutionMiddleware, RateLimitMiddleware).forRoutes('*');
   }
 }

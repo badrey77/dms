@@ -24,6 +24,9 @@ import { ACTIVE_TENANT_PROVIDER, JOB_QUEUE, TENANT_TX_RUNNER, WORKER_CONFIG } fr
  * Tenant handlers always run inside `runner.tx({tenantId, userId})` (D-34). `WORKER_QUEUES`
  * limits which queues this replica consumes.
  */
+/** How long a suspended tenant's jobs wait before being looked at again. */
+export const DEFER_SECONDS = 60;
+
 @Injectable()
 export class JobRegistry implements OnApplicationBootstrap, OnApplicationShutdown {
   private readonly logger = new Logger(JobRegistry.name);
@@ -48,7 +51,16 @@ export class JobRegistry implements OnApplicationBootstrap, OnApplicationShutdow
   tenant<P extends object>(def: QueueDefinition<P>, handler: TenantJobHandler<P>, options?: WorkOptions): Promise<void> {
     return this.add(def.name, async () => {
       await this.ensureQueue(def);
-      await registerTenantWorker(this.queue, this.runner, def, handler, options);
+      await registerTenantWorker(
+        this.queue,
+        this.runner,
+        def,
+        async (job, trx) => {
+          if (await this.deferred(def, job)) return;
+          await handler(job, trx);
+        },
+        options,
+      );
     });
   }
 
@@ -69,6 +81,7 @@ export class JobRegistry implements OnApplicationBootstrap, OnApplicationShutdow
         def,
         async (job) => {
           if (!job.tenantId) throw new PermanentJobError(`job ${job.id} on ${def.name} has no tenantId`);
+          if (await this.deferred(def, { ...job, tenantId: job.tenantId })) return;
           await handler({ ...job, tenantId: job.tenantId });
         },
         options,
@@ -104,6 +117,17 @@ export class JobRegistry implements OnApplicationBootstrap, OnApplicationShutdow
       await this.ensureQueue(options.target);
       await registerTenantCron(this.queue, this.tenants, options);
     });
+  }
+
+  /**
+   * Suspended tenants (D-39, T7.06): the job is not run, it is sent again to run in DEFER_SECONDS (the same payload),
+   * so work resumes by itself after reactivation without burning retries. Returns true when deferred.
+   */
+  private async deferred<P extends object>(def: QueueDefinition<P>, job: { tenantId: string; payload: P; userId?: string | undefined }): Promise<boolean> {
+    if (!(await this.tenants.isSuspended?.(job.tenantId))) return false;
+    await this.queue.send(def, job.payload, { tenantId: job.tenantId, ...(job.userId ? { userId: job.userId } : {}), startAfter: DEFER_SECONDS });
+    this.logger.debug(`tenant ${job.tenantId} is suspended: ${def.name} deferred ${DEFER_SECONDS}s`);
+    return true;
   }
 
   private enabled(name: string): boolean {
