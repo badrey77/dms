@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { sql } from '@dms/db';
 import { KeycloakAdmin, KeycloakAdminError } from './keycloak-admin.js';
 import { PlatformDbService } from './platform-db.js';
 import type { ResolvedTenant } from './types.js';
@@ -36,6 +37,8 @@ export class TenantIdentityService {
         .where('tenant_id', '=', tenant.id)
         .where('kind', 'in', ['oidc', 'saml'])
         .where('enabled', '=', true)
+        // Providers added through the admin API manage users only when asked (`managesUsers`); legacy rows (CLI) do.
+        .where(sql<boolean>`coalesce(config->>'managesUsers', 'true') = 'true'`)
         .orderBy('alias')
         .executeTakeFirst(),
     );
@@ -54,12 +57,12 @@ export class TenantIdentityService {
    */
   async createInvitedUser(
     id: TenantIdentity,
-    u: { email: string; firstName?: string; lastName?: string; groups: string[]; lifespanSeconds: number },
+    u: { email: string; firstName?: string; lastName?: string; groups: string[]; lifespanSeconds: number; requiredActions?: string[] },
   ): Promise<{ subject: string; emailSent: boolean }> {
     if (await this.kc.findUserByEmail(id.realm, u.email)) throw new EmailTakenInIdpError(u.email);
     let subject: string;
     try {
-      subject = await this.kc.createInvitedUser(id.realm, { email: u.email, ...(u.firstName ? { firstName: u.firstName } : {}), ...(u.lastName ? { lastName: u.lastName } : {}) });
+      subject = await this.kc.createInvitedUser(id.realm, { email: u.email, ...(u.firstName ? { firstName: u.firstName } : {}), ...(u.lastName ? { lastName: u.lastName } : {}), ...(u.requiredActions ? { requiredActions: u.requiredActions } : {}) });
     } catch (e) {
       if (e instanceof KeycloakAdminError && e.status === 409) throw new EmailTakenInIdpError(u.email);
       throw e;
@@ -72,7 +75,7 @@ export class TenantIdentityService {
     }
     let emailSent = true;
     try {
-      await this.kc.executeActionsEmail(id.realm, subject, ['UPDATE_PASSWORD'], u.lifespanSeconds, id.clientId ?? undefined);
+      await this.kc.executeActionsEmail(id.realm, subject, u.requiredActions ?? ['UPDATE_PASSWORD'], u.lifespanSeconds, id.clientId ?? undefined);
     } catch {
       emailSent = false;
     }

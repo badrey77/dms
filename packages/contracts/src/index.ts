@@ -27,3 +27,4 @@ export * from './operations.js';
 export type { EventEnvelope, EventActor, TraceContext } from './events/envelope.js';
 export * from './content/index.js';
 export * from './ingest/index.js';
+export * from './platform.js';

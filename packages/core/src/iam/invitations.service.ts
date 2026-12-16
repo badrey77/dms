@@ -8,6 +8,7 @@ import { RequestContext } from '../context/request-context.js';
 import { AppError } from '../platform/errors.js';
 import { TenantDb } from '../platform/database.js';
 import { OutboxService } from '../platform/outbox.service.js';
+import { assertUserQuota } from '../tenancy/quota-check.js';
 import { EmailTakenInIdpError, TenantIdentityService } from '../tenancy/tenant-identity.service.js';
 import { AclCache } from './acl-cache.js';
 import { AuthorizationService } from './authorization.service.js';
@@ -50,6 +51,7 @@ export class InvitationsService {
     const groups = await this.db.read(async (trx) => {
       const taken = await trx.selectFrom('user').select('id').where(sql<SqlBool>`lower(email) = ${email.toLowerCase()}`).executeTakeFirst();
       if (taken) throw new AppError('EMAIL_TAKEN', `A user with the email ${email} already exists`);
+      await assertUserQuota(trx);
       if (roleIds.length) {
         const n = await trx.selectFrom('role').select('id').where('id', 'in', roleIds).execute();
         if (n.length !== roleIds.length) throw new AppError('VALIDATION_FAILED', 'Unknown role', { errors: [{ path: 'roleIds', message: 'one or more roles do not exist' }] });

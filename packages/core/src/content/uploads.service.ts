@@ -1,3 +1,4 @@
+import { assertStorageQuota } from '../tenancy/quota-check.js';
 import { createHash } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import type { Env } from '@dms/config';
@@ -254,6 +255,8 @@ export class UploadsService {
     const max = limits?.max_file_bytes == null ? undefined : Number(limits.max_file_bytes);
     if (max !== undefined && size > max)
       throw new AppError('FILE_TOO_LARGE', `The workspace limit is ${max} bytes per file`);
+    // D-38 / T7.04: storage quota (the worker's scan stage repeats it with `assertStorageQuota`).
+    await assertStorageQuota(trx, size);
   }
 
   private async target(row: UploadRow, contentType: string, bucket: string): Promise<UploadTarget> {

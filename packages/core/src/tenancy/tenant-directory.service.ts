@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { Env } from '@dms/config';
+import { sql } from '@dms/db';
 import { ENV } from '../platform/tokens.js';
 import { PlatformDbService } from './platform-db.js';
 import type { ResolvedTenant, TenantStatus } from './types.js';
@@ -54,7 +55,7 @@ export class TenantDirectory {
       trx
         .selectFrom('tenant_domain as d')
         .innerJoin('tenant as t', 't.id', 'd.tenant_id')
-        .select(['t.id', 't.slug', 't.name', 't.status', 't.oidc_issuer', 't.oidc_client_id', 't.oidc_client_secret_ref', 't.settings'])
+        .select(['t.id', 't.slug', 't.name', 't.status', 't.oidc_issuer', 't.oidc_client_id', 't.oidc_client_secret_ref', sql<unknown>`t.settings - 'branding'`.as('settings')])
         .where('d.domain', '=', domain)
         .executeTakeFirst(),
     );
@@ -69,7 +70,7 @@ export class TenantDirectory {
     const row = await this.platform.platformTx((trx) =>
       trx
         .selectFrom('tenant as t')
-        .select(['t.id', 't.slug', 't.name', 't.status', 't.oidc_issuer', 't.oidc_client_id', 't.oidc_client_secret_ref', 't.settings'])
+        .select(['t.id', 't.slug', 't.name', 't.status', 't.oidc_issuer', 't.oidc_client_id', 't.oidc_client_secret_ref', sql<unknown>`t.settings - 'branding'`.as('settings')])
         .where('t.slug', '=', slug)
         .executeTakeFirst(),
     );
@@ -80,7 +81,7 @@ export class TenantDirectory {
     const row = await this.platform.platformTx((trx) =>
       trx
         .selectFrom('tenant as t')
-        .select(['t.id', 't.slug', 't.name', 't.status', 't.oidc_issuer', 't.oidc_client_id', 't.oidc_client_secret_ref', 't.settings'])
+        .select(['t.id', 't.slug', 't.name', 't.status', 't.oidc_issuer', 't.oidc_client_id', 't.oidc_client_secret_ref', sql<unknown>`t.settings - 'branding'`.as('settings')])
         .where('t.id', '=', id)
         .executeTakeFirst(),
     );
@@ -103,7 +104,7 @@ export class TenantDirectory {
     const rows = await this.platform.platformTx((trx) =>
       trx
         .selectFrom('tenant as t')
-        .select(['t.id', 't.slug', 't.name', 't.status', 't.oidc_issuer', 't.oidc_client_id', 't.oidc_client_secret_ref', 't.settings'])
+        .select(['t.id', 't.slug', 't.name', 't.status', 't.oidc_issuer', 't.oidc_client_id', 't.oidc_client_secret_ref', sql<unknown>`t.settings - 'branding'`.as('settings')])
         .where('t.status', '=', 'active')
         .orderBy('t.slug')
         .execute(),

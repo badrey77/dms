@@ -173,7 +173,10 @@ export class KeycloakAdmin {
   }
 
   /** Create an enabled user that must set a password; returns its id. 409 → KeycloakAdminError(status 409). */
-  async createInvitedUser(realm: string, u: { email: string; firstName?: string; lastName?: string }): Promise<string> {
+  async createInvitedUser(
+    realm: string,
+    u: { email: string; firstName?: string; lastName?: string; requiredActions?: string[] },
+  ): Promise<string> {
     const r = encodeURIComponent(realm);
     const res = await this.call('POST', `/${r}/users`, {
       username: u.email.toLowerCase(),
@@ -182,7 +185,7 @@ export class KeycloakAdmin {
       lastName: u.lastName,
       enabled: true,
       emailVerified: true,
-      requiredActions: ['UPDATE_PASSWORD'],
+      requiredActions: u.requiredActions ?? ['UPDATE_PASSWORD'],
     });
     if (!res.ok) throw new KeycloakAdminError(`POST /${realm}/users → ${res.status} ${await res.text()}`, res.status);
     const location = res.headers.get('location');
@@ -204,5 +207,53 @@ export class KeycloakAdmin {
 
   async deleteUser(realm: string, userId: string): Promise<void> {
     await this.ok('DELETE', `/${encodeURIComponent(realm)}/users/${encodeURIComponent(userId)}`, undefined, [404]);
+  }
+
+  // ---- Phase 7: sessions, realm attributes, identity providers and their mappers ----
+
+  /** Sign every user of the realm out (suspension, T7.06). */
+  async logoutAllSessions(realm: string): Promise<void> {
+    await this.ok('POST', `/${encodeURIComponent(realm)}/logout-all`, undefined, [404]);
+  }
+
+  /** Partial realm update (displayName, attributes...). */
+  async updateRealm(realm: string, patch: Record<string, unknown>): Promise<void> {
+    await this.ok('PUT', `/${encodeURIComponent(realm)}`, patch);
+  }
+
+  async getRealm(realm: string): Promise<Record<string, unknown>> {
+    return this.json<Record<string, unknown>>('GET', `/${encodeURIComponent(realm)}`);
+  }
+
+  async getIdentityProvider(realm: string, alias: string): Promise<(KcIdentityProvider & Record<string, unknown>) | null> {
+    const res = await this.call('GET', `/${encodeURIComponent(realm)}/identity-provider/instances/${encodeURIComponent(alias)}`);
+    if (res.status === 404) return null;
+    if (!res.ok) throw new KeycloakAdminError(`GET idp ${alias} -> ${res.status}`, res.status);
+    return (await res.json()) as KcIdentityProvider & Record<string, unknown>;
+  }
+
+  async updateIdentityProvider(realm: string, alias: string, idp: Record<string, unknown>): Promise<void> {
+    await this.ok('PUT', `/${encodeURIComponent(realm)}/identity-provider/instances/${encodeURIComponent(alias)}`, idp);
+  }
+
+  async deleteIdentityProvider(realm: string, alias: string): Promise<void> {
+    await this.ok('DELETE', `/${encodeURIComponent(realm)}/identity-provider/instances/${encodeURIComponent(alias)}`, undefined, [404]);
+  }
+
+  /** Parse SAML metadata (or an OIDC discovery URL) into an IdP `config` map. */
+  async importIdpConfig(realm: string, providerId: 'saml' | 'oidc', fromUrl: string): Promise<Record<string, string>> {
+    return this.json<Record<string, string>>('POST', `/${encodeURIComponent(realm)}/identity-provider/import-config`, { providerId, fromUrl });
+  }
+
+  async listIdpMappers(realm: string, alias: string): Promise<{ id: string; name: string; identityProviderMapper: string; config: Record<string, string> }[]> {
+    return this.json('GET', `/${encodeURIComponent(realm)}/identity-provider/instances/${encodeURIComponent(alias)}/mappers`);
+  }
+
+  async createIdpMapper(realm: string, alias: string, mapper: Record<string, unknown>): Promise<void> {
+    await this.ok('POST', `/${encodeURIComponent(realm)}/identity-provider/instances/${encodeURIComponent(alias)}/mappers`, mapper);
+  }
+
+  async deleteIdpMapper(realm: string, alias: string, id: string): Promise<void> {
+    await this.ok('DELETE', `/${encodeURIComponent(realm)}/identity-provider/instances/${encodeURIComponent(alias)}/mappers/${encodeURIComponent(id)}`, undefined, [404]);
   }
 }

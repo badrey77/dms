@@ -46,6 +46,10 @@ export const ERROR_CODES = {
   EXTERNAL_IDP_MANAGED: { status: 422, title: 'Users of this workspace are managed by its identity provider' },
   // Phase 6: annotations are written on the current version only; applied redactions are immutable (INVALID_TRANSITION).
   VERSION_NOT_CURRENT: { status: 409, title: 'Only the current version can be changed' },
+  // Phase 7: platform API (operators) and tenant administration.
+  PLATFORM_FORBIDDEN: { status: 403, title: 'Platform operator role required' },
+  IDP_UNREACHABLE: { status: 422, title: 'The identity provider could not be reached or is misconfigured' },
+  SUPPORT_ACCESS_READ_ONLY: { status: 403, title: 'Support access is read-only' },
   // content and capture (PIPE, Phase 1+)
   UPLOAD_EXPIRED: { status: 410, title: 'The upload expired' },
   UPLOAD_NOT_COMPLETE: { status: 409, title: 'The upload is not complete' },
@@ -74,6 +78,10 @@ export const ProblemSchema = z
     status: z.number().int(),
     code: z.string(),
     detail: z.string().optional(),
+    /** `QUOTA_EXCEEDED`: which limit was hit (D-38). */
+    limit: z
+      .object({ metric: z.string(), limit: z.number().nullable(), used: z.number(), requested: z.number().optional() })
+      .optional(),
     instance: z.string().optional(),
     errors: z
       .array(

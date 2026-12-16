@@ -52,6 +52,15 @@ export const envSchema = z.object({
   KEYCLOAK_ADMIN_PASSWORD: z.string().default('admin'),
   KEYCLOAK_SMTP_HOST: z.string().default('mailpit'),
   KEYCLOAK_SMTP_PORT: z.coerce.number().int().default(1025),
+  /** Phase 7: SMTP used by the API itself (first-admin "workspace ready" email), Mailpit in dev. */
+  NOTIFY_SMTP_HOST: z.string().default('localhost'),
+  NOTIFY_SMTP_PORT: z.coerce.number().int().default(1025),
+  NOTIFY_FROM: z.string().default('DMS <no-reply@dms.localhost>'),
+  /** Phase 7 (T7.05): signed `tenant.usage_reported` webhook; unset = metering only. */
+  USAGE_WEBHOOK_URL: z.string().url().optional(),
+  USAGE_WEBHOOK_SECRET: z.string().default('dev-usage-webhook-secret'),
+  /** Platform realm (operators): issuer `<KEYCLOAK_PUBLIC_URL>/realms/<PLATFORM_REALM>`. */
+  PLATFORM_REALM: z.string().default('platform'),
   /** Tenant realm `sslRequired`. Defaults to `none` outside production (http://*.localhost), `external` in production. */
   KEYCLOAK_SSL_REQUIRED: z.enum(['all', 'external', 'none']).optional(),
 
