@@ -1,4 +1,4 @@
-import type { ActivityEntry, Document, DocumentVersion, IngestJob, Upload, UserSummary } from '../generated/model';
+import type { ActivityEntry, Annotation, Document, DocumentVersion, IngestJob, Stamp, Upload, UserSummary } from '../generated/model';
 import type { FolderChildItem, IngestErrorCode, StageName } from '../phase1/types';
 import { RIGHT_PRESETS, type Right } from '../phase2/types';
 import type { Preferences } from '../generated/model';
@@ -104,6 +104,24 @@ export interface MockWorld {
   savedSearches?: Map<string, MockSavedSearch>;
   /** Phase 5: high-severity admin audit rows (take ownership), newest first. */
   adminAudit?: Array<{ id: string; at: string; action: string; actor: UserSummary; resourceId: string; details: Record<string, unknown> }>;
+  /** Phase 6: the stamp catalogue, annotations by id and bulk operations by id. */
+  stamps?: Stamp[];
+  annotations?: Map<string, Annotation>;
+  operations?: Map<string, MockOperation>;
+}
+
+/** Phase 6: a bulk operation as stored; the wire shape is derived on each poll. */
+export interface MockOperation {
+  id: string;
+  type: 'move' | 'trash';
+  status: 'queued' | 'running' | 'done' | 'partial' | 'failed';
+  targetFolderId: string | null;
+  requesterId: string;
+  items: Array<{ documentId: string; status: 'pending' | 'done' | 'failed'; errorCode: string | null; message: string | null }>;
+  polls: number;
+  createdAt: string;
+  startedAt: string | null;
+  finishedAt: string | null;
 }
 
 /** Phase 5: a saved search as stored (the wire shape adds owner, `mine` and share names). */
@@ -520,7 +538,7 @@ function tenantIdOffset(slug: string): number {
   return (h + 1) * 0x10000000;
 }
 
-export type MockSample = boolean | 'phase2' | 'phase3' | 'phase4' | 'phase5';
+export type MockSample = boolean | 'phase2' | 'phase3' | 'phase4' | 'phase5' | 'phase6';
 
 export function createWorld(tenant: MockTenant, folders: Map<string, MockFolderNode>, sample: MockSample): MockWorld {
   const world: MockWorld = {
@@ -539,11 +557,12 @@ export function createWorld(tenant: MockTenant, folders: Map<string, MockFolderN
     aclVersions: new Map(),
     aclIds: new Map(),
   };
-  if (sample === 'phase2' || sample === 'phase3' || sample === 'phase4' || sample === 'phase5') {
+  if (sample === 'phase2' || sample === 'phase3' || sample === 'phase4' || sample === 'phase5' || sample === 'phase6') {
     seedPhase2(world);
     if (sample !== 'phase2') seedPhase3(world);
-    if (sample === 'phase4' || sample === 'phase5') seedPhase4(world);
-    if (sample === 'phase5') seedPhase5(world);
+    if (sample === 'phase4' || sample === 'phase5' || sample === 'phase6') seedPhase4(world);
+    if (sample === 'phase5' || sample === 'phase6') seedPhase5(world);
+    if (sample === 'phase6') seedPhase6(world);
     return world;
   }
   // Phase 1 seed (D-31): "everyone: Owner" on the root.
@@ -903,4 +922,69 @@ function seedPhase5(world: MockWorld) {
   doc(policies, 'Travel policy.pdf', bob, 90);
   doc(privateHr, 'Salary review 2026.pdf', bob, 10, ['urgent']);
   doc(privateHr, 'Acme settlement.pdf', bob, 20);
+}
+
+/* ------------------------------------------------------------------ Phase 6 seed (T6.90) */
+
+/**
+ * Phase 6 demo seed (`dms.mock.sample=phase6`) on top of Phase 5: "ACME INV-4471.pdf" (Finance / Invoices 2026, v1 and
+ * v2, "Total" and an IBAN in its text) with a note and a rectangle already on v1; Finance / "To file" with three
+ * movable documents and one checked out by Bob (its move fails); Finance / "Archive 2026" as the move target.
+ */
+function seedPhase6(world: MockWorld) {
+  const at = Date.parse('2026-12-06T09:00:00.000Z');
+  const byPath = (p: string) => [...world.folders.values()].find((f) => f.path === p);
+  const finance = byPath('/Finance')!;
+  const invoices = byPath('/Finance/Invoices 2026')!;
+  const alice = world.dir.users[0]!.user;
+  const bob = world.dir.users.find((u) => u.username === 'bob')?.user ?? alice;
+  const pdf = 'application/pdf';
+
+  const inv = [...world.documents.values()].find((md) => md.doc.name === 'INV-4471.pdf');
+  if (inv) {
+    inv.doc.name = 'ACME INV-4471.pdf';
+    inv.doc.folderId = invoices.id;
+    const tagId = (name: string) => [...world.tags!.values()].find((t) => t.name === name)?.id;
+    const template = [...world.templates!.values()].find((t) => t.key === 'invoice')!;
+    inv.doc.template = { id: template.id, key: 'invoice', name: 'Invoice', status: 'active' };
+    world.metadata!.set(inv.doc.id, {
+      templateId: template.id,
+      values: { invoice_no: 'INV-4471', vendor: 'Acme SA', amount: { amount: 1488, currency: 'EUR' }, date: '2026-11-02' },
+      metadataVersion: 2,
+      updatedAt: inv.doc.updatedAt,
+      updatedBy: alice,
+    });
+    world.docTags!.set(inv.doc.id, ['paid', 'q4'].map(tagId).filter((id): id is string => !!id));
+    const author = { id: alice.id, displayName: alice.displayName, email: alice.email };
+    const base = { documentId: inv.doc.id, versionNo: 1, author, canEdit: false, createdAt: iso(at), updatedAt: iso(at), rowVersion: 1 };
+    world.annotations = new Map();
+    const note: Annotation = {
+      ...base,
+      id: newId(world),
+      page: 1,
+      type: 'note',
+      status: 'active',
+      geometry: { page: 1, x: 0.6, y: 0.1, w: 0.2, h: 0.06 },
+      payload: { text: 'Old VAT figure' },
+      color: '#f5c518',
+    };
+    const rect: Annotation = {
+      ...base,
+      id: newId(world),
+      page: 1,
+      type: 'rectangle',
+      status: 'active',
+      geometry: { page: 1, x: 0.1, y: 0.2, w: 0.5, h: 0.05 },
+      payload: {},
+      color: '#2563eb',
+    };
+    world.annotations.set(note.id, note);
+    world.annotations.set(rect.id, rect);
+  }
+
+  const toFile = addFolder(world, finance, 'To file', at);
+  addFolder(world, finance, 'Archive 2026', at);
+  for (const name of ['Receipt A.pdf', 'Receipt B.pdf', 'Receipt C.pdf']) createDoc(world, { folderId: toFile.id, name, contentType: pdf, createdBy: alice, createdAtMs: at });
+  const locked = createDoc(world, { folderId: toFile.id, name: 'Contract draft.pdf', contentType: pdf, createdBy: alice, createdAtMs: at });
+  locked.doc.lock = { lockedBy: bob, lockedAt: iso(at), expiresAt: iso(at + 365 * 24 * 3600_000) };
 }

@@ -190,7 +190,7 @@ function tagsOfDoc(world: MockWorld, docId: string): Tag[] {
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 
-function metadataBody(world: MockWorld, docId: string): DocumentMetadata {
+export function metadataBody(world: MockWorld, docId: string): DocumentMetadata {
   const m = metaOf(world, docId);
   const t = m.templateId ? templatesOf(world).get(m.templateId) : undefined;
   const values: Record<string, FieldValue> = {};

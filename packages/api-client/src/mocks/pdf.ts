@@ -54,6 +54,9 @@ function annualReport(n: number): string[] {
 }
 
 function invoice(title: string, revision: number, n: number): string[] {
+  // Phase 6 seed ("ACME INV-4471"): a total on page 1 and the bank details on page 3 (the redaction demo).
+  const acme = /^acme inv-4471/i.test(title);
+  if (n === 3 && acme) return ['Payment details', '', 'IBAN FR76 3000 6000 0112 3456 7890 189', 'Late payments bear interest at the legal rate.'];
   if (n > 1) return [`Terms and conditions, part ${n - 1}`, '', 'Payment is due within 30 days of the invoice date.', 'Late payments bear interest at the legal rate.'];
   // Phase 5 seed: invoices named after another vendor ("INV-5003 Globex.pdf") carry that vendor.
   const vendor = /globex/i.test(title) ? 'Globex Ltd, 3 Harbour Road, Leeds' : /initech/i.test(title) ? 'Initech Inc, 40 Main Street, Austin' : 'Acme SA, 12 rue des Lilas, Lyon';
@@ -63,6 +66,7 @@ function invoice(title: string, revision: number, n: number): string[] {
     '',
     revision === 1 ? 'Amount: 1 240,00 EUR (VAT 20 percent)' : `Amount: 1 488,00 EUR (VAT 20 percent, corrected r${revision})`,
     'Due date: 2026-12-31',
+    ...(acme ? ['', revision === 1 ? 'Total 1 240,00 EUR' : 'Total 1 488,00 EUR'] : []),
   ];
 }
 

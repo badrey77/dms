@@ -81,7 +81,7 @@ const WORLD_KEY = (key: string) => `dms.mock.world.${key}`;
 
 function sampleKind(): MockSample {
   const v = storage().getItem('dms.mock.sample');
-  return v === 'phase2' || v === 'phase3' || v === 'phase4' || v === 'phase5' ? v : v === '1';
+  return v === 'phase2' || v === 'phase3' || v === 'phase4' || v === 'phase5' || v === 'phase6' ? v : v === '1';
 }
 
 /**
