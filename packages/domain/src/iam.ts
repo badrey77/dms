@@ -22,6 +22,7 @@ export const PERMISSIONS = {
   'acl.break_glass': 'Read a document without an ACL entry, with a reason (high-severity audit)',
   'ingest.read': "See every user's ingest jobs (PIPE GET /ingest)",
   'ingest.admin': "Retry and cancel every user's ingest jobs (PIPE)",
+  'admin.stamps': 'Manage the annotation stamp catalogue (Phase 6)',
 } as const;
 
 export type Permission = keyof typeof PERMISSIONS;
@@ -52,6 +53,7 @@ export const SYSTEM_ROLES: readonly SystemRoleSpec[] = [
       'admin.volumes',
       'admin.pipeline',
       'admin.workflows',
+      'admin.stamps',
       'capture.review',
       'audit.read',
       'acl.break_glass',

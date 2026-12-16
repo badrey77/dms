@@ -240,7 +240,8 @@
     "INVALID_TRANSITION": "This is not possible in the item's current state.",
     "ACCOUNT_DISABLED": "Your account is disabled.",
     "PERMISSION_REQUIRED": "You do not have permission to do this.",
-    "USER_EXISTS": "A user with this email already exists."
+    "USER_EXISTS": "A user with this email already exists.",
+    "VERSION_NOT_CURRENT": "Annotations can only be changed on the current version. Open the current version first."
   },
   "viewer": {
     "loading": "Loading document",
@@ -316,7 +317,8 @@
       "loadFailed": "The text of this page could not be loaded.",
       "lowConfidence": "Low OCR confidence: the text may contain errors."
     },
-    "tabMetadata": "Metadata"
+    "tabMetadata": "Metadata",
+    "tabAnnotations": "Annotations"
   },
   "activity": {
     "loading": "Loading activity",
@@ -1066,5 +1068,148 @@
     "sharedWithYou": "Shared with you",
     "deleteTitle": "Delete “{{name}}”?",
     "deleteBody": "The saved search is removed for you and everyone it is shared with. Documents are not affected."
+  },
+  "annotations": {
+    "toolbar": "Annotation tools",
+    "tools": {
+      "select": "Select",
+      "highlight": "Highlight",
+      "note": "Note",
+      "stamp": "Stamp",
+      "rectangle": "Rectangle",
+      "redaction": "Redact"
+    },
+    "stampPicker": "Stamp to place",
+    "stamp": "Stamp",
+    "highlightSelection": "Highlight selection",
+    "addNoteSelection": "Add note",
+    "addToPage": "Add to page {{page}}",
+    "noTextBoxes": "This page has no text positions: use a drawing tool instead.",
+    "readOnlyTitle": "Viewing v{{n}}",
+    "readOnlyVersion": "Annotations are read-only on older versions. Open the current version to add or change them.",
+    "types": {
+      "highlight": "Highlight",
+      "note": "Note",
+      "stamp": "Stamp",
+      "rectangle": "Rectangle",
+      "redaction": "Redaction mark"
+    },
+    "typesPlural": {
+      "highlight": "Highlights",
+      "note": "Notes",
+      "stamp": "Stamps",
+      "rectangle": "Rectangles",
+      "redaction": "Redactions"
+    },
+    "show": "Show",
+    "pending": "Pending",
+    "hidden": "(hidden)",
+    "list": "Annotations of this version",
+    "empty": "No annotations on this version.",
+    "loading": "Loading annotations",
+    "loadFailed": "The annotations could not be loaded.",
+    "pageBy": "Page {{page}} · {{author}}",
+    "editAria": "Edit {{type}} on page {{page}}",
+    "deleteAria": "Delete {{type}} on page {{page}}",
+    "redactionLater": "Redactions are applied in a later release",
+    "redactionLaterBody": "Marks stay pending: the document content is not changed and stays readable for now.",
+    "shapeLabel": "{{type}}{{detail}}, page {{page}}",
+    "noteTitle": "Add a note",
+    "noteText": "Note",
+    "addNote": "Add note",
+    "redactionTitle": "Redaction mark",
+    "addRedaction": "Add mark",
+    "reason": "Reason",
+    "reasons": {
+      "pii": "Personal data",
+      "financial": "Financial",
+      "health": "Health",
+      "legal": "Legal",
+      "confidential": "Confidential",
+      "other": "Other"
+    },
+    "comment": "Comment (optional)",
+    "editTitle": "Edit {{type}}",
+    "save": "Save",
+    "color": "Colour",
+    "colors": {
+      "yellow": "Yellow",
+      "green": "Green",
+      "lightBlue": "Light blue",
+      "pink": "Pink",
+      "blue": "Blue",
+      "red": "Red"
+    },
+    "failed": "Annotation not saved",
+    "created": "{{type}} added on page {{page}}",
+    "updated": "{{type}} updated",
+    "deleted": "{{type}} on page {{page}} deleted",
+    "deletedToast": "{{type}} deleted",
+    "toolActive": "{{tool}} tool active",
+    "hiddenAnnounce": "{{types}} hidden",
+    "shownAnnounce": "{{types}} shown",
+    "selected": "{{type}} on page {{page}} selected"
+  },
+  "compare": {
+    "entry": "Compare versions",
+    "pickA": "Compare",
+    "pickB": "with",
+    "pickTwo": "Pick two different versions to compare.",
+    "action": "Compare v{{a}} and v{{b}}",
+    "title": "Compare v{{a}} and v{{b}}",
+    "back": "Back to {{name}}",
+    "invalidTitle": "Cannot compare these versions",
+    "invalidBody": "Pick two different versions of this document from its Versions tab.",
+    "pagesOf": "Pages of v{{n}} of {{name}}",
+    "pageAlt": "Page {{page}} of {{count}}, v{{n}} of {{name}}",
+    "metadata": "Metadata of each version",
+    "field": "Field",
+    "change": "Change",
+    "changed": "Changed",
+    "template": "Template",
+    "tags": "Tags",
+    "noMetadataChanges": "The metadata is the same in both versions.",
+    "metadataChanges_one": "{{count}} field differs between the versions.",
+    "metadataChanges_other": "{{count}} fields differ between the versions.",
+    "reconstructed": "Rebuilt from the audit history; values changed outside the audit trail may not show.",
+    "loadingMetadata": "Loading metadata"
+  },
+  "bulk": {
+    "moving_one": "Moving {{count}} document to “{{target}}”",
+    "moving_other": "Moving {{count}} documents to “{{target}}”",
+    "trashing_one": "Moving {{count}} document to the trash",
+    "trashing_other": "Moving {{count}} documents to the trash",
+    "progress": "Processed",
+    "movedAll_one": "Moved {{count}} document to “{{target}}”",
+    "movedAll_other": "Moved {{count}} documents to “{{target}}”",
+    "trashedAll_one": "Moved {{count}} document to the trash",
+    "trashedAll_other": "Moved {{count}} documents to the trash",
+    "partial": "{{done}} of {{total}} done, {{failed}} failed",
+    "failed": "The operation could not be run",
+    "resultTitle": {
+      "move": "Move results",
+      "trash": "Trash results"
+    },
+    "resultSummary": "{{done}} done, {{failed}} failed, {{total}} in total.",
+    "close": "Close",
+    "document": "Document",
+    "outcome": "Result",
+    "reason": "Reason",
+    "item": {
+      "done": "Done",
+      "failed": "Failed",
+      "pending": "Not run"
+    },
+    "reasons": {
+      "NOT_FOUND": "The document no longer exists or you cannot see it.",
+      "ACL_DENIED": "You do not have permission to do this.",
+      "FORBIDDEN": "You do not have permission to do this.",
+      "LEGAL_HOLD_ACTIVE": "The document is under legal hold.",
+      "DOCUMENT_LOCKED": "The document is checked out.",
+      "INVALID_TRANSITION": "The document is in a state that does not allow this.",
+      "INVALID_MOVE": "The document cannot be moved there.",
+      "NAME_CONFLICT": "A document with this name already exists in the folder.",
+      "INTERNAL": "An internal error occurred."
+    }
   }
 }

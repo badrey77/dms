@@ -1,11 +1,11 @@
 import { contentUrl, newIdempotencyKey, restoreVersion, useListDocumentVersions } from '@dms/api-client';
-import { Banner, Button, Dialog, Icon, Link, Spinner, StatusPill, buttonClass, cx, useToast } from '@dms/ui';
+import { Banner, Button, Dialog, Icon, Link, LinkButton, Spinner, StatusPill, buttonClass, cx, useToast } from '@dms/ui';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { problemMessage } from '../../lib/problems';
 import { invalidateDocument, invalidateFolder } from '../documents/queries';
-import { documentHref } from './paths';
+import { compareHref, documentHref } from './paths';
 
 export interface VersionsTabProps {
   documentId: string;
@@ -14,6 +14,57 @@ export interface VersionsTabProps {
   /** editContent and not checked out by someone else: "Restore as new version" is offered. */
   canRestore: boolean;
   onRestore: (versionNo: number) => void;
+}
+
+/**
+ * "Compare v1 and v2" (T6.42): the two newest versions by default, any pair through the two pickers; opens S6.
+ */
+function CompareEntry({ documentId, versionNos }: { documentId: string; versionNos: number[] }) {
+  const { t } = useTranslation();
+  const sorted = [...versionNos].sort((x, y) => x - y);
+  const [a, setA] = useState(sorted.at(-2) ?? sorted[0]!);
+  const [b, setB] = useState(sorted.at(-1) ?? sorted[0]!);
+  const pick = 'h-control px-2 rounded-control border border-control bg-surface text-ink text-sm';
+  const [lo, hi] = a < b ? [a, b] : [b, a];
+  return (
+    <div
+      role="group"
+      aria-label={t('compare.entry')}
+      className="flex flex-col gap-2 py-3 px-2 border-b border-subtle"
+      data-testid="compare-entry"
+    >
+      <div className="flex flex-wrap items-center gap-2 text-sm text-ink">
+        <label className="flex items-center gap-1">
+          {t('compare.pickA')}
+          <select className={pick} value={a} onChange={(e) => setA(Number(e.target.value))}>
+            {sorted.map((n) => (
+              <option key={n} value={n}>
+                v{n}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="flex items-center gap-1">
+          {t('compare.pickB')}
+          <select className={pick} value={b} onChange={(e) => setB(Number(e.target.value))}>
+            {sorted.map((n) => (
+              <option key={n} value={n}>
+                v{n}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      {a === b ? (
+        <p className="m-0 text-xs text-muted">{t('compare.pickTwo')}</p>
+      ) : (
+        <LinkButton href={compareHref(documentId, lo, hi)} className="w-fit">
+          <Icon name="columns" />
+          {t('compare.action', { a: lo, b: hi })}
+        </LinkButton>
+      )}
+    </div>
+  );
 }
 
 /**
@@ -29,6 +80,8 @@ export function VersionsTab({ documentId, currentVersionNo, viewingVersionNo, ca
   if (versions.error) return <p className="m-0 text-danger">{problemMessage(versions.error, t)}</p>;
 
   return (
+    <>
+    {versions.data.items.length >= 2 && <CompareEntry documentId={documentId} versionNos={versions.data.items.map((v) => v.versionNo)} />}
     <ol className="m-0 p-0 list-none flex flex-col" aria-label={t('viewer.versionList')}>
       {versions.data.items.map((v) => {
         const isCurrent = v.versionNo === currentVersionNo;
@@ -74,6 +127,7 @@ export function VersionsTab({ documentId, currentVersionNo, viewingVersionNo, ca
         );
       })}
     </ol>
+    </>
   );
 }
 

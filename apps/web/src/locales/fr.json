@@ -240,7 +240,8 @@
     "INVALID_TRANSITION": "Impossible dans l’état actuel de l’élément.",
     "ACCOUNT_DISABLED": "Votre compte est désactivé.",
     "PERMISSION_REQUIRED": "Vous n’avez pas le droit de faire cela.",
-    "USER_EXISTS": "Un utilisateur avec cet e-mail existe déjà."
+    "USER_EXISTS": "Un utilisateur avec cet e-mail existe déjà.",
+    "VERSION_NOT_CURRENT": "Les annotations ne se modifient que sur la version courante. Ouvrez d’abord la version courante."
   },
   "viewer": {
     "loading": "Chargement du document",
@@ -316,7 +317,8 @@
       "loadFailed": "Le texte de cette page n’a pas pu être chargé.",
       "lowConfidence": "Confiance OCR faible : le texte peut contenir des erreurs."
     },
-    "tabMetadata": "Métadonnées"
+    "tabMetadata": "Métadonnées",
+    "tabAnnotations": "Annotations"
   },
   "activity": {
     "loading": "Chargement de l’activité",
@@ -1066,5 +1068,148 @@
     "sharedWithYou": "Partagée avec vous",
     "deleteTitle": "Supprimer « {{name}} » ?",
     "deleteBody": "La recherche enregistrée est supprimée pour vous et pour tous ceux avec qui elle est partagée. Les documents ne sont pas touchés."
+  },
+  "annotations": {
+    "toolbar": "Outils d’annotation",
+    "tools": {
+      "select": "Sélectionner",
+      "highlight": "Surligner",
+      "note": "Note",
+      "stamp": "Tampon",
+      "rectangle": "Rectangle",
+      "redaction": "Masquer"
+    },
+    "stampPicker": "Tampon à poser",
+    "stamp": "Tampon",
+    "highlightSelection": "Surligner la sélection",
+    "addNoteSelection": "Ajouter une note",
+    "addToPage": "Ajouter à la page {{page}}",
+    "noTextBoxes": "Cette page n’a pas de positions de texte : utilisez un outil de dessin.",
+    "readOnlyTitle": "Version v{{n}} affichée",
+    "readOnlyVersion": "Les annotations sont en lecture seule sur les anciennes versions. Ouvrez la version courante pour en ajouter ou en modifier.",
+    "types": {
+      "highlight": "Surlignage",
+      "note": "Note",
+      "stamp": "Tampon",
+      "rectangle": "Rectangle",
+      "redaction": "Marque de masquage"
+    },
+    "typesPlural": {
+      "highlight": "Surlignages",
+      "note": "Notes",
+      "stamp": "Tampons",
+      "rectangle": "Rectangles",
+      "redaction": "Masquages"
+    },
+    "show": "Afficher",
+    "pending": "En attente",
+    "hidden": "(masqué)",
+    "list": "Annotations de cette version",
+    "empty": "Aucune annotation sur cette version.",
+    "loading": "Chargement des annotations",
+    "loadFailed": "Impossible de charger les annotations.",
+    "pageBy": "Page {{page}} · {{author}}",
+    "editAria": "Modifier : {{type}} page {{page}}",
+    "deleteAria": "Supprimer : {{type}} page {{page}}",
+    "redactionLater": "Les masquages seront appliqués dans une prochaine version",
+    "redactionLaterBody": "Les marques restent en attente : le contenu du document n’est pas modifié et reste lisible pour l’instant.",
+    "shapeLabel": "{{type}}{{detail}}, page {{page}}",
+    "noteTitle": "Ajouter une note",
+    "noteText": "Note",
+    "addNote": "Ajouter la note",
+    "redactionTitle": "Marque de masquage",
+    "addRedaction": "Ajouter la marque",
+    "reason": "Motif",
+    "reasons": {
+      "pii": "Données personnelles",
+      "financial": "Financier",
+      "health": "Santé",
+      "legal": "Juridique",
+      "confidential": "Confidentiel",
+      "other": "Autre"
+    },
+    "comment": "Commentaire (facultatif)",
+    "editTitle": "Modifier : {{type}}",
+    "save": "Enregistrer",
+    "color": "Couleur",
+    "colors": {
+      "yellow": "Jaune",
+      "green": "Vert",
+      "lightBlue": "Bleu clair",
+      "pink": "Rose",
+      "blue": "Bleu",
+      "red": "Rouge"
+    },
+    "failed": "Annotation non enregistrée",
+    "created": "{{type}} ajouté page {{page}}",
+    "updated": "{{type}} modifié",
+    "deleted": "{{type}} de la page {{page}} supprimé",
+    "deletedToast": "{{type}} supprimé",
+    "toolActive": "Outil {{tool}} actif",
+    "hiddenAnnounce": "{{types}} masqués",
+    "shownAnnounce": "{{types}} affichés",
+    "selected": "{{type}} de la page {{page}} sélectionné"
+  },
+  "compare": {
+    "entry": "Comparer des versions",
+    "pickA": "Comparer",
+    "pickB": "avec",
+    "pickTwo": "Choisissez deux versions différentes à comparer.",
+    "action": "Comparer v{{a}} et v{{b}}",
+    "title": "Comparer v{{a}} et v{{b}}",
+    "back": "Retour à {{name}}",
+    "invalidTitle": "Impossible de comparer ces versions",
+    "invalidBody": "Choisissez deux versions différentes de ce document depuis son onglet Versions.",
+    "pagesOf": "Pages de la v{{n}} de {{name}}",
+    "pageAlt": "Page {{page}} sur {{count}}, v{{n}} de {{name}}",
+    "metadata": "Métadonnées de chaque version",
+    "field": "Champ",
+    "change": "Changement",
+    "changed": "Modifié",
+    "template": "Modèle",
+    "tags": "Étiquettes",
+    "noMetadataChanges": "Les métadonnées sont identiques dans les deux versions.",
+    "metadataChanges_one": "{{count}} champ diffère entre les versions.",
+    "metadataChanges_other": "{{count}} champs diffèrent entre les versions.",
+    "reconstructed": "Reconstruites à partir de l’historique d’audit ; les valeurs modifiées hors audit peuvent ne pas apparaître.",
+    "loadingMetadata": "Chargement des métadonnées"
+  },
+  "bulk": {
+    "moving_one": "Déplacement de {{count}} document vers « {{target}} »",
+    "moving_other": "Déplacement de {{count}} documents vers « {{target}} »",
+    "trashing_one": "Mise à la corbeille de {{count}} document",
+    "trashing_other": "Mise à la corbeille de {{count}} documents",
+    "progress": "Traités",
+    "movedAll_one": "{{count}} document déplacé vers « {{target}} »",
+    "movedAll_other": "{{count}} documents déplacés vers « {{target}} »",
+    "trashedAll_one": "{{count}} document mis à la corbeille",
+    "trashedAll_other": "{{count}} documents mis à la corbeille",
+    "partial": "{{done}} sur {{total}} traités, {{failed}} en échec",
+    "failed": "L’opération n’a pas pu être lancée",
+    "resultTitle": {
+      "move": "Résultat du déplacement",
+      "trash": "Résultat de la mise à la corbeille"
+    },
+    "resultSummary": "{{done}} réussis, {{failed}} en échec, {{total}} au total.",
+    "close": "Fermer",
+    "document": "Document",
+    "outcome": "Résultat",
+    "reason": "Motif",
+    "item": {
+      "done": "Réussi",
+      "failed": "Échec",
+      "pending": "Non traité"
+    },
+    "reasons": {
+      "NOT_FOUND": "Le document n’existe plus ou vous ne pouvez pas le voir.",
+      "ACL_DENIED": "Vous n’avez pas le droit de faire cela.",
+      "FORBIDDEN": "Vous n’avez pas le droit de faire cela.",
+      "LEGAL_HOLD_ACTIVE": "Le document est sous gel juridique.",
+      "DOCUMENT_LOCKED": "Le document est extrait (verrouillé).",
+      "INVALID_TRANSITION": "Le document est dans un état qui ne le permet pas.",
+      "INVALID_MOVE": "Le document ne peut pas être déplacé à cet endroit.",
+      "NAME_CONFLICT": "Un document de même nom existe déjà dans le dossier.",
+      "INTERNAL": "Une erreur interne s’est produite."
+    }
   }
 }

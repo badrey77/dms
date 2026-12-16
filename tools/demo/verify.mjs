@@ -33,6 +33,9 @@ const probes = {
   // Phase 5: isolation (search, saved searches, invitations, admin folders + search leak module), then search
   // ACL leaks, query language, saved searches, live-index latency, invitations, admin folders.
   5: ['tools/demo/cross-tenant-probe.mjs', 'tools/isolation/run.mjs', 'tools/demo/phase5-probe.mjs'],
+  // Phase 6: isolation (annotations, stamps, operations, version metadata + the annotations module), then annotations,
+  // redaction marks, version rules, stamp catalogue and bulk operations. The browser script is the UI stream's phase6.demo.ts.
+  6: ['tools/demo/cross-tenant-probe.mjs', 'tools/isolation/run.mjs', 'tools/demo/phase6-probe.mjs'],
 };
 for (const probe of probes[phase] ?? []) {
   console.log(`\n== Phase ${phase}: ${probe}`);

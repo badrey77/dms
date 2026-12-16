@@ -41,6 +41,8 @@ import { MoveDialog, TrashDialog } from '../files/MoveDialog';
 import { useItemOperations } from '../files/operations';
 import { PermissionsDialog } from '../permissions/PermissionsDialog';
 import { ActivityTab } from './ActivityTab';
+import { AnnotationsProvider } from './annotations/AnnotationsContext';
+import { AnnotationsTab } from './annotations/AnnotationsTab';
 import { CheckinDialog } from './CheckinDialog';
 import { DocumentViewer } from './DocumentViewer';
 import { DownloadMenu } from './DownloadMenu';
@@ -287,6 +289,7 @@ export function DocumentPage() {
         </Banner>
       )}
 
+      <AnnotationsProvider documentId={doc.id} viewingVersionNo={viewingNo} currentVersionNo={currentNo} rights={doc.rights}>
       <div className="flex gap-4 min-h-0 h-[calc(100vh-15rem)] min-h-[24rem]">
         <section aria-label={t('viewer.document')} className="flex-1 min-w-0 bg-surface border border-subtle rounded-card overflow-hidden">
           {pageCount > 0 && viewingNo ? (
@@ -323,6 +326,7 @@ export function DocumentPage() {
               <Tab id="info">{t('viewer.tabInfo')}</Tab>
               <Tab id="metadata">{t('viewer.tabMetadata')}</Tab>
               <Tab id="versions">{t('viewer.tabVersions')}</Tab>
+              <Tab id="annotations">{t('viewer.tabAnnotations')}</Tab>
               <Tab id="activity">{t('viewer.tabActivity')}</Tab>
             </TabList>
             <TabPanel id="info">
@@ -340,12 +344,16 @@ export function DocumentPage() {
                 onRestore={setRestoring}
               />
             </TabPanel>
+            <TabPanel id="annotations">
+              <AnnotationsTab />
+            </TabPanel>
             <TabPanel id="activity">
               <ActivityTab documentId={doc.id} />
             </TabPanel>
           </Tabs>
         </aside>
       </div>
+      </AnnotationsProvider>
 
       {restoring !== null && (
         <RestoreVersionDialog

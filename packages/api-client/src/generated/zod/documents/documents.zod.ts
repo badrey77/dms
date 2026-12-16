@@ -1226,6 +1226,74 @@ export const getDocumentVersionResponse = zod.object({
 })
 
 /**
+ * @summary Metadata as it was when version v was created, rebuilt from the audit history (READ_META). For version compare; no ETag
+ */
+export const getDocumentVersionMetadataPathIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const getDocumentVersionMetadataPathNMax = 9007199254740991;
+
+
+
+export const getDocumentVersionMetadataParams = zod.object({
+  "id": zod.string().uuid().regex(getDocumentVersionMetadataPathIdRegExp),
+  "n": zod.number().max(getDocumentVersionMetadataPathNMax)
+})
+
+export const getDocumentVersionMetadataResponseAsOfRegExp = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$');
+export const getDocumentVersionMetadataResponseDocumentIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const getDocumentVersionMetadataResponseMetadataVersionMin = -9007199254740991;
+export const getDocumentVersionMetadataResponseMetadataVersionMax = 9007199254740991;
+
+export const getDocumentVersionMetadataResponseTagsItemIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const getDocumentVersionMetadataResponseTemplateIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const getDocumentVersionMetadataResponseUpdatedAtRegExpOne = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$');
+export const getDocumentVersionMetadataResponseUpdatedByIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const getDocumentVersionMetadataResponseUsersItemIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const getDocumentVersionMetadataResponseValuesCurrencyRegExp = new RegExp('^[A-Z]{3}$');
+export const getDocumentVersionMetadataResponseValuesItemCurrencyRegExp = new RegExp('^[A-Z]{3}$');
+export const getDocumentVersionMetadataResponseVersionNoMin = -9007199254740991;
+export const getDocumentVersionMetadataResponseVersionNoMax = 9007199254740991;
+
+
+
+export const getDocumentVersionMetadataResponse = zod.object({
+  "asOf": zod.string().datetime({}).regex(getDocumentVersionMetadataResponseAsOfRegExp),
+  "documentId": zod.string().uuid().regex(getDocumentVersionMetadataResponseDocumentIdRegExp),
+  "fieldLabels": zod.record(zod.string(), zod.string()),
+  "metadataVersion": zod.number().min(getDocumentVersionMetadataResponseMetadataVersionMin).max(getDocumentVersionMetadataResponseMetadataVersionMax),
+  "reconstructed": zod.boolean(),
+  "tags": zod.array(zod.object({
+  "color": zod.string().nullable(),
+  "id": zod.string().uuid().regex(getDocumentVersionMetadataResponseTagsItemIdRegExp),
+  "name": zod.string()
+})),
+  "template": zod.union([zod.object({
+  "id": zod.string().uuid().regex(getDocumentVersionMetadataResponseTemplateIdRegExp),
+  "key": zod.string(),
+  "name": zod.string(),
+  "status": zod.enum(['draft', 'active', 'retired'])
+}),zod.null()]),
+  "updatedAt": zod.union([zod.string().datetime({}).regex(getDocumentVersionMetadataResponseUpdatedAtRegExpOne),zod.null()]),
+  "updatedBy": zod.union([zod.object({
+  "displayName": zod.string(),
+  "email": zod.string().nullable(),
+  "id": zod.string().uuid().regex(getDocumentVersionMetadataResponseUpdatedByIdRegExp)
+}),zod.null()]),
+  "users": zod.array(zod.object({
+  "displayName": zod.string(),
+  "email": zod.string().nullable(),
+  "id": zod.string().uuid().regex(getDocumentVersionMetadataResponseUsersItemIdRegExp)
+})),
+  "values": zod.record(zod.string(), zod.union([zod.union([zod.string(),zod.number(),zod.boolean(),zod.object({
+  "amount": zod.number(),
+  "currency": zod.string().regex(getDocumentVersionMetadataResponseValuesCurrencyRegExp)
+}).describe('An amount and its ISO 4217 currency')]),zod.array(zod.union([zod.string(),zod.number(),zod.boolean(),zod.object({
+  "amount": zod.number(),
+  "currency": zod.string().regex(getDocumentVersionMetadataResponseValuesItemCurrencyRegExp)
+}).describe('An amount and its ISO 4217 currency')])),zod.null()])),
+  "versionNo": zod.number().min(getDocumentVersionMetadataResponseVersionNoMin).max(getDocumentVersionMetadataResponseVersionNoMax)
+})
+
+/**
  * @summary Restore version n as a new version n+1 (same blob, synchronous; EDIT_CONTENT, If-Match). 409 DOCUMENT_LOCKED when checked out by someone else
  */
 export const restoreDocumentVersionPathIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');

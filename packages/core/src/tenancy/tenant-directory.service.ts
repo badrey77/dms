@@ -76,6 +76,17 @@ export class TenantDirectory {
     return row ? toResolved(row) : null;
   }
 
+  async byId(id: string): Promise<ResolvedTenant | null> {
+    const row = await this.platform.platformTx((trx) =>
+      trx
+        .selectFrom('tenant as t')
+        .select(['t.id', 't.slug', 't.name', 't.status', 't.oidc_issuer', 't.oidc_client_id', 't.oidc_client_secret_ref', 't.settings'])
+        .where('t.id', '=', id)
+        .executeTakeFirst(),
+    );
+    return row ? toResolved(row) : null;
+  }
+
   /**
    * Ids of the tenants that run work (`active`). Implements @dms/queue's `ActiveTenantProvider`
    * (platform cron fan-out, D-34); not cached (one small platform query per tick).

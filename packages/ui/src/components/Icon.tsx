@@ -54,6 +54,12 @@ const paths = {
   template: 'M4 4h16v16H4zM4 9h16M9 9v11',
   bookmark: 'M6 3h12v18l-6-4.5L6 21z',
   mail: 'M3 6h18v12H3zM3 7l9 6 9-6',
+  cursor: 'M5 3l14 7-6 2-2 6z',
+  highlighter: 'M14 4l6 6-8 8-6-6zM9 17l-3 3h5M4 20h2',
+  note: 'M5 4h14v11l-5 5H5zM14 20v-5h5',
+  stamp: 'M9 3h6v6l2 3H7l2-3zM5 16h14v4H5z',
+  square: 'M5 5h14v14H5z',
+  redact: 'M4 6h16v12H4zM4 14l8-8M10 18l10-10',
 } as const;
 
 export type IconName = keyof typeof paths;

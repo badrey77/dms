@@ -79,6 +79,17 @@ async function collectIds(admin) {
   }
   // Phase 5: the admin's saved searches (search leaks are checked in ./checks/search.mjs).
   ids.savedSearches = (await api(admin, 'GET', '/api/v1/saved-searches')).items.map((s) => s.id);
+  // Phase 6: stamps, and the annotations of the first document (404 or empty when the admin cannot read it).
+  ids.stamps = (await api(admin, 'GET', '/api/v1/stamps')).items.map((x) => x.id);
+  ids.annotations = [];
+  for (const d of ids.documents.slice(0, 5)) {
+    const r = await raw(admin, 'GET', `/api/v1/documents/${d}/annotations`);
+    if (r.status === 200 && r.json.items.length) {
+      ids.annotations = r.json.items.map((a) => a.id);
+      ids.annotationDocument = d;
+      break;
+    }
+  }
   return ids;
 }
 

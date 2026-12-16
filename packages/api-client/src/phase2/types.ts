@@ -88,6 +88,7 @@ export const PERMISSION_NAMES = [
   'acl.break_glass',
   'ingest.read',
   'ingest.admin',
+  'admin.stamps',
 ] as const;
 export type Permission = (typeof PERMISSION_NAMES)[number];
 

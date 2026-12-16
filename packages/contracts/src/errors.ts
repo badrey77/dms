@@ -44,6 +44,8 @@ export const ERROR_CODES = {
   SEARCH_QUERY_INVALID: { status: 400, title: 'The search query is invalid' },
   EMAIL_TAKEN: { status: 409, title: 'A user with this email already exists' },
   EXTERNAL_IDP_MANAGED: { status: 422, title: 'Users of this workspace are managed by its identity provider' },
+  // Phase 6: annotations are written on the current version only; applied redactions are immutable (INVALID_TRANSITION).
+  VERSION_NOT_CURRENT: { status: 409, title: 'Only the current version can be changed' },
   // content and capture (PIPE, Phase 1+)
   UPLOAD_EXPIRED: { status: 410, title: 'The upload expired' },
   UPLOAD_NOT_COMPLETE: { status: 409, title: 'The upload is not complete' },

@@ -186,6 +186,10 @@ export { TagsService, documentTags } from './metadata/tags.service.js';
 export { loadFields, readValues, type FieldRow } from './metadata/field-values.js';
 // search (Phase 5)
 export { SearchModule } from './search/search.module.js';
+export { AnnotationsModule } from './annotations/annotations.module.js';
+export { AnnotationsService, type AnnotationResult } from './annotations/annotations.service.js';
+export { StampsService } from './annotations/stamps.service.js';
+export { OperationsService, OPERATION_RUN } from './annotations/operations.service.js';
 export { SearchService } from './search/search.service.js';
 export { SavedSearchesService } from './search/saved-searches.service.js';
 export { SearchIndexer, SEARCH_REINDEX, SEARCH_EVENT_TYPES, projectFields } from './search/search-indexer.js';
