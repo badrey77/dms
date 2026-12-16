@@ -2,6 +2,7 @@
   "realm": "t-${slug}",
   "displayName": "${tenantName}",
   "displayNameHtml": "${tenantName}",
+  "loginTheme": "dms",
   "enabled": true,
   "sslRequired": "${sslRequired}",
   "registrationAllowed": false,
