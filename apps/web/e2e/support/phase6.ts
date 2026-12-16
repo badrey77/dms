@@ -153,10 +153,15 @@ export async function redactBetween(page: Page, docName: string, n: number, from
   await chooseTool(page, 'Redact');
   const layer = pagesRegion(page, docName).locator(`[data-page="${n}"]`);
   const first = layer.getByText(from, { exact: true }).first();
-  const last = layer.getByText(to, { exact: true }).last();
   await first.scrollIntoViewIfNeeded();
   const a = (await first.boundingBox())!;
-  const b = (await last.boundingBox())!;
+  // The closing word is the one on the same line, to the right of the first.
+  let b = a;
+  for (const candidate of await layer.getByText(to, { exact: true }).all()) {
+    const box = await candidate.boundingBox();
+    if (box && Math.abs(box.y - a.y) < 6 && box.x > b.x) b = box;
+  }
+  expect(b.x, `"${to}" after "${from}" on page ${n}`).toBeGreaterThan(a.x);
   await page.mouse.move(a.x - 4, a.y - 2);
   await page.mouse.down();
   await page.mouse.move(b.x + b.width + 4, b.y + b.height + 2, { steps: 8 });
