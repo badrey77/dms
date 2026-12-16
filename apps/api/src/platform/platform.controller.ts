@@ -1,9 +1,16 @@
-import { Body, Controller, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Put, Query } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { ZodResponse, createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 import {
+  AssignTenantVolumeSchema,
+  CreatePlatformVolumeSchema,
   CreateTenantSchema,
+  PlatformVolumeListSchema,
+  PlatformVolumeSchema,
+  TenantVolumeListSchema,
+  TenantVolumeParamSchema,
+  UpdatePlatformVolumeSchema,
   IdParamSchema,
   MeterResultSchema,
   PlatformAuditPageSchema,
@@ -19,7 +26,7 @@ import {
   UpdatePlatformTenantSchema,
   UsageHistorySchema,
 } from '@dms/contracts';
-import { MeteringService, PlatformAuditService, PlatformTenantsService, QuotaService, RequestContext, SupportAccessService } from '@dms/core';
+import { MeteringService, PlatformAuditService, PlatformTenantsService, PlatformVolumesService, QuotaService, RequestContext, SupportAccessService } from '@dms/core';
 import { Audited } from '../http/audited.js';
 import { ApiProblem } from '../http/openapi.decorators.js';
 import { PLATFORM_V1 } from '../http/routes.js';
@@ -41,6 +48,13 @@ class AuditQueryDto extends createZodDto(
   z.object({ tenantId: z.uuid().optional(), limit: z.coerce.number().int().min(1).max(200).default(50), before: z.coerce.number().int().optional() }).meta({ id: 'PlatformAuditQuery' }),
 ) {}
 class UsageQueryDto extends createZodDto(z.object({ days: z.coerce.number().int().min(1).max(366).default(30) }).meta({ id: 'UsageHistoryQuery' })) {}
+class VolumeListDto extends createZodDto(PlatformVolumeListSchema, { codec: true }) {}
+class VolumeDto extends createZodDto(PlatformVolumeSchema, { codec: true }) {}
+class CreateVolumeDto extends createZodDto(CreatePlatformVolumeSchema) {}
+class UpdateVolumeDto extends createZodDto(UpdatePlatformVolumeSchema) {}
+class TenantVolumeListDto extends createZodDto(TenantVolumeListSchema, { codec: true }) {}
+class AssignVolumeDto extends createZodDto(AssignTenantVolumeSchema) {}
+class TenantVolumeParamDto extends createZodDto(TenantVolumeParamSchema) {}
 class RequestSupportDto extends createZodDto(RequestSupportAccessSchema) {}
 class GrantDto extends createZodDto(SupportGrantSchema, { codec: true }) {}
 class GrantListDto extends createZodDto(SupportGrantListSchema, { codec: true }) {}
@@ -63,6 +77,7 @@ export class PlatformController {
     private readonly audit: PlatformAuditService,
     private readonly metering: MeteringService,
     private readonly support: SupportAccessService,
+    private readonly volumes: PlatformVolumesService,
   ) {}
 
   @Get('me')
@@ -182,6 +197,60 @@ export class PlatformController {
   async auditLog(@Query() q: AuditQueryDto): Promise<AuditPageDto> {
     const rows = await this.audit.list({ limit: q.limit, ...(q.tenantId ? { tenantId: q.tenantId } : {}), ...(q.before ? { beforeId: q.before } : {}) });
     return { items: rows.map((r) => ({ ...r, occurredAt: r.occurredAt.toISOString() })) };
+  }
+
+  // ---- storage volumes (T7.22) ----
+
+  @Get('volumes')
+  @ApiOperation({ operationId: 'listPlatformVolumes', summary: 'Storage volumes with the number of tenants mapped to each' })
+  @ZodResponse({ status: 200, type: VolumeListDto })
+  @ApiProblem(401, 403)
+  async volumeList(): Promise<VolumeListDto> {
+    return { items: await this.volumes.list() };
+  }
+
+  @Post('volumes')
+  @Audited('volume.created')
+  @ApiOperation({ operationId: 'createPlatformVolume', summary: 'Register a volume (bucket and optional prefix; the bucket must exist). `isDefault` replaces the default of its role' })
+  @ZodResponse({ status: 201, type: VolumeDto })
+  @ApiProblem(400, 401, 403, 409)
+  createVolume(@Body() body: CreateVolumeDto): Promise<VolumeDto> {
+    return this.volumes.create(body);
+  }
+
+  @Patch('volumes/:id')
+  @Audited('volume.status_changed')
+  @ApiOperation({ operationId: 'updatePlatformVolume', summary: 'Change a volume status (active, read_only, draining, retired)' })
+  @ZodResponse({ status: 200, type: VolumeDto })
+  @ApiProblem(400, 401, 403, 404, 409)
+  updateVolume(@Param() p: IdParamDto, @Body() body: UpdateVolumeDto): Promise<VolumeDto> {
+    return this.volumes.setStatus(p.id, body.status);
+  }
+
+  @Get('tenants/:id/volumes')
+  @ApiOperation({ operationId: 'listPlatformTenantVolumes', summary: 'Volumes assigned to a tenant (a role without mapping uses the default volume)' })
+  @ZodResponse({ status: 200, type: TenantVolumeListDto })
+  @ApiProblem(401, 403, 404)
+  async tenantVolumes(@Param() p: IdParamDto): Promise<TenantVolumeListDto> {
+    return { items: await this.volumes.tenantVolumes(p.id) };
+  }
+
+  @Put('tenants/:id/volumes/:role')
+  @Audited('tenant.volume_assigned')
+  @ApiOperation({ operationId: 'assignPlatformTenantVolume', summary: 'Assign a volume to a tenant for a role: new objects go there, existing ones stay' })
+  @ZodResponse({ status: 200, type: TenantVolumeListDto })
+  @ApiProblem(400, 401, 403, 404, 409)
+  async assignVolume(@Param() p: TenantVolumeParamDto, @Body() body: AssignVolumeDto): Promise<TenantVolumeListDto> {
+    return { items: await this.volumes.assign(p.id, p.role, body.volumeId) };
+  }
+
+  @Delete('tenants/:id/volumes/:role')
+  @Audited('tenant.volume_unassigned')
+  @ApiOperation({ operationId: 'unassignPlatformTenantVolume', summary: 'Remove the mapping: the tenant uses the default volume of the role again' })
+  @ZodResponse({ status: 200, type: TenantVolumeListDto })
+  @ApiProblem(401, 403, 404)
+  async unassignVolume(@Param() p: TenantVolumeParamDto): Promise<TenantVolumeListDto> {
+    return { items: await this.volumes.unassign(p.id, p.role) };
   }
 
   // ---- support access (T7.07) ----

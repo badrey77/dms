@@ -10,6 +10,8 @@ export interface ActiveTenantProvider {
   listActiveTenantIds(): Promise<string[]>;
   /** True when the tenant is suspended: its queued jobs are deferred, not run (D-39). Optional; absent = never. */
   isSuspended?(tenantId: string): Promise<boolean>;
+  /** Effective in-flight cap of the tenant's heavy jobs (`tenant_quota.ingest_concurrency`, D-38). Optional; absent = default. */
+  ingestConcurrency?(tenantId: string): Promise<number | null>;
 }
 
 export interface FanOutOptions<P extends object> {

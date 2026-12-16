@@ -19,6 +19,10 @@ export default {
       ctx.check(`${who}: /platform/v1/tenants on its tenant host`, onTenant.status === 404, String(onTenant.status));
       const onPlatform = await ctx.raw(s, 'GET', '/platform/v1/tenants', undefined, { host: platformHost });
       ctx.check(`${who}: session cookie on the platform host`, onPlatform.status === 401, String(onPlatform.status));
+      const vol = await ctx.raw(s, 'GET', '/platform/v1/volumes', undefined, { host: platformHost });
+      ctx.check(`${who}: session cookie on /platform/v1/volumes`, vol.status === 401, String(vol.status));
+      const volAssign = await ctx.raw(s, 'PUT', '/platform/v1/tenants/' + acme.tenantId + '/volumes/primary', { volumeId: '00000000-0000-7000-8000-00000000f002' }, { host: platformHost });
+      ctx.check(`${who}: volume assignment via the platform host refused`, volAssign.status === 401 || volAssign.status === 403, String(volAssign.status));
       const mut = await ctx.raw(s, 'POST', '/platform/v1/tenants/' + acme.tenantId + '/suspend', { reason: 'probe' }, { host: platformHost });
       ctx.check(`${who}: suspend via the platform host refused`, mut.status === 401 || mut.status === 403, String(mut.status));
     }

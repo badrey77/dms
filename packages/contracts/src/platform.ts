@@ -303,3 +303,47 @@ export const IdpTestResultSchema = z
   .meta({ id: 'IdpTestResult' });
 export type IdpTestResult = z.infer<typeof IdpTestResultSchema>;
 export type UsageDay = z.infer<typeof UsageDaySchema>;
+
+// ---- storage volumes (T7.22, D-36) ----
+
+export const VolumeRoleSchema = z.enum(['primary', 'staging', 'derived', 'quarantine', 'archive']).meta({ id: 'VolumeRole' });
+export const VolumeStatusSchema = z.enum(['active', 'read_only', 'draining', 'retired']).meta({ id: 'VolumeStatus' });
+/** Roles a tenant can be mapped to (staging stays the shared default). */
+export const TenantVolumeRoleSchema = z.enum(['primary', 'derived', 'quarantine', 'archive']).meta({ id: 'TenantVolumeRole' });
+
+export const PlatformVolumeSchema = z
+  .object({
+    id: z.uuid(),
+    name: z.string(),
+    role: VolumeRoleSchema,
+    bucket: z.string(),
+    prefix: z.string(),
+    isDefault: z.boolean(),
+    status: VolumeStatusSchema,
+    tenantCount: z.number().int().nonnegative(),
+    createdAt: iso,
+  })
+  .meta({ id: 'PlatformVolume' });
+export type PlatformVolume = z.infer<typeof PlatformVolumeSchema>;
+export const PlatformVolumeListSchema = z.object({ items: z.array(PlatformVolumeSchema) }).meta({ id: 'PlatformVolumeList' });
+
+export const CreatePlatformVolumeSchema = z
+  .object({
+    name: z.string().trim().min(2).max(64),
+    role: VolumeRoleSchema,
+    bucket: z.string().regex(/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/),
+    prefix: z.string().regex(/^([a-z0-9][a-z0-9._-]*(\/[a-z0-9][a-z0-9._-]*)*)?$/).default(''),
+    /** Default volume of its role (used by tenants without a mapping). Only one default per role: it replaces the previous one. */
+    isDefault: z.boolean().default(false),
+  })
+  .meta({ id: 'CreatePlatformVolume' });
+export type CreatePlatformVolume = z.infer<typeof CreatePlatformVolumeSchema>;
+
+export const UpdatePlatformVolumeSchema = z.object({ status: VolumeStatusSchema }).meta({ id: 'UpdatePlatformVolume' });
+
+export const TenantVolumeAssignmentSchema = z
+  .object({ role: TenantVolumeRoleSchema, volume: PlatformVolumeSchema.omit({ tenantCount: true }), assignedAt: iso })
+  .meta({ id: 'TenantVolumeAssignment' });
+export const TenantVolumeListSchema = z.object({ items: z.array(TenantVolumeAssignmentSchema) }).meta({ id: 'TenantVolumeList' });
+export const AssignTenantVolumeSchema = z.object({ volumeId: z.uuid() }).meta({ id: 'AssignTenantVolume' });
+export const TenantVolumeParamSchema = z.object({ id: z.uuid(), role: TenantVolumeRoleSchema }).meta({ id: 'TenantVolumeParam' });

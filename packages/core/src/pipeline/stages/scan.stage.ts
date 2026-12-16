@@ -2,12 +2,14 @@ import type { Readable } from 'node:stream';
 import { createHash } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import { BlobNotFoundError, type BlobStore, type BlobLocation, type TenantKey } from '@dms/storage';
+import { assertStorageQuota } from '../../tenancy/quota-check.js';
 import { loadItems } from '../../capture/ingest-jobs.js';
 import { ContentService } from '../../content/content.service.js';
 import { PIPE_AUDIT_PORT, type PipeAuditPort } from '../../content/ports.js';
 import { BLOB_STORE, MALWARE_SCANNER } from '../../content/tokens.js';
 import { VolumeRegistry } from '../../content/volume-registry.js';
 import { ScanLimitError, ScannerUnavailableError, type MalwareScanner } from '../clamav.js';
+import { AppError } from '../../platform/errors.js';
 import { StageError } from '../errors.js';
 import { MAX_IMAGE_PIXELS, sniff } from '../sniff.js';
 import type { StageContext, StageHandler, StageOutcome } from '../stage.js';
@@ -50,16 +52,34 @@ export class ScanStage implements StageHandler {
         .selectFrom('tenant_upload_limits')
         .select('max_file_bytes')
         .executeTakeFirst();
+      const existing = item.sha256 ? await this.content.findBlob(trx, item.sha256) : undefined;
+      // D-38 / T7.21: a batch that slipped past the API check fails here, for good (no retry). Deduplicated bytes are free.
+      let quota: AppError | undefined;
+      if (!existing) {
+        try {
+          await assertStorageQuota(trx, Number(upload.size_bytes));
+        } catch (e) {
+          if (e instanceof AppError && e.code === 'QUOTA_EXCEEDED') quota = e;
+          else throw e;
+        }
+      }
       return {
+        quota,
         item,
         upload,
         staging: await this.volumes.byId(trx, upload.staging_volume_id),
         primary: await this.volumes.forRole(trx, 'primary'),
         quarantine: await this.volumes.forRole(trx, 'quarantine'),
-        existing: item.sha256 ? await this.content.findBlob(trx, item.sha256) : undefined,
+        existing,
         maxBytes: limits?.max_file_bytes == null ? undefined : Number(limits.max_file_bytes),
       };
     });
+    if (setup.quota)
+      return this.reject(
+        ctx,
+        setup.upload.id,
+        new StageError('QUOTA_EXCEEDED', setup.quota.message, false, { cause: setup.quota }),
+      );
     const engine = await this.scannerVersion();
     const { item, upload, staging, primary, quarantine, existing } = setup;
 

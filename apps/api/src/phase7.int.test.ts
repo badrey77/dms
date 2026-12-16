@@ -42,6 +42,8 @@ const platform = (who = 'operator') => {
     get: (u: string) => auth(http().get(u)),
     post: (u: string) => auth(http().post(u)),
     patch: (u: string) => auth(http().patch(u)),
+    put: (u: string) => auth(http().put(u)),
+    delete: (u: string) => auth(http().delete(u)),
   };
 };
 const as = (who: string, t: TestTenant = acme) => {
@@ -627,6 +629,48 @@ describe('tenant admin API (T7.03)', () => {
   it('every change is in the tenant audit log', async () => {
     const actions = (await acme.withTenant((trx) => trx.selectFrom('audit_event').select('action').execute())).map((a) => a.action);
     expect(actions).toEqual(expect.arrayContaining(['idp.created', 'idp.updated', 'idp.mappers_changed', 'idp.deleted', 'tenant.updated', 'tenant.logo_changed']));
+  });
+});
+
+describe('platform volumes (T7.22)', () => {
+  it('lists, creates, assigns to a tenant (audited), unassigns; the tenant volume registry follows', async () => {
+    const acmeId = (await tenantOf('acme'))!.id;
+    const list = (await platform().get('/platform/v1/volumes').expect(200)).body.items as { id: string; role: string; isDefault: boolean }[];
+    expect(list.filter((v) => v.isDefault).map((v) => v.role).sort()).toEqual(['primary', 'quarantine', 'staging', 'derived'].sort());
+    await platform('admin').get('/platform/v1/volumes').expect(401); // a tenant token
+    await as('admin').get('/platform/v1/volumes').expect(404); // not served on tenant hosts
+
+    const v = (await platform().post('/platform/v1/volumes').send({ name: 'primary-eu', role: 'primary', bucket: 'dms-primary-eu' }).expect(201)).body;
+    expect(v).toMatchObject({ name: 'primary-eu', role: 'primary', isDefault: false, status: 'active', tenantCount: 0 });
+    await platform().post('/platform/v1/volumes').send({ name: 'primary-eu', role: 'primary', bucket: 'x-bucket' }).expect(409);
+    await platform().post('/platform/v1/volumes').send({ name: 'bad', role: 'primary', bucket: 'Not_A_Bucket' }).expect(400);
+
+    // wrong role, unknown tenant
+    await platform().put(`/platform/v1/tenants/${acmeId}/volumes/derived`).send({ volumeId: v.id }).expect(400);
+    await platform().put(`/platform/v1/tenants/${randomUUID()}/volumes/primary`).send({ volumeId: v.id }).expect(404);
+    const assigned = (await platform().put(`/platform/v1/tenants/${acmeId}/volumes/primary`).send({ volumeId: v.id }).expect(200)).body.items;
+    expect(assigned).toHaveLength(1);
+    expect(assigned[0]).toMatchObject({ role: 'primary', volume: { id: v.id, bucket: 'dms-primary-eu' } });
+    expect((await platform().get('/platform/v1/volumes').expect(200)).body.items.find((x: { id: string }) => x.id === v.id).tenantCount).toBe(1);
+
+    // the tenant side resolves the mapping (read through volume_info), another tenant keeps the default
+    const mapped = await inTenant(acmeId, (trx) => trx.selectFrom('tenant_volume as tv').innerJoin('volume_info as vi', 'vi.id', 'tv.volume_id').select('vi.bucket').where('tv.role', '=', 'primary').execute());
+    expect(mapped.map((r) => r.bucket)).toEqual(['dms-primary-eu']);
+    expect(await inTenant(globex.id, (trx) => trx.selectFrom('tenant_volume').select('id').execute())).toHaveLength(0);
+
+    // a retired volume takes no tenants; a default volume cannot be retired
+    const w = (await platform().post('/platform/v1/volumes').send({ name: 'primary-old', role: 'primary', bucket: 'dms-primary-old' }).expect(201)).body;
+    await platform().patch(`/platform/v1/volumes/${w.id}`).send({ status: 'retired' }).expect(200);
+    await platform().put(`/platform/v1/tenants/${acmeId}/volumes/primary`).send({ volumeId: w.id }).expect(409);
+    await platform().patch(`/platform/v1/volumes/${VOLUME}`).send({ status: 'read_only' }).expect(409);
+
+    expect((await platform().delete(`/platform/v1/tenants/${acmeId}/volumes/primary`).expect(200)).body.items).toHaveLength(0);
+    await platform().delete(`/platform/v1/tenants/${acmeId}/volumes/primary`).expect(404);
+
+    const audit = (await platform().get(`/platform/v1/audit?tenantId=${acmeId}&limit=50`).expect(200)).body.items as { action: string }[];
+    expect(audit.map((a) => a.action)).toEqual(expect.arrayContaining(['tenant.volume_assigned', 'tenant.volume_unassigned']));
+    const all = (await platform().get('/platform/v1/audit?limit=100').expect(200)).body.items as { action: string }[];
+    expect(all.filter((a) => a.action === 'volume.created')).toHaveLength(2);
   });
 });
 

@@ -1,0 +1,37 @@
+# Paths are relative to infra/ (the project directory: first -f file).
+# Per-tenant SSE-KMS keys (D-36, T7.20): MinIO KES next to MinIO. OPT-IN profile `kms`; the default stack keeps the
+# single-key SSE-S3 dev setup. Generate the dev material first: `sh infra/kes/gen-dev-certs.sh`.
+#
+#   docker compose --env-file infra/kes/dev/kms.env -f infra/docker-compose.yml -f infra/compose/kms.yml --profile kms up -d
+#
+# Then run the API and worker with KMS_MODE=kes, KES_ENDPOINT, KES_API_KEY, KES_CA_FILE (see docs/planning/phase7-interfaces.md).
+services:
+  kes:
+    profiles: [kms]
+    image: ${DMS_KES_IMAGE:-quay.io/minio/kes:latest}
+    command: ["server", "--config=/etc/kes/config.yml"]
+    volumes:
+      - ./kes/dev/kes-config.yml:/etc/kes/config.yml:ro
+      - ./kes/dev/server.key:/certs/server.key:ro
+      - ./kes/dev/server.crt:/certs/server.crt:ro
+      - kes-keys:/keys
+    ports:
+      - "127.0.0.1:7373:7373"
+    restart: unless-stopped
+
+  # Override: MinIO talks to KES instead of using the static key (the two settings are exclusive).
+  minio:
+    depends_on:
+      kes:
+        condition: service_started
+    environment:
+      MINIO_KMS_SECRET_KEY: ""
+      MINIO_KMS_KES_ENDPOINT: https://kes:7373
+      MINIO_KMS_KES_API_KEY: ${DMS_MINIO_KES_API_KEY:?run infra/kes/gen-dev-certs.sh}
+      MINIO_KMS_KES_KEY_NAME: dms-default
+      MINIO_KMS_KES_CAPATH: /certs/server.crt
+    volumes:
+      - ./kes/dev/server.crt:/certs/server.crt:ro
+
+volumes:
+  kes-keys:

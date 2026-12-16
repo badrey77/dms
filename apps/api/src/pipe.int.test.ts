@@ -78,6 +78,7 @@ import {
   TestIssuer,
   createTestDatabase,
   createTestTenant,
+  execAs,
   stopTestDatabases,
   type TestDatabase,
   type TestTenant,
@@ -823,6 +824,23 @@ describe('failures and recovery', () => {
       expect(core.docs.has(id)).toBe(false);
     },
   );
+
+  it('scan re-checks the storage quota: QUOTA_EXCEEDED fails the item for good, no retry (T7.21)', async () => {
+    const data = fixture('invoice-3p.pdf');
+    const uploadId = await upload(data, 'quota.pdf', 'application/pdf'); // passes the API check
+    const { id } = await ingest(uploadId);
+    // The operator lowers the quota before the worker gets to the item (a batch that slipped past the API check).
+    await execAs(db, 'dms_platform', `update tenant_quota set storage_bytes = 1 where tenant_id = $1`, [acme.id]);
+    try {
+      await queue.drain();
+    } finally {
+      await execAs(db, 'dms_platform', `update tenant_quota set storage_bytes = null where tenant_id = $1`, [acme.id]);
+    }
+    const j = await job(id);
+    expect(j.status).toBe('failed');
+    expect(j.errors.at(-1)).toMatchObject({ stage: 'scan', code: 'QUOTA_EXCEEDED' });
+    expect(j.runs.map((r: { stage: string }) => r.stage)).toEqual(['scan']);
+  });
 
   it('a permanent sidecar error after register fails the job and the document', async () => {
     const uploadId = await upload(

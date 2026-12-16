@@ -124,10 +124,25 @@ export class TenantDirectory {
     return value;
   }
 
+  readonly #concurrency = new Map<string, { until: number; value: number | null }>();
+
+  /** `tenant_quota.ingest_concurrency` (fair share of the worker, T7.21); cached 15 s. */
+  async ingestConcurrency(tenantId: string): Promise<number | null> {
+    const hit = this.#concurrency.get(tenantId);
+    if (hit && hit.until > Date.now()) return hit.value;
+    const row = await this.platform.platformTx((trx) =>
+      trx.selectFrom('tenant_quota').select('ingest_concurrency').where('tenant_id', '=', tenantId).executeTakeFirst(),
+    );
+    const value = row?.ingest_concurrency ?? null;
+    this.#concurrency.set(tenantId, { until: Date.now() + 15_000, value });
+    return value;
+  }
+
   /** Drop cached entries (after provisioning, suspension, domain changes). */
   invalidate(): void {
     this.#cache.clear();
     this.#suspended.clear();
+    this.#concurrency.clear();
   }
 }
 

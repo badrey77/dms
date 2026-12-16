@@ -25,7 +25,9 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  AssignTenantVolume,
   AuditPage,
+  CreatePlatformVolume,
   CreateTenant,
   GetPlatformTenantUsageParams,
   ListPlatformAuditParams,
@@ -37,12 +39,17 @@ import type {
   PlatformTenant,
   PlatformTenantDetail,
   PlatformTenantList,
+  PlatformVolume,
+  PlatformVolumeList,
   Problem,
   RequestSupportAccess,
   SupportGrant,
   SupportGrantList,
   SuspendTenant,
+  TenantVolumeList,
+  TenantVolumeRole,
   UpdatePlatformTenant,
+  UpdatePlatformVolume,
   UsageHistoryOutput
 } from '../../model';
 
@@ -1157,6 +1164,225 @@ export function useGetPlatformTenantUsage<TData = Awaited<ReturnType<typeof getP
 
 
 /**
+ * @summary Volumes assigned to a tenant (a role without mapping uses the default volume)
+ */
+export const listPlatformTenantVolumes = (
+    id: string,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+      
+      
+      return apiFetch<TenantVolumeList>(
+      {url: `/platform/v1/tenants/${id}/volumes`, method: 'GET', signal
+    },
+      options);
+    }
+  
+
+
+
+export const getListPlatformTenantVolumesQueryKey = (id?: string,) => {
+    return [
+    `/platform/v1/tenants/${id}/volumes`
+    ] as const;
+    }
+
+    
+export const getListPlatformTenantVolumesQueryOptions = <TData = Awaited<ReturnType<typeof listPlatformTenantVolumes>>, TError = ErrorType<Problem>>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPlatformTenantVolumes>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListPlatformTenantVolumesQueryKey(id);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listPlatformTenantVolumes>>> = ({ signal }) => listPlatformTenantVolumes(id, requestOptions, signal);
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(id), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listPlatformTenantVolumes>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListPlatformTenantVolumesQueryResult = NonNullable<Awaited<ReturnType<typeof listPlatformTenantVolumes>>>
+export type ListPlatformTenantVolumesQueryError = ErrorType<Problem>
+
+
+export function useListPlatformTenantVolumes<TData = Awaited<ReturnType<typeof listPlatformTenantVolumes>>, TError = ErrorType<Problem>>(
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPlatformTenantVolumes>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listPlatformTenantVolumes>>,
+          TError,
+          Awaited<ReturnType<typeof listPlatformTenantVolumes>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListPlatformTenantVolumes<TData = Awaited<ReturnType<typeof listPlatformTenantVolumes>>, TError = ErrorType<Problem>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPlatformTenantVolumes>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listPlatformTenantVolumes>>,
+          TError,
+          Awaited<ReturnType<typeof listPlatformTenantVolumes>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListPlatformTenantVolumes<TData = Awaited<ReturnType<typeof listPlatformTenantVolumes>>, TError = ErrorType<Problem>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPlatformTenantVolumes>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Volumes assigned to a tenant (a role without mapping uses the default volume)
+ */
+
+export function useListPlatformTenantVolumes<TData = Awaited<ReturnType<typeof listPlatformTenantVolumes>>, TError = ErrorType<Problem>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPlatformTenantVolumes>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListPlatformTenantVolumesQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * @summary Remove the mapping: the tenant uses the default volume of the role again
+ */
+export const unassignPlatformTenantVolume = (
+    id: string,
+    role: TenantVolumeRole,
+ options?: SecondParameter<typeof apiFetch>,) => {
+      
+      
+      return apiFetch<TenantVolumeList>(
+      {url: `/platform/v1/tenants/${id}/volumes/${role}`, method: 'DELETE'
+    },
+      options);
+    }
+  
+
+
+export const getUnassignPlatformTenantVolumeMutationOptions = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof unassignPlatformTenantVolume>>, TError,{id: string;role: TenantVolumeRole}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof unassignPlatformTenantVolume>>, TError,{id: string;role: TenantVolumeRole}, TContext> => {
+
+const mutationKey = ['unassignPlatformTenantVolume'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof unassignPlatformTenantVolume>>, {id: string;role: TenantVolumeRole}> = (props) => {
+          const {id,role} = props ?? {};
+
+          return  unassignPlatformTenantVolume(id,role,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UnassignPlatformTenantVolumeMutationResult = NonNullable<Awaited<ReturnType<typeof unassignPlatformTenantVolume>>>
+    
+    export type UnassignPlatformTenantVolumeMutationError = ErrorType<Problem>
+
+    /**
+ * @summary Remove the mapping: the tenant uses the default volume of the role again
+ */
+export const useUnassignPlatformTenantVolume = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof unassignPlatformTenantVolume>>, TError,{id: string;role: TenantVolumeRole}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof unassignPlatformTenantVolume>>,
+        TError,
+        {id: string;role: TenantVolumeRole},
+        TContext
+      > => {
+
+      const mutationOptions = getUnassignPlatformTenantVolumeMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * @summary Assign a volume to a tenant for a role: new objects go there, existing ones stay
+ */
+export const assignPlatformTenantVolume = (
+    id: string,
+    role: TenantVolumeRole,
+    assignTenantVolume: BodyType<AssignTenantVolume>,
+ options?: SecondParameter<typeof apiFetch>,) => {
+      
+      
+      return apiFetch<TenantVolumeList>(
+      {url: `/platform/v1/tenants/${id}/volumes/${role}`, method: 'PUT',
+      headers: {'Content-Type': 'application/json', },
+      data: assignTenantVolume
+    },
+      options);
+    }
+  
+
+
+export const getAssignPlatformTenantVolumeMutationOptions = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof assignPlatformTenantVolume>>, TError,{id: string;role: TenantVolumeRole;data: BodyType<AssignTenantVolume>}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof assignPlatformTenantVolume>>, TError,{id: string;role: TenantVolumeRole;data: BodyType<AssignTenantVolume>}, TContext> => {
+
+const mutationKey = ['assignPlatformTenantVolume'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof assignPlatformTenantVolume>>, {id: string;role: TenantVolumeRole;data: BodyType<AssignTenantVolume>}> = (props) => {
+          const {id,role,data} = props ?? {};
+
+          return  assignPlatformTenantVolume(id,role,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AssignPlatformTenantVolumeMutationResult = NonNullable<Awaited<ReturnType<typeof assignPlatformTenantVolume>>>
+    export type AssignPlatformTenantVolumeMutationBody = BodyType<AssignTenantVolume>
+    export type AssignPlatformTenantVolumeMutationError = ErrorType<Problem>
+
+    /**
+ * @summary Assign a volume to a tenant for a role: new objects go there, existing ones stay
+ */
+export const useAssignPlatformTenantVolume = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof assignPlatformTenantVolume>>, TError,{id: string;role: TenantVolumeRole;data: BodyType<AssignTenantVolume>}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof assignPlatformTenantVolume>>,
+        TError,
+        {id: string;role: TenantVolumeRole;data: BodyType<AssignTenantVolume>},
+        TContext
+      > => {
+
+      const mutationOptions = getAssignPlatformTenantVolumeMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * @summary Run the usage metering now (also scheduled daily): fills tenant_usage_daily and sends the signed tenant.usage_reported webhooks
  */
 export const meterPlatformUsage = (
@@ -1217,6 +1443,226 @@ export const useMeterPlatformUsage = <TError = ErrorType<Problem>,
       > => {
 
       const mutationOptions = getMeterPlatformUsageMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * @summary Storage volumes with the number of tenants mapped to each
+ */
+export const listPlatformVolumes = (
+    
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+      
+      
+      return apiFetch<PlatformVolumeList>(
+      {url: `/platform/v1/volumes`, method: 'GET', signal
+    },
+      options);
+    }
+  
+
+
+
+export const getListPlatformVolumesQueryKey = () => {
+    return [
+    `/platform/v1/volumes`
+    ] as const;
+    }
+
+    
+export const getListPlatformVolumesQueryOptions = <TData = Awaited<ReturnType<typeof listPlatformVolumes>>, TError = ErrorType<Problem>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPlatformVolumes>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListPlatformVolumesQueryKey();
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listPlatformVolumes>>> = ({ signal }) => listPlatformVolumes(requestOptions, signal);
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listPlatformVolumes>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListPlatformVolumesQueryResult = NonNullable<Awaited<ReturnType<typeof listPlatformVolumes>>>
+export type ListPlatformVolumesQueryError = ErrorType<Problem>
+
+
+export function useListPlatformVolumes<TData = Awaited<ReturnType<typeof listPlatformVolumes>>, TError = ErrorType<Problem>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPlatformVolumes>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listPlatformVolumes>>,
+          TError,
+          Awaited<ReturnType<typeof listPlatformVolumes>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListPlatformVolumes<TData = Awaited<ReturnType<typeof listPlatformVolumes>>, TError = ErrorType<Problem>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPlatformVolumes>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listPlatformVolumes>>,
+          TError,
+          Awaited<ReturnType<typeof listPlatformVolumes>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListPlatformVolumes<TData = Awaited<ReturnType<typeof listPlatformVolumes>>, TError = ErrorType<Problem>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPlatformVolumes>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Storage volumes with the number of tenants mapped to each
+ */
+
+export function useListPlatformVolumes<TData = Awaited<ReturnType<typeof listPlatformVolumes>>, TError = ErrorType<Problem>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPlatformVolumes>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListPlatformVolumesQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * @summary Register a volume (bucket and optional prefix; the bucket must exist). `isDefault` replaces the default of its role
+ */
+export const createPlatformVolume = (
+    createPlatformVolume: BodyType<CreatePlatformVolume>,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+      
+      
+      return apiFetch<PlatformVolume>(
+      {url: `/platform/v1/volumes`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: createPlatformVolume, signal
+    },
+      options);
+    }
+  
+
+
+export const getCreatePlatformVolumeMutationOptions = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createPlatformVolume>>, TError,{data: BodyType<CreatePlatformVolume>}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createPlatformVolume>>, TError,{data: BodyType<CreatePlatformVolume>}, TContext> => {
+
+const mutationKey = ['createPlatformVolume'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createPlatformVolume>>, {data: BodyType<CreatePlatformVolume>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  createPlatformVolume(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreatePlatformVolumeMutationResult = NonNullable<Awaited<ReturnType<typeof createPlatformVolume>>>
+    export type CreatePlatformVolumeMutationBody = BodyType<CreatePlatformVolume>
+    export type CreatePlatformVolumeMutationError = ErrorType<Problem>
+
+    /**
+ * @summary Register a volume (bucket and optional prefix; the bucket must exist). `isDefault` replaces the default of its role
+ */
+export const useCreatePlatformVolume = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createPlatformVolume>>, TError,{data: BodyType<CreatePlatformVolume>}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createPlatformVolume>>,
+        TError,
+        {data: BodyType<CreatePlatformVolume>},
+        TContext
+      > => {
+
+      const mutationOptions = getCreatePlatformVolumeMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * @summary Change a volume status (active, read_only, draining, retired)
+ */
+export const updatePlatformVolume = (
+    id: string,
+    updatePlatformVolume: BodyType<UpdatePlatformVolume>,
+ options?: SecondParameter<typeof apiFetch>,) => {
+      
+      
+      return apiFetch<PlatformVolume>(
+      {url: `/platform/v1/volumes/${id}`, method: 'PATCH',
+      headers: {'Content-Type': 'application/json', },
+      data: updatePlatformVolume
+    },
+      options);
+    }
+  
+
+
+export const getUpdatePlatformVolumeMutationOptions = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updatePlatformVolume>>, TError,{id: string;data: BodyType<UpdatePlatformVolume>}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updatePlatformVolume>>, TError,{id: string;data: BodyType<UpdatePlatformVolume>}, TContext> => {
+
+const mutationKey = ['updatePlatformVolume'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updatePlatformVolume>>, {id: string;data: BodyType<UpdatePlatformVolume>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updatePlatformVolume(id,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdatePlatformVolumeMutationResult = NonNullable<Awaited<ReturnType<typeof updatePlatformVolume>>>
+    export type UpdatePlatformVolumeMutationBody = BodyType<UpdatePlatformVolume>
+    export type UpdatePlatformVolumeMutationError = ErrorType<Problem>
+
+    /**
+ * @summary Change a volume status (active, read_only, draining, retired)
+ */
+export const useUpdatePlatformVolume = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updatePlatformVolume>>, TError,{id: string;data: BodyType<UpdatePlatformVolume>}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updatePlatformVolume>>,
+        TError,
+        {id: string;data: BodyType<UpdatePlatformVolume>},
+        TContext
+      > => {
+
+      const mutationOptions = getUpdatePlatformVolumeMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

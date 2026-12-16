@@ -73,6 +73,16 @@ describe('S3BlobStore (stubbed client)', () => {
     });
   });
 
+  it('accepts an async resolver (tenant key read from the database); no key means no SSE header', async () => {
+    const client = createS3Client({ endpoint: 'http://localhost:9000', accessKeyId: 'k', secretAccessKey: 's' });
+    const withKey = new S3BlobStore({ client, encryption: async () => ({ kind: 'sse-kms', kmsKeyId: 'tenant-key' }) });
+    const noKey = new S3BlobStore({ client, encryption: async () => undefined });
+    const a = await withKey.presignPut(loc, { expiresInSeconds: 60 });
+    expect(a.headers['x-amz-server-side-encryption-aws-kms-key-id']).toBe('tenant-key');
+    const b = await noKey.presignPut(loc, { expiresInSeconds: 60 });
+    expect(b.headers).toEqual({});
+  });
+
   it('presigns PUT with signed content type and SSE headers returned to the client', async () => {
     const client = createS3Client({ endpoint: 'http://localhost:9000', accessKeyId: 'k', secretAccessKey: 's' });
     const store = new S3BlobStore({ client, encryption: () => ({ kind: 'sse-kms', kmsKeyId: 'kid' }) });

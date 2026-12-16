@@ -149,3 +149,49 @@ in-process and 60 s across processes.
 * The rate limiter is per process (a multi-instance deployment needs a shared counter).
 * Fan-out of scheduled jobs does not yet skip suspended tenants in every job; the registry wrapper defers instead.
 * The key for tenant KMS is the no-op until PIPE T7.20.
+
+## PIPE additions (T7.20 - T7.22)
+
+**Per-tenant SSE-KMS keys (T7.20).** Opt-in; the default stack keeps the single-key SSE-S3 dev setup.
+
+| Env | Default | Meaning |
+|---|---|---|
+| `KMS_MODE` | `none` | `kes`: provisioning step `kms` creates one key per tenant in MinIO KES and stores its name in `tenant.kms_key_ref` |
+| `KES_ENDPOINT` | `https://localhost:7373` | KES API |
+| `KES_API_KEY` | none | API key of the `dms` identity (policy: create/delete/describe/list keys) |
+| `KES_CA_FILE` | none | PEM of the CA (the dev self-signed certificate) |
+| `KES_KEY_PREFIX` | `dms-tenant-` | key name = `<prefix><tenantId>` |
+
+* `KesTenantKms` (`@dms/core`) implements `TENANT_KMS_PORT`; `ensureKey` is idempotent (KES "key already exists" is success),
+  `scheduleDeletion` calls `DELETE /v1/key/delete/<name>` (404 = done). `TenancyModule` selects it with `KMS_MODE=kes`, otherwise `NOOP_TENANT_KMS`.
+* Writes: with `KMS_MODE=kes` the S3 blob store asks `TenantKeyRefs.refOf(tenantId)` (cached 60 s) and sends
+  `aws:kms` + key id on put/copy/multipart/presigned PUT; a tenant without a ref uses the server default.
+  `S3BlobStoreOptions.encryption` now also accepts an async resolver (`AsyncEncryptionResolver`).
+* Compose: `sh infra/kes/gen-dev-certs.sh` (writes `infra/kes/dev/*`, gitignored), then
+  `docker compose --env-file infra/kes/dev/kms.env -f infra/docker-compose.yml -f infra/compose/kms.yml --profile kms up -d`.
+  The override replaces MinIO's `MINIO_KMS_SECRET_KEY` by the KES endpoint (MinIO takes one KMS backend). Not exercised against a live KES in CI.
+
+**Quota in the worker and fair share (T7.21).**
+
+* `scan` calls `assertStorageQuota(trx, size)` (skipped when the blob already exists: dedup is free). Over the limit the item fails
+  permanently: job `failed`, error `{stage: 'scan', code: 'QUOTA_EXCEEDED'}`, the upload is consumed, no retry.
+* Fair share (`apps/worker/src/job-registry.ts`, `fair-share.ts`): `tenantManaged(..., { fairShare: true })` on `ingest.normalize` and
+  `ingest.ocr` (`HEAVY_STAGES`). A tenant has at most `tenant_quota.ingest_concurrency` heavy jobs in flight per worker process (the cap
+  is the weight: trial 2, standard 4, enterprise 8; no quota row: `DEFAULT_TENANT_CONCURRENCY` = 4). Over the cap the job is sent again with
+  `startAfter: FAIR_DEFER_SECONDS` (3 s) instead of holding a slot, so a flooding tenant cannot starve another. pg-boss
+  `perTenantConcurrency` (8) stays as the cross-replica ceiling. `ActiveTenantProvider.ingestConcurrency?(tenantId)` (cached 15 s in `TenantDirectory`).
+* `rendition.render` has no queue today (renditions are rendered inside the stages); add it to `HEAVY_STAGES`-style registration when it gets one.
+
+**Volumes in the platform console (T7.22).** `volume` was already a platform table and `tenant_volume` the per-tenant mapping; migration `0025`
+grants `dms_platform` access to `tenant_volume`. New routes (tag `platform`, operator token, platform host only, audited in `platform_audit_event`):
+
+| Route | Audit action |
+|---|---|
+| `GET /platform/v1/volumes` (with `tenantCount`) | |
+| `POST /platform/v1/volumes` `{name, role, bucket, prefix?, isDefault?}` (409 duplicate name, 400 bad bucket) | `volume.created` |
+| `PATCH /platform/v1/volumes/{id}` `{status}` (409 for a default volume) | `volume.status_changed` |
+| `GET /platform/v1/tenants/{id}/volumes` | |
+| `PUT /platform/v1/tenants/{id}/volumes/{role}` `{volumeId}` (400 wrong role, 409 volume not active) | `tenant.volume_assigned` |
+| `DELETE /platform/v1/tenants/{id}/volumes/{role}` (404 nothing assigned) | `tenant.volume_unassigned` |
+
+Only new writes follow a mapping change; stored objects keep the volume of their `file_blob` row. The bucket must exist (infrastructure).

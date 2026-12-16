@@ -18,6 +18,7 @@ import { PIPE_ACCESS_PORT, PIPE_AUDIT_PORT, PIPE_EVENTS_PORT } from './content/p
 import { CorePipeAccessAdapter, CorePipeAuditAdapter, CorePipeEventsAdapter } from './pipe-core.adapters.js';
 import { RenditionService } from './content/rendition.service.js';
 import { TextLayerService } from './content/text-layer.service.js';
+import { TenantKeyRefs } from './tenancy/tenant-key-refs.js';
 import { BLOB_STORE, MALWARE_SCANNER, PIPE_JOB_QUEUE } from './content/tokens.js';
 import { UploadExpiry } from './content/upload-expiry.js';
 import { UploadsService } from './content/uploads.service.js';
@@ -113,7 +114,7 @@ export class SendOnlyJobQueue implements JobQueue, OnApplicationShutdown {
   }
 }
 
-export function createBlobStore(env: Env): BlobStore {
+export function createBlobStore(env: Env, keyRefs?: Pick<TenantKeyRefs, 'refOf'>): BlobStore {
   const creds = {
     region: env.S3_REGION,
     accessKeyId: env.S3_ACCESS_KEY,
@@ -127,6 +128,13 @@ export function createBlobStore(env: Env): BlobStore {
     }),
     // The dms-app user has no ListBucket: S3 answers 403 for missing keys (D-36).
     forbiddenMeansNotFound: true,
+    // KMS_MODE=kes: writes use the tenant's own key when it has one (tenant.kms_key_ref); otherwise the server default.
+    ...(env.KMS_MODE === 'kes' && keyRefs && {
+      encryption: async (tenantId: string) => {
+        const kmsKeyId = await keyRefs.refOf(tenantId);
+        return kmsKeyId ? { kind: 'sse-kms' as const, kmsKeyId } : undefined;
+      },
+    }),
   });
 }
 
@@ -167,7 +175,11 @@ export class PipeModule {
         };
     const providers: Provider[] = [
       queueProvider,
-      { provide: BLOB_STORE, useFactory: () => opts.blobStore ?? createBlobStore(opts.env) },
+      {
+        provide: BLOB_STORE,
+        inject: [{ token: TenantKeyRefs, optional: true }],
+        useFactory: (keyRefs?: TenantKeyRefs) => opts.blobStore ?? createBlobStore(opts.env, keyRefs),
+      },
       opts.imaging
         ? { provide: IMAGING_PORT, useValue: opts.imaging }
         : { provide: IMAGING_PORT, useClass: ImagingClient },
