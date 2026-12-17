@@ -79,6 +79,11 @@ export class CorePipeAccessAdapter implements PipeAccessPort {
     if (this.authz) return this.authz.hasPermission(principal, permission as Permission);
     return principal.permissions.includes(permission);
   }
+
+  async readableAclIds(trx: Tx, principal: Principal): Promise<string[]> {
+    if (!this.authz) return [];
+    return this.authz.readableAclIds(trx, this.authz.principalSetOf(principal));
+  }
 }
 
 @Injectable()

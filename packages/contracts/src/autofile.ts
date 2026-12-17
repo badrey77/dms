@@ -112,6 +112,7 @@ export const REVIEW_REASON_CODES = [
   'INVALID_VALUE',
   'POSSIBLE_DUPLICATE',
   'LOOKUP_FAILED',
+  'MANUAL_HOLD',
 ] as const;
 export const ReviewReasonCode = z.enum(REVIEW_REASON_CODES);
 export type ReviewReasonCode = z.infer<typeof ReviewReasonCode>;

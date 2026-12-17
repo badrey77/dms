@@ -29,6 +29,28 @@ export interface CoreIngestPort {
    * once (no-op when already set). Optional so Phase 0 fakes stay valid; CORE's implementation always has it.
    */
   recordPageCount?(trx: Tx, input: RecordPageCountInput): Promise<void>;
+
+  /**
+   * Phase 9 addition (T9.22, T9.23): `validate` and the review submit write the captured metadata: the template, the typed
+   * values with source, confidence and page box, audit and events. Optional so earlier fakes stay valid.
+   */
+  applyCapturedMetadata?(trx: Tx, input: ApplyCapturedMetadataInput): Promise<void>;
+}
+
+export interface ApplyCapturedMetadataInput {
+  ingestJobId: string;
+  documentId: string;
+  templateId: string;
+  /** The reviewer, or the user who submitted the ingest job. */
+  userId: string;
+  via: 'extraction' | 'review';
+  values: {
+    fieldKey: string;
+    value: unknown;
+    confidence: number | null;
+    source: 'extraction' | 'review' | 'import';
+    bbox: { page: number; x: number; y: number; w: number; h: number } | null;
+  }[];
 }
 
 export interface RecordPageCountInput {
@@ -73,7 +95,7 @@ export interface FileFromIngestInput {
 export interface RequestTransitionInput {
   ingestJobId: string;
   documentId: string;
-  to: 'processing' | 'failed';
+  to: 'processing' | 'failed' | 'review';
   /** Current stage for `processingStage`, e.g. `normalize`. */
   stage?: string;
   /** Failure code for `failed`, e.g. `MALWARE`, `UNSUPPORTED_TYPE`. */

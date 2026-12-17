@@ -30,7 +30,7 @@ export interface StageDelivery {
   signal?: AbortSignal;
 }
 
-export type DeliveryResult = 'advanced' | 'completed' | 'failed' | 'retry' | 'stale';
+export type DeliveryResult = 'advanced' | 'completed' | 'failed' | 'retry' | 'stale' | 'review';
 
 /** The stage after `stage` in the job's profile, or null at the end. */
 export function nextStage(
@@ -84,7 +84,7 @@ export class PipelineOrchestrator {
 
     const started = await this.runner.tx({ tenantId }, async (trx) => {
       const job = await loadJob(trx, jobId, { forUpdate: true });
-      if (!job || TERMINAL.has(job.status) || job.stage !== stage) return null;
+      if (!job || TERMINAL.has(job.status) || job.status === 'review' || job.stage !== stage) return null;
       if (job.attempts >= MAX_JOB_ATTEMPTS) {
         await this.failJob(
           trx,
@@ -286,6 +286,18 @@ export class PipelineOrchestrator {
         null,
       );
       await this.emitStage(trx, tenantId, fresh, stage, outcome.skipped ? 'skipped' : 'done');
+      if (outcome.hold) {
+        await trx.updateTable('ingest_job').set({ status: 'review' }).where('id', '=', job.id).execute();
+        if (fresh.documentId) {
+          await this.core.requestTransition(trx, {
+            ingestJobId: job.id,
+            documentId: fresh.documentId,
+            to: 'review',
+            stage,
+          });
+        }
+        return 'review';
+      }
       const next = nextStage(fresh.profile, stage);
       if (next) {
         await trx.updateTable('ingest_job').set({ stage: next }).where('id', '=', job.id).execute();
