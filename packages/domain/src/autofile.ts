@@ -232,7 +232,7 @@ export function detectCurrency(s: string): string | null {
 /** "1 234,56" / "1.234,56" / "1,234.56" / "1234.56" / "١٬٢٣٤٫٥٦" -> 1234.56; null when it is not an amount. */
 export function parseAmount(raw: string): number | null {
   let s = fold(raw.replace(ARABIC_DECIMAL, '.').replace(ARABIC_THOUSANDS, ','))
-    .replace(/[  \s]/g, '')
+    .replace(/[\u00A0\u2009\u202F\s]/g, '')
     .replace(/[^\d.,'\-+]/g, '')
     .replace(/'/g, '');
   if (!/\d/.test(s)) return null;

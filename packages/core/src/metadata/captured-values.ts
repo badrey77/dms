@@ -6,6 +6,7 @@ import { AppError } from '../platform/errors.js';
 import type { OutboxService } from '../platform/outbox.service.js';
 import { bumpMetadataVersion, setDocumentTemplate } from '../repository/document-metadata-columns.js';
 import { deleteAllValues, loadFields, readValues, writeValues, type ValueProvenance, type ValueSource } from './field-values.js';
+import { documentFacts } from '../repository/document-facts.js';
 
 export interface CapturedValue extends ValueProvenance {
   fieldKey: string;
@@ -34,13 +35,13 @@ export async function applyCapturedMetadata(
   deps: { audit: AuditService; outbox: OutboxService },
   input: ApplyCapturedInput,
 ): Promise<void> {
-  const doc = await trx.selectFrom('document').select(['template_id']).where('id', '=', input.documentId).forUpdate().executeTakeFirst();
+  const doc = await documentFacts(trx, input.documentId, { forUpdate: true });
   if (!doc) throw new AppError('NOT_FOUND', 'Document not found');
   const template = await trx.selectFrom('template').select(['id', 'name', 'status']).where('id', '=', input.templateId).executeTakeFirst();
   if (!template) throw new AppError('VALIDATION_FAILED', 'Unknown template', { errors: [{ path: 'templateId', message: 'Unknown template' }] });
   const fields = await loadFields(trx, input.templateId);
   const byKey = new Map(fields.filter((f) => !f.retired).map((f) => [f.key, f]));
-  const templateChanged = doc.template_id !== input.templateId;
+  const templateChanged = doc.templateId !== input.templateId;
   const before = templateChanged ? {} : await readValues(trx, input.documentId, fields);
   if (templateChanged) {
     await deleteAllValues(trx, input.documentId);
@@ -75,13 +76,13 @@ export async function applyCapturedMetadata(
       resourceType: 'document',
       resourceId: input.documentId,
       documentId: input.documentId,
-      details: { via: input.via, template: { from: null, to: template.name }, fromTemplateId: doc.template_id, toTemplateId: input.templateId, changes: [{ field: 'template', label: 'Template', type: null, before: null, after: template.name }, ...changes] },
+      details: { via: input.via, template: { from: null, to: template.name }, fromTemplateId: doc.templateId, toTemplateId: input.templateId, changes: [{ field: 'template', label: 'Template', type: null, before: null, after: template.name }, ...changes] },
       actor: input.actor,
     });
     await deps.outbox.emit(trx, DocumentTemplateChanged, {
       aggregateId: input.documentId,
       documentId: input.documentId,
-      payload: { documentId: input.documentId, fromTemplateId: doc.template_id, toTemplateId: input.templateId, metadataVersion: version },
+      payload: { documentId: input.documentId, fromTemplateId: doc.templateId, toTemplateId: input.templateId, metadataVersion: version },
     });
   } else {
     await deps.audit.record(trx, { action: 'document.metadata_updated', resourceType: 'document', resourceId: input.documentId, documentId: input.documentId, details, actor: input.actor });

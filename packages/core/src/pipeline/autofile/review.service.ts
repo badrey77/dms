@@ -30,6 +30,7 @@ import { CORE_INGEST_PORT, type CoreIngestPort } from '../../repository/core-ing
 import { STAGE_QUEUES } from '../queues.js';
 import type { ProposedPayload } from '../stages/autofile.stages.js';
 import { AutoFileService, type FieldBundle, type TemplateBundle } from './autofile.service.js';
+import { documentFacts } from '../../repository/document-facts.js';
 
 export const REVIEW_PERMISSION = 'review.process';
 
@@ -357,8 +358,8 @@ export class ReviewService {
     // READ on the document through its ACL (the same rule the list applies); a closed item stays readable whatever the document's status became.
     const readable = await this.access.readableAclIds?.(trx, principal);
     if (readable) {
-      const d = await trx.selectFrom('document').select('acl_id').where('id', '=', row.document_id).executeTakeFirst();
-      if (!d || !readable.includes(d.acl_id)) throw new AppError('NOT_FOUND', 'Review item not found');
+      const d = await documentFacts(trx, row.document_id);
+      if (!d || !readable.includes(d.aclId)) throw new AppError('NOT_FOUND', 'Review item not found');
     }
     return row;
   }

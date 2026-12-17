@@ -7,6 +7,7 @@ import { CORE_INGEST_PORT, type CoreIngestPort } from '../../repository/core-ing
 import { AutoFileService, type TemplateBundle } from '../autofile/autofile.service.js';
 import { StageError } from '../errors.js';
 import type { StageContext, StageHandler, StageOutcome } from '../stage.js';
+import { documentFacts } from '../../repository/document-facts.js';
 
 /** Output of `classify`: what `extract` and `validate` read back from the stage run. */
 export interface ClassifyOutput {
@@ -61,11 +62,11 @@ export class ClassifyStage implements StageHandler {
     if (!job.versionId || !job.documentId) throw new StageError('INTERNAL', 'classify before register');
     const manifest = job.options.manifest;
     const prep = await ctx.tx(async (trx) => ({
-      doc: await trx.selectFrom('document').select('template_id').where('id', '=', job.documentId!).executeTakeFirst(),
+      doc: await documentFacts(trx, job.documentId!),
       bundles: await this.auto.loadBundles(trx, { withRules: true }),
       pinned: manifest?.templateKey ? await this.auto.loadBundles(trx, { key: manifest.templateKey }) : [],
     }));
-    if (prep.doc?.template_id) return { skipped: true, output: { reason: 'the document already has a template' } };
+    if (prep.doc?.templateId) return { skipped: true, output: { reason: 'the document already has a template' } };
     if (prep.pinned[0]) {
       const out: ClassifyOutput = { status: 'classified', templateId: prep.pinned[0].id, bestTemplateId: prep.pinned[0].id, confidence: 1, threshold: DEFAULT_CLASSIFY_THRESHOLD, source: 'manifest', candidates: [] };
       return { output: { ...out } };
@@ -208,7 +209,7 @@ export class ValidateStage implements StageHandler {
       commit: async (trx) => {
         const open = await trx.selectFrom('review_item').select('id').where('job_id', '=', job.id).where('status', 'in', ['open', 'claimed']).executeTakeFirst();
         if (open) return { reviewItemId: open.id };
-        const doc = await trx.selectFrom('document').select(['folder_id']).where('id', '=', documentId).executeTakeFirstOrThrow();
+        const doc = (await documentFacts(trx, documentId)) ?? { folderId: null };
         const id = newId();
         await trx
           .insertInto('review_item')
@@ -218,7 +219,7 @@ export class ValidateStage implements StageHandler {
             job_id: job.id,
             document_id: documentId,
             version_id: job.versionId,
-            folder_id: doc.folder_id,
+            folder_id: doc.folderId,
             template_id: bundle?.id ?? null,
             status: 'open',
             reasons: JSON.stringify(reasons),

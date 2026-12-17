@@ -5,6 +5,7 @@ import { PIPE_ACCESS_PORT, type PipeAccessPort } from '../../content/ports.js';
 import { TenantDb } from '../../platform/database.js';
 import { AppError } from '../../platform/errors.js';
 import { AutoFileService } from './autofile.service.js';
+import { documentFacts } from '../../repository/document-facts.js';
 
 /**
  * Rules admin (T9.20): the templates with their classification rules and extraction hints (`admin.templates`) and a dry run of
@@ -48,11 +49,11 @@ export class ClassificationAdminService {
     const ref = await this.db.read((trx) => this.access.loadVersion(trx, principal.userId, req.documentId, 'readContent'));
     const pages = await this.auto.loadPages((fn) => this.db.read(fn), ref.versionId);
     const prep = await this.db.read(async (trx) => {
-      const doc = await trx.selectFrom('document').select('folder_id').where('id', '=', req.documentId).executeTakeFirst();
+      const doc = await documentFacts(trx, req.documentId);
       const withRules = await this.auto.loadBundles(trx, { withRules: true });
       const chosen = req.templateId ? (await this.auto.loadBundles(trx, { id: req.templateId }))[0] : undefined;
       if (req.templateId && !chosen) throw new AppError('NOT_FOUND', 'Template not found');
-      return { folderId: doc?.folder_id ?? null, withRules, chosen };
+      return { folderId: doc?.folderId ?? null, withRules, chosen };
     });
     const candidates = this.auto.classify(prep.withRules, { pages, folderId: prep.folderId, origin: null, barcodes: [] });
     const best = candidates[0] ?? null;
