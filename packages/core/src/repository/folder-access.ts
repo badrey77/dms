@@ -17,10 +17,11 @@ export interface FolderRow {
   created_at: Date;
   updated_at: Date;
   deleted_at: Date | null;
+  ocr_language: string | null;
 }
 
 /** Every column of {@link FolderRow}, for selects and `returning`. */
-export const FOLDER_COLUMNS = ['id', 'parent_id', 'name', 'path', 'acl_id', 'acl_inherited', 'row_version', 'created_at', 'updated_at', 'deleted_at'] as const;
+export const FOLDER_COLUMNS = ['id', 'parent_id', 'name', 'path', 'acl_id', 'acl_inherited', 'row_version', 'created_at', 'updated_at', 'deleted_at', 'ocr_language'] as const;
 
 export interface LoadedFolder {
   folder: FolderRow;

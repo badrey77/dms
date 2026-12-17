@@ -72,12 +72,14 @@ export class TenantAdminController {
 
   @Patch()
   @Audited('tenant.updated')
-  @ApiOperation({ operationId: 'updateTenantSettings', summary: 'Rename the workspace (admin.tenant); also renames the sign-in realm display name' })
+  @ApiOperation({ operationId: 'updateTenantSettings', summary: 'Rename the workspace and/or set its default OCR language (admin.tenant); a rename also updates the sign-in realm display name' })
   @ZodResponse({ status: 200, type: SettingsDto })
   @ApiProblem(400, 401, 403)
   async update(@Body() body: UpdateSettingsDto): Promise<SettingsDto> {
     await this.need();
-    return body.name ? this.admin.rename(body.name) : this.admin.settings();
+    if (body.name) await this.admin.rename(body.name);
+    if (body.ocrLanguage !== undefined) return this.admin.setOcrLanguage(body.ocrLanguage);
+    return this.admin.settings();
   }
 
   @Get('logo')

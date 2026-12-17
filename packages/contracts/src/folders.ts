@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { OcrLanguage } from './ingest/ingest.js';
 import { UserSummarySchema } from './iam.js';
 import { PageQuerySchema, cursorPage } from './pagination.js';
 import { RightsSchema } from './rights.js';
@@ -18,6 +19,8 @@ export const FolderSchema = z
     rights: RightsSchema,
     /** Optimistic concurrency: send `If-Match: W/"<rowVersion>"` on rename (also the `ETag` header). */
     rowVersion: z.number().int(),
+    /** OCR language set on this folder (null/absent: inherited from the parent folders, then the workspace). */
+    ocrLanguage: OcrLanguage.nullable().optional(),
   })
   .meta({ id: 'Folder' });
 export type Folder = z.infer<typeof FolderSchema>;

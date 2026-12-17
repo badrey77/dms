@@ -123,6 +123,9 @@ export const OcrLanguage = z
   .max(40)
   .meta({ id: 'OcrLanguage' });
 
+/** Languages the pickers offer (the field accepts any Tesseract spec the sidecar has data for). */
+export const OCR_LANGUAGE_CHOICES = ['auto', 'eng', 'ara', 'ara+eng', 'fra', 'fas', 'urd'] as const;
+
 export const CreateIngestRequest = z
   .object({
     uploadIds: z.array(Uuid).min(1).max(MAX_UPLOADS_PER_INGEST),

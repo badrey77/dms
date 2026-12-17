@@ -3,6 +3,7 @@
  * (`/tenant`, `/tenant/idps`, `/tenant/usage`, support access) and quotas.
  */
 import { z } from 'zod';
+import { OcrLanguage } from './ingest/ingest.js';
 
 const iso = z.iso.datetime({ offset: true });
 const slugField = z.string().trim().toLowerCase().min(2).max(32);
@@ -210,11 +211,15 @@ export const TenantSettingsSchema = z
     status: TenantStatusSchema,
     domain: z.string(),
     branding: z.object({ hasLogo: z.boolean(), logoUrl: z.string().nullable() }),
+    /** Workspace OCR language default (null: the server default, `auto`). */
+    ocrLanguage: OcrLanguage.nullable().optional(),
   })
   .meta({ id: 'TenantSettings' });
 export type TenantSettings = z.infer<typeof TenantSettingsSchema>;
 
-export const UpdateTenantSettingsSchema = z.object({ name: z.string().trim().min(1).max(200).optional() }).meta({ id: 'UpdateTenantSettings' });
+export const UpdateTenantSettingsSchema = z
+  .object({ name: z.string().trim().min(1).max(200).optional(), ocrLanguage: OcrLanguage.nullable().optional() })
+  .meta({ id: 'UpdateTenantSettings' });
 
 /** Logo upload: a small PNG/JPEG/SVG sent as base64 (<= 256 KiB decoded). */
 export const UploadLogoSchema = z

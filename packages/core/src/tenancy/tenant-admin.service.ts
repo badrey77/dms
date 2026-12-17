@@ -67,7 +67,7 @@ export class TenantAdminService {
   async settings(): Promise<TenantSettings> {
     const t = this.ctx.requireTenant();
     const r = await this.platform.platformTx((trx) =>
-      trx.selectFrom('tenant').select(['name', 'plan', 'status', sql<boolean>`settings->'branding'->'logo' is not null`.as('has_logo'), sql<string | null>`settings->'branding'->'logo'->>'updatedAt'`.as('logo_at')]).where('id', '=', t.id).executeTakeFirstOrThrow(),
+      trx.selectFrom('tenant').select(['name', 'plan', 'status', 'ocr_language', sql<boolean>`settings->'branding'->'logo' is not null`.as('has_logo'), sql<string | null>`settings->'branding'->'logo'->>'updatedAt'`.as('logo_at')]).where('id', '=', t.id).executeTakeFirstOrThrow(),
     );
     return {
       slug: t.slug,
@@ -75,6 +75,7 @@ export class TenantAdminService {
       plan: r.plan,
       status: r.status,
       domain: `${t.slug}.${this.env.BASE_DOMAIN}`,
+      ocrLanguage: r.ocr_language,
       branding: { hasLogo: r.has_logo, logoUrl: r.has_logo ? `/api/v1/tenant/logo?v=${encodeURIComponent(r.logo_at ?? '1')}` : null },
     };
   }
@@ -87,6 +88,17 @@ export class TenantAdminService {
     this.directory.invalidate();
     await this.tenantAudit('tenant.updated', t.id, { from: { name: before }, to: { name } });
     return { ...(await this.settings()), name };
+  }
+
+  /** `PATCH /tenant` `ocrLanguage` (T8.02): the workspace default (null clears it). */
+  async setOcrLanguage(ocrLanguage: string | null): Promise<TenantSettings> {
+    const t = this.ctx.requireTenant();
+    const before = (await this.settings()).ocrLanguage ?? null;
+    if (before !== ocrLanguage) {
+      await this.platform.platformTx((trx) => trx.updateTable('tenant').set({ ocr_language: ocrLanguage }).where('id', '=', t.id).execute());
+      await this.tenantAudit('tenant.updated', t.id, { from: { ocrLanguage: before }, to: { ocrLanguage } });
+    }
+    return this.settings();
   }
 
   async setLogo(contentType: string, dataBase64: string): Promise<TenantSettings> {

@@ -147,7 +147,7 @@ export function useGetTenantSettings<TData = Awaited<ReturnType<typeof getTenant
 
 
 /**
- * @summary Rename the workspace (admin.tenant); also renames the sign-in realm display name
+ * @summary Rename the workspace and/or set its default OCR language (admin.tenant); a rename also updates the sign-in realm display name
  */
 export const updateTenantSettings = (
     updateTenantSettings: BodyType<UpdateTenantSettings>,
@@ -194,7 +194,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type UpdateTenantSettingsMutationError = ErrorType<Problem>
 
     /**
- * @summary Rename the workspace (admin.tenant); also renames the sign-in realm display name
+ * @summary Rename the workspace and/or set its default OCR language (admin.tenant); a rename also updates the sign-in realm display name
  */
 export const useUpdateTenantSettings = <TError = ErrorType<Problem>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateTenantSettings>>, TError,{data: BodyType<UpdateTenantSettings>}, TContext>, request?: SecondParameter<typeof apiFetch>}

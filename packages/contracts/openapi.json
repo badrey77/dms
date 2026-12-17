@@ -2797,6 +2797,16 @@
           "name": {
             "type": "string"
           },
+          "ocrLanguage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OcrLanguage"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "parentId": {
             "anyOf": [
               {
@@ -3047,6 +3057,16 @@
           },
           "name": {
             "type": "string"
+          },
+          "ocrLanguage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OcrLanguage"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "parentId": {
             "anyOf": [
@@ -4600,6 +4620,11 @@
         "type": "object"
       },
       "OcrLanguage": {
+        "maxLength": 40,
+        "pattern": "^(auto|[a-z]{3}(\\+[a-z]{3})*)$",
+        "type": "string"
+      },
+      "OcrLanguage_Output": {
         "maxLength": 40,
         "pattern": "^(auto|[a-z]{3}(\\+[a-z]{3})*)$",
         "type": "string"
@@ -7966,6 +7991,16 @@
           "name": {
             "type": "string"
           },
+          "ocrLanguage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OcrLanguage_Output"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "plan": {
             "type": "string"
           },
@@ -8287,11 +8322,18 @@
             "maxLength": 255,
             "minLength": 1,
             "type": "string"
+          },
+          "ocrLanguage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OcrLanguage"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
-        "required": [
-          "name"
-        ],
         "type": "object"
       },
       "UpdateGroup": {
@@ -8684,6 +8726,16 @@
             "maxLength": 200,
             "minLength": 1,
             "type": "string"
+          },
+          "ocrLanguage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OcrLanguage"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object"
@@ -19152,7 +19204,7 @@
             "description": "Forbidden (ACL_DENIED, FORBIDDEN, CSRF_TOKEN_INVALID, TENANT_SUSPENDED)"
           }
         },
-        "summary": "Rename the workspace (admin.tenant); also renames the sign-in realm display name",
+        "summary": "Rename the workspace and/or set its default OCR language (admin.tenant); a rename also updates the sign-in realm display name",
         "tags": [
           "tenant"
         ]

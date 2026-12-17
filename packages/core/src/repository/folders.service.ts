@@ -255,24 +255,29 @@ export class FoldersService {
   }
 
   /** `PATCH /folders/{id}` (T1.05): rename with If-Match; EDIT_META; unique name per parent. */
-  async rename(id: string, ifMatch: string | undefined, input: { name: string }): Promise<FolderResult> {
-    const name = input.name.trim();
+  async rename(id: string, ifMatch: string | undefined, input: { name?: string; ocrLanguage?: string | null }): Promise<FolderResult> {
+    const name = input.name?.trim() ?? '';
     try {
       return await this.db.tx(async (trx) => {
         const { folder: f, mask } = await this.access.load(trx, id, Rights.EDIT_META, { forUpdate: true });
         const ok = ifMatchSatisfied(ifMatch, f.row_version);
         if (ok === 'missing') throw new AppError('PRECONDITION_REQUIRED', 'Send If-Match with the folder ETag');
         if (!ok) throw new AppError('VERSION_CONFLICT', 'The folder changed since you loaded it', { currentRowVersion: f.row_version });
-        if (name === f.name) return { folder: toFolder(f, await this.pathNames(trx, f.path), mask), etag: f.row_version };
-        if (f.parent_id) await assertNameFree(trx, f.parent_id, name, f.id);
+        const renamed = name !== '' && name !== f.name;
+        const relang = input.ocrLanguage !== undefined && input.ocrLanguage !== f.ocr_language;
+        if (!renamed && !relang) return { folder: toFolder(f, await this.pathNames(trx, f.path), mask), etag: f.row_version };
+        if (renamed && f.parent_id) await assertNameFree(trx, f.parent_id, name, f.id);
         const row = await trx
           .updateTable('folder')
-          .set({ name, row_version: sql<number>`row_version + 1` })
+          .set({ ...(renamed ? { name } : {}), ...(relang ? { ocr_language: input.ocrLanguage ?? null } : {}), row_version: sql<number>`row_version + 1` })
           .where('id', '=', id)
           .returning(FOLDER_COLUMNS)
           .executeTakeFirstOrThrow();
-        await this.audit.record(trx, { action: 'folder.renamed', resourceType: 'folder', resourceId: id, details: { name, oldName: f.name } });
-        await this.outbox.emit(trx, FolderRenamed, { aggregateId: id, payload: { folderId: id, name, oldName: f.name, rowVersion: row.row_version } });
+        if (relang) await this.audit.record(trx, { action: 'folder.ocr_language_changed', resourceType: 'folder', resourceId: id, details: { ocrLanguage: input.ocrLanguage ?? null, from: f.ocr_language } });
+        if (renamed) {
+          await this.audit.record(trx, { action: 'folder.renamed', resourceType: 'folder', resourceId: id, details: { name, oldName: f.name } });
+          await this.outbox.emit(trx, FolderRenamed, { aggregateId: id, payload: { folderId: id, name, oldName: f.name, rowVersion: row.row_version } });
+        }
         return { folder: toFolder(row, await this.pathNames(trx, row.path), mask), etag: row.row_version };
       });
     } catch (e) {
@@ -435,5 +440,6 @@ function toFolder(r: FolderRow, names: string[], mask: number): Folder {
     createdAt: r.created_at.toISOString(),
     rights: toWireNames(folderRights(mask)),
     rowVersion: r.row_version,
+    ocrLanguage: r.ocr_language,
   };
 }

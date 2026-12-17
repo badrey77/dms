@@ -6,12 +6,14 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { TenantSettingsOutputBranding } from './tenantSettingsOutputBranding';
+import type { TenantSettingsOutputOcrLanguage } from './tenantSettingsOutputOcrLanguage';
 import type { TenantSettingsOutputStatus } from './tenantSettingsOutputStatus';
 
 export interface TenantSettingsOutput {
   branding: TenantSettingsOutputBranding;
   domain: string;
   name: string;
+  ocrLanguage?: TenantSettingsOutputOcrLanguage;
   plan: string;
   slug: string;
   status: TenantSettingsOutputStatus;

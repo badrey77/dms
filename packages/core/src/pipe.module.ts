@@ -30,6 +30,8 @@ import { INGEST_DLQ, STAGE_QUEUES, UPLOAD_EXPIRE } from './pipeline/queues.js';
 import { FileStage, RegisterStage } from './pipeline/stages/register-file.stage.js';
 import { CleanupStage } from './pipeline/stages/cleanup.stage.js';
 import { NormalizeStage } from './pipeline/stages/normalize.stage.js';
+import { CoreOcrSettings } from './pipeline/core-ocr-settings.js';
+import { OCR_SETTINGS_PORT } from './pipeline/ocr-language.js';
 import { OcrStage } from './pipeline/stages/ocr.stage.js';
 import { ScanStage } from './pipeline/stages/scan.stage.js';
 import { DatabaseService } from './platform/database.js';
@@ -198,6 +200,7 @@ export class PipeModule {
       port(PIPE_AUDIT_PORT, opts.audit, CorePipeAuditAdapter),
       port(PIPE_EVENTS_PORT, opts.events, CorePipeEventsAdapter),
       ...(opts.coreIngest ? [{ provide: CORE_INGEST_PORT, useValue: opts.coreIngest }] : []),
+      { provide: OCR_SETTINGS_PORT, useClass: CoreOcrSettings },
       VolumeRegistry,
       ContentService,
       RenditionService,

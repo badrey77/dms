@@ -11,6 +11,12 @@ import * as zod from 'zod';
 /**
  * @summary Workspace settings: name, plan, domain, branding (admin.tenant)
  */
+export const getTenantSettingsResponseOcrLanguageMaxOne = 40;
+
+
+export const getTenantSettingsResponseOcrLanguageRegExpOne = new RegExp('^(auto|[a-z]{3}(\\+[a-z]{3})\*)$');
+
+
 export const getTenantSettingsResponse = zod.object({
   "branding": zod.object({
   "hasLogo": zod.boolean(),
@@ -18,21 +24,33 @@ export const getTenantSettingsResponse = zod.object({
 }),
   "domain": zod.string(),
   "name": zod.string(),
+  "ocrLanguage": zod.union([zod.string().max(getTenantSettingsResponseOcrLanguageMaxOne).regex(getTenantSettingsResponseOcrLanguageRegExpOne),zod.null()]).optional(),
   "plan": zod.string(),
   "slug": zod.string(),
   "status": zod.enum(['provisioning', 'active', 'suspended', 'failed', 'deleting', 'deleted'])
 })
 
 /**
- * @summary Rename the workspace (admin.tenant); also renames the sign-in realm display name
+ * @summary Rename the workspace and/or set its default OCR language (admin.tenant); a rename also updates the sign-in realm display name
  */
 export const updateTenantSettingsBodyNameMax = 200;
 
+export const updateTenantSettingsBodyOcrLanguageMaxOne = 40;
+
+
+export const updateTenantSettingsBodyOcrLanguageRegExpOne = new RegExp('^(auto|[a-z]{3}(\\+[a-z]{3})\*)$');
 
 
 export const updateTenantSettingsBody = zod.object({
-  "name": zod.string().min(1).max(updateTenantSettingsBodyNameMax).optional()
+  "name": zod.string().min(1).max(updateTenantSettingsBodyNameMax).optional(),
+  "ocrLanguage": zod.union([zod.string().max(updateTenantSettingsBodyOcrLanguageMaxOne).regex(updateTenantSettingsBodyOcrLanguageRegExpOne),zod.null()]).optional()
 })
+
+export const updateTenantSettingsResponseOcrLanguageMaxOne = 40;
+
+
+export const updateTenantSettingsResponseOcrLanguageRegExpOne = new RegExp('^(auto|[a-z]{3}(\\+[a-z]{3})\*)$');
+
 
 export const updateTenantSettingsResponse = zod.object({
   "branding": zod.object({
@@ -41,6 +59,7 @@ export const updateTenantSettingsResponse = zod.object({
 }),
   "domain": zod.string(),
   "name": zod.string(),
+  "ocrLanguage": zod.union([zod.string().max(updateTenantSettingsResponseOcrLanguageMaxOne).regex(updateTenantSettingsResponseOcrLanguageRegExpOne),zod.null()]).optional(),
   "plan": zod.string(),
   "slug": zod.string(),
   "status": zod.enum(['provisioning', 'active', 'suspended', 'failed', 'deleting', 'deleted'])
@@ -357,6 +376,12 @@ export const testIdpResponse = zod.object({
 /**
  * @summary Remove the logo (admin.tenant)
  */
+export const removeTenantLogoResponseOcrLanguageMaxOne = 40;
+
+
+export const removeTenantLogoResponseOcrLanguageRegExpOne = new RegExp('^(auto|[a-z]{3}(\\+[a-z]{3})\*)$');
+
+
 export const removeTenantLogoResponse = zod.object({
   "branding": zod.object({
   "hasLogo": zod.boolean(),
@@ -364,6 +389,7 @@ export const removeTenantLogoResponse = zod.object({
 }),
   "domain": zod.string(),
   "name": zod.string(),
+  "ocrLanguage": zod.union([zod.string().max(removeTenantLogoResponseOcrLanguageMaxOne).regex(removeTenantLogoResponseOcrLanguageRegExpOne),zod.null()]).optional(),
   "plan": zod.string(),
   "slug": zod.string(),
   "status": zod.enum(['provisioning', 'active', 'suspended', 'failed', 'deleting', 'deleted'])
@@ -381,6 +407,12 @@ export const uploadTenantLogoBody = zod.object({
   "dataBase64": zod.string().min(1).max(uploadTenantLogoBodyDataBase64Max)
 })
 
+export const uploadTenantLogoResponseOcrLanguageMaxOne = 40;
+
+
+export const uploadTenantLogoResponseOcrLanguageRegExpOne = new RegExp('^(auto|[a-z]{3}(\\+[a-z]{3})\*)$');
+
+
 export const uploadTenantLogoResponse = zod.object({
   "branding": zod.object({
   "hasLogo": zod.boolean(),
@@ -388,6 +420,7 @@ export const uploadTenantLogoResponse = zod.object({
 }),
   "domain": zod.string(),
   "name": zod.string(),
+  "ocrLanguage": zod.union([zod.string().max(uploadTenantLogoResponseOcrLanguageMaxOne).regex(uploadTenantLogoResponseOcrLanguageRegExpOne),zod.null()]).optional(),
   "plan": zod.string(),
   "slug": zod.string(),
   "status": zod.enum(['provisioning', 'active', 'suspended', 'failed', 'deleting', 'deleted'])

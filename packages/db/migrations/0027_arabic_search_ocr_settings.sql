@@ -28,3 +28,8 @@ UPDATE search_document sd
 -- OCR language defaults (T8.02): tenant-wide and per folder. NULL = inherit (folder -> tenant -> OCR_DEFAULT_LANGUAGE).
 ALTER TABLE tenant ADD COLUMN ocr_language text CHECK (ocr_language ~ '^(auto|[a-z]{3}(\+[a-z]{3})*)$');
 ALTER TABLE folder ADD COLUMN ocr_language text CHECK (ocr_language ~ '^(auto|[a-z]{3}(\+[a-z]{3})*)$');
+
+-- The worker reads the tenant default through this window (tenant is a platform table; same pattern as tenant_upload_limits).
+CREATE VIEW tenant_ocr_settings WITH (security_barrier) AS
+  SELECT t.ocr_language FROM tenant t WHERE t.id = app_current_tenant();
+GRANT SELECT ON tenant_ocr_settings TO dms_api, dms_worker;
