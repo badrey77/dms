@@ -320,10 +320,17 @@ export const PipelineStageStats = z.object({
 
 export const PipelineStats = z
   .object({
-    byStatus: z.record(IngestJobStatus, z.number().int().min(0)),
+    byStatus: z.object({
+      queued: z.number().int().min(0),
+      running: z.number().int().min(0),
+      review: z.number().int().min(0),
+      completed: z.number().int().min(0),
+      failed: z.number().int().min(0),
+      cancelled: z.number().int().min(0),
+    }),
     byStage: z.array(PipelineStageStats),
     /** Failed jobs by the code of their last error. */
-    failedByCode: z.record(z.string(), z.number().int().min(0)),
+    failedByCode: z.array(z.object({ code: z.string(), count: z.number().int().min(0) })),
     completedLastHour: z.number().int().min(0),
     failedLast24h: z.number().int().min(0),
     oldestQueuedAt: z.string().datetime().nullable(),

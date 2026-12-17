@@ -567,7 +567,7 @@ export class IngestService {
           failed: count(st, 'failed'),
           avgSeconds24h: secs.has(st) ? Math.round(secs.get(st)! * 1000) / 1000 : null,
         })),
-        failedByCode: Object.fromEntries(codes.rows.map((r) => [r.code ?? 'UNKNOWN', Number(r.n)])),
+        failedByCode: codes.rows.map((r) => ({ code: r.code ?? 'UNKNOWN', count: Number(r.n) })),
         completedLastHour: Number(flow.rows[0]?.completed ?? 0),
         failedLast24h: Number(flow.rows[0]?.failed ?? 0),
         oldestQueuedAt: oldest.rows[0]?.t ? oldest.rows[0].t.toISOString() : null,

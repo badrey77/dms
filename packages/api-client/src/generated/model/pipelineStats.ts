@@ -7,7 +7,7 @@
  */
 import type { PipelineStatsByStageItem } from './pipelineStatsByStageItem';
 import type { PipelineStatsByStatus } from './pipelineStatsByStatus';
-import type { PipelineStatsFailedByCode } from './pipelineStatsFailedByCode';
+import type { PipelineStatsFailedByCodeItem } from './pipelineStatsFailedByCodeItem';
 import type { PipelineStatsOldestQueuedAt } from './pipelineStatsOldestQueuedAt';
 
 export interface PipelineStats {
@@ -18,7 +18,7 @@ export interface PipelineStats {
    * @maximum 9007199254740991
    */
   completedLastHour: number;
-  failedByCode: PipelineStatsFailedByCode;
+  failedByCode: PipelineStatsFailedByCodeItem[];
   /**
    * @minimum 0
    * @maximum 9007199254740991

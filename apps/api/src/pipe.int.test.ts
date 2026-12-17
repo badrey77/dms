@@ -76,7 +76,7 @@ import {
   type RequestTransitionInput,
 } from '@dms/core';
 import type { Principal } from '@dms/auth';
-import { sql as kSql, type Tx } from '@dms/db';
+import { Db, sql as kSql, type Tx } from '@dms/db';
 import { createLogger } from '@dms/observability';
 import { MemoryJobQueue, type MemoryJob, type ReceivedJob } from '@dms/queue';
 import { MemoryBlobStore, type TenantKey } from '@dms/storage';
@@ -1596,7 +1596,7 @@ describe('cross-tenant isolation, PIPE rules (T2.09)', () => {
         trx
           .selectFrom('outbox_event')
           .select(['tenant_id', 'envelope'])
-          .where('type', 'in', ['ingest.completed', 'ingest.failed', 'rendition.created', 'document.text_extracted'])
+          .where('type', 'in', ['ingest.completed', 'ingest.failed', 'rendition.created', 'document.text_extracted', 'ingest.stage_changed'])
           .execute(),
       );
       expect(rows.length).toBeGreaterThan(0);
@@ -1723,6 +1723,15 @@ describe('Phase 8: cleanup, ocr, conversion, admin jobs', () => {
     expect(page.words[0]).toMatchObject({ t: 'Scanned', c: 0.9, d: 'ltr' });
     const extracted = core.events.slice(eventsBefore).filter((e) => e.type === 'document.text_extracted');
     expect(extracted.some((e) => (e.payload as { source: string }).source === 'ocr')).toBe(true);
+    // Live stage indicator: one event when each stage starts and one when it ends.
+    const stages = core.events
+      .slice(eventsBefore)
+      .filter((e) => e.type === 'ingest.stage_changed' && (e.payload as { jobId: string }).jobId === created.id)
+      .map((e) => `${(e.payload as { stage: string }).stage}:${(e.payload as { status: string }).status}`);
+    expect(stages).toContain('ocr:running');
+    expect(stages).toContain('ocr:done');
+    expect(stages).toContain('classify:skipped');
+    expect(stages.indexOf('cleanup:done')).toBeLessThan(stages.indexOf('ocr:running'));
     // The ocr stage read the cleaned PDF written by cleanup, not the original.
     const runs = j.runs.filter((r: { stage: string }) => r.stage === 'ocr');
     expect(imaging.lastOcr?.source.key).not.toContain(created.id);
@@ -1776,7 +1785,7 @@ describe('Phase 8: cleanup, ocr, conversion, admin jobs', () => {
       const stats = (await bob.get('/api/v1/admin/pipeline/stats').expect(200)).body;
       expect(stats.byStatus.failed).toBeGreaterThan(0);
       expect(stats.byStage.find((x: { stage: string }) => x.stage === 'ocr').failed).toBeGreaterThanOrEqual(1);
-      expect(stats.failedByCode.INTERNAL).toBeGreaterThanOrEqual(1);
+      expect(stats.failedByCode.find((x: { code: string }) => x.code === 'INTERNAL').count).toBeGreaterThanOrEqual(1);
       expect(stats.ocrPagesThisMonth).toBeGreaterThan(0);
       // fromStage after the failure is refused; the job's own failed stage is the default.
       await bob.post(`/api/v1/admin/jobs/${created.id}/retry?fromStage=file`).set('Idempotency-Key', randomUUID()).expect(400);
@@ -1861,5 +1870,39 @@ describe('Phase 8: cleanup, ocr, conversion, admin jobs', () => {
     await queue.drain();
     expect(await job(html.id)).toMatchObject({ status: 'completed' });
     expect(await job(eml.id)).toMatchObject({ status: 'completed' });
+  });
+
+  it('GET /admin/jobs list queries use their indexes (EXPLAIN under forced RLS, with statistics)', async () => {
+    // Forced RLS hides planner statistics from dms_api: load a realistic volume, ANALYZE as the owner, then EXPLAIN
+    // the queries exactly as IngestService.adminList runs them, in a tenant transaction.
+    const aliceId = (await alice().get('/api/v1/me').expect(200)).body.user.id as string;
+    await acme.withTenant((trx) =>
+      kSql`insert into ingest_job (tenant_id, id, source, profile, status, stage, created_by, target_folder_id, created_at, errors)
+           select ${acme.id}::uuid, gen_random_uuid(), 'upload', 'full',
+                  case when n % 50 = 0 then 'failed' when n % 97 = 0 then 'queued' else 'completed' end,
+                  (array['scan','normalize','ocr','file'])[1 + n % 4],
+                  ${aliceId}::uuid, ${acme.rootFolderId}::uuid, now() - (n || ' seconds')::interval, '[]'::jsonb
+           from generate_series(1, 6000) n`.execute(trx),
+    );
+    const owner = Db.connect({ connectionString: db.url('dms_owner'), max: 1 });
+    try {
+      await owner.tx({ tenantId: acme.id }, (trx) => kSql`analyze ingest_job`.execute(trx));
+    } finally {
+      await owner.destroy();
+    }
+    const explain = (where: ReturnType<typeof kSql>) =>
+      acme.withTenant(async (trx) => {
+        const r = await kSql<{ 'QUERY PLAN': unknown }>`explain (format json)
+          select id, status, stage from ingest_job ${where} order by created_at desc, id desc limit 51`.execute(trx);
+        return JSON.stringify(r.rows[0]!['QUERY PLAN']);
+      });
+    const unfiltered = await explain(kSql``);
+    expect(unfiltered).toContain('ingest_job_created_idx');
+    expect(unfiltered).not.toContain('Seq Scan');
+    const failedAtOcr = await explain(kSql`where status = 'failed' and stage = 'ocr'`);
+    expect(failedAtOcr).toContain('ingest_job_stage_idx');
+    expect(failedAtOcr).not.toContain('Seq Scan');
+    const failedOnly = await explain(kSql`where status = 'failed'`);
+    expect(failedOnly).not.toContain('Seq Scan');
   });
 });

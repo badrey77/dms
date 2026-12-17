@@ -6,4 +6,35 @@
  * OpenAPI spec version: 0.1.0
  */
 
-export type PipelineStatsByStatus = {[key: string]: number};
+export type PipelineStatsByStatus = {
+  /**
+   * @minimum 0
+   * @maximum 9007199254740991
+   */
+  cancelled: number;
+  /**
+   * @minimum 0
+   * @maximum 9007199254740991
+   */
+  completed: number;
+  /**
+   * @minimum 0
+   * @maximum 9007199254740991
+   */
+  failed: number;
+  /**
+   * @minimum 0
+   * @maximum 9007199254740991
+   */
+  queued: number;
+  /**
+   * @minimum 0
+   * @maximum 9007199254740991
+   */
+  review: number;
+  /**
+   * @minimum 0
+   * @maximum 9007199254740991
+   */
+  running: number;
+};

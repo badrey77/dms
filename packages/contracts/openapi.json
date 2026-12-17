@@ -4943,21 +4943,37 @@
             "type": "array"
           },
           "byStatus": {
-            "additionalProperties": {
-              "maximum": 9007199254740991,
-              "minimum": 0,
-              "type": "integer"
-            },
-            "propertyNames": {
-              "enum": [
-                "queued",
-                "running",
-                "review",
-                "completed",
-                "failed",
-                "cancelled"
-              ],
-              "type": "string"
+            "properties": {
+              "cancelled": {
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "completed": {
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "failed": {
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "queued": {
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "review": {
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "running": {
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              }
             },
             "required": [
               "queued",
@@ -4975,15 +4991,24 @@
             "type": "integer"
           },
           "failedByCode": {
-            "additionalProperties": {
-              "maximum": 9007199254740991,
-              "minimum": 0,
-              "type": "integer"
+            "items": {
+              "properties": {
+                "code": {
+                  "type": "string"
+                },
+                "count": {
+                  "maximum": 9007199254740991,
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "code",
+                "count"
+              ],
+              "type": "object"
             },
-            "propertyNames": {
-              "type": "string"
-            },
-            "type": "object"
+            "type": "array"
           },
           "failedLast24h": {
             "maximum": 9007199254740991,

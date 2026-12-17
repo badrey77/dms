@@ -367,7 +367,7 @@ export * from './pipelineStatsByStageItem';
 export * from './pipelineStatsByStageItemAvgSeconds24h';
 export * from './pipelineStatsByStageItemStage';
 export * from './pipelineStatsByStatus';
-export * from './pipelineStatsFailedByCode';
+export * from './pipelineStatsFailedByCodeItem';
 export * from './pipelineStatsOldestQueuedAt';
 export * from './planListOutput';
 export * from './planOutput';

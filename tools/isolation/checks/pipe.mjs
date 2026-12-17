@@ -23,7 +23,7 @@ import https from 'node:https';
 import { createHash, randomUUID } from 'node:crypto';
 
 const PIPE_QUEUE = /^(ingest|upload)\./;
-const PIPE_EVENTS = ['ingest.completed', 'ingest.failed', 'rendition.created', 'document.text_extracted'];
+const PIPE_EVENTS = ['ingest.completed', 'ingest.failed', 'rendition.created', 'document.text_extracted', 'ingest.stage_changed'];
 const prefixOf = (key) => /(?:^|\/)tenants\/([0-9a-f-]{36})\//.exec(key ?? '')?.[1];
 
 /** Default HTTP client: no fetch, because Node cannot resolve *.localhost everywhere. */

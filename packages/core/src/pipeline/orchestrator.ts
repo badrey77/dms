@@ -1,6 +1,6 @@
 import { Logger } from '@nestjs/common';
 import { PROFILE_STAGES, newId, type IngestError, type StageName } from '@dms/contracts';
-import { IngestCompleted, IngestFailed, createEvent } from '@dms/contracts/events';
+import { IngestCompleted, IngestFailed, IngestStageChanged, createEvent } from '@dms/contracts/events';
 import type { TenantContext, Tx } from '@dms/db';
 import type { JobQueue } from '@dms/queue';
 import { MAX_JOB_ATTEMPTS, loadJob, type IngestJobRow } from '../capture/ingest-jobs.js';
@@ -141,6 +141,7 @@ export class PipelineOrchestrator {
         .set({ status: 'running', attempts: job.attempts + 1 })
         .where('id', '=', jobId)
         .execute();
+      await this.emitStage(trx, tenantId, job, stage, 'running');
       if (
         job.documentId &&
         job.profile !== 'new_version' &&
@@ -193,8 +194,10 @@ export class PipelineOrchestrator {
           null,
           errorJson(stage, err, attempt),
         );
-        if (final) await this.failJob(trx, tenantId, current, stage, err, attempt);
-        else await this.appendError(trx, current, stage, err, attempt);
+        if (final) {
+          await this.emitStage(trx, tenantId, current, stage, 'failed');
+          await this.failJob(trx, tenantId, current, stage, err, attempt);
+        } else await this.appendError(trx, current, stage, err, attempt);
       });
       if (!final) throw e;
       return 'failed';
@@ -269,6 +272,7 @@ export class PipelineOrchestrator {
           output,
           errorJson(stage, outcome.fail, attempt),
         );
+        await this.emitStage(trx, tenantId, fresh, stage, 'failed');
         await this.failJob(trx, tenantId, fresh, stage, outcome.fail, attempt);
         return 'failed';
       }
@@ -281,6 +285,7 @@ export class PipelineOrchestrator {
         output,
         null,
       );
+      await this.emitStage(trx, tenantId, fresh, stage, outcome.skipped ? 'skipped' : 'done');
       const next = nextStage(fresh.profile, stage);
       if (next) {
         await trx.updateTable('ingest_job').set({ stage: next }).where('id', '=', job.id).execute();
@@ -321,6 +326,27 @@ export class PipelineOrchestrator {
       );
       return 'completed';
     });
+  }
+
+  /** `ingest.stage_changed`: what the live "My imports" indicator and the pipeline monitor follow. */
+  private async emitStage(
+    trx: Tx,
+    tenantId: string,
+    job: IngestJobRow,
+    stage: StageName,
+    status: 'running' | 'done' | 'skipped' | 'failed',
+  ): Promise<void> {
+    await this.events.emit(
+      trx,
+      createEvent(IngestStageChanged, {
+        tenantId,
+        actor: { type: 'system', id: null, onBehalfOf: job.createdBy },
+        aggregateId: job.id,
+        ...(job.documentId && { documentId: job.documentId }),
+        ...(job.traceparent && { traceContext: { traceparent: job.traceparent } }),
+        payload: { jobId: job.id, profile: job.profile, stage, status, documentId: job.documentId },
+      }),
+    );
   }
 
   private async finishRun(

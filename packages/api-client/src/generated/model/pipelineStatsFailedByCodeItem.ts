@@ -6,4 +6,11 @@
  * OpenAPI spec version: 0.1.0
  */
 
-export type PipelineStatsFailedByCode = {[key: string]: number};
+export type PipelineStatsFailedByCodeItem = {
+  code: string;
+  /**
+   * @minimum 0
+   * @maximum 9007199254740991
+   */
+  count: number;
+};

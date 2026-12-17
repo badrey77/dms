@@ -380,13 +380,30 @@ export const getPipelineStatsResponseByStageItemQueuedMax = 9007199254740991;
 export const getPipelineStatsResponseByStageItemRunningMin = 0;
 export const getPipelineStatsResponseByStageItemRunningMax = 9007199254740991;
 
-export const getPipelineStatsResponseByStatusMinOne = 0;
-export const getPipelineStatsResponseByStatusMaxOne = 9007199254740991;,
+export const getPipelineStatsResponseByStatusCancelledMin = 0;
+export const getPipelineStatsResponseByStatusCancelledMax = 9007199254740991;
+
+export const getPipelineStatsResponseByStatusCompletedMin = 0;
+export const getPipelineStatsResponseByStatusCompletedMax = 9007199254740991;
+
+export const getPipelineStatsResponseByStatusFailedMin = 0;
+export const getPipelineStatsResponseByStatusFailedMax = 9007199254740991;
+
+export const getPipelineStatsResponseByStatusQueuedMin = 0;
+export const getPipelineStatsResponseByStatusQueuedMax = 9007199254740991;
+
+export const getPipelineStatsResponseByStatusReviewMin = 0;
+export const getPipelineStatsResponseByStatusReviewMax = 9007199254740991;
+
+export const getPipelineStatsResponseByStatusRunningMin = 0;
+export const getPipelineStatsResponseByStatusRunningMax = 9007199254740991;
+
 export const getPipelineStatsResponseCompletedLastHourMin = 0;
 export const getPipelineStatsResponseCompletedLastHourMax = 9007199254740991;
 
-export const getPipelineStatsResponseFailedByCodeMinOne = 0;
-export const getPipelineStatsResponseFailedByCodeMaxOne = 9007199254740991;,
+export const getPipelineStatsResponseFailedByCodeItemCountMin = 0;
+export const getPipelineStatsResponseFailedByCodeItemCountMax = 9007199254740991;
+
 export const getPipelineStatsResponseFailedLast24hMin = 0;
 export const getPipelineStatsResponseFailedLast24hMax = 9007199254740991;
 
@@ -405,9 +422,19 @@ export const getPipelineStatsResponse = zod.object({
   "running": zod.number().min(getPipelineStatsResponseByStageItemRunningMin).max(getPipelineStatsResponseByStageItemRunningMax),
   "stage": zod.enum(['scan', 'register', 'normalize', 'cleanup', 'ocr', 'classify', 'extract', 'validate', 'file'])
 })),
-  "byStatus": zod.record(zod.string(), zod.number().min(getPipelineStatsResponseByStatusMinOne).max(getPipelineStatsResponseByStatusMaxOne)),
+  "byStatus": zod.object({
+  "cancelled": zod.number().min(getPipelineStatsResponseByStatusCancelledMin).max(getPipelineStatsResponseByStatusCancelledMax),
+  "completed": zod.number().min(getPipelineStatsResponseByStatusCompletedMin).max(getPipelineStatsResponseByStatusCompletedMax),
+  "failed": zod.number().min(getPipelineStatsResponseByStatusFailedMin).max(getPipelineStatsResponseByStatusFailedMax),
+  "queued": zod.number().min(getPipelineStatsResponseByStatusQueuedMin).max(getPipelineStatsResponseByStatusQueuedMax),
+  "review": zod.number().min(getPipelineStatsResponseByStatusReviewMin).max(getPipelineStatsResponseByStatusReviewMax),
+  "running": zod.number().min(getPipelineStatsResponseByStatusRunningMin).max(getPipelineStatsResponseByStatusRunningMax)
+}),
   "completedLastHour": zod.number().min(getPipelineStatsResponseCompletedLastHourMin).max(getPipelineStatsResponseCompletedLastHourMax),
-  "failedByCode": zod.record(zod.string(), zod.number().min(getPipelineStatsResponseFailedByCodeMinOne).max(getPipelineStatsResponseFailedByCodeMaxOne)),
+  "failedByCode": zod.array(zod.object({
+  "code": zod.string(),
+  "count": zod.number().min(getPipelineStatsResponseFailedByCodeItemCountMin).max(getPipelineStatsResponseFailedByCodeItemCountMax)
+})),
   "failedLast24h": zod.number().min(getPipelineStatsResponseFailedLast24hMin).max(getPipelineStatsResponseFailedLast24hMax),
   "generatedAt": zod.string().datetime({}).regex(getPipelineStatsResponseGeneratedAtRegExp),
   "ocrPagesThisMonth": zod.number().min(getPipelineStatsResponseOcrPagesThisMonthMin).max(getPipelineStatsResponseOcrPagesThisMonthMax),
