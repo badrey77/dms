@@ -28,3 +28,4 @@ export type { EventEnvelope, EventActor, TraceContext } from './events/envelope.
 export * from './content/index.js';
 export * from './ingest/index.js';
 export * from './platform.js';
+export * from './autofile.js';

@@ -80,4 +80,21 @@ export const DocumentTextExtracted = defineEvent({
   }),
 });
 
-export const PIPE_EVENTS = [IngestCompleted, IngestFailed, IngestStageChanged, RenditionCreated, DocumentTextExtracted] as const;
+/**
+ * A review item (D-20) was created, claimed, released, saved as draft, resolved or rejected. Thin: the consumer
+ * re-reads `GET /review-items/{id}`. Drives the review queue badge (SSE `review.updated`).
+ */
+export const ReviewUpdated = defineEvent({
+  type: 'review.updated',
+  version: 1,
+  aggregateType: 'review_item',
+  payload: z.object({
+    reviewItemId: z.uuid(),
+    jobId: z.uuid(),
+    documentId: z.uuid(),
+    kind: z.enum(['created', 'claimed', 'released', 'draft', 'reclassified', 'resolved', 'rejected']),
+    status: z.enum(['open', 'claimed', 'resolved', 'rejected']),
+  }),
+});
+
+export const PIPE_EVENTS = [IngestCompleted, IngestFailed, IngestStageChanged, RenditionCreated, DocumentTextExtracted, ReviewUpdated] as const;
