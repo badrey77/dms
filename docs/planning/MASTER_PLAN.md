@@ -1122,15 +1122,18 @@ Phases are sequential **demo milestones**. Streams overlap by working ahead:
 | ID | Stream | Step | Size | Depends on | ★ |
 |---|---|---|---|---|---|
 | T8.01 | CORE | SSE `GET /me/stream` + realtime consumer (NOTIFY fan-out) | M | T5.01 | ★ |
+| T8.02 | CORE | Arabic search (added 2026-12-17): normalization in indexing and queries (strip tashkeel and tatweel, unify alef/hamza forms, ى→ي, ة→ه) via a text-search config or a normalizing function; snippets and highlights work on RTL text; OCR language setting on tenant and folder | S | T5.02 | ★ |
 | T8.20 | PIPE | Sidecar `/cleanup` + `/ocr` (ocrmypdf, hOCR → words JSON, confidence) | L | T1.27 | ★ |
 | T8.21 | PIPE | `cleanup` + `ocr` stages; `full` profile skeleton (classify/extract/validate pass-through); `new_version` runs OCR | M | T8.20 | ★ |
 | T8.22 | PIPE | Gotenberg in `normalize` (Office, HTML, `.eml`); allowlist extended | M | T1.26 | ★ |
 | T8.23 | PIPE | Retry from stage, cancel, DLQ operations; `GET /admin/jobs`, `GET /admin/pipeline/stats` | S | T2.20 | ★ |
+| T8.24 | PIPE | Arabic-script OCR (added 2026-12-17): Tesseract `ara` (+ `fas`/`urd` optional) traineddata in the sidecar; language from tenant default / folder setting / upload option, with script auto-detect (OSD) and `ara+eng` for mixed pages; words JSON keeps RTL reading order and per-word direction | M | T8.20 | ★ |
 | T8.40 | UI | Upload drawer S12 (Uppy, resumable multipart, folder upload, destination picker) | L | T1.42 | ★ |
 | T8.41 | UI | SSE client + Query invalidation (polling fallback) | S | T8.01 | ★ |
 | T8.42 | UI | My imports S13 (stage indicator, errors, retry from stage) | M | T8.23 | ★ |
 | T8.43 | UI | Admin Pipeline monitor A5 (stats, failed jobs, bulk retry) | M | T8.23 | ★ |
-| T8.90 | CORE | `pnpm demo:phase8` (fixtures: `scan-contract-300dpi.tif`, `memo.docx`, `big-1gb.pdf` generator) | S | — | ★ |
+| T8.44 | UI | RTL support for Arabic content (added 2026-12-17): Text view, search snippets, metadata and annotations use `dir="auto"`/bidi isolation; OCR language picker in the upload drawer and folder settings | S | T8.24 | ★ |
+| T8.90 | CORE | `pnpm demo:phase8` (fixtures: `scan-contract-300dpi.tif`, `memo.docx`, `big-1gb.pdf` generator, `scan-arabic-letter.tif`) | S | — | ★ |
 
 **Demo script — Phase 8.**
 1. `pnpm demo:phase8`; log in as `alice`. Drag `tools/demo/fixtures/scan-contract-300dpi.tif` and `memo.docx` onto the Browse area. Expected: the upload drawer opens with the current folder as destination.
@@ -1139,6 +1142,7 @@ Phases are sequential **demo milestones**. Streams overlap by working ahead:
 4. Open `memo.docx`. Expected: rendered pages (PDF rendition), and the original downloads as .docx.
 5. Start uploading `big-1gb.pdf`, turn Wi-Fi off for 10 s and back on. Expected: the upload resumes.
 6. Run `pnpm demo:break-sidecar`, upload a scan, then run `pnpm demo:fix-sidecar`. In **Admin → Pipeline**, the job is failed at `ocr`. Choose **Retry from ocr**. Expected: it completes without re-running normalize.
+7. Upload `tools/demo/fixtures/scan-arabic-letter.tif` (a scanned Arabic letter) with OCR language **Auto** (or **Arabic**). Expected: the Text view shows the Arabic text right-to-left with confidence. Search an Arabic word from it, typed with and without diacritics (and with a different alef form). Expected: found both ways, with a right-to-left snippet.
 
 ---
 
