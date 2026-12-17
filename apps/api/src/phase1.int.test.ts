@@ -160,6 +160,12 @@ describe('folders (T1.05)', () => {
     expect(g.body.ancestors[0].rights.length).toBe(13);
   });
 
+  it('JSON GETs are no-store and never 304 on a version-only ETag (a reseeded root has the same W/"n")', async () => {
+    const r = await as('alice').get('/api/v1/folders/root').set('If-None-Match', 'W/"0", W/"1", W/"2"').expect(200);
+    expect(r.body.id).toBe(acme.rootFolderId);
+    expect(r.headers['cache-control']).toBe('no-store');
+  });
+
   it('a folder of another tenant is 404 for create and rename', async () => {
     await as('gina', globex).post('/api/v1/folders').send({ parentId: finance, name: 'x' }).expect(404);
     await as('gina', globex).patch(`/api/v1/folders/${finance}`).set('If-Match', 'W/"1"').send({ name: 'x' }).expect(404);
