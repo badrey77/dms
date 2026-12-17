@@ -6,7 +6,7 @@ kept, big uploads resume, imports show their stages live, and a failed OCR is re
 Automated version: `pnpm demo:verify 8` runs the cross-tenant probe, `pnpm test:isolation`, then the API probe
 `tools/demo/phase8-probe.mjs` (realtime stream through the edge, English scan, `memo.docx`, Arabic scan with diacritics and
 another alef form, language settings, break/fix sidecar and retry from `ocr`; each run uploads fresh copies into Finance),
-then the browser script `apps/web/e2e/demo/phase8.demo.ts` (UI stream) when it exists. Step 5 (the network drop) is by hand.
+then the browser script `apps/web/e2e/demo/phase8.demo.ts` (steps 1, 2, 3, 4, 6 and 7; re-runnable, run-stamped file names, it repairs OCR in `afterAll`). Step 5 (the network drop) is by hand.
 
 API reference: [`docs/planning/phase8-interfaces.md`](../planning/phase8-interfaces.md).
 
@@ -24,8 +24,8 @@ bytes, git-ignored; `--skip-big` skips it). Fixtures in `tools/demo/fixtures/`: 
 
 ## Steps
 
-1. Log in as `alice` / `demo` on http://acme.localhost:8080. Drag `scan-contract-300dpi.tif` and `memo.docx` onto the Browse
-   area. Expected: the upload drawer opens with the current folder as destination.
+1. Log in as `alice` / `demo` on http://acme.localhost:8080. Open **Finance**, drag `scan-contract-300dpi.tif` and `memo.docx` onto the Browse
+   area. Expected: the upload drawer opens with the current folder as destination; the OCR language reads "Inherited" (pick another to override).
 2. Open **My imports**. Expected: each job shows its stages live (scan, register, normalize, cleanup, ocr, ...) without
    reloading. Behind it, `GET /api/v1/me/stream` is a server-sent event stream (`ingest.updated`, `document.changed`,
    `folder.changed`); only the submitter and pipeline admins see an import.

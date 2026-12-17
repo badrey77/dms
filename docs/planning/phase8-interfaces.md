@@ -202,3 +202,55 @@ Migration `0027_arabic_search_ocr_settings.sql`: `dms_fold(text)`, `tenant.ocr_l
 
 `pnpm demo:phase8` (runs phase 7, checks imaging and Gotenberg, generates `big-1gb.pdf`; `--skip-big`), `pnpm demo:verify 8` (`phase8-probe.mjs`: stream, English and Arabic scans, memo.docx, settings, break/fix + retry from `ocr`), `docs/demo/phase-8.md`.
 Not run by CORE (the demo stack belongs to the user): `phase8.mjs`, `phase8-probe.mjs`, `realtime.mjs` are syntax-checked only.
+
+---
+
+# UI stream (T8.40 to T8.44)
+
+## 12. Routes and screens
+
+| Screen | Route / entry | Notes |
+|---|---|---|
+| Upload drawer (S12) | Browse **Upload**, or drop files (or a folder) on the Browse area | `UploadDialog` rendered as a side drawer (`Dialog placement="end"`). Destination = current folder, changeable in a keyboard tree (`FolderPicker`); OCR language select (default **Inherited**: no `ocrLanguage` sent) |
+| My imports (S13) | `/uploads` (nav label "My imports") | `GET /ingest?submittedBy=me`; every row has a stage list (`StageTimeline`) built from `job.stages` + `job.runs` (+ `failure.stage` when the job has no run row) |
+| Admin > Pipeline (A5) | `/admin/pipeline` (`admin.pipeline`) | stats, per-stage table, failed jobs (filters status/stage/code), **Retry from <stage>** menu, cancel, bulk **Retry N selected** |
+| Folder OCR language | Browse > More actions > "Folder OCR language..." | `PATCH /folders/{id}` `{ocrLanguage}` with If-Match; "Inherited" sends `null` |
+| Workspace OCR language | Admin > Branding > "OCR language" | `PATCH /tenant` `{ocrLanguage}`; "Automatic (server default)" sends `null` |
+| Realtime | every signed-in page (`RealtimeSync` in `AppShell`) | one `EventSource('/api/v1/me/stream')` per tab, `apps/web/src/lib/realtime.ts` |
+
+## 13. How the pieces work
+
+* **Uppy.** `@uppy/core` + `@uppy/aws-s3` **v4** (the callback API: `getUploadParameters`, `createMultipartUpload`, `signPart`, `completeMultipartUpload`).
+  v6 of the plugin only speaks the S3 protocol (`signRequest`), which does not match this API's "all part URLs up front" contract. Single PUT up to
+  64 MiB, multipart above it with 16 MiB parts (`PART_SIZE` must equal `target.partSize`, else the upload is refused client-side). Retries with delays
+  `0, 1, 3, 5, 10, 30 s`; `offline`/`online` window events pause and resume all transfers. After `complete`, one `POST /ingest` per file (own Idempotency-Key).
+* **Folder upload.** The folder button (`<input webkitdirectory>`) and a dropped folder (`webkitGetAsEntry` walk) keep relative paths. The API has no
+  "upload a tree" call, so the client creates the missing subfolders under the destination with `GET /folders/{id}/children` + `POST /folders` (a 409
+  re-lists) before `POST /ingest` for each file.
+* **Realtime mapping.** `ingest.updated` -> `['/api/v1/ingest', jobId]`, My imports list, `/admin/jobs`, pipeline stats, and the document when `documentId`
+  is set; `document.changed` -> the document and each `folderIds` children list; `folder.changed` -> the folder and `parentIds`; `resync` -> every active query.
+  After 3 errors in a row without an `open`, the stream is closed and the active queries are invalidated every 15 s; the stream is retried after 60 s. The
+  existing 1.5 s job polling is kept (it stops when a job is final), so the screens work without the stream too.
+* **Text view.** For `source: 'ocr'` the page body gets `dir` from `PageText.dir`, lines `dir="auto"`, a header "Text read by OCR (<language>), confidence N%", and
+  words with `c < 0.6` are underlined (dotted) with a title. Text is never reversed. `@dms/viewer-core` `linesOf` now takes `Word.d`: two `rtl` words are on
+  one line while the next one starts to the left (a new line when it starts to the right); between words of different direction only the vertical band decides.
+  `foldForSearch` (find in document) folds alef forms, alef maqsura and teh marbuta like `dms_fold` (diacritics are not removed there).
+* **Bidi isolation.** `<bdi dir="auto">` on search snippets, result titles, field values and tags, file names (grid, My imports, Pipeline, Home, Trash),
+  annotation notes, page titles; `dir="auto"` on `TextField`/`TextAreaField` inputs (`@dms/ui`).
+* **Viewer.** Word/Excel/PowerPoint/ODT/HTML/eml (`isConvertedType`) load `renditions/normalized_pdf` through pdf.js like PDFs; Download > Original serves the original.
+
+## 14. Mismatches and gaps found
+
+* `POST /admin/jobs/{id}/retry` requires an `Idempotency-Key` (section 4) but the generated client has no such parameter: `retryAdminJobFromStage` adds the header through the request options.
+* `@dms/api-client` re-exports the generated admin job routes selectively (`phase8/api.ts`); the generated `ingest` module is not exported (the hand-written Phase 1/2 wrappers cover it).
+* `OCR_LANGUAGE_CHOICES` is duplicated in `@dms/api-client` (the web app does not depend on `@dms/contracts`); keep it equal to `packages/contracts/src/ingest/ingest.ts`.
+* Folders show only their own `ocrLanguage` (no inherited value is returned), so the folder dialog says "Inherited" when none is set; the workspace default is only readable by `admin.tenant`.
+* A submitter's **Retry** in My imports is the existing `POST /ingest/{id}/retry` (transient failures only); "Retry from <stage>" is admin-only (Pipeline). `IngestJob` carries the submitter as an id only, so Pipeline shows no submitter name.
+* A page reload loses an in-flight upload (no Golden Retriever persistence): resume covers network drops, not reloads. Demo step 5 (Wi-Fi off 10 s) is manual.
+* Folder upload and the network drop are mock/manual only; the browser test of the drawer in mock mode drives a directory input with Playwright.
+* The mock build (`VITE_MOCK=1`) simulates the `full` profile for names containing `ocr`, `arabic`, `.docx`, `.eml` (`ocrfail`/`convfail` fail at ocr/normalize); seed `dms.mock.sample=phase8`.
+
+## 15. Tests
+
+`apps/web/src/lib/realtime.test.ts` (2), `apps/web/src/features/phase8.test.tsx` (4), `packages/viewer-core` Arabic lines/folding (2),
+`apps/web/e2e/phase8.spec.ts` (5, mock, axe on each new route, dialog and menu), `apps/web/e2e/demo/phase8.demo.ts` (real stack, steps 1, 2, 3, 4, 6, 7).
