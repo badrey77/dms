@@ -12,7 +12,6 @@ import { boxCenter, reviewNav } from '../support/phase9';
  *
  * Re-runnable: every upload gets a run-stamped copy of the fixture name, and the reviewer picks the item by that name, so documents of earlier
  * runs (still active, or still in the queue) never collide. Credentials: alice, ivan, all with the password `demo` (tools/demo/phase9.mjs).
- * Not run by the UI stream (the demo stack belongs to the user); it is type-checked and lint-clean only.
  */
 const PORT = process.env.DMS_EDGE_PORT ?? '8080';
 const acme = `http://acme.localhost:${PORT}`;
@@ -85,6 +84,9 @@ test.describe('Phase 9 demo', () => {
     await page.getByRole('tab', { name: 'Metadata' }).click();
     await expect(page.getByText('Invoice', { exact: true }).first()).toBeVisible();
     await expect(page.getByText('Invoice no', { exact: true }).first()).toBeVisible();
+    // Step 2: the Metadata tab shows the extracted values with their source and confidence, as text.
+    await expect(page.getByText('Globex SARL', { exact: true })).toBeVisible();
+    for (const key of ['invoice_no', 'vendor', 'date', 'amount']) await expect(page.getByTestId(`field-provenance-${key}`)).toHaveText(/^Source: extraction · confidence \d+%$/);
   });
 
   test('steps 3 and 4: ivan sees the queue badge, the reason and the focus on Vendor; click-to-capture and Ctrl+Enter resolve the item', async () => {
@@ -98,19 +100,21 @@ test.describe('Phase 9 demo', () => {
     await expectNoAxeViolations(page, 'review queue');
     await queue.getByRole('button', { name: `Open ${DEGRADED.name}` }).click();
 
-    await expect(page.getByTestId('review-reasons')).toContainText(/Vendor/);
+    await expect(page.getByTestId('review-reasons')).toContainText(/Low confidence: vendor \d+%/i);
     const vendor = page.getByTestId('review-field-vendor').getByRole('textbox');
     await expect(vendor).toBeFocused();
     await expect(page.getByTestId('review-page')).toHaveAttribute('data-loaded', 'true');
+    // Zoomed to the vendor's box: 150 %, and the box is on screen without scrolling.
+    await expect(page.getByTestId('review-workbench').getByText('150%', { exact: true })).toBeVisible();
+    await expect(page.getByTestId('field-box-vendor')).toBeInViewport();
     await expectNoAxeViolations(page, 'review workbench');
 
     // The page is scrolled to the vendor's box; click the vendor name, as the demo script says.
     const c = await boxCenter(page, 'vendor');
     await page.mouse.click(c.x, c.y);
-    await expect(vendor).not.toHaveValue('');
+    // A click takes the phrase under it: the whole vendor name, without the label.
+    await expect(vendor).toHaveValue('Acme SA');
     await expect(page.getByTestId('review-field-vendor').getByText('Entered by you')).toBeVisible();
-    // Whatever the click read, the demo's vendor is Acme SA: type it when the OCR split it differently.
-    if ((await vendor.inputValue()) !== 'Acme SA') await vendor.fill('Acme SA');
     await expect(page.getByTestId('review-draft-status')).toHaveText('Draft saved');
 
     await page.keyboard.press('Control+Enter');
@@ -118,13 +122,13 @@ test.describe('Phase 9 demo', () => {
     await expect(page.getByRole('grid', { name: 'Review queue' }).or(page.getByText('Nothing to review'))).not.toContainText(DEGRADED.name);
   });
 
-  test('step 5: alice finds the reviewed invoice by its vendor', async () => {
+  test('step 5: alice finds the reviewed invoice by amount and vendor', async () => {
     test.setTimeout(180_000);
     const page = alice.page;
     await expect
       .poll(
         async () => {
-          await page.goto(`${acme}/search?q=${encodeURIComponent('vendor:"Acme SA"')}`);
+          await page.goto(`${acme}/search?q=${encodeURIComponent('amount:>1000 vendor:"Acme SA"')}`);
           await expect(page.getByTestId('search-count')).toHaveText(/^[\d,]+ results?$/);
           return page.getByTestId('search-result').filter({ hasText: DEGRADED.name }).count();
         },
