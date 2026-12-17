@@ -246,8 +246,8 @@ Not run by CORE (the demo stack belongs to the user): `phase8.mjs`, `phase8-prob
 * `OCR_LANGUAGE_CHOICES` is duplicated in `@dms/api-client` (the web app does not depend on `@dms/contracts`); keep it equal to `packages/contracts/src/ingest/ingest.ts` (checked by `packages/api-client/src/phase8.test.ts`).
 * Folders show only their own `ocrLanguage` (no inherited value is returned), so the folder dialog says "Inherited" when none is set; the workspace default is only readable by `admin.tenant`.
 * A submitter's **Retry** in My imports is the existing `POST /ingest/{id}/retry` (transient failures only); "Retry from <stage>" is admin-only (Pipeline). `IngestJob` carries the submitter as an id only, so Pipeline shows no submitter name.
-* A page reload loses an in-flight upload (no Golden Retriever persistence): resume covers network drops, not reloads. Demo step 5 (Wi-Fi off 10 s) is manual.
-* Folder upload and the network drop are mock/manual only; the browser test of the drawer in mock mode drives a directory input with Playwright.
+* A page reload loses an in-flight upload (no Golden Retriever persistence): resume covers network drops, not reloads. The API has no list-parts route: the uploader remembers the parts sent (`s3-multipart:part-uploaded`) and answers `listParts` with them on resume. Demo step 5 runs in the real-stack browser script with Playwright offline mode.
+* Folder upload is mock-only; the browser test of the drawer in mock mode drives a directory input with Playwright.
 * The mock build (`VITE_MOCK=1`) simulates the `full` profile for names containing `ocr`, `arabic`, `.docx`, `.eml` (`ocrfail`/`convfail` fail at ocr/normalize); seed `dms.mock.sample=phase8`.
 
 ## 15. Tests
