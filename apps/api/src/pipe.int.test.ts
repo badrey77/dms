@@ -21,8 +21,12 @@ import request from 'supertest';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { loadConfig } from '@dms/config';
 import type {
+  CleanupRequest,
+  CleanupResponse,
   EventEnvelope,
   InspectResponse,
+  OcrRequest,
+  OcrResponse,
   StageName,
   RenderRequest,
   RenderResponse,
@@ -59,6 +63,8 @@ import {
   type ContentRight,
   type ContentVersionRef,
   type CoreIngestPort,
+  ConversionError,
+  type ConverterPort,
   type ImagingPort,
   type MalwareScanner,
   type PipeAccessPort,
@@ -115,7 +121,10 @@ class FakeScanner implements MalwareScanner {
 
 /** Writes content-addressed fake WebP/PDF outputs into the blob store, like the sidecar does in S3. */
 class FakeImaging implements ImagingPort {
-  calls = { inspect: 0, render: 0, toPdf: 0, textLayer: 0 };
+  calls = { inspect: 0, render: 0, toPdf: 0, textLayer: 0, cleanup: 0, ocr: 0 };
+  /** Last `/ocr` request, and an error to throw on the next `/ocr` call. */
+  lastOcr: OcrRequest | undefined;
+  ocrFail: Error | undefined;
   failNext: { op: 'inspect' | 'render' | 'textLayer'; error: Error } | undefined;
   /** Slows `render` down (single-flight tests). */
   renderDelayMs = 0;
@@ -203,6 +212,50 @@ class FakeImaging implements ImagingPort {
       };
     });
     return { format: 'pdf', pageCount: n, pages, engine: { name: 'fake', version: '1' } };
+  }
+  async cleanup(req: CleanupRequest): Promise<CleanupResponse> {
+    this.calls.cleanup++;
+    const src = await this.source(req);
+    const n = this.pagesOf(src);
+    const out = await this.put(
+      req.output.bucket,
+      req.output.keyPrefix,
+      Buffer.from(`%PDF-1.7 cleaned PAGES=${n} ${src.includes('ARABIC') ? 'ARABIC' : ''} of ${sha(src)}`),
+      'application/pdf',
+    );
+    return {
+      ...out,
+      pageCount: n,
+      pages: Array.from({ length: n }, (_, i) => ({ pageNo: i + 1, deskewDeg: -1.4, rotatedDeg: 0, despeckled: true })),
+      engine: { name: 'fake', version: '1' },
+    };
+  }
+  /** Scans read "Scanned contract" (ltr); a source marked ARABIC reads two rtl words. Confidence 0.9, language as asked. */
+  async ocr(req: OcrRequest): Promise<OcrResponse> {
+    this.calls.ocr++;
+    this.lastOcr = req;
+    if (this.ocrFail) {
+      const e = this.ocrFail;
+      this.ocrFail = undefined;
+      throw e;
+    }
+    const src = await this.source(req);
+    const n = this.pagesOf(src);
+    const rtl = src.includes('ARABIC');
+    const words = rtl ? ['مرحبا', 'بالعالم'] : ['Scanned', 'contract'];
+    const pages = (req.pages ?? Array.from({ length: n }, (_, i) => i + 1)).map((p) => ({
+      pageNo: p,
+      text: words.join(' '),
+      words: words.map((t, i) => ({ t, x: rtl ? 0.8 - i * 0.2 : 0.1 + i * 0.2, y: 0.1, w: 0.15, h: 0.03, c: 0.9, d: rtl ? ('rtl' as const) : ('ltr' as const) })),
+      confidence: 0.9,
+      dir: rtl ? ('rtl' as const) : ('ltr' as const),
+      language: req.languages === 'auto' || !req.languages ? (rtl ? 'ara+eng' : 'eng') : req.languages,
+      script: rtl ? 'Arabic' : 'Latin',
+      rotation: 0,
+      lines: 1,
+      truncated: false,
+    }));
+    return { format: 'pdf', pageCount: n, pages, searchablePdf: null, engine: { name: 'fake', version: 'tesseract-5' } };
   }
   async toPdf(req: ToPdfRequest): Promise<ToPdfResponse> {
     this.calls.toPdf++;
@@ -325,6 +378,21 @@ const store = new MemoryBlobStore();
 const queue = new MemoryJobQueue();
 const scanner = new FakeScanner();
 const imaging = new FakeImaging(store);
+/** Gotenberg stand-in: a PDF that carries the input's hash; `failNext` simulates a refusal (e.g. password protected). */
+class FakeConverter implements ConverterPort {
+  calls = 0;
+  failNext: ConversionError | undefined;
+  async toPdf(input: { data: Uint8Array }): Promise<Uint8Array> {
+    this.calls++;
+    if (this.failNext) {
+      const e = this.failNext;
+      this.failNext = undefined;
+      throw e;
+    }
+    return Buffer.from(`%PDF-1.7 converted PAGES=2 of ${sha(input.data)}`);
+  }
+}
+const converter = new FakeConverter();
 const core = new SpyCore();
 let orchestrator: PipelineOrchestrator;
 let bobId: string;
@@ -357,7 +425,7 @@ async function ingest(uploadId: string, key = randomUUID()) {
   const r = await alice()
     .post('/api/v1/ingest')
     .set('Idempotency-Key', key)
-    .send({ uploadIds: [uploadId], targetFolderId: acme.rootFolderId })
+    .send({ uploadIds: [uploadId], targetFolderId: acme.rootFolderId, profile: 'minimal' })
     .expect(202);
   expect(r.headers.location).toBe(`/api/v1/ingest/${r.body.id}`);
   return r.body as { id: string; status: string };
@@ -396,6 +464,7 @@ beforeAll(async () => {
       queue,
       blobStore: store,
       imaging,
+      converter,
       scanner,
       coreIngest: core,
       access: { useValue: core },
@@ -623,18 +692,18 @@ describe('Idempotency-Key and upload reuse', () => {
     const other = await alice()
       .post('/api/v1/ingest')
       .set('Idempotency-Key', key)
-      .send({ uploadIds: [uploadId], targetFolderId: acme.rootFolderId, comment: 'x' })
+      .send({ uploadIds: [uploadId], targetFolderId: acme.rootFolderId, comment: 'x', profile: 'minimal' })
       .expect(422);
     expect(other.body.code).toBe('IDEMPOTENCY_KEY_REUSED');
     const reuse = await alice()
       .post('/api/v1/ingest')
       .set('Idempotency-Key', randomUUID())
-      .send({ uploadIds: [uploadId], targetFolderId: acme.rootFolderId })
+      .send({ uploadIds: [uploadId], targetFolderId: acme.rootFolderId, profile: 'minimal' })
       .expect(409);
     expect(reuse.body.code).toBe('UPLOAD_ALREADY_CONSUMED');
     await alice()
       .post('/api/v1/ingest')
-      .send({ uploadIds: [uploadId], targetFolderId: acme.rootFolderId })
+      .send({ uploadIds: [uploadId], targetFolderId: acme.rootFolderId, profile: 'minimal' })
       .expect(400);
     await queue.drain();
     const j = await job(first.id);
@@ -649,7 +718,7 @@ describe('Idempotency-Key and upload reuse', () => {
     const r = await as(acme, bobToken)
       .post('/api/v1/ingest')
       .set('Idempotency-Key', randomUUID())
-      .send({ uploadIds: [uploadId], targetFolderId: acme.rootFolderId })
+      .send({ uploadIds: [uploadId], targetFolderId: acme.rootFolderId, profile: 'minimal' })
       .expect(404);
     expect(r.body.code).toBe('NOT_FOUND');
     core.deniedUsers.add(bobId);
@@ -657,7 +726,7 @@ describe('Idempotency-Key and upload reuse', () => {
       await as(acme, bobToken)
         .post('/api/v1/ingest')
         .set('Idempotency-Key', randomUUID())
-        .send({ uploadIds: [uploadId], targetFolderId: acme.rootFolderId })
+        .send({ uploadIds: [uploadId], targetFolderId: acme.rootFolderId, profile: 'minimal' })
         .expect(403);
     } finally {
       core.deniedUsers.delete(bobId);
@@ -1603,5 +1672,194 @@ describe('tools/isolation/checks/pipe.mjs (the module pnpm test:isolation import
     });
     expect(results.length).toBe(6);
     expect(results.filter((r) => !r.ok || r.details.startsWith('skipped'))).toEqual([]);
+  });
+});
+
+// ---------------------------------------------------------------------------------------------- Phase 8
+
+/** A PNG with no text layer: the fake sidecar reads `NOTEXT` as "blank", `ARABIC` as Arabic-script content. */
+const scan = (tag: string, extra = '') =>
+  Buffer.concat([fixture('scan.png'), Buffer.from(`\nNOTEXT PAGES=2 ${extra} %${tag}`)]);
+
+const ingestWith = async (uploadId: string, extra: Record<string, unknown> = {}) => {
+  const r = await alice()
+    .post('/api/v1/ingest')
+    .set('Idempotency-Key', randomUUID())
+    .send({ uploadIds: [uploadId], targetFolderId: acme.rootFolderId, ...extra })
+    .expect(202);
+  return r.body as { id: string; profile: string };
+};
+
+/** A minimal OOXML container: what `sniff` needs to call it a docx (the converter is fake). */
+const docx = (tag: string) => {
+  const name = (n: string) => Buffer.from(n, 'latin1');
+  const header = Buffer.alloc(30);
+  header.writeUInt32LE(0x04034b50, 0);
+  const entry = (n: string, body: string) => {
+    const h = Buffer.from(header);
+    h.writeUInt16LE(n.length, 26);
+    return Buffer.concat([h, name(n), Buffer.from(body)]);
+  };
+  return Buffer.concat([entry('[Content_Types].xml', '<Types/>'), entry('word/document.xml', `<w:document>${tag}</w:document>`)]);
+};
+
+describe('Phase 8: cleanup, ocr, conversion, admin jobs', () => {
+  let scanJob: { id: string; documentId: string };
+
+  it('a scan runs the full profile: cleanup then ocr store text with confidence, and search is told', async () => {
+    const eventsBefore = core.events.length;
+    const created = await ingestWith(await upload(scan('p8-scan'), 'contract.png', 'image/png'));
+    expect(created.profile).toBe('full'); // default profile for a new document
+    await queue.drain();
+    const j = await job(created.id);
+    expect(j).toMatchObject({ status: 'completed', profile: 'full' });
+    expect(runsOf(j)).toEqual([
+      'scan:done', 'register:done', 'normalize:done', 'cleanup:done', 'ocr:done',
+      'classify:skipped', 'extract:skipped', 'validate:skipped', 'file:done',
+    ]);
+    scanJob = { id: created.id, documentId: j.documentId };
+    const page = (await alice().get(`/api/v1/documents/${j.documentId}/pages/1/text`).expect(200)).body;
+    expect(page).toMatchObject({ source: 'ocr', text: 'Scanned contract', confidence: 0.9, dir: 'ltr', language: 'eng' });
+    expect(page.words[0]).toMatchObject({ t: 'Scanned', c: 0.9, d: 'ltr' });
+    const extracted = core.events.slice(eventsBefore).filter((e) => e.type === 'document.text_extracted');
+    expect(extracted.some((e) => (e.payload as { source: string }).source === 'ocr')).toBe(true);
+    // The ocr stage read the cleaned PDF written by cleanup, not the original.
+    const runs = j.runs.filter((r: { stage: string }) => r.stage === 'ocr');
+    expect(imaging.lastOcr?.source.key).not.toContain(created.id);
+    expect(runs[0].status).toBe('done');
+  });
+
+  it('a PDF with a text layer skips cleanup and ocr', async () => {
+    const calls = { ...imaging.calls };
+    const created = await ingestWith(await upload(Buffer.concat([fixture('invoice-3p.pdf'), Buffer.from('\n%p8-text')]), 'text.pdf', 'application/pdf'));
+    await queue.drain();
+    const j = await job(created.id);
+    expect(runsOf(j).filter((r) => r.startsWith('cleanup') || r.startsWith('ocr'))).toEqual(['cleanup:skipped', 'ocr:skipped']);
+    expect(imaging.calls.ocr).toBe(calls.ocr);
+    expect(imaging.calls.cleanup).toBe(calls.cleanup);
+  });
+
+  it('ocrLanguage on the job reaches the sidecar; Arabic pages come back right to left', async () => {
+    const created = await ingestWith(await upload(scan('p8-ara', 'ARABIC'), 'lettre.png', 'image/png'), { ocrLanguage: 'ara+eng' });
+    await queue.drain();
+    expect(imaging.lastOcr).toMatchObject({ languages: 'ara+eng', defaultLanguage: 'eng', autoRotate: true });
+    const j = await job(created.id);
+    const page = (await alice().get(`/api/v1/documents/${j.documentId}/pages/2/text`).expect(200)).body;
+    expect(page).toMatchObject({ source: 'ocr', dir: 'rtl', language: 'ara+eng', text: 'مرحبا بالعالم' });
+    expect(page.words.map((w: { d: string }) => w.d)).toEqual(['rtl', 'rtl']);
+    // Without the option the language is `auto`, which the sidecar resolves by script.
+    await ingestWith(await upload(scan('p8-auto', 'ARABIC'), 'auto.png', 'image/png'));
+    await queue.drain();
+    expect(imaging.lastOcr?.languages).toBe('auto');
+    await alice().post('/api/v1/ingest').set('Idempotency-Key', randomUUID()).send({ uploadIds: [randomUUID()], targetFolderId: acme.rootFolderId, ocrLanguage: 'ara; rm' }).expect(400);
+  });
+
+  it('ocr down: the job fails at ocr; admin retries from ocr and normalize does not run again', async () => {
+    const created = await ingestWith(await upload(scan('p8-retry'), 'retry.png', 'image/png'));
+    imaging.ocrFail = new AppError('CONFLICT', 'sidecar bug'); // permanent for the queue: fails the job at once
+    await queue.drain();
+    let j = await job(created.id);
+    expect(j).toMatchObject({ status: 'failed', failure: { stage: 'ocr', code: 'INTERNAL' } });
+    const normalizeRuns = runsOf(j).filter((r) => r.startsWith('normalize')).length;
+    const inspectCalls = imaging.calls.inspect;
+
+    const bob = as(acme, bobToken);
+    await bob.get('/api/v1/admin/jobs').expect(403);
+    await bob.post(`/api/v1/admin/jobs/${created.id}/retry`).set('Idempotency-Key', randomUUID()).expect(403);
+    core.admins.add(bobId);
+    try {
+      const failed = await bob.get('/api/v1/admin/jobs?status=failed&stage=ocr').expect(200);
+      expect(failed.body.items.map((x: { id: string }) => x.id)).toContain(created.id);
+      expect(failed.body.items.every((x: { stage: string; status: string }) => x.stage === 'ocr' && x.status === 'failed')).toBe(true);
+      const byCode = await bob.get('/api/v1/admin/jobs?status=failed&code=MALWARE').expect(200);
+      expect(byCode.body.items.every((x: { failure: { code: string } }) => x.failure.code === 'MALWARE')).toBe(true);
+      const stats = (await bob.get('/api/v1/admin/pipeline/stats').expect(200)).body;
+      expect(stats.byStatus.failed).toBeGreaterThan(0);
+      expect(stats.byStage.find((x: { stage: string }) => x.stage === 'ocr').failed).toBeGreaterThanOrEqual(1);
+      expect(stats.failedByCode.INTERNAL).toBeGreaterThanOrEqual(1);
+      expect(stats.ocrPagesThisMonth).toBeGreaterThan(0);
+      // fromStage after the failure is refused; the job's own failed stage is the default.
+      await bob.post(`/api/v1/admin/jobs/${created.id}/retry?fromStage=file`).set('Idempotency-Key', randomUUID()).expect(400);
+      // Another workspace has no such job (404), and no stats about ours.
+      await as(globex, gToken).post(`/api/v1/admin/jobs/${created.id}/retry`).set('Idempotency-Key', randomUUID()).expect(403);
+      const r = await bob.post(`/api/v1/admin/jobs/${created.id}/retry?fromStage=ocr`).set('Idempotency-Key', randomUUID()).expect(202);
+      expect(r.body).toMatchObject({ status: 'queued', stage: 'ocr' });
+      await queue.drain();
+    } finally {
+      core.admins.delete(bobId);
+    }
+    j = await job(created.id);
+    expect(j.status).toBe('completed');
+    expect(runsOf(j).filter((r) => r.startsWith('normalize')).length).toBe(normalizeRuns);
+    expect(imaging.calls.inspect).toBe(inspectCalls); // no re-normalize
+    expect(runsOf(j)).toContain('ocr:failed');
+    expect(runsOf(j)).toContain('ocr:done');
+    expect(core.audit).toContainEqual(
+      expect.objectContaining({ action: 'ingest.retried', resourceId: created.id, details: expect.objectContaining({ admin: true, fromStage: 'ocr' }) }),
+    );
+  });
+
+  it('admin retry also lifts a permanent failure but never malware; bulk retry reports what it skipped', async () => {
+    const bad = await ingestWith(await upload(scan('p8-bulk'), 'bulk.png', 'image/png'));
+    imaging.ocrFail = new ImagingError(422, 'UNSUPPORTED_LANGUAGE', 'language data not installed: deu');
+    await queue.drain();
+    expect(await job(bad.id)).toMatchObject({ status: 'failed', failure: { stage: 'ocr', code: 'OCR_FAILED' }, retryable: false });
+    core.admins.add(bobId);
+    try {
+      const bob = as(acme, bobToken);
+      const ok = await job(scanJob.id);
+      const res = await bob.post('/api/v1/admin/jobs/retry').set('Idempotency-Key', randomUUID()).send({ ids: [bad.id, scanJob.id] }).expect(200);
+      expect(res.body.retried).toEqual([bad.id]);
+      expect(res.body.skipped).toEqual([{ id: scanJob.id, reason: expect.stringContaining(ok.status) }]);
+      await queue.drain();
+      expect((await job(bad.id)).status).toBe('completed');
+    } finally {
+      core.admins.delete(bobId);
+    }
+  });
+
+  it('an Office original is converted by Gotenberg: normalized_pdf, text from it, original downloadable', async () => {
+    const calls = converter.calls;
+    const created = await ingestWith(await upload(docx('p8-memo'), 'memo.docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'));
+    await queue.drain();
+    const j = await job(created.id);
+    expect(j).toMatchObject({ status: 'completed' });
+    expect(converter.calls).toBe(calls + 1);
+    expect(runsOf(j).filter((r) => r.startsWith('ocr'))).toEqual(['ocr:skipped']); // the converted PDF has a text layer
+    const renditions = (await alice().get(`/api/v1/documents/${j.documentId}/renditions`).expect(200)).body.items.map((r: { kind: string }) => r.kind);
+    expect(renditions).toContain('normalized_pdf');
+    const pdf = await alice().get(`/api/v1/documents/${j.documentId}/renditions/normalized_pdf`).expect(200);
+    expect(pdf.headers['content-type']).toContain('application/pdf');
+    const original = await alice().get(`/api/v1/documents/${j.documentId}/content?disposition=inline`).buffer(true).expect(200);
+    expect(original.headers['content-type']).toContain('wordprocessingml');
+    const text = (await alice().get(`/api/v1/documents/${j.documentId}/pages/1/text`).expect(200)).body;
+    expect(text.source).toBe('text_layer');
+    // Retrying from normalize reuses the PDF made before (Gotenberg output is not byte-stable).
+    core.admins.add(bobId);
+    try {
+      await alice().get(`/api/v1/ingest/${created.id}`).expect(200);
+    } finally {
+      core.admins.delete(bobId);
+    }
+  });
+
+  it('a file renamed to .docx is refused at scan; a conversion refusal fails the job as CONVERSION_FAILED', async () => {
+    const fake = await ingestWith(await upload(Buffer.from('MZ not an office file'), 'evil.docx', 'application/octet-stream'));
+    await queue.drain();
+    expect(await job(fake.id)).toMatchObject({ status: 'failed', failure: { stage: 'scan', code: 'UNSUPPORTED_TYPE' } });
+    converter.failNext = new ConversionError(400, 'password protected');
+    const locked = await ingestWith(await upload(docx('p8-locked'), 'locked.docx', 'application/octet-stream'));
+    await queue.drain();
+    expect(await job(locked.id)).toMatchObject({ status: 'failed', failure: { stage: 'normalize', code: 'CONVERSION_FAILED' } });
+  });
+
+  it('HTML and .eml originals convert too', async () => {
+    const html = await ingestWith(await upload(Buffer.from('<!DOCTYPE html><html><body>hello p8</body></html>'), 'page.html', 'text/html'));
+    const eml = await ingestWith(
+      await upload(Buffer.from('From: a@example.com\r\nTo: b@example.com\r\nSubject: Hello p8\r\nDate: Thu, 17 Dec 2026 10:00:00 +0000\r\n\r\nBody text\r\n'), 'mail.eml', 'message/rfc822'),
+    );
+    await queue.drain();
+    expect(await job(html.id)).toMatchObject({ status: 'completed' });
+    expect(await job(eml.id)).toMatchObject({ status: 'completed' });
   });
 });

@@ -130,7 +130,8 @@ function decodeWords(v: string): string {
 /** Mail HTML is untrusted: no scripts, handlers, frames, forms, remote stylesheets/images (the converter has no network anyway). */
 function sanitize(html: string): string {
   return html
-    .replace(/<(script|iframe|object|embed|form|link|meta|base)\b[\s\S]*?(<\/\1>|\/?>)/gi, '')
+    .replace(/<(script|iframe|object|form|style)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, '')
+    .replace(/<\/?(script|iframe|object|embed|form|link|meta|base)\b[^>]*>/gi, '')
     .replace(/\son\w+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '')
     .replace(/(src|href)\s*=\s*("\s*(?:https?:|\/\/)[^"]*"|'\s*(?:https?:|\/\/)[^']*')/gi, '$1="#"')
     .replace(/<\/?(html|head|body)\b[^>]*>/gi, '');
