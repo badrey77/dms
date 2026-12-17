@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { expectNoAxeViolations, grid, row } from '../support/phase1';
 import { chooseOcrLanguage, dropOnBrowse, expectDrawer, openTextView, stageItem } from '../support/phase8';
@@ -69,7 +69,8 @@ async function searchFor(page: Page, q: string, docName: string) {
     .poll(
       async () => {
         await page.goto(`${acme}/search?q=${encodeURIComponent(q)}`);
-        await expect(page.getByTestId('search-count')).toBeVisible();
+        // The status is there from the start ("Searching…"); wait for the count, or the poll reads an empty page.
+        await expect(page.getByTestId('search-count')).toHaveText(/^[\d,]+ results?$/);
         return page.getByTestId('search-result').filter({ hasText: docName }).count();
       },
       { timeout: 90_000, intervals: [2000] },
@@ -110,7 +111,8 @@ test.describe('Phase 8 demo', () => {
     const dialog = await expectDrawer(page, 'Finance', [contract, memo]);
     await expectNoAxeViolations(page, 'upload drawer with files');
     await dialog.getByRole('button', { name: 'Upload 2 files' }).click();
-    await dialog.getByRole('button', { name: /^(Stop and close|Close)$/ }).click();
+    // "Stop and close" would cancel the transfers: close once the files are sent (the jobs then run on their own).
+    await dialog.getByRole('button', { name: 'Close', exact: true }).click({ timeout: 60_000 });
 
     await myImports(page);
     // Live, without reloading: the OCR stage of the scan goes through "in progress" to "done"; the Word file skips OCR.
@@ -122,6 +124,7 @@ test.describe('Phase 8 demo', () => {
   });
 
   test('step 3: the scanned contract has OCR text with confidence, and its phrase is found by search', async () => {
+    test.setTimeout(180_000); // indexing follows OCR; the search poll alone may take 90 s
     const page = alice.page;
     await myImports(page);
     await page.getByRole('link', { name: contract }).click();
@@ -144,6 +147,42 @@ test.describe('Phase 8 demo', () => {
     const download = page.waitForEvent('download');
     await page.getByRole('menuitem', { name: /Original/ }).click();
     expect((await download).suggestedFilename()).toMatch(/\.docx$/);
+  });
+
+  test('step 5: a 1 GB upload pauses while the browser is offline and resumes from where it stopped', async () => {
+    const big = FIXTURES + 'big-1gb.pdf';
+    test.skip(!existsSync(big), 'big-1gb.pdf missing: pnpm demo:fixtures:phase8');
+    test.setTimeout(300_000);
+    const page = alice.page;
+    await gotoFinance(page);
+    await page.getByRole('button', { name: 'Upload', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: 'Upload to Finance' });
+    const chooser = page.waitForEvent('filechooser');
+    await dialog.getByRole('button', { name: 'Choose files…' }).click();
+    await (await chooser).setFiles(big);
+    await dialog.getByRole('button', { name: 'Upload 1 file' }).click();
+    const item = dialog.getByTestId('upload-row').filter({ hasText: 'big-1gb.pdf' });
+    const percent = async () => Number(/(\d+)%/.exec(await item.innerText())?.[1] ?? -1);
+    await expect.poll(percent, { timeout: 120_000 }).toBeGreaterThanOrEqual(5);
+
+    // "Wi-Fi off" for 10 s: the drawer says so and the transfer pauses.
+    await alice.context.setOffline(true);
+    await expect(dialog.getByText(/^You are offline\./)).toBeVisible();
+    await expect(item).toContainText(/(Paused|Reconnecting), \d+% sent/, { timeout: 30_000 });
+    const pausedAt = await percent();
+    await page.waitForTimeout(10_000);
+    expect(await percent(), 'no progress while offline').toBeLessThanOrEqual(pausedAt);
+
+    // Back online: the parts already sent are kept (multipart), so progress goes on from about where it stopped.
+    await alice.context.setOffline(false);
+    await expect(item).toContainText(/Uploading \d+%/, { timeout: 60_000 });
+    // One 16 MB part in flight (1.6 % of 1 GB) may be sent again; never a restart from 0.
+    expect(await percent(), `resumed near ${pausedAt}%`).toBeGreaterThanOrEqual(pausedAt - 2);
+    await expect.poll(percent, { timeout: 120_000 }).toBeGreaterThanOrEqual(pausedAt + 5);
+
+    // Not kept: 1 GB per run would fill the demo bucket. "Stop and close" cancels the transfer.
+    await dialog.getByRole('button', { name: 'Stop and close' }).click();
+    await expect(dialog).toBeHidden();
   });
 
   test('step 6: OCR down, the scan fails at ocr; Admin → Pipeline → Retry from ocr completes it', async () => {

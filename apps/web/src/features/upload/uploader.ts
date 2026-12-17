@@ -79,6 +79,8 @@ export function createUploader(opts: UploaderOptions) {
   const created = new Map<string, CreateUploadResponse>();
   const ingestKeys = new Map<string, string>();
   const folderCache = new Map<string, string>();
+  /** Parts already in the bucket, per file: the API has no list-parts route, and a resume (after offline) asks for them. */
+  const sentParts = new Map<string, Map<number, string>>();
 
   const create = async (file: UploaderFile, signal?: AbortSignal) => {
     const known = created.get(file.id);
@@ -111,7 +113,8 @@ export function createUploader(opts: UploaderOptions) {
       if (!part) throw new Error(`No URL for part ${partNumber}`);
       return { url: part.url, headers: strip(part.headers) };
     },
-    listParts: async () => [],
+    // Without these, a resumed upload would send again (or, in Uppy 4, crash on) the parts it already finished.
+    listParts: async (file) => [...(sentParts.get(file.id) ?? new Map<number, string>())].map(([PartNumber, ETag]) => ({ PartNumber, ETag })),
     abortMultipartUpload: async () => undefined,
     async completeMultipartUpload(file, { parts, signal }) {
       const c = created.get(file.id);
@@ -121,8 +124,16 @@ export function createUploader(opts: UploaderOptions) {
     },
   });
 
+  uppy.on('s3-multipart:part-uploaded', (file, part) => {
+    if (!file || !part.PartNumber || !part.ETag) return;
+    const parts = sentParts.get(file.id) ?? new Map<number, string>();
+    parts.set(part.PartNumber, part.ETag);
+    sentParts.set(file.id, parts);
+  });
+
   uppy.on('upload-success', (file) => {
     if (!file) return;
+    sentParts.delete(file.id);
     void (async () => {
       try {
         const c = created.get(file.id);
