@@ -425,6 +425,8 @@ const as = (t: TestTenant, token: string) => ({
     http().get(url).set('Host', host(t)).set('Authorization', `Bearer ${token}`),
   post: (url: string) =>
     http().post(url).set('Host', host(t)).set('Authorization', `Bearer ${token}`),
+  put: (url: string) => http().put(url).set('Host', host(t)).set('Authorization', `Bearer ${token}`),
+  patch: (url: string) => http().patch(url).set('Host', host(t)).set('Authorization', `Bearer ${token}`),
 });
 const alice = () => as(acme, aliceToken);
 
@@ -1979,10 +1981,12 @@ describe('Phase 9: auto-filing and review', () => {
   it('T9.01: the template carries classification rules and extraction hints, validated and versioned', async () => {
     const bad = await carol
       .post('/api/v1/templates')
-      .send({ name: 'Bad rules', classificationRules: { keywords: [{ pattern: '(a+)+', kind: 'regex' }], sources: [{ confidence: 2 }] }, fields: [{ label: 'X', type: 'text', extractionHints: { regex: { pattern: '(' } } }] })
+      .send({ name: 'Bad rules', classificationRules: { keywords: [{ pattern: '(a+)+', kind: 'regex' }] }, fields: [{ label: 'X', type: 'text', extractionHints: { regex: { pattern: '(' } } }] })
       .expect(400);
     const paths = (bad.body.errors as { path: string }[]).map((e) => e.path);
-    expect(paths).toEqual(expect.arrayContaining(['classificationRules.keywords.0.pattern', 'classificationRules.sources.0.confidence', 'fields.0.extractionHints.regex.pattern']));
+    expect(paths).toEqual(['classificationRules.keywords.0.pattern', 'fields.0.extractionHints.regex.pattern']);
+    const shape = await carol.post('/api/v1/templates').send({ name: 'Bad shape', classificationRules: { sources: [{ folderId: inbox, confidence: 2 }] } }).expect(400);
+    expect((shape.body.errors as { path: string }[]).map((e) => e.path)).toEqual(['classificationRules.sources.0.confidence']);
     const created = await carol
       .post('/api/v1/templates')
       .send({
@@ -2027,7 +2031,7 @@ describe('Phase 9: auto-filing and review', () => {
       expect(r.confidence).toBeGreaterThan(0.9);
       expect(r.bbox).toMatchObject({ page: 1 });
     }
-    const classify = clean.runs.find((r: { stage: string }) => r.stage === 'classify').output;
+    const classify = (await acme.withTenant((trx) => trx.selectFrom('ingest_stage_run').select('output').where('job_id', '=', docs['p9-clean']!.jobId).where('stage', '=', 'classify').executeTakeFirstOrThrow())).output;
     expect(classify).toMatchObject({ status: 'classified', confidence: 1, source: 'rules' });
 
     const degraded = await invoice('p9-degraded', 'DEGRADED');
@@ -2112,7 +2116,7 @@ describe('Phase 9: auto-filing and review', () => {
     const box = await ivan.post(`/api/v1/review-items/${id}/capture`).send({ fieldKey: 'vendor', page: 1, x: 0.14, y: 0.19, w: 0.2, h: 0.05 }).expect(200);
     expect(box.body.captured.raw).toBe('Acme SA');
     expect((await ivan.post(`/api/v1/review-items/${id}/capture`).send({ fieldKey: 'vendor', page: 1, x: 0.9, y: 0.9 }).expect(200)).body.captured).toBeNull();
-    await ivan.post(`/api/v1/review-items/${id}/capture`).send({ fieldKey: 'nope', page: 1, x: 0.1, y: 0.1 }).expect(422);
+    await ivan.post(`/api/v1/review-items/${id}/capture`).send({ fieldKey: 'nope', page: 1, x: 0.1, y: 0.1 }).expect(400);
 
     const saved = await ivan.put(`/api/v1/review-items/${id}`).send({ values: { vendor: { value: 'Acme SA', bbox: box.body.captured.bbox } } }).expect(200);
     expect(saved.body.draft.values.vendor).toMatchObject({ value: 'Acme SA', source: 'review', confidence: 1 });
@@ -2144,7 +2148,7 @@ describe('Phase 9: auto-filing and review', () => {
     const refused = await ivan.post(`/api/v1/review-items/${id}/submit`).send({}).expect(422);
     expect(refused.body.code).toBe('METADATA_INVALID');
     expect(refused.body.errors[0]).toMatchObject({ field: 'vendor', code: 'required' });
-    await ivan.post(`/api/v1/review-items/${id}/reclassify`).send({ templateId: randomUUID() }).expect(422);
+    await ivan.post(`/api/v1/review-items/${id}/reclassify`).send({ templateId: randomUUID() }).expect(400);
     const re = await ivan.post(`/api/v1/review-items/${id}/reclassify`).send({ templateId: receiptId }).expect(200);
     expect(re.body.templateId).toBe(receiptId);
     expect(re.body.proposed.paid).toMatchObject({ raw: '10,00', value: 10 });

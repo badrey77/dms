@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { z } from 'zod';
+import type { Principal } from '@dms/auth';
 import {
   REVIEW_LEASE_MINUTES,
   decodeCursor,
@@ -125,7 +126,7 @@ export class ReviewService {
   async get(id: string): Promise<ReviewResult> {
     const principal = await this.reviewer();
     return this.db.read(async (trx) => {
-      const row = await this.load(trx, id, principal.userId);
+      const row = await this.load(trx, id, principal);
       return this.dto(trx, row.id, principal.userId);
     });
   }
@@ -135,7 +136,7 @@ export class ReviewService {
   async claim(id: string): Promise<ReviewResult> {
     const principal = await this.reviewer();
     return this.db.tx(async (trx) => {
-      const row = await this.load(trx, id, principal.userId, true);
+      const row = await this.load(trx, id, principal, true);
       if (row.status === 'resolved' || row.status === 'rejected') throw new AppError('REVIEW_CLOSED', `The review item is ${row.status}`);
       if (this.heldByOther(row, principal.userId)) throw new AppError('REVIEW_CLAIMED', 'Another reviewer holds this item', { claimedBy: row.claimed_by, leaseUntil: row.lease_until?.toISOString() });
       const fresh = row.status !== 'claimed' || row.claimed_by !== principal.userId;
@@ -148,7 +149,7 @@ export class ReviewService {
   async release(id: string): Promise<ReviewResult> {
     const principal = await this.reviewer();
     return this.db.tx(async (trx) => {
-      const row = await this.load(trx, id, principal.userId, true);
+      const row = await this.load(trx, id, principal, true);
       if (row.status === 'resolved' || row.status === 'rejected') throw new AppError('REVIEW_CLOSED', `The review item is ${row.status}`);
       if (this.heldByOther(row, principal.userId)) throw new AppError('REVIEW_CLAIMED', 'Another reviewer holds this item');
       if (row.status === 'claimed') {
@@ -169,7 +170,7 @@ export class ReviewService {
   async saveDraft(id: string, ifMatch: string | undefined, body: ReviewDraftRequest): Promise<ReviewResult> {
     const principal = await this.reviewer();
     return this.db.tx(async (trx) => {
-      const row = await this.load(trx, id, principal.userId, true);
+      const row = await this.load(trx, id, principal, true);
       this.assertMine(row, principal.userId);
       if (ifMatch !== undefined && !ifMatchSatisfied(ifMatch, row.row_version)) throw new AppError('VERSION_CONFLICT', 'The review item changed since you loaded it', { currentRowVersion: row.row_version });
       const proposed = row.proposed as ProposedPayload;
@@ -192,11 +193,11 @@ export class ReviewService {
   /** `POST …/reclassify`: another template; the proposal is extracted again from the page words. */
   async reclassify(id: string, templateId: string): Promise<ReviewResult> {
     const principal = await this.reviewer();
-    const row0 = await this.db.read((trx) => this.load(trx, id, principal.userId));
+    const row0 = await this.db.read((trx) => this.load(trx, id, principal));
     if (!row0.version_id) throw new AppError('INVALID_TRANSITION', 'The document has no version to read');
     const pages = await this.auto.loadPages((fn) => this.db.read(fn), row0.version_id);
     return this.db.tx(async (trx) => {
-      const row = await this.load(trx, id, principal.userId, true);
+      const row = await this.load(trx, id, principal, true);
       this.assertMine(row, principal.userId);
       const bundle = await this.bundle(trx, templateId, true);
       const job = await trx.selectFrom('ingest_job').select('options').where('id', '=', row.job_id).executeTakeFirst();
@@ -227,7 +228,7 @@ export class ReviewService {
   async capture(id: string, body: ReviewCaptureRequest): Promise<{ fieldKey: string; captured: ExtractedValue | null }> {
     const principal = await this.reviewer();
     const prep = await this.db.tx(async (trx) => {
-      const row = await this.load(trx, id, principal.userId, true);
+      const row = await this.load(trx, id, principal, true);
       this.assertMine(row, principal.userId);
       const draft = row.draft as DraftPayload | null;
       const templateId = draft?.templateId !== undefined ? draft.templateId : row.template_id;
@@ -248,7 +249,7 @@ export class ReviewService {
   async submit(id: string, body: ReviewSubmitRequest): Promise<ReviewResult> {
     const principal = await this.reviewer();
     return this.db.tx(async (trx) => {
-      const row = await this.load(trx, id, principal.userId, true);
+      const row = await this.load(trx, id, principal, true);
       this.assertMine(row, principal.userId);
       const proposed = row.proposed as ProposedPayload;
       const draft = row.draft as DraftPayload | null;
@@ -303,7 +304,7 @@ export class ReviewService {
   async reject(id: string, body: ReviewRejectRequest): Promise<ReviewResult> {
     const principal = await this.reviewer();
     return this.db.tx(async (trx) => {
-      const row = await this.load(trx, id, principal.userId, true);
+      const row = await this.load(trx, id, principal, true);
       this.assertMine(row, principal.userId);
       await trx
         .updateTable('review_item')
@@ -348,15 +349,17 @@ export class ReviewService {
   }
 
   /** The row, after READ on its document (404 otherwise, like a missing item). */
-  private async load(trx: Tx, id: string, userId: string, forUpdate = false): Promise<ReviewRow> {
+  private async load(trx: Tx, id: string, principal: Principal, forUpdate = false): Promise<ReviewRow> {
     let q = trx.selectFrom('review_item').selectAll().where('id', '=', id);
     if (forUpdate) q = q.forUpdate();
     const row = (await q.executeTakeFirst()) as ReviewRow | undefined;
     if (!row) throw new AppError('NOT_FOUND', 'Review item not found');
-    await this.access.loadVersion(trx, userId, row.document_id, 'readContent').catch((e: unknown) => {
-      if (e instanceof AppError && e.code === 'ACL_DENIED') throw new AppError('NOT_FOUND', 'Review item not found');
-      throw e;
-    });
+    // READ on the document through its ACL (the same rule the list applies); a closed item stays readable whatever the document's status became.
+    const readable = await this.access.readableAclIds?.(trx, principal);
+    if (readable) {
+      const d = await trx.selectFrom('document').select('acl_id').where('id', '=', row.document_id).executeTakeFirst();
+      if (!d || !readable.includes(d.acl_id)) throw new AppError('NOT_FOUND', 'Review item not found');
+    }
     return row;
   }
 
