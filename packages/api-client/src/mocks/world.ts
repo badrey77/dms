@@ -383,8 +383,9 @@ export function setAcl(world: MockWorld, id: string, entries: StoredEntry[] | nu
 
 /* ------------------------------------------------------------------ ingest simulation */
 
-const PROFILE_STAGES: Record<'minimal' | 'new_version', StageName[]> = {
+const PROFILE_STAGES: Record<'minimal' | 'new_version' | 'full', StageName[]> = {
   minimal: ['scan', 'register', 'normalize', 'file'],
+  full: ['scan', 'register', 'normalize', 'cleanup', 'ocr', 'classify', 'extract', 'validate', 'file'],
   new_version: ['scan', 'register', 'normalize', 'cleanup', 'ocr', 'file'],
 };
 
@@ -399,9 +400,12 @@ export function createJob(
     source: IngestJob['source'];
   },
 ): MockJob {
-  const profile = input.targetDocumentId ? 'new_version' : 'minimal';
   const now = Date.now();
   const lower = input.upload.filename.toLowerCase();
+  // Phase 8: names like an OCR demo (`ocr`, `arabic`), Office files and e-mail run the `full` profile (cleanup, ocr, then the
+  // Phase 9 stages, skipped for now); `ocrfail` fails at `ocr` with OCR_FAILED. Other names keep the Phase 1 `minimal` run.
+  const full = !input.targetDocumentId && /ocr|arabic|\.docx$|\.eml$/.test(lower);
+  const profile = input.targetDocumentId ? 'new_version' : full ? 'full' : 'minimal';
   const job: IngestJob = {
     id: newId(world),
     status: 'queued',
@@ -432,7 +436,7 @@ export function createJob(
     job,
     createdMs: now,
     applied: 0,
-    failWith: lower.includes('eicar') ? 'MALWARE' : null,
+    failWith: lower.includes('eicar') ? 'MALWARE' : lower.includes('ocrfail') ? 'OCR_FAILED' : lower.includes('convfail') ? 'CONVERSION_FAILED' : null,
     contentType: input.upload.contentType,
     filename: input.upload.filename,
     comment: input.comment ?? null,
@@ -441,16 +445,21 @@ export function createJob(
   return mj;
 }
 
+/** Where a mock failure happens: OCR and conversion errors at their stage, everything else at `scan`. */
+const failStageOf = (code: IngestErrorCode | null): StageName => (code === 'OCR_FAILED' ? 'ocr' : code === 'CONVERSION_FAILED' ? 'normalize' : 'scan');
+
 function applyStage(world: MockWorld, mj: MockJob, stage: StageName, submitter: UserSummary) {
   const { job } = mj;
   const at = iso();
-  const run = { stage, attempt: 1, status: 'done' as const, startedAt: at, finishedAt: at, error: null };
+  const office = /\.(docx|eml)$/i.test(mj.filename);
+  const skipped = ['classify', 'extract', 'validate'].includes(stage) || (office && (stage === 'cleanup' || stage === 'ocr'));
+  const run = { stage, attempt: 1, status: (skipped ? 'skipped' : 'done') as 'done' | 'skipped', startedAt: at, finishedAt: at, error: null };
 
-  if (stage === 'scan' && mj.failWith) {
+  if (mj.failWith && stage === (failStageOf(mj.failWith))) {
     const error = {
       stage,
       code: mj.failWith,
-      message: mj.failWith === 'MALWARE' ? 'Malware detected (Eicar-Test-Signature)' : 'Processing failed',
+      message: mj.failWith === 'MALWARE' ? 'Malware detected (Eicar-Test-Signature)' : mj.failWith === 'OCR_FAILED' ? 'OCR failed: unreadable page' : mj.failWith === 'CONVERSION_FAILED' ? 'The document could not be converted' : 'Processing failed',
       attempt: 1,
       retryable: false,
       at,
@@ -538,7 +547,7 @@ function tenantIdOffset(slug: string): number {
   return (h + 1) * 0x10000000;
 }
 
-export type MockSample = boolean | 'phase2' | 'phase3' | 'phase4' | 'phase5' | 'phase6';
+export type MockSample = boolean | 'phase2' | 'phase3' | 'phase4' | 'phase5' | 'phase6' | 'phase8';
 
 export function createWorld(tenant: MockTenant, folders: Map<string, MockFolderNode>, sample: MockSample): MockWorld {
   const world: MockWorld = {
@@ -557,12 +566,13 @@ export function createWorld(tenant: MockTenant, folders: Map<string, MockFolderN
     aclVersions: new Map(),
     aclIds: new Map(),
   };
-  if (sample === 'phase2' || sample === 'phase3' || sample === 'phase4' || sample === 'phase5' || sample === 'phase6') {
+  if (sample === 'phase2' || sample === 'phase3' || sample === 'phase4' || sample === 'phase5' || sample === 'phase6' || sample === 'phase8') {
     seedPhase2(world);
     if (sample !== 'phase2') seedPhase3(world);
-    if (sample === 'phase4' || sample === 'phase5' || sample === 'phase6') seedPhase4(world);
-    if (sample === 'phase5' || sample === 'phase6') seedPhase5(world);
-    if (sample === 'phase6') seedPhase6(world);
+    if (sample === 'phase4' || sample === 'phase5' || sample === 'phase6' || sample === 'phase8') seedPhase4(world);
+    if (sample === 'phase5' || sample === 'phase6' || sample === 'phase8') seedPhase5(world);
+    if (sample === 'phase6' || sample === 'phase8') seedPhase6(world);
+    if (sample === 'phase8') seedPhase8(world);
     return world;
   }
   // Phase 1 seed (D-31): "everyone: Owner" on the root.
@@ -692,6 +702,37 @@ function seedPhase3(world: MockWorld) {
   if (invoice) {
     const v2 = addVersion(world, invoice, { contentType: 'application/pdf', filename: 'INV-4471.pdf', comment: 'Corrected VAT', by: first });
     v2.pageCount = 3;
+  }
+}
+
+/* ------------------------------------------------------------------ Phase 8 seed */
+
+/**
+ * Phase 8 demo seed (`dms.mock.sample=phase8`) on top of Phase 6: scans with OCR text in Finance (`scan-arabic-letter.tif` in Arabic,
+ * `scan-contract-ocr.tif` in English, `memo.docx`) and three failed jobs of Bob for the pipeline monitor (OCR_FAILED at ocr,
+ * CONVERSION_FAILED at normalize, and an ocr failure).
+ */
+function seedPhase8(world: MockWorld) {
+  const at = Date.parse('2026-12-08T09:00:00.000Z');
+  const finance = [...world.folders.values()].find((f) => f.path === '/Finance')!;
+  const alice = world.dir.users[0]!.user;
+  const bob = world.dir.users.find((u) => u.username === 'bob')?.user ?? alice;
+  createDoc(world, { folderId: finance.id, name: 'scan-arabic-letter.tif', contentType: 'image/tiff', createdBy: alice, createdAtMs: at, pageCount: 1 });
+  createDoc(world, { folderId: finance.id, name: 'scan-contract-ocr.tif', contentType: 'image/tiff', createdBy: alice, createdAtMs: at, pageCount: 1 });
+  for (const name of ['ocrfail-lease-scan.tif', 'convfail-report.docx', 'ocrfail-receipt-ocr.tif']) {
+    const id = newId(world);
+    const upload: Upload = {
+      id,
+      filename: name,
+      contentType: name.endsWith('.docx') ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' : 'image/tiff',
+      size: 2_400_000,
+      status: 'consumed',
+      expiresAt: iso(at + 86_400_000),
+    } as Upload;
+    world.uploads.set(id, { upload, received: true });
+    const mj = createJob(world, { upload, targetFolderId: finance.id, submittedBy: bob, source: 'upload' });
+    mj.createdMs = at;
+    tickJob(world, mj, 0, bob, at + 1000);
   }
 }
 

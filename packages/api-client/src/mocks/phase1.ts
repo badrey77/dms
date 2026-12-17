@@ -173,9 +173,11 @@ export const phase1Handlers: HttpHandler[] = [
     const version = c.world.folderVersions.get(node.id) ?? 1;
     const pre = ifMatch(request, version);
     if (pre) return pre;
-    const name = ((await request.json()) as UpdateFolder).name?.trim();
-    if (!name) return problem(400, 'VALIDATION_FAILED', 'The request is invalid', 'Enter a name.');
-    if (node.parentId && nameTaken(c.world, node.parentId, name, node.id)) return problem(409, 'NAME_CONFLICT', 'An item with this name already exists');
+    const patch = (await request.json()) as UpdateFolder;
+    const name = patch.name === undefined ? node.name : patch.name.trim();
+    if (!name || (patch.name === undefined && patch.ocrLanguage === undefined)) return problem(400, 'VALIDATION_FAILED', 'The request is invalid', 'Enter a name.');
+    if (patch.ocrLanguage !== undefined) node.ocrLanguage = patch.ocrLanguage;
+    if (name !== node.name && node.parentId && nameTaken(c.world, node.parentId, name, node.id)) return problem(409, 'NAME_CONFLICT', 'An item with this name already exists');
     node.name = name;
     const now = new Date().toISOString();
     const parent = node.parentId ? c.world.folders.get(node.parentId) : undefined;

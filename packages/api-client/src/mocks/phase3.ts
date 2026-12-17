@@ -4,7 +4,7 @@ import { mergePreferences } from '../phase3/api';
 import { DEFAULT_PREFERENCES, DENSITIES, VIEW_MODES } from '../phase3/types';
 import { problem, storage } from './common';
 import { aclDenied, ctx, docBody, docCtx } from './phase1';
-import { mockPageLines, mockPageText, mockPdfFor, parseRange } from './pdf';
+import { mockOcrText, mockPageLines, mockPageText, mockPdfFor, parseRange } from './pdf';
 import { addActivity, bumpDoc, contentRevision, etagOf, newId, recordView, rightsFor, type MockDoc, type MockWorld } from './world';
 
 /**
@@ -148,7 +148,9 @@ export const phase3Handlers: HttpHandler[] = [
     const n = Number(params.n);
     if (!v || !v.pageCount || n < 1 || n > v.pageCount) return problem(404, 'NOT_FOUND', 'Page not found');
     if (!isPdf(v.mime, v.originalFilename ?? c.md.doc.name)) {
-      // Scans have no text before OCR (Phase 8): an empty text layer.
+      // Phase 8: scans named `arabic` / `ocr` carry OCR text (logical order, with word confidence); other scans have no text.
+      const ocr = mockOcrText(c.md.doc.name, n);
+      if (ocr) return HttpResponse.json(ocr);
       const empty: PageText = { pageNo: n, text: '', words: [], confidence: null, source: 'text_layer', truncated: false };
       return HttpResponse.json(empty);
     }

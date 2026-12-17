@@ -9,6 +9,8 @@ import type { Box } from './geometry';
 export interface Word extends Box {
   t: string;
   c?: number;
+  /** Direction of the word's script (OCR). Words are in logical order; an rtl line runs right to left across the page. */
+  d?: 'ltr' | 'rtl';
 }
 
 export interface PageTextInput {
@@ -50,7 +52,8 @@ export function foldForSearch(s: string): string {
   let out = '';
   for (const ch of s) {
     const base = ch.normalize('NFD').replace(/[̀-ͯ]/g, '');
-    const folded = (base || ch).toLowerCase();
+    // Arabic (T8.44): alef forms to bare alef, alef maqsura to ya, teh marbuta to heh (as the server's dms_fold); one char for one char.
+    const folded = (base || ch).toLowerCase().replace(/[\u0622\u0623\u0625\u0671]/, '\u0627').replace(/\u0649/, '\u064A').replace(/\u0629/, '\u0647');
     // One output char per input UTF-16 unit keeps indices aligned (rare multi-unit folds are cut to length).
     const want = ch.length;
     out += /\s/.test(folded) ? ' '.repeat(want) : folded.padEnd(want, ' ').slice(0, want);
@@ -140,8 +143,10 @@ export interface TextLine {
 }
 
 /**
+
  * Groups words into lines (reading order as sent): a new line starts when a word begins left of the previous
- * word's start or its vertical centre leaves the previous word's box. Pages without boxes are one line per
+ * word's start (right of it for two rtl words, which run right to left) or its vertical centre leaves the previous word's box.
+ * Between words of different directions only the vertical band decides. Pages without boxes are one line per
  * sentence-ish chunk of the raw text (the whole text, here).
  */
 export function linesOf(index: PageIndex, words: readonly Word[]): TextLine[] {
@@ -155,7 +160,8 @@ export function linesOf(index: PageIndex, words: readonly Word[]): TextLine[] {
   real.forEach((w, i) => {
     const [s, e] = index.spans[i]!;
     const centre = w.y + w.h / 2;
-    const newLine = !prev || w.x < prev.x - 1e-6 || centre < prev.y || centre > prev.y + prev.h;
+    const backwards = !prev ? false : prev.d === 'rtl' && w.d === 'rtl' ? w.x > prev.x + 1e-6 : prev.d === 'rtl' || w.d === 'rtl' ? false : w.x < prev.x - 1e-6;
+    const newLine = !prev || backwards || centre < prev.y || centre > prev.y + prev.h;
     if (newLine || !current) {
       current = { start: s, end: e, words: [i] };
       lines.push(current);

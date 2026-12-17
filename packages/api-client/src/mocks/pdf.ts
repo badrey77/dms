@@ -180,3 +180,33 @@ export function parseRange(header: string | null, size: number): { start: number
   if (start > end || start >= size) return 'invalid';
   return { start, end };
 }
+
+/** Phase 8 OCR fixtures (`arabic` / `ocr` in the document name): logical-order text with per-word confidence and direction. */
+const OCR_LINES = {
+  ara: ['عقد إيجار بين الطرفين', 'تاريخ التوقيع 12 مارس 2026', 'Ref 4471 المبلغ 1200 ريال'],
+  eng: ['Master services agreement', 'Signed on 12 March 2026 by both parties', 'Total amount 1200 EUR'],
+};
+export function mockOcrText(name: string, pageNo: number): PageText | null {
+  const lower = name.toLowerCase();
+  const ara = lower.includes('arabic');
+  if (!ara && !lower.includes('ocr')) return null;
+  const lines = ara ? OCR_LINES.ara : OCR_LINES.eng;
+  const words: NonNullable<PageText['words']> = [];
+  lines.forEach((line, li) => {
+    const parts = line.split(' ');
+    parts.forEach((t, wi) => {
+      const rtl = /[؀-ۿ]/.test(t);
+      const w = 0.07 * Math.max(t.length / 4, 0.6);
+      words.push({
+        t,
+        x: ara ? round(0.9 - (wi + 1) * 0.12) : round(0.1 + wi * 0.12),
+        y: round(0.2 + li * 0.05),
+        w: round(w),
+        h: 0.03,
+        c: wi === 1 && li === 2 ? 0.52 : round(0.97 - ((wi * 7 + li * 3) % 10) / 100),
+        d: rtl ? 'rtl' : 'ltr',
+      });
+    });
+  });
+  return { pageNo, text: lines.join('\n'), words, confidence: 0.91, source: 'ocr', truncated: false, dir: ara ? 'rtl' : 'ltr', language: ara ? 'ara+eng' : 'eng' };
+}

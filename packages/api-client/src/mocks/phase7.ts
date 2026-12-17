@@ -56,6 +56,8 @@ export const MOCK_PLANS: PlanOutput[] = [
 ];
 
 interface StoredTenant {
+  /** Workspace default OCR language (T8.02); null/absent = the environment default. */
+  ocrLanguage?: string | null;
   id: string;
   slug: string;
   name: string;
@@ -355,18 +357,22 @@ const tenantHandlers: HttpHandler[] = [
       domain: `${t.slug}.localhost`,
       plan: t.plan,
       status: 'active',
+      ocrLanguage: t.ocrLanguage ?? null,
       branding: { hasLogo: !!t.logo, logoUrl: t.logo ? '/api/v1/tenant/logo' : null },
     });
   }),
   http.patch('*/api/v1/tenant', async ({ request }) => {
     const a = adminCtx(request);
     if (a instanceof Response) return a;
-    const body = (await request.json()) as { name?: string };
-    if (!body.name?.trim()) return problem(400, 'VALIDATION_FAILED', 'The request is invalid', 'name is required');
-    a.c.tenant.name = body.name.trim();
-    a.t.name = body.name.trim();
+    const body = (await request.json()) as { name?: string; ocrLanguage?: string | null };
+    if (!body.name?.trim() && body.ocrLanguage === undefined) return problem(400, 'VALIDATION_FAILED', 'The request is invalid', 'name is required');
+    if (body.name?.trim()) {
+      a.c.tenant.name = body.name.trim();
+      a.t.name = body.name.trim();
+    }
+    if (body.ocrLanguage !== undefined) a.t.ocrLanguage = body.ocrLanguage;
     save();
-    return HttpResponse.json({ slug: a.t.slug, name: a.t.name, domain: `${a.t.slug}.localhost`, plan: a.t.plan, status: 'active', branding: { hasLogo: !!a.t.logo, logoUrl: a.t.logo ? '/api/v1/tenant/logo' : null } });
+    return HttpResponse.json({ slug: a.t.slug, name: a.t.name, ocrLanguage: a.t.ocrLanguage ?? null, domain: `${a.t.slug}.localhost`, plan: a.t.plan, status: 'active', branding: { hasLogo: !!a.t.logo, logoUrl: a.t.logo ? '/api/v1/tenant/logo' : null } });
   }),
   http.get('*/api/v1/tenant/logo', ({ request }) => {
     const c = ctx(request);

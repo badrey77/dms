@@ -105,21 +105,27 @@ export interface DialogProps extends Omit<RACDialogProps, 'children'> {
   isDismissable?: boolean;
   /** Width: `md` (default, 32rem), `lg` (48rem) or `xl` (64rem). */
   size?: 'md' | 'lg' | 'xl';
+  /** `center` (default) or `end`: a full-height drawer on the inline-end side (still a modal dialog). */
+  placement?: 'center' | 'end';
 }
 
 const dialogWidth = { md: 'max-w-lg', lg: 'max-w-3xl', xl: 'max-w-5xl' } as const;
 
 /** Modal dialog with focus trap, labelled by its title, signature border + hard shadow. */
-export function Dialog({ title, children, actions, isOpen, onOpenChange, isDismissable = true, size = 'md', ...props }: DialogProps) {
+export function Dialog({ title, children, actions, isOpen, onOpenChange, isDismissable = true, size = 'md', placement = 'center', ...props }: DialogProps) {
+  const drawer = placement === 'end';
   return (
     <ModalOverlay
       isOpen={isOpen}
       onOpenChange={onOpenChange}
       isDismissable={isDismissable}
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/40"
+      className={cx('fixed inset-0 z-50 flex bg-ink/40', drawer ? 'justify-end' : 'items-center justify-center p-4')}
     >
-      <Modal className={cx('w-full', dialogWidth[size])}>
-        <RACDialog {...props} className="signature bg-surface p-6 outline-none animate-fade-in max-h-[calc(100dvh-2rem)] overflow-auto">
+      <Modal className={cx('w-full', drawer ? 'h-full max-w-xl' : dialogWidth[size])}>
+        <RACDialog
+          {...props}
+          className={cx('signature bg-surface p-6 outline-none animate-fade-in overflow-auto', drawer ? 'h-full max-h-dvh' : 'max-h-[calc(100dvh-2rem)]')}
+        >
           {({ close }) => (
             <>
               <Heading slot="title" className="m-0 mb-3 text-lg font-semibold text-ink">
