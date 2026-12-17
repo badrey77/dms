@@ -1,0 +1,178 @@
+import { Injectable, Logger, type OnApplicationShutdown } from '@nestjs/common';
+import type { Principal } from '@dms/auth';
+import { INGEST_ADMIN_PERMISSION } from '@dms/contracts';
+import { AuthorizationService } from '../iam/authorization.service.js';
+import { RequestContext } from '../context/request-context.js';
+import { DatabaseService, TenantDb } from '../platform/database.js';
+import type { ResolvedTenant } from '../tenancy/types.js';
+import { REALTIME_CHANNEL, type RealtimeNotice } from './realtime.notifier.js';
+
+/** What a stream client receives (SSE `event:` name and JSON `data:`). Thin: ids only, the client re-reads. */
+export type RealtimeMessage =
+  | { event: 'ingest.updated'; data: { jobId: string; kind: 'stage_changed' | 'completed' | 'failed'; stage: string | null; status: string | null; documentId: string | null } }
+  | { event: 'document.changed'; data: { documentId: string; folderIds: string[]; type: string } }
+  | { event: 'folder.changed'; data: { folderId: string; parentIds: string[]; type: string } }
+  | { event: 'resync'; data: { reason: string } };
+
+export interface RealtimeSubscriber {
+  tenant: ResolvedTenant;
+  principal: Principal;
+  send(m: RealtimeMessage): void;
+}
+
+const FLUSH_MS = 150;
+const MAX_PENDING = 500;
+
+interface Entry {
+  sub: RealtimeSubscriber;
+  pending: Map<string, RealtimeNotice>;
+  timer: NodeJS.Timeout | undefined;
+}
+
+/**
+ * Realtime fan-out (T8.01, D-37), one instance per API replica. Listens to `NOTIFY dms_realtime` (started with the first
+ * stream, stopped with the last) and delivers each notice only to the streams of ITS tenant, and then only if that
+ * stream's user may see it: ingest updates go to the submitter and to `admin.pipeline` holders; document and folder
+ * hints need READ_META on the resource's ACL (readable ACL ids of the user, 60 s cache with NOTIFY invalidation).
+ * Notices are coalesced per resource for 150 ms. After a listener reconnect (notifications may have been missed) every
+ * stream gets `resync`.
+ */
+@Injectable()
+export class RealtimeHub implements OnApplicationShutdown {
+  readonly #log = new Logger('RealtimeHub');
+  readonly #byTenant = new Map<string, Set<Entry>>();
+  #stop: (() => Promise<void>) | undefined;
+  #starting: Promise<void> | undefined;
+  #count = 0;
+  /** Notices received from the channel (tests). */
+  received = 0;
+
+  constructor(
+    private readonly database: DatabaseService,
+    private readonly ctx: RequestContext,
+    private readonly db: TenantDb,
+    private readonly authz: AuthorizationService,
+  ) {}
+
+  get connections(): number {
+    return this.#count;
+  }
+
+  async subscribe(sub: RealtimeSubscriber): Promise<() => void> {
+    const entry: Entry = { sub, pending: new Map(), timer: undefined };
+    let set = this.#byTenant.get(sub.tenant.id);
+    if (!set) this.#byTenant.set(sub.tenant.id, (set = new Set()));
+    set.add(entry);
+    this.#count += 1;
+    try {
+      await this.ensureListening();
+    } catch (e) {
+      this.unsubscribe(entry);
+      throw e;
+    }
+    return () => this.unsubscribe(entry);
+  }
+
+  private unsubscribe(entry: Entry): void {
+    if (entry.timer) clearTimeout(entry.timer);
+    const set = this.#byTenant.get(entry.sub.tenant.id);
+    if (!set?.delete(entry)) return;
+    if (!set.size) this.#byTenant.delete(entry.sub.tenant.id);
+    this.#count -= 1;
+    if (this.#count === 0) void this.stopListening();
+  }
+
+  private ensureListening(): Promise<void> {
+    if (this.#stop) return Promise.resolve();
+    this.#starting ??= this.database.db
+      .listen(
+        REALTIME_CHANNEL,
+        (payload) => this.onPayload(payload),
+        () => this.resyncAll('listener reconnected'),
+      )
+      .then((stop) => {
+        this.#stop = stop;
+      })
+      .finally(() => {
+        this.#starting = undefined;
+      });
+    return this.#starting;
+  }
+
+  private async stopListening(): Promise<void> {
+    const stop = this.#stop;
+    this.#stop = undefined;
+    await stop?.().catch(() => undefined);
+  }
+
+  async onApplicationShutdown(): Promise<void> {
+    await this.stopListening();
+  }
+
+  private resyncAll(reason: string): void {
+    for (const set of this.#byTenant.values()) for (const e of set) e.sub.send({ event: 'resync', data: { reason } });
+  }
+
+  /** A raw payload from the channel (public for tests). */
+  onPayload(payload: string): void {
+    this.received += 1;
+    let n: RealtimeNotice;
+    try {
+      n = JSON.parse(payload) as RealtimeNotice;
+    } catch {
+      return;
+    }
+    const set = this.#byTenant.get(n.t);
+    if (!set) return;
+    const key = n.k === 'ingest' ? `i:${n.j}` : n.k === 'document' ? `d:${n.d}` : `f:${n.f}`;
+    for (const e of set) {
+      // Cheap, DB-free checks first: an ingest update is for the submitter and pipeline admins only.
+      if (n.k === 'ingest' && n.u !== e.sub.principal.userId && !canSeeAllIngest(e.sub.principal)) continue;
+      if (e.pending.size >= MAX_PENDING) {
+        e.pending.clear();
+        e.sub.send({ event: 'resync', data: { reason: 'too many changes' } });
+        continue;
+      }
+      e.pending.set(key, n);
+      e.timer ??= setTimeout(() => void this.flush(e), FLUSH_MS);
+    }
+  }
+
+  private async flush(e: Entry): Promise<void> {
+    e.timer = undefined;
+    const notices = [...e.pending.values()];
+    e.pending.clear();
+    let readable: Set<string> | undefined;
+    try {
+      if (notices.some((n) => n.k !== 'ingest')) {
+        const { principal, tenant } = e.sub;
+        readable = new Set(
+          await this.ctx.runForTenant(
+            tenant,
+            () => this.db.read((trx) => this.authz.readableAclIds(trx, this.authz.principalSetOf(principal))),
+            principal,
+          ),
+        );
+      }
+    } catch (err) {
+      this.#log.warn(`ACL lookup failed, asking the client to resync: ${(err as Error).message}`);
+      e.sub.send({ event: 'resync', data: { reason: 'visibility unavailable' } });
+      return;
+    }
+    for (const n of notices) {
+      if (n.k === 'ingest') {
+        e.sub.send({ event: 'ingest.updated', data: { jobId: n.j, kind: n.e, stage: n.s ?? null, status: n.st ?? n.e, documentId: n.d ?? null } });
+      } else if (readable?.has(n.a)) {
+        e.sub.send(
+          n.k === 'document'
+            ? { event: 'document.changed', data: { documentId: n.d, folderIds: n.f, type: n.e } }
+            : { event: 'folder.changed', data: { folderId: n.f, parentIds: n.p, type: n.e } },
+        );
+      }
+    }
+  }
+}
+
+function canSeeAllIngest(p: Principal): boolean {
+  return p.permissions.includes(INGEST_ADMIN_PERMISSION) || p.permissions.includes('ingest.admin');
+}

@@ -1,6 +1,6 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { SEARCH_QUERY_LIMITS, formatSearchQuery, parseSearchQuery, positiveLeaves, searchLeaves, type SearchNode } from './search-query.js';
+import { SEARCH_QUERY_LIMITS, foldSearchText, remapHighlight, formatSearchQuery, parseSearchQuery, positiveLeaves, searchLeaves, type SearchNode } from './search-query.js';
 
 const ok = (q: string): SearchNode | null => {
   const r = parseSearchQuery(q);
@@ -164,5 +164,22 @@ describe('formatSearchQuery', () => {
       }),
       { numRuns: 2000 },
     );
+  });
+});
+
+describe('Arabic folding (T8.02)', () => {
+  it('removes tashkeel and tatweel, folds alef, ya, teh marbuta and digits', () => {
+    expect(foldSearchText('الإِيجَارِ')).toBe('الايجار');
+    expect(foldSearchText('مدرسة الأمـــير')).toBe('مدرسه الامير');
+    expect(foldSearchText('ٱلآن ى')).toBe('الان ي');
+    expect(foldSearchText('٢٥٠٠ ۱۲۳')).toBe('2500 123');
+    expect(foldSearchText('Résumé Acme')).toBe('Résumé Acme');
+  });
+
+  it('puts the highlight marks on the original text', () => {
+    const original = 'عَقْدُ الإِيجَارِ بَيْنَ الطَّرَفَيْنِ';
+    const out = remapHighlight(original, 'عقد <b>الايجار</b> بين', '<b>', '</b>');
+    expect(out).toContain('<b>الإِيجَارِ</b>');
+    expect(remapHighlight(original, 'unrelated', '<b>', '</b>')).toBeNull();
   });
 });
