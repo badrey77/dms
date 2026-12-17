@@ -136,3 +136,51 @@ describe('PgSearchProvider tenant isolation', () => {
     expect(row.acl_id).toBe(ids.secret);
   });
 });
+
+describe('Arabic search (T8.02)', () => {
+  const docId = randomUUID();
+  const page = 'عَقْدُ الإِيجَارِ بَيْنَ الطَّرَفَيْنِ\nالمَبْلَغ ٢٥٠٠ درهم\nمدرسة الأمـــير';
+  const find = async (value: string, mode: 'word' | 'phrase' = 'word') => {
+    const r = await acme.withTenant((trx) =>
+      provider.search(trx, {
+        pred: { k: 'text', scope: 'all', mode, value },
+        visibility: visibility('reviewer'),
+        rank: [{ scope: 'all', mode, value }],
+        fuzzy: [],
+        sort: 'relevance',
+        offset: 0,
+        limit: 10,
+        facets: false,
+      } as never),
+    );
+    return r;
+  };
+  beforeAll(async () => {
+    await acme.withTenant((trx) => seed(trx, { id: docId, name: 'عقد', acl: 'open', folder: 'a', createdBy: 'other', pages: [page] }));
+  });
+
+  it.each([
+    ['with diacritics', 'الإِيجَارِ'],
+    ['without diacritics', 'الايجار'],
+    ['another alef form', 'الأيجار'],
+    ['alef with madda', 'ٱلايجار'],
+    ['teh marbuta as heh', 'مدرسه'],
+    ['tatweel in the query', 'الأمـير'],
+    ['ASCII digits for Arabic-Indic', '2500'],
+    ['Persian digits', '۲۵۰۰'],
+  ])('finds the page by a word %s', async (_n, word) => {
+    expect((await find(word)).total).toBe(1);
+  });
+
+  it('finds a phrase typed without diacritics', async () => {
+    expect((await find('عقد الايجار', 'phrase')).total).toBe(1);
+  });
+
+  it('the snippet keeps the original Arabic text with its marks', async () => {
+    const r = await find('الايجار');
+    const h = (r as unknown as { hits: { highlights: { snippet: string }[] }[] }).hits?.[0]?.highlights;
+    const snippet = h?.map((x) => x.snippet).join(' ') ?? '';
+    expect(snippet).toContain('الإِيجَارِ');
+    expect(snippet).toMatch(/<mark>[^<]*الإِيجَارِ[^<]*<\/mark>/);
+  });
+});

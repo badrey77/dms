@@ -341,3 +341,82 @@ export function positiveLeaves(ast: SearchNode | null): Exclude<SearchNode, { ty
   if (ast.type === 'not') return [];
   return [ast];
 }
+
+// --- Arabic-aware folding (T8.02) -------------------------------------------------------------------------------
+// Mirrors the SQL function `dms_fold` (migration 0027): applied to every text that enters a tsvector and every query.
+
+const ARABIC_DIACRITICS = /[\u064B-\u065F\u0670\u0640]/g;
+const FOLD_FROM = '\u0622\u0623\u0625\u0671\u0649\u0629\u0660\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668\u0669\u06F0\u06F1\u06F2\u06F3\u06F4\u06F5\u06F6\u06F7\u06F8\u06F9';
+const FOLD_TO = '\u0627\u0627\u0627\u0627\u064A\u06470123456789' + '0123456789';
+const FOLD_MAP = new Map<string, string>([...FOLD_FROM].map((c, i) => [c, FOLD_TO[i] as string]));
+
+/** True when the text has Arabic-script characters (Arabic, Persian, Urdu share the block). */
+export function hasArabicScript(s: string): boolean {
+  return /[\u0600-\u06FF]/.test(s);
+}
+
+/**
+ * NFC, tashkeel and tatweel removed, alef forms folded to bare alef, alef maqsura to ya, teh marbuta to heh,
+ * Arabic-Indic and Persian digits to ASCII. Latin text is unchanged.
+ */
+export function foldSearchText(s: string): string {
+  return [...s.normalize('NFC').replace(ARABIC_DIACRITICS, '')].map((c) => FOLD_MAP.get(c) ?? c).join('');
+}
+
+/** Folds one character: '' when removed. Used to align a folded snippet with the original text. */
+function foldChar(c: string): string {
+  if (ARABIC_DIACRITICS.test(c)) {
+    ARABIC_DIACRITICS.lastIndex = 0;
+    return '';
+  }
+  ARABIC_DIACRITICS.lastIndex = 0;
+  return FOLD_MAP.get(c) ?? c;
+}
+
+/**
+ * A `ts_headline` snippet is computed on the folded text (so it matches the folded index). This puts the same
+ * start/stop marks around the same words of the ORIGINAL text: tashkeel, original alef forms and digits survive.
+ * Returns null when the snippet cannot be located (the caller keeps the folded snippet).
+ */
+export function remapHighlight(original: string, foldedSnippet: string, start: string, stop: string): string | null {
+  const chars = [...original];
+  const foldedChars: string[] = [];
+  const offsets: number[] = []; // folded index -> original char index
+  chars.forEach((c, i) => {
+    const f = foldChar(c);
+    for (const fc of f) {
+      foldedChars.push(fc);
+      offsets.push(i);
+    }
+  });
+  const folded = foldedChars.join('');
+  // Fragments of the snippet are separated by ' … ' (and may be cut mid-text): locate each plain fragment.
+  const parts = foldedSnippet.split(' … ');
+  const out: string[] = [];
+  let from = 0;
+  for (const part of parts) {
+    const plain = part.split(start).join('').split(stop).join('');
+    const at = folded.indexOf(plain, from);
+    if (at < 0) return null;
+    from = at + plain.length;
+    // Walk the marked part, copying original characters between folded positions.
+    let fp = at;
+    let o = '';
+    const pieces = part.split(new RegExp(`(${start}|${stop})`));
+    for (const piece of pieces) {
+      if (piece === start || piece === stop) {
+        o += piece;
+        continue;
+      }
+      const n = [...piece].length;
+      if (n === 0) continue;
+      const a = offsets[fp] as number;
+      const b = fp + n < offsets.length ? (offsets[fp + n] as number) : chars.length;
+      // include trailing removed marks (tashkeel after the last letter) only up to the next kept letter
+      o += chars.slice(a, b).join('');
+      fp += n;
+    }
+    out.push(o);
+  }
+  return out.join(' … ');
+}

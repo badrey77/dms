@@ -9,6 +9,7 @@
  * the tenant (and `acl_id = any(…)`, leakproof uuid equality) restriction rather than as index conditions.
  */
 import { IN_CAPTURE } from '@dms/domain/lifecycle';
+import { foldSearchText, hasArabicScript, remapHighlight } from '@dms/domain/search-query';
 import { sql, type Tx } from '@dms/db';
 import type { RawBuilder } from 'kysely';
 import type {
@@ -46,12 +47,12 @@ const cfg = sql.raw(`'${SEARCH_CONFIG}'::regconfig`);
  * A name's words split like the query side (`lexemes`): the text parser keeps "report.pdf" or "a_b" as one token,
  * so "report" would not match a document named "report.pdf" without these extra lexemes.
  */
-const wordsOnly = (v: string) => v.replace(/[^\p{L}\p{N}]+/gu, ' ');
-const nameTsv = (col: Sql) => sql`(to_tsvector(${cfg}, ${col}) || to_tsvector(${cfg}, regexp_replace(${col}, '[^[:alnum:]]+', ' ', 'g')))`;
+const wordsOnly = (v: string) => foldSearchText(v).replace(/[^\p{L}\p{N}]+/gu, ' ');
+const nameTsv = (col: Sql) => sql`(to_tsvector(${cfg}, dms_fold(${col})) || to_tsvector(${cfg}, regexp_replace(dms_fold(${col}), '[^[:alnum:]]+', ' ', 'g')))`;
 
 /** Letters and digits only, for building `to_tsquery` input safely. */
 function lexemes(v: string): string[] {
-  return v
+  return foldSearchText(v)
     .toLowerCase()
     .split(/[^\p{L}\p{N}]+/u)
     .filter(Boolean);
@@ -59,14 +60,14 @@ function lexemes(v: string): string[] {
 
 /** A tsquery for one term, or null when it has nothing searchable. */
 export function tsQuery(mode: RankTerm['mode'], value: string): Sql | null {
-  if (mode === 'phrase') return lexemes(value).length ? sql`phraseto_tsquery(${cfg}, ${value})` : null;
+  if (mode === 'phrase') return lexemes(value).length ? sql`phraseto_tsquery(${cfg}, dms_fold(${value}))` : null;
   if (mode === 'prefix') {
     const words = lexemes(value);
     if (!words.length) return null;
     const q = words.map((w, i) => (i === words.length - 1 ? `${w}:*` : w)).join(' <-> ');
     return sql`to_tsquery(${cfg}, ${q})`;
   }
-  return lexemes(value).length ? sql`plainto_tsquery(${cfg}, ${value})` : null;
+  return lexemes(value).length ? sql`plainto_tsquery(${cfg}, dms_fold(${value}))` : null;
 }
 
 function likePrefix(v: string): string {
@@ -194,6 +195,8 @@ export function fuzzyNameSnippet(name: string, terms: readonly string[]): string
   return marked ? snippetHtml(raw) : null;
 }
 
+/** The snippet on the original text (tashkeel, alef forms, digits as written) when the folded text differs from it. */
+const original = (r: { snip: string; orig: string | null }): string => (r.orig ? (remapHighlight(r.orig, r.snip, START, STOP) ?? r.snip) : r.snip);
 const HEADLINE_OPTS = sql`'StartSel=' || chr(1) || ', StopSel=' || chr(2) || ', MaxWords=20, MinWords=8, MaxFragments=2, FragmentDelimiter=" … "'`;
 const NAME_HEADLINE_OPTS = sql`'StartSel=' || chr(1) || ', StopSel=' || chr(2) || ', HighlightAll=true'`;
 
@@ -321,21 +324,23 @@ export class PgSearchProvider implements SearchProvider<Tx> {
     }
     if (!rq) return out;
     const [pages, names] = await Promise.all([
-      sql<{ document_id: string; page_no: number; snip: string }>`
-        select distinct on (sp.document_id) sp.document_id, sp.page_no, ts_headline(${cfg}, sp.text, ${rq}, ${HEADLINE_OPTS}) as snip
+      sql<{ document_id: string; page_no: number; snip: string; orig: string | null }>`
+        select distinct on (sp.document_id) sp.document_id, sp.page_no, ts_headline(${cfg}, dms_fold(sp.text), ${rq}, ${HEADLINE_OPTS}) as snip,
+               case when sp.text <> dms_fold(sp.text) then sp.text end as orig
           from search_page sp
          where sp.document_id = any(${idList}) and sp.tsv @@ ${rq}
          order by sp.document_id, ts_rank_cd(sp.tsv, ${rq}) desc, sp.page_no`.execute(trx),
-      sql<{ id: string; snip: string }>`
-        select sd.id, ts_headline(${cfg}, sd.name, ${rq}, ${NAME_HEADLINE_OPTS}) as snip
+      sql<{ id: string; snip: string; orig: string | null }>`
+        select sd.id, ts_headline(${cfg}, dms_fold(sd.name), ${rq}, ${NAME_HEADLINE_OPTS}) as snip,
+               case when sd.name <> dms_fold(sd.name) then sd.name end as orig
           from search_document sd
          where sd.id = any(${idList}) and ${nameTsv(sql`sd.name`)} @@ ${rq}`.execute(trx),
     ]);
     // A tsquery name highlight replaces the fuzzy one (it marks every term).
-    for (const r of names.rows) out.set(r.id, [{ field: 'name', page: null, snippet: snippetHtml(r.snip) }]);
+    for (const r of names.rows) out.set(r.id, [{ field: 'name', page: null, snippet: snippetHtml(original(r)) }]);
     for (const r of pages.rows) {
       const list = out.get(r.document_id) ?? [];
-      list.push({ field: 'content', page: r.page_no, snippet: snippetHtml(r.snip) });
+      list.push({ field: 'content', page: r.page_no, snippet: snippetHtml(original(r)) });
       out.set(r.document_id, list);
     }
     return out;
@@ -345,7 +350,7 @@ export class PgSearchProvider implements SearchProvider<Tx> {
     const p = req.prefix.toLowerCase();
     const r = await sql<{ id: string; name: string }>`
       select sd.id, sd.name ${this.base({ pred: { k: 'all' }, visibility: req.visibility })}
-         and (lower(sd.name) like ${likePrefix(p)} or lower(sd.name) like ${`%${likePrefix(p).slice(0, -1)}%`} or word_similarity(${p}, lower(sd.name)) >= ${FUZZY_THRESHOLD})
+         and (${hasArabicScript(p) ? sql`dms_fold(lower(sd.name)) like ${`%${likePrefix(foldSearchText(p))}`}` : sql`false`} or lower(sd.name) like ${likePrefix(p)} or lower(sd.name) like ${`%${likePrefix(p).slice(0, -1)}%`} or word_similarity(${p}, lower(sd.name)) >= ${FUZZY_THRESHOLD})
        order by (lower(sd.name) like ${likePrefix(p)}) desc, word_similarity(${p}, lower(sd.name)) desc, lower(sd.name)
        limit ${req.limit}`.execute(trx);
     return r.rows.map((x) => ({ documentId: x.id, name: x.name }));
@@ -386,10 +391,10 @@ export class PgSearchProvider implements SearchProvider<Tx> {
       budget -= t.length;
     }
     const content = parts.join('\n');
-    const tsv = sql`setweight(to_tsvector(${cfg}, ${[doc.name, ...doc.tags].join(' ')}), 'A')
-      || setweight(to_tsvector(${cfg}, ${wordsOnly(doc.name)}), 'A')
-      || setweight(to_tsvector(${cfg}, ${doc.fieldText}), 'B')
-      || setweight(to_tsvector(${cfg}, ${content}), 'C')`;
+    const tsv = sql`setweight(to_tsvector(${cfg}, dms_fold(${[doc.name, ...doc.tags].join(' ')})), 'A')
+      || setweight(to_tsvector(${cfg}, dms_fold(${wordsOnly(doc.name)})), 'A')
+      || setweight(to_tsvector(${cfg}, dms_fold(${doc.fieldText})), 'B')
+      || setweight(to_tsvector(${cfg}, dms_fold(${content})), 'C')`;
     const values = {
       folder_id: doc.folderId,
       folder_path: doc.folderPath,
@@ -429,7 +434,7 @@ export class PgSearchProvider implements SearchProvider<Tx> {
             version_id: pages.versionId,
             page_no: p.pageNo,
             text: p.text.slice(0, MAX_PAGE_CHARS),
-            tsv: sql`to_tsvector(${cfg}, ${p.text.slice(0, MAX_PAGE_CHARS)})` as never,
+            tsv: sql`to_tsvector(${cfg}, dms_fold(${p.text.slice(0, MAX_PAGE_CHARS)}))` as never,
           })),
         )
         .execute();
