@@ -147,3 +147,58 @@ New `IngestErrorCode` values: `OCR_FAILED` (unknown language, unreadable page), 
 * Cleanup and OCR of one document are sequential and limited to 100 and unlimited pages respectively; page fan-out is T10.26.
 * `searchablePdf` is not requested by the pipeline; the Arabic invisible text layer needs a font with Arabic glyphs (ocrmypdf warns without one).
 * The OCR quota is metered, not enforced. Folder and tenant language settings depend on CORE.
+
+---
+
+# CORE stream (T8.01, T8.02, T8.90)
+
+Migration `0027_arabic_search_ocr_settings.sql`: `dms_fold(text)`, `tenant.ocr_language`, `folder.ocr_language`, view `tenant_ocr_settings`.
+
+## 8. Realtime: `GET /api/v1/me/stream` (SSE)
+
+* Cookie session (through the BFF and the edge) or bearer. `Content-Type: text/event-stream`, `X-Accel-Buffering: no`,
+  `Cache-Control: no-cache, no-transform`; the edge has an exact `location = /api/v1/me/stream` with `proxy_buffering off` and a 1 h read timeout.
+  `retry: 3000`, then `ready` `{heartbeatSeconds: 25}`; a comment line `: ping` every 25 s.
+* Every message has `id: <epoch>-<n>`. Missed events are **not replayed**: a request that carries `Last-Event-ID` first receives `resync`.
+  The server closes each stream after 15 minutes (a changed role or session takes effect on reconnect); `EventSource` reconnects by itself.
+* Messages (JSON in `data:`; ids only, the client re-reads):
+
+| `event:` | `data` | Who gets it |
+|---|---|---|
+| `ingest.updated` | `{jobId, kind: 'stage_changed'\|'completed'\|'failed', stage: string\|null, status: string\|null, documentId: string\|null}` (`status` is the stage run status for `stage_changed`, else the kind) | the job's submitter; holders of `admin.pipeline` / `ingest.admin` |
+| `document.changed` | `{documentId, folderIds: string[], type}` (`type` = the outbox event, e.g. `document.renamed`; `folderIds` = the document's folder and any from/to folder) | users with READ_META on the document's ACL |
+| `folder.changed` | `{folderId, parentIds: string[], type}` | users with READ_META on the folder's ACL |
+| `resync` | `{reason}` | everyone: refetch what is on screen (reconnect, too many changes, listener reconnect) |
+| `ready` | `{heartbeatSeconds}` | on open |
+
+* Flow: outbox event -> consumer `realtime` (worker, `RealtimeNotifier`, dedup in `processed_event`) -> `pg_notify('dms_realtime', {t: tenantId, k, ...ids})`
+  (one channel, tenant id in the payload as for `acl_cache`) -> every API replica's `RealtimeHub` (LISTEN starts with the first stream) -> only the streams of
+  tenant `t`, then the per-user rule above (readable ACL ids, 60 s cache). Several replicas are safe (each only serves its own connections).
+  Notices are coalesced per resource for 150 ms; more than 500 pending per connection becomes `resync`.
+* Subscribed events: `ingest.stage_changed|completed|failed`; the `document.*` lifecycle events (captured, filed, activated, renamed, moved, trashed, restored,
+  version_created, locked, unlocked, metadata_updated, tags_changed, ...); `folder.created|renamed|moved|trashed|restored`.
+* UI (T8.41): one `EventSource('/api/v1/me/stream')` per tab; on `ingest.updated` invalidate `['ingest', jobId]` and the My imports list; on `document.changed`
+  invalidate the document and `folderIds` children lists; on `folder.changed` the folder and `parentIds`; on `resync` invalidate everything visible. Polling fallback when `EventSource` errors repeatedly.
+* Isolation: `apps/api/src/phase8.int.test.ts` (real NOTIFY: submitter vs other user vs admin, other tenant, ACL filter) and `tools/isolation/checks/realtime.mjs`.
+
+## 9. OCR language settings
+
+* `ocrLanguage` (same pattern as the job option: `auto` or a Tesseract spec; `OCR_LANGUAGE_CHOICES` = `auto eng ara ara+eng fra fas urd` for the pickers):
+  * workspace: `GET/PATCH /api/v1/tenant` (`admin.tenant`), `{ocrLanguage: string|null}` (null clears); audited `tenant.updated`.
+  * folder: `PATCH /api/v1/folders/{id}` (EDIT_META, If-Match) now takes `{name?, ocrLanguage?: string|null}` (at least one; 400 otherwise); `Folder.ocrLanguage` is the folder's **own** value (null/absent: inherited). Audit `folder.ocr_language_changed`; no outbox event for a language-only change.
+* `OCR_SETTINGS_PORT` is provided by `CoreOcrSettings` (`PipeModule`): folder = nearest ancestor (path `@>`) with a setting, tenant = `tenant_ocr_settings` view. Order stays: job option, folder, tenant, `OCR_DEFAULT_LANGUAGE`.
+* UI: the upload drawer picker sends `ocrLanguage` on `POST /ingest`; folder settings and workspace settings PATCH as above.
+
+## 10. Arabic search normalization
+
+* SQL `dms_fold(text)` (immutable): NFC; remove U+064B-U+065F, U+0670, U+0640; U+0622/0623/0625/0671 -> U+0627; U+0649 -> U+064A; U+0629 -> U+0647; U+0660-0669 and U+06F0-06F9 -> ASCII digits.
+  Used around every `to_tsvector` input (name, tags, fields, page text) and every `to_tsquery`/`plainto_tsquery`/`phraseto_tsquery` input in `PgSearchProvider`; the TS mirror is `foldSearchText` (`@dms/domain/search-query`), also used for query lexemes and the Arabic suggest prefix.
+* Stored `search_page.text` and `search_document.name` stay original. `ts_headline` runs on the folded text; `remapHighlight` puts the marks back on the original text when the two differ, so snippets show the document's own characters (diacritics, original alef forms).
+* Migration 0027 re-vectors existing Arabic pages/documents (adds folded lexemes); `POST /admin/search/reindex` rebuilds cleanly.
+* Plan: the GIN indexes behave as before (under forced RLS the planner filters, see 0020); `dms_fold(<constant>)` is folded at plan time (EXPLAIN test in `pg-search-provider.int.test.ts`).
+* UI: render snippets with `dir="auto"` (the `<mark>` markup is unchanged); Latin behaviour is unchanged.
+
+## 11. Demo
+
+`pnpm demo:phase8` (runs phase 7, checks imaging and Gotenberg, generates `big-1gb.pdf`; `--skip-big`), `pnpm demo:verify 8` (`phase8-probe.mjs`: stream, English and Arabic scans, memo.docx, settings, break/fix + retry from `ocr`), `docs/demo/phase-8.md`.
+Not run by CORE (the demo stack belongs to the user): `phase8.mjs`, `phase8-probe.mjs`, `realtime.mjs` are syntax-checked only.
