@@ -5,6 +5,8 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import os
+import tempfile
 import threading
 import time
 from typing import Any, Callable, TypeVar
@@ -17,18 +19,27 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from . import __version__
 from . import engine as eng
+from . import ocr as ocrmod
 from .models import (
+    CleanedPage,
+    CleanupRequest,
+    CleanupResponse,
     EngineInfo,
     InspectedPage,
     InspectRequest,
     InspectResponse,
     ObjectRef,
+    OcrPage,
+    OcrRequest,
+    OcrResponse,
+    OcrWord,
     RenderedPage,
     RenderRequest,
     RenderResponse,
     TextLayerPage,
     TextLayerRequest,
     TextLayerResponse,
+    StoredPdf,
     TextWord,
     ToPdfRequest,
     ToPdfResponse,
@@ -136,16 +147,23 @@ def create_app(settings: Settings | None = None, store: ObjectStore | None = Non
 
         return call
 
-    async def run(fn: Callable[[], T]) -> T:
+    async def run(fn: Callable[[], T], *, locked: bool = True, timeout: int | None = None) -> T:
         """Runs blocking work in the threadpool under the request budget; maps engine errors to problems.
 
         The work runs under ENGINE_LOCK: pdfium is not thread-safe, and two requests rendering at once in the
         threadpool crashed the worker process (lazy thumbnails of a 120-page rail, Phase 3). Parallelism comes from
         the uvicorn worker processes (WEB_CONCURRENCY)."""
         try:
-            return await asyncio.wait_for(run_in_threadpool(serialized(fn)), timeout=settings.request_timeout_seconds)
+            budget = timeout or settings.request_timeout_seconds
+            return await asyncio.wait_for(run_in_threadpool(serialized(fn) if locked else fn), timeout=budget)
         except asyncio.TimeoutError as e:
-            raise ProblemError(504, "TIMEOUT", "Processing took too long", f"budget {settings.request_timeout_seconds}s") from e
+            raise ProblemError(504, "TIMEOUT", "Processing took too long", f"budget {timeout or settings.request_timeout_seconds}s") from e
+        except ocrmod.UnsupportedLanguage as e:
+            raise ProblemError(422, "UNSUPPORTED_LANGUAGE", "OCR language not available", str(e)) from e
+        except ocrmod.OcrUnavailable as e:
+            raise ProblemError(503, "OCR_UNAVAILABLE", "OCR engine unavailable", str(e)) from e
+        except ocrmod.OcrFailed as e:
+            raise ProblemError(500, "OCR_FAILED", "OCR failed", str(e)) from e
         except SourceNotFound as e:
             raise ProblemError(404, "SOURCE_NOT_FOUND", "Source object not found", str(e)) from e
         except StorageUnavailable as e:
@@ -287,7 +305,192 @@ def create_app(settings: Settings | None = None, store: ObjectStore | None = Non
 
         return await run(work)
 
+    # ---- cleanup and OCR (T8.20, T8.24): heavy work runs outside ENGINE_LOCK, which only guards pdfium calls ----
+
+    fault_flag = "/tmp/dms-imaging-ocr-disabled"
+
+    def check_fault_flag() -> None:
+        """Demo hook (`pnpm demo:break-sidecar`): with IMAGING_ALLOW_FAULT_FLAG=1, the file `fault_flag` makes /ocr fail."""
+        if os.environ.get("IMAGING_ALLOW_FAULT_FLAG") == "1" and os.path.exists(fault_flag):
+            raise ocrmod.OcrUnavailable("OCR disabled by fault flag")
+
+    @app.post("/cleanup", response_model=CleanupResponse)
+    async def cleanup(req: CleanupRequest) -> CleanupResponse:
+        import pypdfium2 as pdfium
+
+        deadline = time.monotonic() + settings.ocr_timeout_seconds
+
+        def work() -> CleanupResponse:
+            with ENGINE_LOCK:
+                tmp, doc = open_source(req.source)
+            try:
+                if doc.page_count > settings.max_cleanup_pages:
+                    raise eng.LimitExceeded(f"{doc.page_count} pages, cleanup takes at most {settings.max_cleanup_pages}")
+                out_pdf = None
+                pages: list[CleanedPage] = []
+                with ENGINE_LOCK:
+                    out_pdf = pdfium.PdfDocument.new()
+                try:
+                    for page_no in range(1, doc.page_count + 1):
+                        if time.monotonic() > deadline:
+                            raise TimeoutError("cleanup budget exceeded")
+                        with ENGINE_LOCK:
+                            gray = eng.pil_from_vips(doc.render_raster(page_no, settings.ocr_dpi))
+                            size = doc.page_size(page_no)
+                        rotated = 0
+                        if req.rotate:
+                            with tempfile.TemporaryDirectory(prefix="dms-cleanup-") as d:
+                                probe = os.path.join(d, "p.png")
+                                gray.save(probe, format="PNG", compress_level=1)
+                                osd = ocrmod.detect_osd(probe, settings.tesseract_timeout_seconds)
+                            if osd and osd.rotate and osd.orientation_confidence >= ocrmod.MIN_ORIENTATION_CONFIDENCE:
+                                rotated = osd.rotate
+                                gray = ocrmod.rotate_clockwise(gray, rotated)
+                        angle = 0.0
+                        if req.deskew:
+                            gray, angle = ocrmod.deskew(gray)
+                        if req.despeckle:
+                            gray = ocrmod.despeckle(gray)
+                        w_pt, h_pt = (size.height_pt, size.width_pt) if rotated in (90, 270) else (size.width_pt, size.height_pt)
+                        with ENGINE_LOCK:
+                            page = out_pdf.new_page(w_pt, h_pt)
+                            image = pdfium.PdfImage.new(out_pdf)
+                            bitmap = pdfium.PdfBitmap.from_pil(gray)
+                            image.set_bitmap(bitmap)
+                            bitmap.close()
+                            image.set_matrix(pdfium.PdfMatrix().scale(w_pt, h_pt))
+                            page.insert_obj(image)
+                            page.gen_content()
+                            page.close()
+                        pages.append(CleanedPage(pageNo=page_no, deskewDeg=angle, rotatedDeg=rotated, despeckled=req.despeckle))  # type: ignore[arg-type]
+                    with ENGINE_LOCK:
+                        buf = __import__("io").BytesIO()
+                        out_pdf.save(buf)
+                        data = eng._fixed_creation_date(buf.getvalue())
+                finally:
+                    with ENGINE_LOCK:
+                        if out_pdf is not None:
+                            out_pdf.close()
+                stored = put_cas(get_store(), req.output.bucket, req.output.keyPrefix, data, "application/pdf")
+                return CleanupResponse(
+                    key=stored.key, sha256=stored.sha256, bytes=stored.bytes, pageCount=len(pages), pages=pages, engine=_engine()
+                )
+            finally:
+                with ENGINE_LOCK:
+                    doc.close()
+                tmp.__exit__(None, None, None)
+
+        return await run(work, locked=False, timeout=settings.ocr_timeout_seconds)
+
+    @app.post("/ocr", response_model=OcrResponse)
+    async def ocr(req: OcrRequest) -> OcrResponse:
+        cap = settings.max_ocr_pages_per_request
+        if req.pages is not None and len(req.pages) > cap:
+            raise ProblemError(422, "LIMIT_EXCEEDED", "Too many pages requested", f"at most {cap} pages per request")
+        if req.searchablePdf and req.output is None:
+            raise ProblemError(422, "VALIDATION_FAILED", "searchablePdf needs an output prefix")
+        if req.defaultLanguage == "auto":
+            raise ProblemError(422, "VALIDATION_FAILED", "defaultLanguage must be a language spec, not auto")
+        deadline = time.monotonic() + settings.ocr_timeout_seconds
+
+        def work() -> OcrResponse:
+            check_fault_flag()
+            if req.languages != "auto":
+                ocrmod.check_languages(req.languages)
+            ocrmod.check_languages(req.defaultLanguage)
+            with ENGINE_LOCK:
+                tmp, doc = open_source(req.source)
+            try:
+                with ENGINE_LOCK:
+                    page_nos = list(eng.iter_pages(req.pages, doc.page_count, cap))
+                results: list[OcrPage] = []
+                for page_no in page_nos:
+                    if time.monotonic() > deadline:
+                        raise TimeoutError("ocr budget exceeded")
+                    with ENGINE_LOCK:
+                        gray = eng.pil_from_vips(doc.render_raster(page_no, settings.ocr_dpi))
+                    r = ocrmod.ocr_gray_page(
+                        gray,
+                        req.languages,
+                        req.defaultLanguage,
+                        req.autoRotate,
+                        settings.max_words_per_page,
+                        settings.max_text_chars_per_page,
+                        settings.tesseract_timeout_seconds,
+                    )
+                    results.append(
+                        OcrPage(
+                            pageNo=page_no,
+                            text=r.text,
+                            words=[OcrWord(t=w.t, x=w.x, y=w.y, w=w.w, h=w.h, c=w.c, d=w.d) for w in r.words],
+                            confidence=r.confidence,
+                            dir=r.dir,
+                            language=r.language,
+                            script=r.script,
+                            rotation=r.rotation,  # type: ignore[arg-type]
+                            lines=r.lines,
+                            truncated=r.truncated,
+                        )
+                    )
+                searchable = None
+                if req.searchablePdf and req.output is not None:
+                    languages = "+".join(dict.fromkeys(p for r in results for p in r.language.split("+"))) or req.defaultLanguage
+                    searchable = _searchable_pdf(doc, tmp.path, page_nos, languages, req, settings, get_store())
+                return OcrResponse(
+                    format=doc.format,
+                    pageCount=doc.page_count,
+                    pages=results,
+                    searchablePdf=searchable,
+                    engine=EngineInfo(name="dms-imaging", version=f"{__version__};{ocrmod.tesseract_version()};{eng.engine_version()}"),
+                )
+            finally:
+                with ENGINE_LOCK:
+                    doc.close()
+                tmp.__exit__(None, None, None)
+
+        return await run(work, locked=False, timeout=settings.ocr_timeout_seconds)
+
     return app
+
+
+def _searchable_pdf(
+    doc: eng.Document, src_path: str, page_nos: list[int], languages: str, req: OcrRequest, settings: Settings, store: ObjectStore
+) -> StoredPdf:
+    """ocrmypdf over the source (images are wrapped to PDF first). Output is a plain PDF (no PDF/A: no Ghostscript rewrite)."""
+    import ocrmypdf
+
+    assert req.output is not None
+    with tempfile.TemporaryDirectory(prefix="dms-ocrpdf-") as d:
+        src = os.path.join(d, "in.pdf")
+        if doc.format == "pdf":
+            with open(src_path, "rb") as f, open(src, "wb") as g:
+                g.write(f.read())
+        else:
+            with ENGINE_LOCK:
+                data = doc.to_pdf()
+            with open(src, "wb") as g:
+                g.write(data)
+        out = os.path.join(d, "out.pdf")
+        try:
+            ocrmypdf.ocr(
+                src,
+                out,
+                language=languages.split("+"),
+                pages=",".join(str(p) for p in page_nos),
+                skip_text=True,
+                rotate_pages=req.autoRotate,
+                output_type="pdf",
+                optimize=0,
+                jobs=1,
+                progress_bar=False,
+                tesseract_timeout=settings.tesseract_timeout_seconds,
+            )
+        except Exception as e:  # noqa: BLE001 - ocrmypdf raises a family of exit-code exceptions
+            raise ocrmod.OcrFailed(f"ocrmypdf: {e}") from e
+        with open(out, "rb") as f:
+            blob = f.read()
+    stored = put_cas(store, req.output.bucket, req.output.keyPrefix, blob, "application/pdf")
+    return StoredPdf(key=stored.key, sha256=stored.sha256, bytes=stored.bytes)
 
 
 app = create_app()
