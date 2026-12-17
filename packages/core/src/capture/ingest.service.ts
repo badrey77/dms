@@ -8,6 +8,10 @@ import {
   decodeCursor,
   encodeCursor,
   newId,
+  IngestJobStatus,
+  StageName,
+  type AdminJobsQuery,
+  type BulkRetryResult,
   type CreateIngestRequest,
   type DuplicatePolicy,
   type IngestJob,
@@ -15,7 +19,7 @@ import {
   type IngestProfile,
   type IngestSource,
   type ListIngestQuery,
-  type StageName,
+  type PipelineStats,
 } from '@dms/contracts';
 import { sql, type Tx } from '@dms/db';
 import type { JobQueue } from '@dms/queue';
@@ -54,6 +58,8 @@ export interface CreateIngestJobInput {
   profile?: IngestProfile;
   duplicatePolicy?: DuplicatePolicy;
   comment?: string;
+  /** OCR language option (tesseract spec or `auto`), see `OcrLanguageResolver`. */
+  ocrLanguage?: string;
   idempotencyKey?: string;
   requestHash?: string;
   traceparent?: string;
@@ -62,7 +68,7 @@ export interface CreateIngestJobInput {
 }
 
 /** Profiles whose stages exist in this phase (D-04: `full`/`eform` need the B3 stages). */
-const SUPPORTED_PROFILES: readonly IngestProfile[] = ['minimal', 'new_version'];
+const SUPPORTED_PROFILES: readonly IngestProfile[] = ['minimal', 'full', 'new_version'];
 
 const ListCursor = z.object({ t: z.string(), id: z.uuid() });
 
@@ -89,7 +95,7 @@ export class IngestService {
    */
   async createDirect(
     file: { filename: string; contentType: string; data: Uint8Array },
-    fields: { targetFolderId: string; comment?: string | undefined },
+    fields: { targetFolderId: string; comment?: string | undefined; ocrLanguage?: string | undefined },
     idempotencyKey: string,
     opts: { traceparent?: string } = {},
   ): Promise<{ job: IngestJob; created: boolean }> {
@@ -117,6 +123,7 @@ export class IngestService {
         uploadIds: [uploadId],
         target: { kind: 'folder', folderId: fields.targetFolderId },
         ...(fields.comment !== undefined && { comment: fields.comment }),
+        ...(fields.ocrLanguage && { ocrLanguage: fields.ocrLanguage }),
         idempotencyKey,
         requestHash: hash,
         ...(opts.traceparent && { traceparent: opts.traceparent }),
@@ -142,6 +149,7 @@ export class IngestService {
         ...(body.profile && { profile: body.profile }),
         ...(body.duplicatePolicy && { duplicatePolicy: body.duplicatePolicy }),
         ...(body.comment !== undefined && { comment: body.comment }),
+        ...(body.ocrLanguage && { ocrLanguage: body.ocrLanguage }),
         idempotencyKey,
         requestHash: requestHash(body),
         ...(opts.traceparent && { traceparent: opts.traceparent }),
@@ -172,7 +180,7 @@ export class IngestService {
       }
     }
 
-    const profile = input.profile ?? (input.target.kind === 'folder' ? 'minimal' : 'new_version');
+    const profile = input.profile ?? (input.target.kind === 'folder' ? 'full' : 'new_version');
     if (!SUPPORTED_PROFILES.includes(profile))
       throw new AppError('VALIDATION_FAILED', `profile ${profile} is not available yet`);
     if ((profile === 'new_version') !== (input.target.kind === 'document')) {
@@ -239,6 +247,7 @@ export class IngestService {
         target_document_id: input.target.kind === 'document' ? input.target.documentId : null,
         duplicate_policy: input.duplicatePolicy ?? 'allow',
         comment: input.comment ?? null,
+        options: JSON.stringify(input.ocrLanguage ? { ocrLanguage: input.ocrLanguage } : {}),
         traceparent: input.traceparent ?? null,
       })
       .execute();
@@ -346,13 +355,16 @@ export class IngestService {
    * `fromStage` (default: the stage that failed). Earlier stages are safe to re-run (scan skips a clean blob,
    * register is idempotent on the job). Idempotency-Key replays are answered by the API's idempotency store.
    */
-  async retry(id: string, fromStage?: StageName): Promise<IngestJob> {
+  async retry(id: string, fromStage?: StageName, opts: { admin?: boolean } = {}): Promise<IngestJob> {
     const isAdmin = await this.holdsAny(INGEST_OPERATE_PERMISSIONS);
+    if (opts.admin) await this.assertOperator(isAdmin);
     const userId = this.ctx.requirePrincipal().userId;
     return this.db.tx(async (trx) => {
       const job = await this.visibleJob(trx, id, userId, isAdmin, { forUpdate: true });
       const failure = failureOf(job);
-      if (!isRetryable(job)) {
+      // The admin console may retry any failed job except malware (the operator decides; the attempt budget restarts).
+      const retryable = opts.admin ? job.status === 'failed' && failure?.code !== 'MALWARE' : isRetryable(job);
+      if (!retryable) {
         throw new AppError(
           'INGEST_NOT_RETRYABLE',
           job.status !== 'failed'
@@ -374,7 +386,7 @@ export class IngestService {
       const tenantId = await currentTenant(trx);
       await trx
         .updateTable('ingest_job')
-        .set({ status: 'queued', stage, completed_at: null })
+        .set({ status: 'queued', stage, completed_at: null, ...(opts.admin && { attempts: 0 }) })
         .where('id', '=', id)
         .execute();
       // Stage-run rows of the stages being re-run keep their history; the orchestrator numbers new attempts.
@@ -404,7 +416,13 @@ export class IngestService {
         resourceType: 'ingest_job',
         resourceId: id,
         ...(job.documentId && { documentId: job.documentId }),
-        details: { fromStage: stage, failedStage, code: failure?.code ?? null, submittedBy: job.createdBy },
+        details: {
+          fromStage: stage,
+          failedStage,
+          code: failure?.code ?? null,
+          submittedBy: job.createdBy,
+          ...(opts.admin && { admin: true }),
+        },
       });
       return this.dto(trx, id);
     });
@@ -415,8 +433,9 @@ export class IngestService {
    * running finishes but its result is dropped (deliveries for terminal jobs are stale). A document registered
    * by a minimal job that had not failed moves to `failed` (reason CANCELLED). Cancelling twice is a no-op.
    */
-  async cancel(id: string): Promise<IngestJob> {
+  async cancel(id: string, opts: { admin?: boolean } = {}): Promise<IngestJob> {
     const isAdmin = await this.holdsAny(INGEST_OPERATE_PERMISSIONS);
+    if (opts.admin) await this.assertOperator(isAdmin);
     const userId = this.ctx.requirePrincipal().userId;
     return this.db.tx(async (trx) => {
       const job = await this.visibleJob(trx, id, userId, isAdmin, { forUpdate: true });
@@ -446,6 +465,115 @@ export class IngestService {
         details: { status: job.status, stage: job.stage, submittedBy: job.createdBy },
       });
       return this.dto(trx, id);
+    });
+  }
+
+  private async assertOperator(isOperator?: boolean): Promise<void> {
+    if (isOperator ?? (await this.holdsAny(INGEST_OPERATE_PERMISSIONS))) return;
+    throw new AppError('PERMISSION_REQUIRED', `Needs one of: ${INGEST_OPERATE_PERMISSIONS.join(', ')}`, {
+      permission: [...INGEST_OPERATE_PERMISSIONS],
+    });
+  }
+
+  /** `GET /admin/jobs` (T8.23): every user's jobs of the tenant, filterable by status, stage, submitter and failure code. */
+  async adminList(q: AdminJobsQuery): Promise<IngestJobPage> {
+    await this.assertOperator();
+    const cursor = q.cursor ? decodeCursor(q.cursor, ListCursor) : null;
+    if (q.cursor && !cursor) throw new AppError('VALIDATION_FAILED', 'invalid cursor');
+    return this.db.read(async (trx) => {
+      let sel = jobQuery(trx);
+      if (q.status) sel = sel.where('status', '=', q.status);
+      if (q.stage) sel = sel.where('stage', '=', q.stage);
+      if (q.submittedBy) sel = sel.where('created_by', '=', q.submittedBy);
+      if (q.code) {
+        sel = sel
+          .where('status', '=', 'failed')
+          .where(sql<boolean>`errors -> -1 ->> 'code' = ${q.code}`);
+      }
+      if (cursor) {
+        const t = new Date(cursor.t);
+        sel = sel.where((eb) =>
+          eb.or([eb('created_at', '<', t), eb.and([eb('created_at', '=', t), eb('id', '<', cursor.id)])]),
+        );
+      }
+      const rows = (
+        await sel.orderBy('created_at', 'desc').orderBy('id', 'desc').limit(q.limit + 1).execute()
+      ).map(toJobRow);
+      const page = rows.slice(0, q.limit);
+      const runs = await loadRuns(trx, page.map((j) => j.id));
+      const items = await Promise.all(page.map((j) => loadItems(trx, j.id)));
+      const last = page[page.length - 1];
+      return {
+        items: page.map((j, i) => toIngestJobDto(j, items[i]!, runs.get(j.id) ?? [])),
+        nextCursor:
+          rows.length > q.limit && last ? encodeCursor({ t: last.createdAt.toISOString(), id: last.id }) : null,
+      };
+    });
+  }
+
+  /** `POST /admin/jobs/retry`: retries each failed job (one transaction per job); invalid ones are reported, not fatal. */
+  async adminBulkRetry(ids: string[], fromStage?: StageName): Promise<BulkRetryResult> {
+    await this.assertOperator();
+    const retried: string[] = [];
+    const skipped: { id: string; reason: string }[] = [];
+    for (const id of ids) {
+      try {
+        await this.retry(id, fromStage, { admin: true });
+        retried.push(id);
+      } catch (e) {
+        if (e instanceof AppError) skipped.push({ id, reason: e.message });
+        else throw e;
+      }
+    }
+    return { retried, skipped };
+  }
+
+  /** `GET /admin/pipeline/stats`: counts by status and stage, failures by code, throughput, stage durations, OCR pages. */
+  async adminStats(): Promise<PipelineStats> {
+    await this.assertOperator();
+    return this.db.read(async (trx) => {
+      const [status, stage, codes, flow, oldest, durations, ocr] = await Promise.all([
+        sql<{ status: string; n: string }>`select status, count(*)::text as n from ingest_job group by status`.execute(trx),
+        sql<{ stage: string; status: string; n: string }>`
+          select stage, status, count(*)::text as n from ingest_job
+          where stage is not null and status in ('queued', 'running', 'failed') group by stage, status`.execute(trx),
+        sql<{ code: string; n: string }>`
+          select errors -> -1 ->> 'code' as code, count(*)::text as n from ingest_job
+          where status = 'failed' group by 1`.execute(trx),
+        sql<{ completed: string; failed: string }>`
+          select count(*) filter (where status = 'completed' and completed_at > now() - interval '1 hour')::text as completed,
+                 count(*) filter (where status = 'failed' and completed_at > now() - interval '24 hours')::text as failed
+          from ingest_job where completed_at > now() - interval '24 hours'`.execute(trx),
+        sql<{ t: Date | null }>`select min(created_at) as t from ingest_job where status = 'queued'`.execute(trx),
+        sql<{ stage: string; secs: number }>`
+          select stage, avg(extract(epoch from finished_at - started_at))::float8 as secs from ingest_stage_run
+          where status = 'done' and finished_at > now() - interval '24 hours' group by stage`.execute(trx),
+        sql<{ n: string }>`
+          select count(*)::text as n from rendition
+          where kind = 'ocr_words' and produced_by = 'imaging/ocr' and created_at >= date_trunc('month', now())`.execute(trx),
+      ]);
+      const byStatus = Object.fromEntries(
+        IngestJobStatus.options.map((s) => [s, Number(status.rows.find((r) => r.status === s)?.n ?? 0)]),
+      ) as PipelineStats['byStatus'];
+      const secs = new Map(durations.rows.map((r) => [r.stage, r.secs]));
+      const count = (st: StageName, s: string) =>
+        Number(stage.rows.find((r) => r.stage === st && r.status === s)?.n ?? 0);
+      return {
+        byStatus,
+        byStage: StageName.options.map((st) => ({
+          stage: st,
+          queued: count(st, 'queued'),
+          running: count(st, 'running'),
+          failed: count(st, 'failed'),
+          avgSeconds24h: secs.has(st) ? Math.round(secs.get(st)! * 1000) / 1000 : null,
+        })),
+        failedByCode: Object.fromEntries(codes.rows.map((r) => [r.code ?? 'UNKNOWN', Number(r.n)])),
+        completedLastHour: Number(flow.rows[0]?.completed ?? 0),
+        failedLast24h: Number(flow.rows[0]?.failed ?? 0),
+        oldestQueuedAt: oldest.rows[0]?.t ? oldest.rows[0].t.toISOString() : null,
+        ocrPagesThisMonth: Number(ocr.rows[0]?.n ?? 0),
+        generatedAt: new Date().toISOString(),
+      };
     });
   }
 

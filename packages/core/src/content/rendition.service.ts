@@ -9,7 +9,7 @@ import { AppError } from '../platform/errors.js';
 import { ENV } from '../platform/tokens.js';
 import { ContentService, type RenditionIdentity } from './content.service.js';
 import { IMAGING_PORT, type ImagingPort } from './imaging.client.js';
-import { WEBP, kindForPreset, pagePresetParamsHash } from './renditions.js';
+import { NATIVE_MIMES, NORMALIZED_PDF_PARAMS_HASH, WEBP, kindForPreset, pagePresetParamsHash } from './renditions.js';
 import { VolumeRegistry, type VolumeInfo } from './volume-registry.js';
 
 export type TxRunner = <T>(fn: (trx: Tx) => Promise<T>) => Promise<T>;
@@ -215,6 +215,18 @@ export class RenditionService {
     };
   }
 
+  /**
+   * The object the sidecar can read pages from: the original when it is a PDF or raster image, the converted
+   * `normalized_pdf` for Office, HTML and e-mail originals (T8.22).
+   */
+  async locateRenderable(trx: Tx, versionId: string, originalSha256: string): Promise<StoredBlobRef> {
+    const original = await this.locate(trx, originalSha256);
+    if (NATIVE_MIMES.has(original.contentType)) return original;
+    const r = await this.content.findRendition(trx, versionId, 'normalized_pdf', null, NORMALIZED_PDF_PARAMS_HASH);
+    if (!r) throw new AppError('SERVICE_UNAVAILABLE', 'The document is still being converted');
+    return this.locate(trx, r.blobSha256);
+  }
+
   tenantRoot(volume: VolumeInfo, tenantId: string): string {
     return `${volume.prefix ? `${volume.prefix}/` : ''}tenants/${tenantId}`;
   }
@@ -228,7 +240,7 @@ export class RenditionService {
     preset: PagePreset,
   ): Promise<StoredBlobRef> {
     const { source, derived } = await tx(async (trx) => ({
-      source: await this.locate(trx, originalSha256),
+      source: await this.locateRenderable(trx, versionId, originalSha256),
       derived: await this.volumes.forRole(trx, 'derived'),
     }));
     const { pages, engine } = await this.render(

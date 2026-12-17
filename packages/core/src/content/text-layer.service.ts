@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
-import type { ImagingFormat, PageText, TextLayerPage } from '@dms/contracts';
+import type { ImagingFormat, OcrPage, PageText, TextLayerPage } from '@dms/contracts';
 import { DocumentTextExtracted, createEvent } from '@dms/contracts/events';
 import type { Tx } from '@dms/db';
 import { TenantKeys, type BlobStore, type TenantKey } from '@dms/storage';
@@ -11,7 +11,10 @@ import { PIPE_EVENTS_PORT, type PipeEventsPort } from './ports.js';
 import { RenditionService, type StoredBlobRef, type TxRunner } from './rendition.service.js';
 import {
   JSON_UTF8,
+  OCR_PARAMS_HASH,
+  OCR_PRODUCED_BY,
   PDF,
+  OCR_FORMAT_VERSION,
   TEXT_LAYER_FORMAT_VERSION,
   TEXT_LAYER_PARAMS_HASH,
   TEXT_PLAIN,
@@ -30,7 +33,10 @@ export interface StoredWords {
   source: 'text_layer' | 'ocr';
   confidence: number | null;
   truncated: boolean;
-  words: { t: string; x: number; y: number; w: number; h: number; c?: number }[];
+  words: { t: string; x: number; y: number; w: number; h: number; c?: number; d?: 'rtl' | 'ltr' }[];
+  /** OCR only: dominant direction and the tesseract language spec used. */
+  dir?: 'rtl' | 'ltr';
+  lang?: string;
 }
 
 /** One page's text blobs, written to the derived volume and not yet recorded. */
@@ -110,6 +116,27 @@ export class TextLayerService {
     tenantId: string,
     pages: TextLayerPage[],
   ): Promise<StoredPageText[]> {
+    return this.storeTexts(
+      derived,
+      tenantId,
+      pages.map((p) => ({ pageNo: p.pageNo, text: p.text, wordsJson: wordsJson(p) })),
+    );
+  }
+
+  /** OCR output of the sidecar as stored page texts (`ocr_words` carries confidence `c`, direction `d`, `dir`, `lang`). */
+  async storeOcrBlobs(derived: VolumeInfo, tenantId: string, pages: OcrPage[]): Promise<StoredPageText[]> {
+    return this.storeTexts(
+      derived,
+      tenantId,
+      pages.map((p) => ({ pageNo: p.pageNo, text: p.text, wordsJson: ocrWordsJson(p) })),
+    );
+  }
+
+  private async storeTexts(
+    derived: VolumeInfo,
+    tenantId: string,
+    pages: { pageNo: number; text: string; wordsJson: string }[],
+  ): Promise<StoredPageText[]> {
     const keys = new TenantKeys(tenantId, derived.prefix ? { volumePrefix: derived.prefix } : {});
     const written = new Map<string, Promise<void>>();
     const put = (data: Buffer, contentType: string) => {
@@ -135,7 +162,7 @@ export class TextLayerService {
         pageNo: p.pageNo,
         hasText: p.text.length > 0,
         text: put(Buffer.from(p.text, 'utf8'), TEXT_PLAIN),
-        words: put(Buffer.from(wordsJson(p), 'utf8'), JSON_UTF8),
+        words: put(Buffer.from(p.wordsJson, 'utf8'), JSON_UTF8),
       }));
       await Promise.all([...written.values()]);
       out.push(...batch);
@@ -154,8 +181,11 @@ export class TextLayerService {
     versionId: string,
     stored: StoredPageText[],
     engine: string,
+    source: 'text_layer' | 'ocr' = 'text_layer',
   ): Promise<number[]> {
     if (stored.length === 0) return [];
+    const params = source === 'ocr' ? OCR_PARAMS_HASH : TEXT_LAYER_PARAMS_HASH;
+    const producedBy = source === 'ocr' ? OCR_PRODUCED_BY : 'imaging/text-layer';
     await this.content.registerBlobs(
       trx,
       tenantId,
@@ -168,8 +198,8 @@ export class TextLayerService {
       trx,
       tenantId,
       stored.flatMap((p) => [
-        renditionRow(versionId, p.pageNo, 'ocr_text', p.text, TEXT_PLAIN, engine),
-        renditionRow(versionId, p.pageNo, 'ocr_words', p.words, JSON_UTF8, engine),
+        renditionRow(versionId, p.pageNo, 'ocr_text', p.text, TEXT_PLAIN, engine, params, producedBy),
+        renditionRow(versionId, p.pageNo, 'ocr_words', p.words, JSON_UTF8, engine, params, producedBy),
       ]),
     );
     for (const p of stored)
@@ -191,6 +221,7 @@ export class TextLayerService {
       pageCount: number;
       created: number[];
       stored: StoredPageText[];
+      source?: 'text_layer' | 'ocr';
     },
   ): Promise<void> {
     if (e.created.length === 0) return;
@@ -204,7 +235,7 @@ export class TextLayerService {
         ...(e.documentId && { documentId: e.documentId }),
         payload: {
           versionId: e.versionId,
-          source: 'text_layer',
+          source: e.source ?? 'text_layer',
           pageCount: e.pageCount,
           pageNos: e.stored.filter((p) => p.hasText && created.has(p.pageNo)).map((p) => p.pageNo),
         },
@@ -218,15 +249,19 @@ export class TextLayerService {
     versionId: string,
     pageNo: number,
   ): Promise<{ text: StoredBlobRef; words: StoredBlobRef } | undefined> {
-    const [text, words] = await Promise.all([
-      this.content.findRendition(trx, versionId, 'ocr_text', pageNo, TEXT_LAYER_PARAMS_HASH),
-      this.content.findRendition(trx, versionId, 'ocr_words', pageNo, TEXT_LAYER_PARAMS_HASH),
-    ]);
-    if (!text || !words) return undefined;
-    return {
-      text: await this.renditions.locate(trx, text.blobSha256),
-      words: await this.renditions.locate(trx, words.blobSha256),
-    };
+    // OCR (a scan's real text) wins over the empty text layer row that `normalize` wrote for it.
+    for (const params of [OCR_PARAMS_HASH, TEXT_LAYER_PARAMS_HASH]) {
+      const [text, words] = await Promise.all([
+        this.content.findRendition(trx, versionId, 'ocr_text', pageNo, params),
+        this.content.findRendition(trx, versionId, 'ocr_words', pageNo, params),
+      ]);
+      if (text && words)
+        return {
+          text: await this.renditions.locate(trx, text.blobSha256),
+          words: await this.renditions.locate(trx, words.blobSha256),
+        };
+    }
+    return undefined;
   }
 
   /** Reads a located page text (outside any transaction). */
@@ -239,6 +274,8 @@ export class TextLayerService {
       words: stored.words,
       confidence: stored.confidence,
       source: stored.source,
+      ...(stored.dir && { dir: stored.dir }),
+      ...(stored.lang !== undefined && { language: stored.lang }),
       truncated: stored.truncated,
     };
   }
@@ -269,7 +306,7 @@ export class TextLayerService {
     const find = (trx: Tx) => this.locate(trx, input.versionId, input.pageNo);
     return this.renditions.getOrCreate(tx, input.tenantId, id, find, async () => {
       const { source, derived } = await tx(async (trx) => ({
-        source: await this.renditions.locate(trx, input.originalSha256),
+        source: await this.renditions.locateRenderable(trx, input.versionId, input.originalSha256),
         derived: await this.volumes.forRole(trx, 'derived'),
       }));
       const result = await this.extract(
@@ -328,6 +365,20 @@ function blobRow(derived: VolumeInfo, b: { sha256: string; key: string; bytes: n
   };
 }
 
+/** The `ocr_words` blob of an OCR page: boxes, confidence `c` (0..1) and direction `d` per word, in logical order. */
+export function ocrWordsJson(p: OcrPage): string {
+  const stored: StoredWords = {
+    v: OCR_FORMAT_VERSION,
+    source: 'ocr',
+    confidence: p.confidence,
+    truncated: p.truncated,
+    dir: p.dir,
+    lang: p.language,
+    words: p.words.map((w) => ({ t: w.t, x: w.x, y: w.y, w: w.w, h: w.h, c: w.c, d: w.d })),
+  };
+  return JSON.stringify(stored);
+}
+
 function renditionRow(
   versionId: string,
   pageNo: number,
@@ -335,14 +386,16 @@ function renditionRow(
   b: { sha256: string; bytes: number },
   contentType: string,
   engine: string,
+  paramsHash: string = TEXT_LAYER_PARAMS_HASH,
+  producedBy = 'imaging/text-layer',
 ) {
   return {
     versionId,
     pageNo,
     kind,
     blobSha256: b.sha256,
-    paramsHash: TEXT_LAYER_PARAMS_HASH,
-    producedBy: 'imaging/text-layer',
+    paramsHash,
+    producedBy,
     producedByVersion: engine,
     contentType,
     sizeBytes: b.bytes,

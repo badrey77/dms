@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { newId, type RenditionKind } from '@dms/contracts';
 import { sql, type Tx } from '@dms/db';
+import { OCR_PARAMS_HASH } from './renditions.js';
 
 export interface BlobRecord {
   sha256: string;
@@ -132,6 +133,22 @@ export class ContentService {
    * Points the page at its text blob (D-15 convenience pointer, §3.3: the single place a page's text lives).
    * First writer wins, like the image pointer: a replay of the same extraction changes nothing.
    */
+  /**
+   * Pages of a version that have no text and were not OCR'd yet (T8.21): the text pointer is empty and there is no
+   * `ocr_words` rendition from `/ocr`. A page OCR'd to nothing keeps its (empty) rendition, so it is not retried.
+   */
+  async pagesNeedingOcr(trx: Tx, versionId: string): Promise<number[]> {
+    const { rows } = await sql<{ page_no: number }>`
+      select p.page_no from page p
+      where p.version_id = ${versionId} and p.text_blob_sha256 is null
+        and not exists (
+          select 1 from rendition r
+          where r.version_id = p.version_id and r.kind = 'ocr_words' and r.page_no = p.page_no
+            and r.params_hash = ${OCR_PARAMS_HASH})
+      order by p.page_no`.execute(trx);
+    return rows.map((r) => r.page_no);
+  }
+
   async setPageText(trx: Tx, versionId: string, pageNo: number, sha256: string): Promise<void> {
     await trx
       .updateTable('page')

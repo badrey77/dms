@@ -167,7 +167,7 @@ class CleanedPage(_Model):
     #: Degrees the content was rotated counter-clockwise to straighten it (0 = untouched).
     deskewDeg: float
     #: Degrees clockwise the page content was rotated for orientation (0, 90, 180, 270); 0 unless `rotate`.
-    rotatedDeg: Literal[0, 90, 180, 270]
+    rotatedDeg: Annotated[int, Field(ge=0, le=270)]
     despeckled: bool
 
 
@@ -222,7 +222,7 @@ class OcrPage(_Model):
     #: Script reported by OSD (`Latin`, `Arabic`, ...), null when it could not be detected.
     script: str | None
     #: Degrees clockwise the scan was rotated for recognition (boxes are mapped back to the source frame).
-    rotation: Literal[0, 90, 180, 270]
+    rotation: Annotated[int, Field(ge=0, le=270)]
     lines: Annotated[int, Field(ge=0)]
     truncated: bool
 

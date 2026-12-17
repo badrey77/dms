@@ -42,6 +42,9 @@ export function stableJson(value: unknown): string {
 }
 
 export const WEBP = 'image/webp';
+
+/** Originals the sidecar reads directly; every other accepted type (Office, HTML, e-mail) is converted to a `normalized_pdf` first. */
+export const NATIVE_MIMES: ReadonlySet<string> = new Set(['application/pdf', 'image/tiff', 'image/jpeg', 'image/png']);
 export const PDF = 'application/pdf';
 export const TEXT_PLAIN = 'text/plain; charset=utf-8';
 export const JSON_UTF8 = 'application/json';
@@ -50,6 +53,13 @@ export const JSON_UTF8 = 'application/json';
 export const TEXT_LAYER_FORMAT_VERSION = 1;
 
 /** Identity of a page's text-layer renditions: `ocr_text` and `ocr_words` share it (the kind differs). */
+/** Version of the stored OCR format (`ocr_text` / `ocr_words` blobs produced by `/ocr`, T8.21). */
+export const OCR_FORMAT_VERSION = 1;
+
+/** Identity of a page's OCR renditions; distinct from the text layer's so a scan keeps both rows ("extracted, empty" then OCR). */
+export const OCR_PARAMS_HASH = paramsHash({ v: OCR_FORMAT_VERSION, source: 'ocr' });
+export const OCR_PRODUCED_BY = 'imaging/ocr';
+
 export const TEXT_LAYER_PARAMS_HASH = paramsHash({
   v: TEXT_LAYER_FORMAT_VERSION,
   source: 'text_layer',

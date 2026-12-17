@@ -1,5 +1,5 @@
 import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
-import type { StageName } from '@dms/contracts';
+import { StageName } from '@dms/contracts';
 import {
   INGEST_DLQ,
   PipelineOrchestrator,
@@ -10,18 +10,14 @@ import {
 import type { Tx } from '@dms/db';
 import { JobRegistry } from '../job-registry.js';
 
-/** Stages with a handler in Phase 1 (D-04 profiles `minimal` and `new_version`). */
-export const PHASE1_STAGES: readonly StageName[] = [
-  'scan',
-  'register',
-  'normalize',
-  'cleanup',
-  'ocr',
-  'file',
-];
+/**
+ * Every pipeline stage has a consumer queue (D-04). Stages without a handler (`classify`, `extract`, `validate`
+ * until Phase 9) pass through as `skipped`, so the `full` profile completes.
+ */
+export const PIPELINE_STAGES: readonly StageName[] = StageName.options;
 
-/** `ingest.normalize` and `ingest.ocr`: the queues with a per-tenant fair share (D-34). */
-export const HEAVY_STAGES: ReadonlySet<StageName> = new Set<StageName>(['normalize', 'ocr']);
+/** `ingest.normalize`, `ingest.cleanup` and `ingest.ocr`: the queues with a per-tenant fair share (D-34). */
+export const HEAVY_STAGES: ReadonlySet<StageName> = new Set<StageName>(['normalize', 'cleanup', 'ocr']);
 
 /**
  * Ingest pipeline consumers (T1.23): one worker per stage queue, the dead-letter queue, and the per-tenant
@@ -40,7 +36,7 @@ export class PipelineJobs implements OnModuleInit {
     await this.registry.tenantManaged(INGEST_DLQ, (job) =>
       this.orchestrator.deadLetter(job.tenantId, job.payload),
     );
-    for (const stage of PHASE1_STAGES) {
+    for (const stage of PIPELINE_STAGES) {
       const def = STAGE_QUEUES[stage];
       await this.registry.tenantManaged(
         def,
@@ -55,7 +51,7 @@ export class PipelineJobs implements OnModuleInit {
           });
         },
         {
-          localConcurrency: stage === 'normalize' || stage === 'scan' ? 2 : 4,
+          localConcurrency: ['normalize', 'scan', 'cleanup', 'ocr'].includes(stage) ? 2 : 4,
           // Hard ceiling across replicas (pg-boss groups); the tenant's own cap (ingest_concurrency) applies below it.
           perTenantConcurrency: 8,
           fairShare: HEAVY_STAGES.has(stage),

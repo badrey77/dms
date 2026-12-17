@@ -58,12 +58,8 @@
           "type": "integer"
         },
         "rotation": {
-          "enum": [
-            0,
-            90,
-            180,
-            270
-          ],
+          "maximum": 270,
+          "minimum": 0,
           "title": "Rotation",
           "type": "integer"
         },

@@ -108,6 +108,15 @@ export const envSchema = z.object({
   /** Imaging sidecar (D-26). */
   IMAGING_URL: z.string().url().default('http://localhost:8090'),
   IMAGING_TIMEOUT_MS: z.coerce.number().int().positive().default(120_000),
+  /** `/ocr` and `/cleanup` calls run minutes on big scans (sidecar budget IMAGING_OCR_TIMEOUT_SECONDS, 300 s). */
+  IMAGING_OCR_TIMEOUT_MS: z.coerce.number().int().positive().default(330_000),
+  /** Gotenberg (Office, HTML and e-mail to PDF in `normalize`, T8.22). */
+  GOTENBERG_URL: z.string().url().default('http://localhost:3000'),
+  GOTENBERG_TIMEOUT_MS: z.coerce.number().int().positive().default(120_000),
+  /** Tesseract language when nothing else decides (`ocrLanguage` job option, folder, tenant): `auto` = OSD script detection. */
+  OCR_DEFAULT_LANGUAGE: z.string().regex(/^(auto|[a-z]{3}(\+[a-z]{3})*)$/).default('auto'),
+  /** Tesseract language `auto` falls back to for non-Arabic scripts. */
+  OCR_FALLBACK_LANGUAGE: z.string().regex(/^[a-z]{3}(\+[a-z]{3})*$/).default('eng'),
 
   /** Observability (D-30). */
   OTEL_EXPORTER_OTLP_ENDPOINT: z.string().url().optional(),

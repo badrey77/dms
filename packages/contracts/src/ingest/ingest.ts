@@ -93,6 +93,8 @@ export const IngestErrorCode = z.enum([
   'CORRUPT_FILE',
   'DUPLICATE',
   'UPLOAD_NOT_FOUND',
+  'OCR_FAILED',
+  'CONVERSION_FAILED',
   'TARGET_NOT_FOUND',
   'DOCUMENT_LOCKED',
   'STAGE_TIMEOUT',
@@ -114,6 +116,13 @@ export const INGEST_OPERATE_PERMISSIONS = ['ingest.admin', INGEST_ADMIN_PERMISSI
 export const MANUALLY_RETRYABLE_CODES: readonly IngestErrorCode[] = ['INTERNAL', 'STAGE_TIMEOUT'];
 
 /** Exactly one of `targetFolderId` (new document) or `targetDocumentId` (new version). */
+/** Tesseract language spec (`eng`, `ara`, `ara+eng`) or `auto` (script detection per page; Arabic script -> `ara+eng`). */
+export const OcrLanguage = z
+  .string()
+  .regex(/^(auto|[a-z]{3}(\+[a-z]{3})*)$/)
+  .max(40)
+  .meta({ id: 'OcrLanguage' });
+
 export const CreateIngestRequest = z
   .object({
     uploadIds: z.array(Uuid).min(1).max(MAX_UPLOADS_PER_INGEST),
@@ -124,6 +133,11 @@ export const CreateIngestRequest = z
     /** Defaults: `minimal` in Phase 1; `new_version` when targetDocumentId is set. */
     profile: IngestProfile.optional(),
     duplicatePolicy: DuplicatePolicy.optional(),
+    /**
+     * OCR language of this job (T8.24). Resolution order: this option, the target folder's `ocrLanguage` setting,
+     * the tenant default, then `auto`.
+     */
+    ocrLanguage: OcrLanguage.optional(),
   })
   .strict()
   .refine((r) => (r.targetFolderId === undefined) !== (r.targetDocumentId === undefined), {
@@ -138,6 +152,7 @@ export const CreateIngestFormFields = z
   .object({
     targetFolderId: Uuid,
     comment: z.string().max(2000).optional(),
+    ocrLanguage: OcrLanguage.optional(),
   })
   .strict();
 export type CreateIngestFormFields = z.infer<typeof CreateIngestFormFields>;
@@ -255,3 +270,66 @@ export const RetryIngestQuery = z.object({
   fromStage: StageName.optional(),
 });
 export type RetryIngestQuery = z.infer<typeof RetryIngestQuery>;
+
+/**
+ * Admin pipeline monitor (T8.23), permission `admin.pipeline` or `ingest.admin`, tenant scoped:
+ *
+ *   GET  /api/v1/admin/jobs                    AdminJobsQuery -> 200 IngestJobPage (all users' jobs, newest first)
+ *   POST /api/v1/admin/jobs/{id}/retry         ?fromStage= Idempotency-Key -> 202 IngestJob (any failed job but MALWARE; resets the attempt counter)
+ *   POST /api/v1/admin/jobs/{id}/cancel        -> 200 IngestJob
+ *   POST /api/v1/admin/jobs/retry              BulkRetryRequest -> 200 BulkRetryResult
+ *   GET  /api/v1/admin/pipeline/stats          -> 200 PipelineStats
+ */
+export const AdminJobsQuery = z.object({
+  status: IngestJobStatus.optional(),
+  stage: StageName.optional(),
+  submittedBy: Uuid.optional(),
+  /** Failure code of the last error (`failed` jobs). */
+  code: IngestErrorCode.optional(),
+  limit: z.coerce.number().int().min(1).max(200).default(50),
+  cursor: z.string().max(512).optional(),
+});
+export type AdminJobsQuery = z.infer<typeof AdminJobsQuery>;
+
+export const BulkRetryRequest = z
+  .object({
+    ids: z.array(Uuid).min(1).max(100),
+    /** Applied to every job; defaults to each job's failed stage. Jobs for which it is invalid are skipped. */
+    fromStage: StageName.optional(),
+  })
+  .strict()
+  .meta({ id: 'BulkRetryRequest' });
+export type BulkRetryRequest = z.infer<typeof BulkRetryRequest>;
+
+export const BulkRetryResult = z
+  .object({
+    retried: z.array(Uuid),
+    skipped: z.array(z.object({ id: Uuid, reason: z.string() })),
+  })
+  .meta({ id: 'BulkRetryResult' });
+export type BulkRetryResult = z.infer<typeof BulkRetryResult>;
+
+export const PipelineStageStats = z.object({
+  stage: StageName,
+  queued: z.number().int().min(0),
+  running: z.number().int().min(0),
+  failed: z.number().int().min(0),
+  /** Mean duration of the stage's runs finished in the last 24 h (seconds), null without runs. */
+  avgSeconds24h: z.number().min(0).nullable(),
+});
+
+export const PipelineStats = z
+  .object({
+    byStatus: z.record(IngestJobStatus, z.number().int().min(0)),
+    byStage: z.array(PipelineStageStats),
+    /** Failed jobs by the code of their last error. */
+    failedByCode: z.record(z.string(), z.number().int().min(0)),
+    completedLastHour: z.number().int().min(0),
+    failedLast24h: z.number().int().min(0),
+    oldestQueuedAt: z.string().datetime().nullable(),
+    /** OCR pages read this month (the usage meter). */
+    ocrPagesThisMonth: z.number().int().min(0),
+    generatedAt: z.string().datetime(),
+  })
+  .meta({ id: 'PipelineStats' });
+export type PipelineStats = z.infer<typeof PipelineStats>;

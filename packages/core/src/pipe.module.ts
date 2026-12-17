@@ -13,6 +13,7 @@ import { IngestService } from './capture/ingest.service.js';
 import { INGEST_SUBMISSION_PORT, type IngestSubmissionPort } from './repository/ingest-submission.port.js';
 import { ContentReadService } from './content/content-read.service.js';
 import { ContentService } from './content/content.service.js';
+import { CONVERTER_PORT, GotenbergConverter, type ConverterPort } from './content/converter.js';
 import { IMAGING_PORT, ImagingClient, type ImagingPort } from './content/imaging.client.js';
 import { PIPE_ACCESS_PORT, PIPE_AUDIT_PORT, PIPE_EVENTS_PORT } from './content/ports.js';
 import { CorePipeAccessAdapter, CorePipeAuditAdapter, CorePipeEventsAdapter } from './pipe-core.adapters.js';
@@ -27,7 +28,9 @@ import { ClamAvScanner, type MalwareScanner } from './pipeline/clamav.js';
 import { PipelineOrchestrator } from './pipeline/orchestrator.js';
 import { INGEST_DLQ, STAGE_QUEUES, UPLOAD_EXPIRE } from './pipeline/queues.js';
 import { FileStage, RegisterStage } from './pipeline/stages/register-file.stage.js';
+import { CleanupStage } from './pipeline/stages/cleanup.stage.js';
 import { NormalizeStage } from './pipeline/stages/normalize.stage.js';
+import { OcrStage } from './pipeline/stages/ocr.stage.js';
 import { ScanStage } from './pipeline/stages/scan.stage.js';
 import { DatabaseService } from './platform/database.js';
 import { CORE_INGEST_PORT, type CoreIngestPort } from './repository/core-ingest.port.js';
@@ -52,6 +55,8 @@ export interface PipeModuleOptions {
   queue?: JobQueue;
   blobStore?: BlobStore;
   imaging?: ImagingPort;
+  /** Gotenberg client (Office, HTML, e-mail to PDF); tests pass a fake. */
+  converter?: ConverterPort;
   scanner?: MalwareScanner;
   /** CORE adapters. Default: the real CORE services (`CorePipe*Adapter`, pipe-core.adapters.ts); tests may override. */
   access?: PortProvider<PipeAccessPort>;
@@ -183,6 +188,9 @@ export class PipeModule {
       opts.imaging
         ? { provide: IMAGING_PORT, useValue: opts.imaging }
         : { provide: IMAGING_PORT, useClass: ImagingClient },
+      opts.converter
+        ? { provide: CONVERTER_PORT, useValue: opts.converter }
+        : { provide: CONVERTER_PORT, useClass: GotenbergConverter },
       opts.scanner
         ? { provide: MALWARE_SCANNER, useValue: opts.scanner }
         : { provide: MALWARE_SCANNER, useClass: ClamAvScanner },
@@ -205,6 +213,8 @@ export class PipeModule {
       ScanStage,
       RegisterStage,
       NormalizeStage,
+      CleanupStage,
+      OcrStage,
       FileStage,
       {
         provide: PipelineOrchestrator,
@@ -217,12 +227,16 @@ export class PipeModule {
           scan: ScanStage,
           register: RegisterStage,
           normalize: NormalizeStage,
+          cleanup: CleanupStage,
+          ocr: OcrStage,
           file: FileStage,
         ) =>
           new PipelineOrchestrator(database.db, queue, core, events, audit, [
             scan,
             register,
             normalize,
+            cleanup,
+            ocr,
             file,
           ]),
         inject: [
@@ -234,6 +248,8 @@ export class PipeModule {
           ScanStage,
           RegisterStage,
           NormalizeStage,
+          CleanupStage,
+          OcrStage,
           FileStage,
         ],
       },

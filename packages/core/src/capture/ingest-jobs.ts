@@ -29,6 +29,8 @@ export interface IngestJobRow {
   attempts: number;
   errors: IngestError[];
   result: Record<string, unknown> | null;
+  /** Submission options (T8.24): `ocrLanguage`. */
+  options: { ocrLanguage?: string };
   traceparent: string | null;
   createdAt: Date;
   updatedAt: Date;
@@ -73,6 +75,7 @@ const JOB_COLUMNS = [
   'attempts',
   'errors',
   'result',
+  'options',
   'traceparent',
   'created_at',
   'updated_at',
@@ -103,6 +106,7 @@ export function toJobRow(r: JobSelect): IngestJobRow {
     attempts: r.attempts,
     errors: (r.errors ?? []) as unknown as IngestError[],
     result: (r.result ?? null) as Record<string, unknown> | null,
+    options: (r.options ?? {}) as { ocrLanguage?: string },
     traceparent: r.traceparent,
     createdAt: r.created_at,
     updatedAt: r.updated_at,

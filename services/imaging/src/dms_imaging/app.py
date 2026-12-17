@@ -362,7 +362,7 @@ def create_app(settings: Settings | None = None, store: ObjectStore | None = Non
                             page.insert_obj(image)
                             page.gen_content()
                             page.close()
-                        pages.append(CleanedPage(pageNo=page_no, deskewDeg=angle, rotatedDeg=rotated, despeckled=req.despeckle))  # type: ignore[arg-type]
+                        pages.append(CleanedPage(pageNo=page_no, deskewDeg=angle, rotatedDeg=rotated, despeckled=req.despeckle))
                     with ENGINE_LOCK:
                         buf = __import__("io").BytesIO()
                         out_pdf.save(buf)
@@ -427,7 +427,7 @@ def create_app(settings: Settings | None = None, store: ObjectStore | None = Non
                             dir=r.dir,
                             language=r.language,
                             script=r.script,
-                            rotation=r.rotation,  # type: ignore[arg-type]
+                            rotation=r.rotation,
                             lines=r.lines,
                             truncated=r.truncated,
                         )

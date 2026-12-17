@@ -121,6 +121,91 @@ export const TextLayerResponse = z.object({
 });
 export type TextLayerResponse = z.infer<typeof TextLayerResponse>;
 
+const LanguageSpec = z
+  .string()
+  .min(3)
+  .max(40)
+  .regex(/^(auto|[a-z]{3}(_[a-z]+)?(\+[a-z]{3}(_[a-z]+)?)*)$/);
+const Direction = z.enum(['rtl', 'ltr']);
+export type ImagingDirection = z.infer<typeof Direction>;
+
+/** Deskew + despeckle (+ OSD rotation when `rotate`) of a raster source or image-only PDF; one cleaned PDF out (T8.20). */
+export const CleanupRequest = z.object({
+  source: ImagingObjectRef,
+  deskew: z.boolean().optional(),
+  despeckle: z.boolean().optional(),
+  rotate: z.boolean().optional(),
+  output: ImagingOutput,
+});
+export type CleanupRequest = z.infer<typeof CleanupRequest>;
+
+export const CleanedPage = z.object({
+  pageNo: z.number().int().min(1),
+  /** Degrees counter-clockwise the content was rotated to straighten it. */
+  deskewDeg: z.number(),
+  rotatedDeg: z.number().int().min(0).max(270),
+  despeckled: z.boolean(),
+});
+
+export const CleanupResponse = z.object({
+  key: z.string().min(1).max(1024).regex(OBJECT_KEY_RE),
+  sha256: z.string().regex(/^[0-9a-f]{64}$/),
+  bytes: z.number().int().min(0),
+  pageCount: z.number().int().min(1),
+  pages: z.array(CleanedPage),
+  engine: ImagingEngine,
+});
+export type CleanupResponse = z.infer<typeof CleanupResponse>;
+
+/**
+ * OCR (T8.20, T8.24): `languages` is a tesseract spec (`eng`, `ara`, `ara+eng`) or `auto` (OSD script detection per
+ * page: Arabic script -> `ara+eng`, else `defaultLanguage`).
+ */
+export const OcrRequest = z.object({
+  source: ImagingObjectRef,
+  pages: z.array(z.number().int().min(1)).max(5000).nullable().optional(),
+  languages: LanguageSpec.optional(),
+  defaultLanguage: LanguageSpec.optional(),
+  autoRotate: z.boolean().optional(),
+  searchablePdf: z.boolean().optional(),
+  output: ImagingOutput.nullable().optional(),
+});
+export type OcrRequest = z.infer<typeof OcrRequest>;
+
+/** A word in logical order; `c` is the confidence (0..1) and `d` the direction of its script. */
+export const OcrWord = z.object({ t: z.string().min(1), x: Unit, y: Unit, w: Unit, h: Unit, c: Unit, d: Direction });
+export type OcrWord = z.infer<typeof OcrWord>;
+
+export const OcrPage = z.object({
+  pageNo: z.number().int().min(1),
+  /** Words in logical order: " " inside a line, "\n" between lines. */
+  text: z.string(),
+  words: z.array(OcrWord),
+  confidence: z.number().min(0).max(1).nullable(),
+  dir: Direction,
+  language: z.string(),
+  script: z.string().nullable(),
+  rotation: z.number().int().min(0).max(270),
+  lines: z.number().int().min(0),
+  truncated: z.boolean(),
+});
+export type OcrPage = z.infer<typeof OcrPage>;
+
+export const OcrResponse = z.object({
+  format: ImagingFormat,
+  pageCount: z.number().int().min(0),
+  pages: z.array(OcrPage),
+  searchablePdf: z
+    .object({
+      key: z.string().min(1).max(1024).regex(OBJECT_KEY_RE),
+      sha256: z.string().regex(/^[0-9a-f]{64}$/),
+      bytes: z.number().int().min(0),
+    })
+    .nullable(),
+  engine: ImagingEngine,
+});
+export type OcrResponse = z.infer<typeof OcrResponse>;
+
 /** Contract models by committed schema file stem (`<stem>.schema.json`). */
 export const IMAGING_CONTRACT = {
   'inspect-request': InspectRequest,
@@ -131,4 +216,8 @@ export const IMAGING_CONTRACT = {
   'to-pdf-response': ToPdfResponse,
   'text-layer-request': TextLayerRequest,
   'text-layer-response': TextLayerResponse,
+  'cleanup-request': CleanupRequest,
+  'cleanup-response': CleanupResponse,
+  'ocr-request': OcrRequest,
+  'ocr-response': OcrResponse,
 } as const;
