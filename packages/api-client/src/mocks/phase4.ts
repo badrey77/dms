@@ -199,6 +199,11 @@ export function metadataBody(world: MockWorld, docId: string): DocumentMetadata 
     documentId: docId,
     template: t ? { id: t.id, key: t.key, name: t.name, status: t.status } : null,
     values,
+    provenance: Object.fromEntries(
+      Object.entries(values)
+        .filter(([, v]) => !isEmpty(v))
+        .map(([k]) => [k, m.provenance?.[k] ?? { source: 'user' as const, confidence: null }]),
+    ),
     tags: tagsOfDoc(world, docId),
     users: userSummaries(world, userIdsOf(t, values)),
     updatedAt: m.updatedAt,

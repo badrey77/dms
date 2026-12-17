@@ -2133,6 +2133,10 @@ describe('Phase 9: auto-filing and review', () => {
     expect(await docStatus(docs['p9-degraded']!.documentId)).toBe('active');
     const md = await metadata(docs['p9-degraded']!.documentId);
     expect(md.values).toMatchObject({ vendor: 'Acme SA', invoice_no: 'INV-2026-0099', amount: { amount: 2400, currency: 'EUR' } });
+    // The metadata read model carries where each value came from (Metadata tab: source and confidence).
+    expect(md.provenance.vendor).toEqual({ source: 'review', confidence: 1 });
+    expect(md.provenance.invoice_no.source).toBe('extraction');
+    expect(md.provenance.invoice_no.confidence).toBeGreaterThan(0.8);
     const rows = await acme.withTenant((trx) =>
       trx.selectFrom('field_value as v').innerJoin('template_field as f', 'f.id', 'v.field_id').select(['f.key', 'v.source', 'v.confidence']).where('v.document_id', '=', docs['p9-degraded']!.documentId).execute(),
     );

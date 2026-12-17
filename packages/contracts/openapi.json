@@ -2517,6 +2517,15 @@
             "minimum": -9007199254740991,
             "type": "integer"
           },
+          "provenance": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ValueProvenance"
+            },
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
           "tags": {
             "items": {
               "$ref": "#/components/schemas/Tag"
@@ -2575,6 +2584,7 @@
           "documentId",
           "template",
           "values",
+          "provenance",
           "tags",
           "users",
           "updatedAt",
@@ -7073,6 +7083,19 @@
                 "type": "null"
               }
             ]
+          },
+          "versionNo": {
+            "anyOf": [
+              {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Number of the version the values were read on (page images: `?version=`)"
           }
         },
         "required": [
@@ -7081,6 +7104,7 @@
           "documentId",
           "documentName",
           "versionId",
+          "versionNo",
           "folderId",
           "pageCount",
           "status",
@@ -10106,6 +10130,40 @@
           "h"
         ],
         "type": "object"
+      },
+      "ValueProvenance": {
+        "properties": {
+          "confidence": {
+            "anyOf": [
+              {
+                "maximum": 1,
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "source": {
+            "$ref": "#/components/schemas/ValueSource"
+          }
+        },
+        "required": [
+          "source",
+          "confidence"
+        ],
+        "type": "object"
+      },
+      "ValueSource": {
+        "enum": [
+          "user",
+          "extraction",
+          "import",
+          "lookup",
+          "review"
+        ],
+        "type": "string"
       },
       "VersionMetadata": {
         "properties": {

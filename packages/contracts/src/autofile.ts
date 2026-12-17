@@ -208,6 +208,7 @@ export const ReviewItem = z
     documentId: Uuid,
     documentName: z.string(),
     versionId: Uuid.nullable(),
+    versionNo: z.number().int().nullable().describe('Number of the version the values were read on (page images: `?version=`)'),
     folderId: Uuid.nullable(),
     pageCount: z.number().int().nullable(),
     status: ReviewStatus,

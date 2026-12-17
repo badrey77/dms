@@ -20,6 +20,7 @@ import type {
   TemplateRef,
   TemplateStatus,
   UserSummary,
+  ValueProvenance,
 } from '../generated/model';
 
 /* ------------------------------------------------------------------ view model: templates */
@@ -130,6 +131,8 @@ export interface MetadataView {
   documentId: string;
   template: (TemplateRef & { fields: FormField[] }) | null;
   values: FormValues;
+  /** Source (and confidence of extracted values) of each non-empty value, by field key. */
+  provenance: Record<string, ValueProvenance>;
   tags: Tag[];
   /** The metadata ETag is `W/"<metadataVersion>"` (not the document row version). */
   metadataVersion: number;

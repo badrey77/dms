@@ -883,10 +883,12 @@ export interface DynamicFieldsViewProps {
   locale: string;
   messages?: Partial<DynamicFormMessages>;
   className?: string;
+  /** Extra text shown under a value, by field key (e.g. where the value came from and its confidence). */
+  annotations?: Readonly<Record<string, ReactNode>>;
 }
 
 /** Read-only values (`dl`): the active fields, plus retired ones that still hold a value. */
-export function DynamicFieldsView({ fields, values, locale, messages, className }: DynamicFieldsViewProps) {
+export function DynamicFieldsView({ fields, values, locale, messages, className, annotations }: DynamicFieldsViewProps) {
   const m = { ...DEFAULT_FORM_MESSAGES, ...messages };
   const shown = fields.filter((f) => !f.retired || !isDraftEmpty(f, toDraft(f, values[f.key])));
   return (
@@ -899,6 +901,11 @@ export function DynamicFieldsView({ fields, values, locale, messages, className 
           </dt>
           <dd className={cx('m-0 break-words', values[f.key] == null ? 'text-muted' : 'text-ink', f.multiline && 'whitespace-pre-wrap')}>
             {formatFieldValue(f, values[f.key], locale, m)}
+            {annotations?.[f.key] != null && (
+              <span className="block text-xs text-muted" data-testid={`field-provenance-${f.key}`}>
+                {annotations[f.key]}
+              </span>
+            )}
           </dd>
         </div>
       ))}

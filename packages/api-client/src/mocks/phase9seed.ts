@@ -142,6 +142,7 @@ export function seedReviewDemo(world: MockWorld) {
       documentName: name,
       folderId: folder.id,
       versionId: md.doc.currentVersion?.id ?? null,
+      versionNo: md.doc.currentVersion?.versionNo ?? null,
       pageCount: 1,
       status: claimed ? 'claimed' : 'open',
       reasons,

@@ -179,6 +179,37 @@ export async function readValues(trx: Tx, documentId: string, fields: readonly F
   return out;
 }
 
+/**
+ * Where each stored value came from, by field key (fields without a value are absent). For multi-value fields the
+ * lowest confidence of the values wins (and the source of that value).
+ */
+export async function readProvenance(
+  trx: Tx,
+  documentId: string,
+  fields: readonly FieldRow[],
+): Promise<Record<string, { source: ValueSource; confidence: number | null }>> {
+  if (!fields.length) return {};
+  const byId = new Map(fields.map((f) => [f.id, f]));
+  const rows = await trx
+    .selectFrom('field_value')
+    .select(['field_id', 'source', 'confidence'])
+    .where('document_id', '=', documentId)
+    .where(sql<SqlBool>`field_id = any(${sql.val([...byId.keys()])}::uuid[])`)
+    .orderBy('field_id')
+    .orderBy('ordinal')
+    .execute();
+  const out: Record<string, { source: ValueSource; confidence: number | null }> = {};
+  for (const r of rows) {
+    const key = byId.get(r.field_id)!.key;
+    const confidence = r.confidence === null || r.confidence === undefined ? null : Number(r.confidence);
+    const prev = out[key];
+    if (!prev || (confidence !== null && (prev.confidence === null || confidence < prev.confidence))) {
+      out[key] = { source: r.source as ValueSource, confidence };
+    }
+  }
+  return out;
+}
+
 /** Replace the values of these fields (null = delete). */
 export type ValueSource = 'user' | 'extraction' | 'import' | 'lookup' | 'review';
 export interface ValueProvenance {

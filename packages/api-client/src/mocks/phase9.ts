@@ -262,9 +262,15 @@ export const phase9Handlers: HttpHandler[] = [
     const t = templateOf(c.world, body.templateId ?? it.draft?.templateId ?? it.templateId);
     if (!t) return problem(400, 'METADATA_INVALID', 'Choose a template first', undefined, { errors: [{ path: 'templateId', message: 'A template is required' }] });
     const merged: Record<string, unknown> = {};
-    for (const [k, v] of Object.entries(it.proposed)) merged[k] = v.value;
-    for (const [k, v] of Object.entries(it.draft?.values ?? {})) merged[k] = v.value;
-    for (const [k, v] of Object.entries(body.values ?? {})) merged[k] = v.value;
+    const provenance: Record<string, { source: 'extraction' | 'review'; confidence: number | null }> = {};
+    for (const [k, v] of Object.entries(it.proposed)) {
+      merged[k] = v.value;
+      provenance[k] = { source: 'extraction', confidence: v.confidence };
+    }
+    for (const [k, v] of [...Object.entries(it.draft?.values ?? {}), ...Object.entries(body.values ?? {})]) {
+      merged[k] = v.value;
+      provenance[k] = { source: 'review', confidence: 1 };
+    }
     const errors = t.fields
       .filter((f) => !f.retired && f.required && (merged[f.key] === undefined || merged[f.key] === null || merged[f.key] === ''))
       .map((f) => ({ path: `values.${f.key}`, message: `${f.label} is required` }));
@@ -275,7 +281,7 @@ export const phase9Handlers: HttpHandler[] = [
       md.doc.template = { id: t.id, key: t.key, name: t.name, status: t.status };
       md.rowVersion += 1;
       c.world.metadata ??= new Map();
-      c.world.metadata.set(md.doc.id, { templateId: t.id, values: merged as never, metadataVersion: 2, updatedAt: iso(), updatedBy: c.me.user });
+      c.world.metadata.set(md.doc.id, { templateId: t.id, values: merged as never, provenance, metadataVersion: 2, updatedAt: iso(), updatedBy: c.me.user });
       addActivity(c.world, md, 'document.metadata_updated', c.me.user, 1);
     }
     it.status = 'resolved';

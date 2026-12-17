@@ -1,8 +1,10 @@
+import { getRootFolder, listFolderChildren } from '@dms/api-client';
 import { setMockUser } from '@dms/api-client/mocks';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { renderApp } from '../test/renderApp';
+import { documentHref } from './viewer/paths';
 import { errorsByPath, hintsFromField, hintsToWire, rulesFromTemplate, rulesToWire } from './admin/autofileModel';
 
 /** Phase 9 screens on the acme mock tenant with the `phase9` seed: two invoices in review (one claimed by Maria), ivan as reviewer. */
@@ -86,6 +88,20 @@ describe('Review workbench S15 (T9.41, T9.42)', () => {
     await user.click(within(grid).getByRole('button', { name: 'Open invoice-globex-0003.png' }));
     expect(await screen.findByText('You no longer hold this item')).toBeInTheDocument();
     expect(screen.getByText(/Maria Garcia holds it until/)).toBeInTheDocument();
+  });
+});
+
+describe('Metadata tab provenance (T9.21)', () => {
+  it('shows the source and the confidence of extracted values as text', async () => {
+    setMockUser('acme', 'alice');
+    let folderId = (await getRootFolder()).id;
+    for (const segment of ['Finance', 'Invoices 2026']) folderId = (await listFolderChildren(folderId, { limit: 200 })).items.find((i) => i.name === segment)!.id;
+    const id = (await listFolderChildren(folderId, { limit: 200 })).items.find((i) => i.name === 'ACME INV-4471.pdf')!.id;
+    renderApp(documentHref(id, { tab: 'metadata' }));
+    const panel = await screen.findByRole('tabpanel', { name: 'Metadata' });
+    expect(await within(panel).findByTestId('field-provenance-vendor')).toHaveTextContent('Source: extraction · confidence 91%');
+    // Values typed by hand carry no note.
+    expect(within(panel).queryByTestId('field-provenance-date')).toBeNull();
   });
 });
 

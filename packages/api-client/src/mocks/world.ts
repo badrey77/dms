@@ -141,6 +141,8 @@ export interface MockSavedSearch {
 export interface MockMetadata {
   templateId: string | null;
   values: Record<string, FieldValue>;
+  /** Where each value came from (an absent key = typed by a user). */
+  provenance?: Record<string, { source: 'user' | 'extraction' | 'import' | 'lookup' | 'review'; confidence: number | null }>;
   /** The metadata ETag (`W/"<metadataVersion>"`), separate from the document row version. */
   metadataVersion: number;
   updatedAt: string | null;
@@ -993,6 +995,12 @@ function seedPhase6(world: MockWorld) {
     world.metadata!.set(inv.doc.id, {
       templateId: template.id,
       values: { invoice_no: 'INV-4471', vendor: 'Acme SA', amount: { amount: 1488, currency: 'EUR' }, date: '2026-11-02' },
+      provenance: {
+        invoice_no: { source: 'extraction', confidence: 0.96 },
+        vendor: { source: 'extraction', confidence: 0.91 },
+        amount: { source: 'extraction', confidence: 0.94 },
+        date: { source: 'user', confidence: null },
+      },
       metadataVersion: 2,
       updatedAt: inv.doc.updatedAt,
       updatedBy: alice,

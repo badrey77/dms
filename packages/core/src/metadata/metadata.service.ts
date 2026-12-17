@@ -30,7 +30,7 @@ import { DocumentAccessService, type DocumentRecord } from '../repository/docume
 import { DocumentLinksService } from '../repository/links.service.js';
 import { checkIfMatch, templateRef } from '../repository/documents.service.js';
 import { bumpMetadataVersion, metadataStamp, setDocumentTemplate } from '../repository/document-metadata-columns.js';
-import { deleteAllValues, loadFields, readValues, writeValues, type FieldRow } from './field-values.js';
+import { deleteAllValues, loadFields, readProvenance, readValues, writeValues, type FieldRow, type ValueSource } from './field-values.js';
 import { documentTags } from './tags.service.js';
 
 export interface MetadataResult {
@@ -363,6 +363,9 @@ export class MetadataService {
       if (!f.retired) values[f.key] = (v ?? null) as FieldValue;
       else if (v !== undefined && v !== null) values[f.key] = v as FieldValue;
     }
+    const storedProvenance = await readProvenance(trx, doc.id, fields);
+    const provenance: Record<string, { source: ValueSource; confidence: number | null }> = {};
+    for (const k of Object.keys(values)) if (values[k] !== null && storedProvenance[k]) provenance[k] = storedProvenance[k];
     const meta = await metadataStamp(trx, doc.id);
     const userIds = fields.filter((f) => f.type === 'user').flatMap((f) => (Array.isArray(stored[f.key]) ? (stored[f.key] as string[]) : stored[f.key] ? [stored[f.key] as string] : []));
     const users = await this.users.summaries(trx, [...userIds, meta.updatedBy]);
@@ -372,6 +375,7 @@ export class MetadataService {
         documentId: doc.id,
         template: await templateRef(trx, doc.templateId),
         values,
+        provenance,
         tags: await documentTags(trx, doc.id),
         users: [...new Set(userIds)].map((u) => users.get(u)).filter((u) => !!u),
         updatedAt: meta.updatedAt?.toISOString() ?? null,

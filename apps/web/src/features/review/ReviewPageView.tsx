@@ -22,6 +22,8 @@ export interface CaptureRect {
 
 export interface ReviewPageViewProps {
   documentId: string;
+  /** The version the values were read on, so the boxes match the page image (null: the current version). */
+  versionNo: number | null;
   page: number;
   zoom: number;
   boxes: readonly FieldBox[];
@@ -50,7 +52,7 @@ const toneClass: Record<BoxTone, string> = {
  * drawn in percent and follow any zoom. A click captures the word under the pointer, a drag captures the words inside the rectangle. The
  * geometry is left to right whatever the interface direction (page coordinates are top-left, unrotated).
  */
-export function ReviewPageView({ documentId, page, zoom, boxes, activeKey, scrollSignal, scrollTo, disabled, onBoxFocus, onBoxHover, onCapture, label }: ReviewPageViewProps) {
+export function ReviewPageView({ documentId, versionNo, page, zoom, boxes, activeKey, scrollSignal, scrollTo, disabled, onBoxFocus, onBoxHover, onCapture, label }: ReviewPageViewProps) {
   const scroller = useRef<HTMLDivElement>(null);
   const surface = useRef<HTMLDivElement>(null);
   const [loaded, setLoaded] = useState(false);
@@ -98,7 +100,7 @@ export function ReviewPageView({ documentId, page, zoom, boxes, activeKey, scrol
     <div ref={scroller} dir="ltr" className="overflow-auto max-h-[75vh] bg-subtle border border-subtle rounded-card p-3" data-testid="review-page-scroller" tabIndex={-1}>
       <div ref={surface} className="relative bg-surface shadow-sm" style={{ width: BASE_WIDTH * zoom }} data-testid="review-page" data-loaded={loaded ? 'true' : undefined}>
         <img
-          src={pageImageUrl(documentId, page, { size: zoom > 1.5 ? 'zoom' : 'view' })}
+          src={pageImageUrl(documentId, page, { size: zoom > 1.5 ? 'zoom' : 'view', version: versionNo ?? undefined })}
           alt={label}
           className="block w-full h-auto select-none"
           draggable={false}

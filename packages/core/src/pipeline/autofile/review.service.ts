@@ -424,10 +424,10 @@ export class ReviewService {
       .leftJoin('document_version as dv', (j) => j.onRef('dv.id', '=', 'ri.version_id').onRef('dv.tenant_id', '=', 'ri.tenant_id'))
       .leftJoin('user as u', (j) => j.onRef('u.id', '=', 'ri.claimed_by').onRef('u.tenant_id', '=', 'ri.tenant_id'))
       .selectAll('ri')
-      .select(['d.name as document_name', 'dv.page_count', 'u.display_name as claimer_name'])
+      .select(['d.name as document_name', 'dv.page_count', 'dv.version_no', 'u.display_name as claimer_name'])
       .where('ri.id', '=', id)
       .executeTakeFirstOrThrow();
-    const row = r as unknown as ReviewRow & { document_name: string; page_count: number | null; claimer_name: string | null };
+    const row = r as unknown as ReviewRow & { document_name: string; page_count: number | null; version_no: number | null; claimer_name: string | null };
     const proposed = (row.proposed ?? { templateId: null, classification: { confidence: null, candidates: [] }, values: {} }) as ProposedPayload;
     const live = row.status === 'claimed' && row.lease_until !== null && row.lease_until.getTime() > Date.now();
     const status = row.status === 'claimed' && !live ? 'open' : row.status;
@@ -440,6 +440,7 @@ export class ReviewService {
         documentId: row.document_id,
         documentName: row.document_name,
         versionId: row.version_id,
+        versionNo: row.version_no,
         folderId: row.folder_id,
         pageCount: row.page_count,
         status,

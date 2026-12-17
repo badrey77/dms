@@ -48,13 +48,13 @@ Everything else is 404 (also across tenants). All routes under `/api/v1/review-i
 | Route | Purpose |
 |---|---|
 | `GET /` | queue, oldest first. Filters `status` (default `active` = open or claimed; `all`), `templateId`, `reason`, `folderId`, `claimed` (`me`, `unclaimed`, `others`), `limit`, `cursor`. `count` = the badge. Uses `review_item_queue_idx` (EXPLAIN checked in `pipe.int.test.ts`). |
-| `GET /{id}` | item with `reasons`, `classification{confidence,candidates}`, `proposed` by field key, `draft`, `claimedBy`, `leaseUntil`, `claimedByMe`, `rowVersion` |
+| `GET /{id}` | item with `versionNo` (the version the values were read on; page images and page text take `?version=`), `reasons`, `classification{confidence,candidates}`, `proposed` by field key, `draft`, `claimedBy`, `leaseUntil`, `claimedByMe`, `rowVersion` |
 | `POST /{id}/claim` | lease of 15 minutes (`REVIEW_LEASE_MINUTES`); renews your own; `409 REVIEW_CLAIMED` while another holds it. An expired lease counts as open |
 | `POST /{id}/release` | give up the claim |
 | `PUT /{id}` | save the draft `{templateId?, values{key:{value,bbox?}}}`; needs your claim (`409 REVIEW_NOT_CLAIMED`); optional `If-Match` = `rowVersion` |
-| `POST /{id}/reclassify {templateId}` | extract again for another template, clears the draft |
-| `POST /{id}/capture {fieldKey, page, x, y, w?, h?}` | click-to-capture, see section 5 |
-| `POST /{id}/submit {templateId?, values?}` | body over draft over proposal, validated (`400/METADATA_INVALID` with the field list when required or invalid values remain); the job resumes at `validate` and files. Values saved with `source: 'review'`, confidence 1 |
+| `POST /{id}/reclassify {templateId}` | extract again for another template, clears the draft. A template that is unknown or not active is `400 VALIDATION_FAILED` (`errors[0].path = 'templateId'`), as for `PUT /documents/{id}/template` |
+| `POST /{id}/capture {fieldKey, page, x, y, w?, h?}` | click-to-capture, see section 5. A `fieldKey` that is not a field of the template is `400 VALIDATION_FAILED` (`path = 'fieldKey'`) |
+| `POST /{id}/submit {templateId?, values?}` | body over draft over proposal, validated (`422 METADATA_INVALID` with the field list when required or invalid values remain); the job resumes at `validate` and files. Values saved with `source: 'review'`, confidence 1 |
 | `POST /{id}/reject {reason}` | job cancelled, document `failed` (`REVIEW_REJECTED`), original kept |
 
 Every action other than reads renews the lease and is audited (`review_item` resource). A closed item (`resolved`, `rejected`) answers 409 `REVIEW_CLOSED`.
@@ -84,9 +84,17 @@ Reason codes (`reasons[]` = `{code, field?, message?, confidence?, threshold?, t
 Migrations `0028_review_queue.sql` (`review_item`, `field_value.bbox`, source `review`) and `0029_review_permission.sql` (`review.process` seeded to
 existing tenants). `review_item` has forced RLS; one open or claimed item per job (unique partial index).
 
+Unknown references in a request body (a template, a field key) are `400 VALIDATION_FAILED`, as everywhere else in the API (unknown role,
+group, permission or stamp); `422` is kept for values that fail the template's rules (`METADATA_INVALID`) and for quotas.
+
+**Value provenance (integration).** `GET /documents/{id}/metadata` carries `provenance: {fieldKey: {source, confidence}}` for every non-empty
+value, `source` = `user | extraction | review | import | lookup` (the `field_value.source` column), `confidence` 0..1 or null. For a multi-value
+field the lowest confidence wins. The Metadata tab prints it under the value as text ("Source: extraction · confidence 94%", "Source: review");
+values typed in the form carry no note. `VersionMetadata` (version compare) has no provenance.
+
 ## 7. Known gaps
 
-Barcode decoding; lookup is a no-op port (`LOOKUP_PORT`); `pnpm db:types` needs a retry or the ECONNRESET workaround on Docker Desktop.
+Barcode decoding (barcode rules and hints are accepted and stored but never get an input); lookup is a no-op port (`LOOKUP_PORT`).
 
 ## 8. UI (T9.40 to T9.43)
 
@@ -111,7 +119,7 @@ Behaviour worth knowing:
 
 Gaps and contract mismatches:
 
-* `GET /documents/{id}/metadata` has no `source` or `confidence` per value (and `ExtractedValue.source` / `confidence` are only on the review item), so the Metadata tab cannot show "extraction" or a confidence yet. Needs the metadata response to carry `{source, confidence}` per key (or a `provenance` map).
+* Resolved at integration: the metadata response carries `provenance` (section 3) and the Metadata tab shows source and confidence.
 * Rotate, split and delete-blank are not review actions (no endpoints): the workbench says so and links to the viewer.
-* `ReviewItem.pageCount` and the item's `versionId` are present but the page image is requested without `version`; if a version is replaced while an item is open, the image may differ from the one the boxes were read on.
+* Resolved at integration: the item carries `versionNo`; the workbench page image and the word picker request that version, so the boxes match the page they were read on.
 * Folder names in the queue come from one `GET /folders/{id}` per distinct `folderId` (the item only carries the id).

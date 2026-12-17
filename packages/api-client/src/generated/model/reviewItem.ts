@@ -17,6 +17,7 @@ import type { ReviewItemResolvedAt } from './reviewItemResolvedAt';
 import type { ReviewItemStatus } from './reviewItemStatus';
 import type { ReviewItemTemplateId } from './reviewItemTemplateId';
 import type { ReviewItemVersionId } from './reviewItemVersionId';
+import type { ReviewItemVersionNo } from './reviewItemVersionNo';
 
 export interface ReviewItem {
   claimedBy: ReviewItemClaimedBy;
@@ -47,4 +48,6 @@ export interface ReviewItem {
   /** The template the classification proposed (null: none reached the threshold) */
   templateId: ReviewItemTemplateId;
   versionId: ReviewItemVersionId;
+  /** Number of the version the values were read on (page images: `?version=`) */
+  versionNo: ReviewItemVersionNo;
 }

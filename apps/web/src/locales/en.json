@@ -786,6 +786,14 @@
     "chooseTemplate": "Choose a template",
     "noTemplate": "No template",
     "noTemplateHelp": "Choose a template to describe this document with typed fields.",
+    "source": {
+      "user": "Source: entered by hand",
+      "extraction": "Source: extraction",
+      "extractionConfidence": "Source: extraction · confidence {{percent}}%",
+      "review": "Source: review",
+      "import": "Source: import",
+      "lookup": "Source: lookup"
+    },
     "applyingTemplate": "Applying the template",
     "templateChanged": "Template set to “{{name}}”",
     "changeFailed": "The template could not be changed",

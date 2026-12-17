@@ -102,6 +102,9 @@ export const listReviewItemsResponseItemsItemRowVersionMax = 9007199254740991;
 
 export const listReviewItemsResponseItemsItemTemplateIdRegExpOne = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const listReviewItemsResponseItemsItemVersionIdRegExpOne = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const listReviewItemsResponseItemsItemVersionNoMinOne = -9007199254740991;
+export const listReviewItemsResponseItemsItemVersionNoMaxOne = 9007199254740991;
+
 
 
 export const listReviewItemsResponse = zod.object({
@@ -186,7 +189,8 @@ export const listReviewItemsResponse = zod.object({
   "rowVersion": zod.number().min(listReviewItemsResponseItemsItemRowVersionMin).max(listReviewItemsResponseItemsItemRowVersionMax),
   "status": zod.enum(['open', 'claimed', 'resolved', 'rejected']),
   "templateId": zod.union([zod.string().uuid().regex(listReviewItemsResponseItemsItemTemplateIdRegExpOne),zod.null()]).describe('The template the classification proposed (null: none reached the threshold)'),
-  "versionId": zod.union([zod.string().uuid().regex(listReviewItemsResponseItemsItemVersionIdRegExpOne),zod.null()])
+  "versionId": zod.union([zod.string().uuid().regex(listReviewItemsResponseItemsItemVersionIdRegExpOne),zod.null()]),
+  "versionNo": zod.union([zod.number().min(listReviewItemsResponseItemsItemVersionNoMinOne).max(listReviewItemsResponseItemsItemVersionNoMaxOne),zod.null()]).describe('Number of the version the values were read on (page images: `?version=`)')
 })),
   "nextCursor": zod.string().nullable()
 })
@@ -270,6 +274,9 @@ export const getReviewItemResponseRowVersionMax = 9007199254740991;
 
 export const getReviewItemResponseTemplateIdRegExpOne = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const getReviewItemResponseVersionIdRegExpOne = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const getReviewItemResponseVersionNoMinOne = -9007199254740991;
+export const getReviewItemResponseVersionNoMaxOne = 9007199254740991;
+
 
 
 export const getReviewItemResponse = zod.object({
@@ -352,7 +359,8 @@ export const getReviewItemResponse = zod.object({
   "rowVersion": zod.number().min(getReviewItemResponseRowVersionMin).max(getReviewItemResponseRowVersionMax),
   "status": zod.enum(['open', 'claimed', 'resolved', 'rejected']),
   "templateId": zod.union([zod.string().uuid().regex(getReviewItemResponseTemplateIdRegExpOne),zod.null()]).describe('The template the classification proposed (null: none reached the threshold)'),
-  "versionId": zod.union([zod.string().uuid().regex(getReviewItemResponseVersionIdRegExpOne),zod.null()])
+  "versionId": zod.union([zod.string().uuid().regex(getReviewItemResponseVersionIdRegExpOne),zod.null()]),
+  "versionNo": zod.union([zod.number().min(getReviewItemResponseVersionNoMinOne).max(getReviewItemResponseVersionNoMaxOne),zod.null()]).describe('Number of the version the values were read on (page images: `?version=`)')
 })
 
 /**
@@ -469,6 +477,9 @@ export const saveReviewDraftResponseRowVersionMax = 9007199254740991;
 
 export const saveReviewDraftResponseTemplateIdRegExpOne = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const saveReviewDraftResponseVersionIdRegExpOne = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const saveReviewDraftResponseVersionNoMinOne = -9007199254740991;
+export const saveReviewDraftResponseVersionNoMaxOne = 9007199254740991;
+
 
 
 export const saveReviewDraftResponse = zod.object({
@@ -551,7 +562,8 @@ export const saveReviewDraftResponse = zod.object({
   "rowVersion": zod.number().min(saveReviewDraftResponseRowVersionMin).max(saveReviewDraftResponseRowVersionMax),
   "status": zod.enum(['open', 'claimed', 'resolved', 'rejected']),
   "templateId": zod.union([zod.string().uuid().regex(saveReviewDraftResponseTemplateIdRegExpOne),zod.null()]).describe('The template the classification proposed (null: none reached the threshold)'),
-  "versionId": zod.union([zod.string().uuid().regex(saveReviewDraftResponseVersionIdRegExpOne),zod.null()])
+  "versionId": zod.union([zod.string().uuid().regex(saveReviewDraftResponseVersionIdRegExpOne),zod.null()]),
+  "versionNo": zod.union([zod.number().min(saveReviewDraftResponseVersionNoMinOne).max(saveReviewDraftResponseVersionNoMaxOne),zod.null()]).describe('Number of the version the values were read on (page images: `?version=`)')
 })
 
 /**
@@ -710,6 +722,9 @@ export const claimReviewItemResponseRowVersionMax = 9007199254740991;
 
 export const claimReviewItemResponseTemplateIdRegExpOne = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const claimReviewItemResponseVersionIdRegExpOne = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const claimReviewItemResponseVersionNoMinOne = -9007199254740991;
+export const claimReviewItemResponseVersionNoMaxOne = 9007199254740991;
+
 
 
 export const claimReviewItemResponse = zod.object({
@@ -792,7 +807,8 @@ export const claimReviewItemResponse = zod.object({
   "rowVersion": zod.number().min(claimReviewItemResponseRowVersionMin).max(claimReviewItemResponseRowVersionMax),
   "status": zod.enum(['open', 'claimed', 'resolved', 'rejected']),
   "templateId": zod.union([zod.string().uuid().regex(claimReviewItemResponseTemplateIdRegExpOne),zod.null()]).describe('The template the classification proposed (null: none reached the threshold)'),
-  "versionId": zod.union([zod.string().uuid().regex(claimReviewItemResponseVersionIdRegExpOne),zod.null()])
+  "versionId": zod.union([zod.string().uuid().regex(claimReviewItemResponseVersionIdRegExpOne),zod.null()]),
+  "versionNo": zod.union([zod.number().min(claimReviewItemResponseVersionNoMinOne).max(claimReviewItemResponseVersionNoMaxOne),zod.null()]).describe('Number of the version the values were read on (page images: `?version=`)')
 })
 
 /**
@@ -881,6 +897,9 @@ export const reclassifyReviewItemResponseRowVersionMax = 9007199254740991;
 
 export const reclassifyReviewItemResponseTemplateIdRegExpOne = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const reclassifyReviewItemResponseVersionIdRegExpOne = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const reclassifyReviewItemResponseVersionNoMinOne = -9007199254740991;
+export const reclassifyReviewItemResponseVersionNoMaxOne = 9007199254740991;
+
 
 
 export const reclassifyReviewItemResponse = zod.object({
@@ -963,7 +982,8 @@ export const reclassifyReviewItemResponse = zod.object({
   "rowVersion": zod.number().min(reclassifyReviewItemResponseRowVersionMin).max(reclassifyReviewItemResponseRowVersionMax),
   "status": zod.enum(['open', 'claimed', 'resolved', 'rejected']),
   "templateId": zod.union([zod.string().uuid().regex(reclassifyReviewItemResponseTemplateIdRegExpOne),zod.null()]).describe('The template the classification proposed (null: none reached the threshold)'),
-  "versionId": zod.union([zod.string().uuid().regex(reclassifyReviewItemResponseVersionIdRegExpOne),zod.null()])
+  "versionId": zod.union([zod.string().uuid().regex(reclassifyReviewItemResponseVersionIdRegExpOne),zod.null()]),
+  "versionNo": zod.union([zod.number().min(reclassifyReviewItemResponseVersionNoMinOne).max(reclassifyReviewItemResponseVersionNoMaxOne),zod.null()]).describe('Number of the version the values were read on (page images: `?version=`)')
 })
 
 /**
@@ -1053,6 +1073,9 @@ export const rejectReviewItemResponseRowVersionMax = 9007199254740991;
 
 export const rejectReviewItemResponseTemplateIdRegExpOne = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const rejectReviewItemResponseVersionIdRegExpOne = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const rejectReviewItemResponseVersionNoMinOne = -9007199254740991;
+export const rejectReviewItemResponseVersionNoMaxOne = 9007199254740991;
+
 
 
 export const rejectReviewItemResponse = zod.object({
@@ -1135,7 +1158,8 @@ export const rejectReviewItemResponse = zod.object({
   "rowVersion": zod.number().min(rejectReviewItemResponseRowVersionMin).max(rejectReviewItemResponseRowVersionMax),
   "status": zod.enum(['open', 'claimed', 'resolved', 'rejected']),
   "templateId": zod.union([zod.string().uuid().regex(rejectReviewItemResponseTemplateIdRegExpOne),zod.null()]).describe('The template the classification proposed (null: none reached the threshold)'),
-  "versionId": zod.union([zod.string().uuid().regex(rejectReviewItemResponseVersionIdRegExpOne),zod.null()])
+  "versionId": zod.union([zod.string().uuid().regex(rejectReviewItemResponseVersionIdRegExpOne),zod.null()]),
+  "versionNo": zod.union([zod.number().min(rejectReviewItemResponseVersionNoMinOne).max(rejectReviewItemResponseVersionNoMaxOne),zod.null()]).describe('Number of the version the values were read on (page images: `?version=`)')
 })
 
 /**
@@ -1217,6 +1241,9 @@ export const releaseReviewItemResponseRowVersionMax = 9007199254740991;
 
 export const releaseReviewItemResponseTemplateIdRegExpOne = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const releaseReviewItemResponseVersionIdRegExpOne = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const releaseReviewItemResponseVersionNoMinOne = -9007199254740991;
+export const releaseReviewItemResponseVersionNoMaxOne = 9007199254740991;
+
 
 
 export const releaseReviewItemResponse = zod.object({
@@ -1299,7 +1326,8 @@ export const releaseReviewItemResponse = zod.object({
   "rowVersion": zod.number().min(releaseReviewItemResponseRowVersionMin).max(releaseReviewItemResponseRowVersionMax),
   "status": zod.enum(['open', 'claimed', 'resolved', 'rejected']),
   "templateId": zod.union([zod.string().uuid().regex(releaseReviewItemResponseTemplateIdRegExpOne),zod.null()]).describe('The template the classification proposed (null: none reached the threshold)'),
-  "versionId": zod.union([zod.string().uuid().regex(releaseReviewItemResponseVersionIdRegExpOne),zod.null()])
+  "versionId": zod.union([zod.string().uuid().regex(releaseReviewItemResponseVersionIdRegExpOne),zod.null()]),
+  "versionNo": zod.union([zod.number().min(releaseReviewItemResponseVersionNoMinOne).max(releaseReviewItemResponseVersionNoMaxOne),zod.null()]).describe('Number of the version the values were read on (page images: `?version=`)')
 })
 
 /**
@@ -1412,6 +1440,9 @@ export const submitReviewItemResponseRowVersionMax = 9007199254740991;
 
 export const submitReviewItemResponseTemplateIdRegExpOne = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const submitReviewItemResponseVersionIdRegExpOne = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const submitReviewItemResponseVersionNoMinOne = -9007199254740991;
+export const submitReviewItemResponseVersionNoMaxOne = 9007199254740991;
+
 
 
 export const submitReviewItemResponse = zod.object({
@@ -1494,6 +1525,7 @@ export const submitReviewItemResponse = zod.object({
   "rowVersion": zod.number().min(submitReviewItemResponseRowVersionMin).max(submitReviewItemResponseRowVersionMax),
   "status": zod.enum(['open', 'claimed', 'resolved', 'rejected']),
   "templateId": zod.union([zod.string().uuid().regex(submitReviewItemResponseTemplateIdRegExpOne),zod.null()]).describe('The template the classification proposed (null: none reached the threshold)'),
-  "versionId": zod.union([zod.string().uuid().regex(submitReviewItemResponseVersionIdRegExpOne),zod.null()])
+  "versionId": zod.union([zod.string().uuid().regex(submitReviewItemResponseVersionIdRegExpOne),zod.null()]),
+  "versionNo": zod.union([zod.number().min(submitReviewItemResponseVersionNoMinOne).max(submitReviewItemResponseVersionNoMaxOne),zod.null()]).describe('Number of the version the values were read on (page images: `?version=`)')
 })
 

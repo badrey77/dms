@@ -786,6 +786,14 @@
     "chooseTemplate": "Choisir un modèle",
     "noTemplate": "Aucun modèle",
     "noTemplateHelp": "Choisissez un modèle pour décrire ce document avec des champs typés.",
+    "source": {
+      "user": "Source : saisie manuelle",
+      "extraction": "Source : extraction",
+      "extractionConfidence": "Source : extraction · confiance {{percent}} %",
+      "review": "Source : vérification",
+      "import": "Source : import",
+      "lookup": "Source : référentiel"
+    },
     "applyingTemplate": "Application du modèle",
     "templateChanged": "Modèle « {{name}} » appliqué",
     "changeFailed": "Le modèle n’a pas pu être changé",

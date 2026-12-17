@@ -104,9 +104,9 @@ function Confidence({ value, threshold, edited, missing }: { value: number | nul
 
 /* ------------------------------------------------------------------ keyboard alternative to clicking the page */
 
-function PageWordsDialog({ documentId, page, onPick, onClose }: { documentId: string; page: number; onPick: (rect: CaptureRect) => void; onClose: () => void }) {
+function PageWordsDialog({ documentId, versionNo, page, onPick, onClose }: { documentId: string; versionNo: number; page: number; onPick: (rect: CaptureRect) => void; onClose: () => void }) {
   const { t } = useTranslation();
-  const text = usePageText(documentId, 0, page, true);
+  const text = usePageText(documentId, versionNo, page, true);
   const words = useMemo(() => text.data?.words ?? [], [text.data]);
   const [picked, setPicked] = useState<number[]>([]);
   const apply = () => {
@@ -594,6 +594,7 @@ function WorkbenchBody({ item, template, readOnly, lost, onSubmitted, registerSu
         </p>
         <ReviewPageView
           documentId={item.documentId}
+          versionNo={item.versionNo}
           page={page}
           zoom={zoom}
           boxes={fieldBoxes}
@@ -707,7 +708,7 @@ function WorkbenchBody({ item, template, readOnly, lost, onSubmitted, registerSu
         <p className="m-0 text-xs text-muted">{t('review.pageOpsGap')}</p>
       </section>
 
-      {wordsOpen && <PageWordsDialog documentId={item.documentId} page={page} onClose={() => setWordsOpen(false)} onPick={onCapture} />}
+      {wordsOpen && <PageWordsDialog documentId={item.documentId} versionNo={item.versionNo ?? 0} page={page} onClose={() => setWordsOpen(false)} onPick={onCapture} />}
     </div>
   );
 }

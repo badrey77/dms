@@ -665,6 +665,9 @@ export const getDocumentMetadataResponseDocumentIdRegExp = new RegExp('^([0-9a-f
 export const getDocumentMetadataResponseMetadataVersionMin = -9007199254740991;
 export const getDocumentMetadataResponseMetadataVersionMax = 9007199254740991;
 
+export const getDocumentMetadataResponseProvenanceConfidenceMinOne = 0;
+export const getDocumentMetadataResponseProvenanceConfidenceMaxOne = 1;
+
 export const getDocumentMetadataResponseTagsItemIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const getDocumentMetadataResponseTemplateIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const getDocumentMetadataResponseUpdatedAtRegExpOne = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$');
@@ -677,6 +680,10 @@ export const getDocumentMetadataResponseValuesItemCurrencyRegExp = new RegExp('^
 export const getDocumentMetadataResponse = zod.object({
   "documentId": zod.string().uuid().regex(getDocumentMetadataResponseDocumentIdRegExp),
   "metadataVersion": zod.number().min(getDocumentMetadataResponseMetadataVersionMin).max(getDocumentMetadataResponseMetadataVersionMax),
+  "provenance": zod.record(zod.string(), zod.object({
+  "confidence": zod.union([zod.number().min(getDocumentMetadataResponseProvenanceConfidenceMinOne).max(getDocumentMetadataResponseProvenanceConfidenceMaxOne),zod.null()]),
+  "source": zod.enum(['user', 'extraction', 'import', 'lookup', 'review'])
+})),
   "tags": zod.array(zod.object({
   "color": zod.string().nullable(),
   "id": zod.string().uuid().regex(getDocumentMetadataResponseTagsItemIdRegExp),
@@ -730,6 +737,9 @@ export const updateDocumentMetadataResponseDocumentIdRegExp = new RegExp('^([0-9
 export const updateDocumentMetadataResponseMetadataVersionMin = -9007199254740991;
 export const updateDocumentMetadataResponseMetadataVersionMax = 9007199254740991;
 
+export const updateDocumentMetadataResponseProvenanceConfidenceMinOne = 0;
+export const updateDocumentMetadataResponseProvenanceConfidenceMaxOne = 1;
+
 export const updateDocumentMetadataResponseTagsItemIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const updateDocumentMetadataResponseTemplateIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const updateDocumentMetadataResponseUpdatedAtRegExpOne = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$');
@@ -742,6 +752,10 @@ export const updateDocumentMetadataResponseValuesItemCurrencyRegExp = new RegExp
 export const updateDocumentMetadataResponse = zod.object({
   "documentId": zod.string().uuid().regex(updateDocumentMetadataResponseDocumentIdRegExp),
   "metadataVersion": zod.number().min(updateDocumentMetadataResponseMetadataVersionMin).max(updateDocumentMetadataResponseMetadataVersionMax),
+  "provenance": zod.record(zod.string(), zod.object({
+  "confidence": zod.union([zod.number().min(updateDocumentMetadataResponseProvenanceConfidenceMinOne).max(updateDocumentMetadataResponseProvenanceConfidenceMaxOne),zod.null()]),
+  "source": zod.enum(['user', 'extraction', 'import', 'lookup', 'review'])
+})),
   "tags": zod.array(zod.object({
   "color": zod.string().nullable(),
   "id": zod.string().uuid().regex(updateDocumentMetadataResponseTagsItemIdRegExp),
@@ -1076,6 +1090,9 @@ export const changeDocumentTemplateResponseDocumentIdRegExp = new RegExp('^([0-9
 export const changeDocumentTemplateResponseMetadataVersionMin = -9007199254740991;
 export const changeDocumentTemplateResponseMetadataVersionMax = 9007199254740991;
 
+export const changeDocumentTemplateResponseProvenanceConfidenceMinOne = 0;
+export const changeDocumentTemplateResponseProvenanceConfidenceMaxOne = 1;
+
 export const changeDocumentTemplateResponseTagsItemIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const changeDocumentTemplateResponseTemplateIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const changeDocumentTemplateResponseUpdatedAtRegExpOne = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$');
@@ -1088,6 +1105,10 @@ export const changeDocumentTemplateResponseValuesItemCurrencyRegExp = new RegExp
 export const changeDocumentTemplateResponse = zod.object({
   "documentId": zod.string().uuid().regex(changeDocumentTemplateResponseDocumentIdRegExp),
   "metadataVersion": zod.number().min(changeDocumentTemplateResponseMetadataVersionMin).max(changeDocumentTemplateResponseMetadataVersionMax),
+  "provenance": zod.record(zod.string(), zod.object({
+  "confidence": zod.union([zod.number().min(changeDocumentTemplateResponseProvenanceConfidenceMinOne).max(changeDocumentTemplateResponseProvenanceConfidenceMaxOne),zod.null()]),
+  "source": zod.enum(['user', 'extraction', 'import', 'lookup', 'review'])
+})),
   "tags": zod.array(zod.object({
   "color": zod.string().nullable(),
   "id": zod.string().uuid().regex(changeDocumentTemplateResponseTagsItemIdRegExp),

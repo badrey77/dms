@@ -214,12 +214,26 @@ export const TagSchema = z
   .meta({ id: 'Tag' });
 export type Tag = z.infer<typeof TagSchema>;
 
+export const ValueSourceSchema = z.enum(['user', 'extraction', 'import', 'lookup', 'review']).meta({ id: 'ValueSource' });
+export type ValueSource = z.infer<typeof ValueSourceSchema>;
+
+export const ValueProvenanceSchema = z
+  .object({ source: ValueSourceSchema, confidence: z.number().min(0).max(1).nullable() })
+  .meta({ id: 'ValueProvenance' });
+export type ValueProvenance = z.infer<typeof ValueProvenanceSchema>;
+
 export const DocumentMetadataSchema = z
   .object({
     documentId: z.uuid(),
     template: TemplateRefSchema.nullable(),
     /** By field key; every active field of the template is present (null = no value); retired fields with a value too. */
     values: z.record(z.string(), FieldValueSchema),
+    /**
+     * Where each non-null value came from (T9.21), by field key: `user` (typed in a form), `extraction` (read by the
+     * pipeline; `confidence` 0..1), `review` (confirmed or corrected in the review workbench), `import` or `lookup`.
+     * `confidence` is null when not applicable. Keys without a value are absent.
+     */
+    provenance: z.record(z.string(), ValueProvenanceSchema),
     tags: z.array(TagSchema),
     /** Users referenced by `user` fields (display names for the ids in `values`). */
     users: z.array(UserSummarySchema),
@@ -236,7 +250,7 @@ export type DocumentMetadata = z.infer<typeof DocumentMetadataSchema>;
  * Metadata as it was when a version was created (T6.xx, version compare): the current metadata with every later
  * metadata, template and tag change from the audit trail undone. `values` only holds the fields of that template.
  */
-export const VersionMetadataSchema = DocumentMetadataSchema.extend({
+export const VersionMetadataSchema = DocumentMetadataSchema.omit({ provenance: true }).extend({
   versionNo: z.number().int(),
   /** Creation time of the version: the instant the metadata is rebuilt for. */
   asOf: dateTime(),
