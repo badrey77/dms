@@ -5,7 +5,7 @@ export interface BearerExpectations {
   /** The Host tenant's issuer. A token from any other issuer is rejected (D-35). */
   issuer: string;
   /** The tenant's client id (`dms-web`), required in `aud` or `azp`. */
-  audience: string;
+  audience: string | string[];
 }
 
 export class BearerTokenError extends Error {
@@ -36,7 +36,8 @@ export class BearerVerifier {
         algorithms: ['RS256', 'PS256', 'ES256'],
       });
       const aud = Array.isArray(payload.aud) ? payload.aud : payload.aud ? [payload.aud] : [];
-      if (!aud.includes(expect.audience) && payload.azp !== expect.audience) {
+      const accepted = Array.isArray(expect.audience) ? expect.audience : [expect.audience];
+      if (!accepted.some((a) => aud.includes(a) || payload.azp === a)) {
         throw new BearerTokenError('Token audience does not match this tenant client');
       }
       if (payload.typ !== undefined && payload.typ !== 'Bearer') throw new BearerTokenError('Not an access token');

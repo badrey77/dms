@@ -15,6 +15,8 @@ export type ServerSideEncryption = { kind: 'sse-s3' } | { kind: 'sse-kms'; kmsKe
 
 /** Per-tenant encryption policy, e.g. `tenantId => ({kind:'sse-kms', kmsKeyId: `tenant-${tenantId}`})`. */
 export type EncryptionResolver = (tenantId: string) => ServerSideEncryption | undefined;
+/** Same, for a policy read from a database (cached by the caller): S3 stores accept it, the memory store does not. */
+export type AsyncEncryptionResolver = (tenantId: string) => Promise<ServerSideEncryption | undefined>;
 
 export type BlobBody = Readable | Uint8Array | string;
 

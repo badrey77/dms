@@ -1,11 +1,87 @@
-import { render, screen } from '@testing-library/react';
-import { expect, it } from 'vitest';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { App } from './App';
 
-it('renders the console shell with landmarks', () => {
-  render(<App />);
-  expect(screen.getByRole('heading', { level: 1, name: 'Platform console' })).toBeInTheDocument();
-  expect(screen.getByRole('banner')).toBeInTheDocument();
-  expect(screen.getByRole('navigation', { name: 'Main' })).toBeInTheDocument();
-  expect(screen.getByRole('main')).toBeInTheDocument();
+const signedIn = () => sessionStorage.setItem('dms.console.tokens', JSON.stringify({ accessToken: 'operator-token', expiresAt: Date.now() + 3_600_000 }));
+
+describe('platform console', () => {
+  beforeEach(() => signedIn());
+
+  it('asks an unauthenticated visitor to sign in', async () => {
+    sessionStorage.clear();
+    render(<App />);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Platform console' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Sign in' })).toBeInTheDocument();
+  });
+
+  it('lists the tenants with status, plan and storage used, inside the landmarks', async () => {
+    render(<App />);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Tenants' })).toBeInTheDocument();
+    expect(screen.getByRole('banner')).toBeInTheDocument();
+    expect(screen.getByRole('navigation', { name: 'Main' })).toBeInTheDocument();
+    const grid = await screen.findByRole('grid', { name: 'Tenants' });
+    const acme = within(grid).getByRole('row', { name: /Acme Corp/ });
+    expect(acme).toHaveTextContent('Active');
+    expect(acme).toHaveTextContent(/standard/i);
+    expect(acme).toHaveTextContent('1.2 GB');
+    expect(within(grid).getByRole('row', { name: /Globex Inc/ })).toHaveTextContent(/trial/i);
+  });
+
+  it('creates a tenant and follows Provisioning to Active', async () => {
+    localStorage.setItem('dms.mock.provisionMs', '1200');
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(await screen.findByRole('button', { name: 'New tenant' }));
+    const dialog = await screen.findByRole('dialog', { name: 'New tenant' });
+    await user.type(within(dialog).getByRole('textbox', { name: /^Name/ }), 'Initech');
+    expect(within(dialog).getByRole('textbox', { name: /^Slug/ })).toHaveValue('initech');
+    await user.type(within(dialog).getByRole('textbox', { name: /^First administrator e-mail/ }), 'ian@initech.test');
+    await user.click(within(dialog).getByRole('button', { name: 'Create tenant' }));
+    const progress = await screen.findByRole('dialog', { name: 'Creating the workspace' });
+    expect(await within(progress).findByText('Provisioning')).toBeInTheDocument();
+    expect(await within(progress).findByText('Active', undefined, { timeout: 6000 })).toBeInTheDocument();
+    expect(within(progress).getByText(/initech\.localhost/)).toBeInTheDocument();
+  }, 20_000);
+
+  it('opens a tenant, overrides the storage quota, suspends and reactivates it', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(await screen.findByRole('link', { name: 'Globex Inc' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Globex Inc' })).toBeInTheDocument();
+
+    const storage = await screen.findByRole('textbox', { name: /^Storage \(MB\)/ });
+    await user.type(storage, '20');
+    await user.click(screen.getByRole('button', { name: 'Save quota' }));
+    await waitFor(() => expect(screen.getByRole('textbox', { name: /^Storage \(MB\)/ })).toHaveDescription('Overridden'));
+    expect(screen.getByRole('img', { name: /^Storage, last 30 days/ })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Suspend' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Suspend Globex Inc' });
+    await user.click(within(dialog).getByRole('button', { name: 'Suspend workspace' }));
+    expect(await within(dialog).findByText(/A reason is required/)).toBeInTheDocument();
+    await user.type(within(dialog).getByRole('textbox', { name: /^Reason/ }), 'unpaid invoice');
+    await user.click(within(dialog).getByRole('button', { name: 'Suspend workspace' }));
+    expect(await screen.findByText(/unpaid invoice/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Reactivate' }));
+    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Reactivate' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Suspend' })).toBeInTheDocument());
+  }, 30_000);
+
+  it('requests support access with a reason and shows the platform audit', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(await screen.findByRole('link', { name: 'Acme Corp' }));
+    await user.click(await screen.findByRole('button', { name: 'Request support access' }));
+    const dialog = await screen.findByRole('dialog', { name: /Request support access to Acme Corp/ });
+    await user.type(within(dialog).getByRole('textbox', { name: /^Reason/ }), 'ticket 77');
+    await user.click(within(dialog).getByRole('button', { name: 'Send request' }));
+    const table = await screen.findByRole('grid', { name: 'Support access requests' });
+    expect(await within(table).findByText('ticket 77')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('link', { name: 'Audit' }));
+    const audit = await screen.findByRole('grid', { name: 'Platform audit' });
+    expect(within(audit).getByText('support_access.requested')).toBeInTheDocument();
+  }, 30_000);
 });

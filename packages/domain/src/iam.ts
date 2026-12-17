@@ -23,6 +23,7 @@ export const PERMISSIONS = {
   'ingest.read': "See every user's ingest jobs (PIPE GET /ingest)",
   'ingest.admin': "Retry and cancel every user's ingest jobs (PIPE)",
   'admin.stamps': 'Manage the annotation stamp catalogue (Phase 6)',
+  'admin.tenant': 'Workspace settings and branding, identity providers, usage against quota and support-access approvals (Phase 7)',
 } as const;
 
 export type Permission = keyof typeof PERMISSIONS;
@@ -54,6 +55,7 @@ export const SYSTEM_ROLES: readonly SystemRoleSpec[] = [
       'admin.pipeline',
       'admin.workflows',
       'admin.stamps',
+      'admin.tenant',
       'capture.review',
       'audit.read',
       'acl.break_glass',

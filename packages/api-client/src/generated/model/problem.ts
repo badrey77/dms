@@ -6,12 +6,14 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { ProblemErrorsItem } from './problemErrorsItem';
+import type { ProblemLimit } from './problemLimit';
 
 export interface Problem {
   code: string;
   detail?: string;
   errors?: ProblemErrorsItem[];
   instance?: string;
+  limit?: ProblemLimit;
   /**
    * @minimum -9007199254740991
    * @maximum 9007199254740991

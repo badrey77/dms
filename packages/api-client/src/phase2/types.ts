@@ -89,6 +89,7 @@ export const PERMISSION_NAMES = [
   'ingest.read',
   'ingest.admin',
   'admin.stamps',
+  'admin.tenant',
 ] as const;
 export type Permission = (typeof PERMISSION_NAMES)[number];
 

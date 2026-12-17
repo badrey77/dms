@@ -42,6 +42,7 @@ services:
       - '8180:8080'
     volumes:
       - ../keycloak/realms:/opt/keycloak/data/import:ro
+      - ../keycloak/themes/dms:/opt/keycloak/themes/dms:ro
     depends_on:
       postgres:
         condition: service_healthy

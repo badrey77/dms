@@ -8,6 +8,15 @@ import type { ResolvedTenant } from '../tenancy/types.js';
 const TENANT = 'dms.tenant';
 const PRINCIPAL = 'dms.principal';
 const SCOPE = 'dms.scope';
+const OPERATOR = 'dms.operator';
+
+/** A platform operator authenticated on `platform.<base>` (T7.01). */
+export interface PlatformOperator {
+  subject: string;
+  name: string;
+  email: string | null;
+  roles: string[];
+}
 
 export type HostScope = 'tenant' | 'platform' | 'none';
 
@@ -67,6 +76,14 @@ export class RequestContext {
 
   set principal(p: Principal | undefined) {
     this.cls.set(PRINCIPAL, p);
+  }
+
+  get operator(): PlatformOperator | undefined {
+    return this.cls.isActive() ? this.cls.get<PlatformOperator | undefined>(OPERATOR) : undefined;
+  }
+
+  set operator(o: PlatformOperator | undefined) {
+    this.cls.set(OPERATOR, o);
   }
 
   /** Caller IP / user agent / traceparent of the current HTTP request (null fields in jobs and CLIs). */

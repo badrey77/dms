@@ -616,6 +616,30 @@
         ],
         "type": "string"
       },
+      "ApproveSupportAccess": {
+        "properties": {
+          "durationMinutes": {
+            "default": 60,
+            "maximum": 10080,
+            "minimum": 5,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "AssignTenantVolume": {
+        "properties": {
+          "volumeId": {
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "volumeId"
+        ],
+        "type": "object"
+      },
       "AuditActor": {
         "properties": {
           "displayName": {
@@ -1151,6 +1175,94 @@
         ],
         "type": "object"
       },
+      "CreateIdp": {
+        "properties": {
+          "alias": {
+            "pattern": "^[a-z][a-z0-9-]{1,40}$",
+            "type": "string"
+          },
+          "config": {
+            "oneOf": [
+              {
+                "properties": {
+                  "clientId": {
+                    "maxLength": 200,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "clientSecret": {
+                    "maxLength": 500,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "issuer": {
+                    "format": "uri",
+                    "type": "string"
+                  },
+                  "kind": {
+                    "const": "oidc",
+                    "type": "string"
+                  },
+                  "scopes": {
+                    "maxLength": 200,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "issuer",
+                  "clientId",
+                  "clientSecret"
+                ],
+                "type": "object"
+              },
+              {
+                "properties": {
+                  "entityId": {
+                    "maxLength": 500,
+                    "type": "string"
+                  },
+                  "kind": {
+                    "const": "saml",
+                    "type": "string"
+                  },
+                  "metadataUrl": {
+                    "format": "uri",
+                    "type": "string"
+                  },
+                  "signingCertificate": {
+                    "maxLength": 10000,
+                    "type": "string"
+                  },
+                  "singleSignOnUrl": {
+                    "format": "uri",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind"
+                ],
+                "type": "object"
+              }
+            ]
+          },
+          "displayName": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          },
+          "managesUsers": {
+            "default": false,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "alias",
+          "displayName",
+          "config"
+        ],
+        "type": "object"
+      },
       "CreateIngestRequest": {
         "additionalProperties": false,
         "properties": {
@@ -1247,6 +1359,37 @@
         "required": [
           "type",
           "documentIds"
+        ],
+        "type": "object"
+      },
+      "CreatePlatformVolume": {
+        "properties": {
+          "bucket": {
+            "pattern": "^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$",
+            "type": "string"
+          },
+          "isDefault": {
+            "default": false,
+            "type": "boolean"
+          },
+          "name": {
+            "maxLength": 64,
+            "minLength": 2,
+            "type": "string"
+          },
+          "prefix": {
+            "default": "",
+            "pattern": "^([a-z0-9][a-z0-9._-]*(\\/[a-z0-9][a-z0-9._-]*)*)?$",
+            "type": "string"
+          },
+          "role": {
+            "$ref": "#/components/schemas/VolumeRole"
+          }
+        },
+        "required": [
+          "name",
+          "role",
+          "bucket"
         ],
         "type": "object"
       },
@@ -1502,6 +1645,36 @@
         "required": [
           "label",
           "type"
+        ],
+        "type": "object"
+      },
+      "CreateTenant": {
+        "properties": {
+          "adminEmail": {
+            "format": "email",
+            "maxLength": 320,
+            "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "plan": {
+            "default": "trial",
+            "type": "string"
+          },
+          "slug": {
+            "maxLength": 32,
+            "minLength": 2,
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "name",
+          "adminEmail"
         ],
         "type": "object"
       },
@@ -3104,6 +3277,177 @@
         },
         "type": "object"
       },
+      "IdpList_Output": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Idp_Output"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "IdpMapper": {
+        "properties": {
+          "claim": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          },
+          "group": {
+            "maxLength": 200,
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "attribute",
+              "group"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "pattern": "^[a-zA-Z0-9 _.-]{1,60}$",
+            "type": "string"
+          },
+          "userAttribute": {
+            "maxLength": 100,
+            "type": "string"
+          },
+          "value": {
+            "maxLength": 200,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "kind",
+          "claim"
+        ],
+        "type": "object"
+      },
+      "IdpMapper_Output": {
+        "additionalProperties": false,
+        "properties": {
+          "claim": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          },
+          "group": {
+            "maxLength": 200,
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "attribute",
+              "group"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "pattern": "^[a-zA-Z0-9 _.-]{1,60}$",
+            "type": "string"
+          },
+          "userAttribute": {
+            "maxLength": 100,
+            "type": "string"
+          },
+          "value": {
+            "maxLength": 200,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "kind",
+          "claim"
+        ],
+        "type": "object"
+      },
+      "IdpTestResult_Output": {
+        "additionalProperties": false,
+        "properties": {
+          "details": {
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "message": {
+            "type": "string"
+          },
+          "ok": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ok",
+          "message"
+        ],
+        "type": "object"
+      },
+      "Idp_Output": {
+        "additionalProperties": false,
+        "properties": {
+          "alias": {
+            "type": "string"
+          },
+          "config": {
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "kind": {
+            "enum": [
+              "oidc",
+              "saml"
+            ],
+            "type": "string"
+          },
+          "managesUsers": {
+            "type": "boolean"
+          },
+          "mappers": {
+            "items": {
+              "$ref": "#/components/schemas/IdpMapper_Output"
+            },
+            "type": "array"
+          },
+          "syncStatus": {
+            "enum": [
+              "pending",
+              "synced",
+              "error"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "alias",
+          "kind",
+          "displayName",
+          "enabled",
+          "managesUsers",
+          "syncStatus",
+          "config",
+          "mappers"
+        ],
+        "type": "object"
+      },
       "IngestFailure": {
         "properties": {
           "at": {
@@ -4008,6 +4352,50 @@
         },
         "type": "object"
       },
+      "MeterRequest": {
+        "properties": {
+          "day": {
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "MeterResult_Output": {
+        "additionalProperties": false,
+        "properties": {
+          "day": {
+            "type": "string"
+          },
+          "failed": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "reported": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "tenants": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "webhook": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "day",
+          "tenants",
+          "reported",
+          "failed",
+          "webhook"
+        ],
+        "type": "object"
+      },
       "ModifiedBucket": {
         "enum": [
           "7d",
@@ -4396,6 +4784,301 @@
         ],
         "type": "object"
       },
+      "PlanList_Output": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Plan_Output"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "Plan_Output": {
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "quota": {
+            "$ref": "#/components/schemas/QuotaValues_Output"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "description",
+          "quota"
+        ],
+        "type": "object"
+      },
+      "PlatformMe_Output": {
+        "additionalProperties": false,
+        "properties": {
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "roles": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "subject": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "subject",
+          "name",
+          "email",
+          "roles"
+        ],
+        "type": "object"
+      },
+      "PlatformTenant": {
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+            "type": "string"
+          },
+          "domain": {
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "plan": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "provisioning",
+              "active",
+              "suspended",
+              "failed",
+              "deleting",
+              "deleted"
+            ],
+            "type": "string"
+          },
+          "storageUsedBytes": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "slug",
+          "name",
+          "status",
+          "domain",
+          "plan",
+          "storageUsedBytes",
+          "createdAt"
+        ],
+        "type": "object"
+      },
+      "PlatformTenantDetail": {
+        "properties": {
+          "adminEmail": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "createdAt": {
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+            "type": "string"
+          },
+          "domain": {
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "overrides": {
+            "$ref": "#/components/schemas/QuotaOverrides"
+          },
+          "plan": {
+            "type": "string"
+          },
+          "provisioning": {
+            "$ref": "#/components/schemas/ProvisioningInfo"
+          },
+          "quota": {
+            "$ref": "#/components/schemas/QuotaValues"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "provisioning",
+              "active",
+              "suspended",
+              "failed",
+              "deleting",
+              "deleted"
+            ],
+            "type": "string"
+          },
+          "storageUsedBytes": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "suspendedAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "suspendedReason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "usage": {
+            "$ref": "#/components/schemas/TenantUsage"
+          }
+        },
+        "required": [
+          "id",
+          "slug",
+          "name",
+          "status",
+          "domain",
+          "plan",
+          "storageUsedBytes",
+          "createdAt",
+          "adminEmail",
+          "provisioning",
+          "suspendedAt",
+          "suspendedReason",
+          "quota",
+          "overrides",
+          "usage"
+        ],
+        "type": "object"
+      },
+      "PlatformTenantList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PlatformTenant"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "PlatformVolume": {
+        "properties": {
+          "bucket": {
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          },
+          "isDefault": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "prefix": {
+            "type": "string"
+          },
+          "role": {
+            "$ref": "#/components/schemas/VolumeRole"
+          },
+          "status": {
+            "$ref": "#/components/schemas/VolumeStatus"
+          },
+          "tenantCount": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "role",
+          "bucket",
+          "prefix",
+          "isDefault",
+          "status",
+          "tenantCount",
+          "createdAt"
+        ],
+        "type": "object"
+      },
+      "PlatformVolumeList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PlatformVolume"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
       "Preferences": {
         "properties": {
           "browse": {
@@ -4699,6 +5382,32 @@
           "instance": {
             "type": "string"
           },
+          "limit": {
+            "additionalProperties": false,
+            "properties": {
+              "limit": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "metric": {
+                "type": "string"
+              },
+              "requested": {
+                "type": "number"
+              },
+              "used": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "metric",
+              "limit",
+              "used"
+            ],
+            "type": "object"
+          },
           "status": {
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
@@ -4716,6 +5425,273 @@
           "title",
           "status",
           "code"
+        ],
+        "type": "object"
+      },
+      "ProvisioningInfo": {
+        "properties": {
+          "attempts": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "steps": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "attempts",
+          "error",
+          "steps"
+        ],
+        "type": "object"
+      },
+      "QuotaOverrides": {
+        "properties": {
+          "apiRatePerMinute": {
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991,
+            "type": "integer"
+          },
+          "documents": {
+            "anyOf": [
+              {
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "filesPerBatch": {
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991,
+            "type": "integer"
+          },
+          "ingestConcurrency": {
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991,
+            "type": "integer"
+          },
+          "maxFileBytes": {
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991,
+            "type": "integer"
+          },
+          "ocrPagesPerMonth": {
+            "anyOf": [
+              {
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "storageBytes": {
+            "anyOf": [
+              {
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "users": {
+            "anyOf": [
+              {
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "QuotaValues": {
+        "properties": {
+          "apiRatePerMinute": {
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991,
+            "type": "integer"
+          },
+          "documents": {
+            "anyOf": [
+              {
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "filesPerBatch": {
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991,
+            "type": "integer"
+          },
+          "ingestConcurrency": {
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991,
+            "type": "integer"
+          },
+          "maxFileBytes": {
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991,
+            "type": "integer"
+          },
+          "ocrPagesPerMonth": {
+            "anyOf": [
+              {
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "storageBytes": {
+            "anyOf": [
+              {
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "users": {
+            "anyOf": [
+              {
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "storageBytes",
+          "documents",
+          "users",
+          "ocrPagesPerMonth",
+          "maxFileBytes",
+          "filesPerBatch",
+          "ingestConcurrency",
+          "apiRatePerMinute"
+        ],
+        "type": "object"
+      },
+      "QuotaValues_Output": {
+        "additionalProperties": false,
+        "properties": {
+          "apiRatePerMinute": {
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991,
+            "type": "integer"
+          },
+          "documents": {
+            "anyOf": [
+              {
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "filesPerBatch": {
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991,
+            "type": "integer"
+          },
+          "ingestConcurrency": {
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991,
+            "type": "integer"
+          },
+          "maxFileBytes": {
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991,
+            "type": "integer"
+          },
+          "ocrPagesPerMonth": {
+            "anyOf": [
+              {
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "storageBytes": {
+            "anyOf": [
+              {
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "users": {
+            "anyOf": [
+              {
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "storageBytes",
+          "documents",
+          "users",
+          "ocrPagesPerMonth",
+          "maxFileBytes",
+          "filesPerBatch",
+          "ingestConcurrency",
+          "apiRatePerMinute"
         ],
         "type": "object"
       },
@@ -5062,6 +6038,19 @@
         },
         "required": [
           "items"
+        ],
+        "type": "object"
+      },
+      "RequestSupportAccess": {
+        "properties": {
+          "reason": {
+            "maxLength": 500,
+            "minLength": 3,
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
         ],
         "type": "object"
       },
@@ -6054,6 +7043,21 @@
         ],
         "type": "object"
       },
+      "SetIdpMappers": {
+        "properties": {
+          "mappers": {
+            "items": {
+              "$ref": "#/components/schemas/IdpMapper"
+            },
+            "maxItems": 50,
+            "type": "array"
+          }
+        },
+        "required": [
+          "mappers"
+        ],
+        "type": "object"
+      },
       "SetUserRoles": {
         "properties": {
           "roleIds": {
@@ -6191,6 +7195,130 @@
           "kind",
           "label",
           "insert"
+        ],
+        "type": "object"
+      },
+      "SupportGrant": {
+        "properties": {
+          "decidedAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "decidedByName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "expiresAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "requestedAt": {
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+            "type": "string"
+          },
+          "requestedBy": {
+            "type": "string"
+          },
+          "requestedByName": {
+            "type": "string"
+          },
+          "startsAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "enum": [
+              "requested",
+              "approved",
+              "denied",
+              "revoked",
+              "expired"
+            ],
+            "type": "string"
+          },
+          "tenantId": {
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          },
+          "tenantSlug": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "tenantId",
+          "reason",
+          "status",
+          "requestedBy",
+          "requestedByName",
+          "requestedAt",
+          "decidedByName",
+          "decidedAt",
+          "startsAt",
+          "expiresAt"
+        ],
+        "type": "object"
+      },
+      "SupportGrantList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SupportGrant"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "SuspendTenant": {
+        "properties": {
+          "reason": {
+            "maxLength": 500,
+            "minLength": 3,
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
         ],
         "type": "object"
       },
@@ -6544,6 +7672,62 @@
         ],
         "type": "object"
       },
+      "TenantSettings_Output": {
+        "additionalProperties": false,
+        "properties": {
+          "branding": {
+            "additionalProperties": false,
+            "properties": {
+              "hasLogo": {
+                "type": "boolean"
+              },
+              "logoUrl": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "hasLogo",
+              "logoUrl"
+            ],
+            "type": "object"
+          },
+          "domain": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "plan": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "provisioning",
+              "active",
+              "suspended",
+              "failed",
+              "deleting",
+              "deleted"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "name",
+          "plan",
+          "status",
+          "domain",
+          "branding"
+        ],
+        "type": "object"
+      },
       "TenantSummary": {
         "properties": {
           "name": {
@@ -6556,6 +7740,230 @@
         "required": [
           "slug",
           "name"
+        ],
+        "type": "object"
+      },
+      "TenantUsage": {
+        "properties": {
+          "meters": {
+            "items": {
+              "$ref": "#/components/schemas/UsageMeter"
+            },
+            "type": "array"
+          },
+          "plan": {
+            "type": "string"
+          },
+          "planName": {
+            "type": "string"
+          },
+          "quota": {
+            "$ref": "#/components/schemas/QuotaValues"
+          },
+          "usage": {
+            "$ref": "#/components/schemas/UsageSnapshot"
+          },
+          "warnAt": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "plan",
+          "planName",
+          "usage",
+          "quota",
+          "meters",
+          "warnAt"
+        ],
+        "type": "object"
+      },
+      "TenantUsage_Output": {
+        "additionalProperties": false,
+        "properties": {
+          "meters": {
+            "items": {
+              "$ref": "#/components/schemas/UsageMeter_Output"
+            },
+            "type": "array"
+          },
+          "plan": {
+            "type": "string"
+          },
+          "planName": {
+            "type": "string"
+          },
+          "quota": {
+            "$ref": "#/components/schemas/QuotaValues_Output"
+          },
+          "usage": {
+            "$ref": "#/components/schemas/UsageSnapshot_Output"
+          },
+          "warnAt": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "plan",
+          "planName",
+          "usage",
+          "quota",
+          "meters",
+          "warnAt"
+        ],
+        "type": "object"
+      },
+      "TenantVolumeAssignment": {
+        "properties": {
+          "assignedAt": {
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+            "type": "string"
+          },
+          "role": {
+            "$ref": "#/components/schemas/TenantVolumeRole"
+          },
+          "volume": {
+            "properties": {
+              "bucket": {
+                "type": "string"
+              },
+              "createdAt": {
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                "type": "string"
+              },
+              "id": {
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "type": "string"
+              },
+              "isDefault": {
+                "type": "boolean"
+              },
+              "name": {
+                "type": "string"
+              },
+              "prefix": {
+                "type": "string"
+              },
+              "role": {
+                "$ref": "#/components/schemas/VolumeRole"
+              },
+              "status": {
+                "$ref": "#/components/schemas/VolumeStatus"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "role",
+              "bucket",
+              "prefix",
+              "isDefault",
+              "status",
+              "createdAt"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "role",
+          "volume",
+          "assignedAt"
+        ],
+        "type": "object"
+      },
+      "TenantVolumeList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TenantVolumeAssignment"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "TenantVolumeRole": {
+        "enum": [
+          "primary",
+          "derived",
+          "quarantine",
+          "archive"
+        ],
+        "type": "string"
+      },
+      "TestIdpConfig": {
+        "properties": {
+          "config": {
+            "oneOf": [
+              {
+                "properties": {
+                  "clientId": {
+                    "maxLength": 200,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "clientSecret": {
+                    "maxLength": 500,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "issuer": {
+                    "format": "uri",
+                    "type": "string"
+                  },
+                  "kind": {
+                    "const": "oidc",
+                    "type": "string"
+                  },
+                  "scopes": {
+                    "maxLength": 200,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "issuer"
+                ],
+                "type": "object"
+              },
+              {
+                "properties": {
+                  "entityId": {
+                    "maxLength": 500,
+                    "type": "string"
+                  },
+                  "kind": {
+                    "const": "saml",
+                    "type": "string"
+                  },
+                  "metadataUrl": {
+                    "format": "uri",
+                    "type": "string"
+                  },
+                  "signingCertificate": {
+                    "maxLength": 10000,
+                    "type": "string"
+                  },
+                  "singleSignOnUrl": {
+                    "format": "uri",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind"
+                ],
+                "type": "object"
+              }
+            ]
+          }
+        },
+        "required": [
+          "config"
         ],
         "type": "object"
       },
@@ -6641,6 +8049,86 @@
         },
         "type": "object"
       },
+      "UpdateIdp": {
+        "properties": {
+          "config": {
+            "oneOf": [
+              {
+                "properties": {
+                  "clientId": {
+                    "maxLength": 200,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "clientSecret": {
+                    "maxLength": 500,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "issuer": {
+                    "format": "uri",
+                    "type": "string"
+                  },
+                  "kind": {
+                    "const": "oidc",
+                    "type": "string"
+                  },
+                  "scopes": {
+                    "maxLength": 200,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "issuer",
+                  "clientId"
+                ],
+                "type": "object"
+              },
+              {
+                "properties": {
+                  "entityId": {
+                    "maxLength": 500,
+                    "type": "string"
+                  },
+                  "kind": {
+                    "const": "saml",
+                    "type": "string"
+                  },
+                  "metadataUrl": {
+                    "format": "uri",
+                    "type": "string"
+                  },
+                  "signingCertificate": {
+                    "maxLength": 10000,
+                    "type": "string"
+                  },
+                  "singleSignOnUrl": {
+                    "format": "uri",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind"
+                ],
+                "type": "object"
+              }
+            ]
+          },
+          "displayName": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "managesUsers": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
       "UpdateMetadata": {
         "properties": {
           "values": {
@@ -6668,6 +8156,33 @@
             "type": "string"
           }
         },
+        "type": "object"
+      },
+      "UpdatePlatformTenant": {
+        "properties": {
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "plan": {
+            "type": "string"
+          },
+          "quotaOverrides": {
+            "$ref": "#/components/schemas/QuotaOverrides"
+          }
+        },
+        "type": "object"
+      },
+      "UpdatePlatformVolume": {
+        "properties": {
+          "status": {
+            "$ref": "#/components/schemas/VolumeStatus"
+          }
+        },
+        "required": [
+          "status"
+        ],
         "type": "object"
       },
       "UpdateResourceAcl": {
@@ -6897,6 +8412,16 @@
         },
         "type": "object"
       },
+      "UpdateTenantSettings": {
+        "properties": {
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "UpdateUser": {
         "properties": {
           "status": {
@@ -6958,6 +8483,264 @@
           "contentType",
           "createdAt",
           "expiresAt"
+        ],
+        "type": "object"
+      },
+      "UploadLogo": {
+        "properties": {
+          "contentType": {
+            "enum": [
+              "image/png",
+              "image/jpeg",
+              "image/svg+xml",
+              "image/webp"
+            ],
+            "type": "string"
+          },
+          "dataBase64": {
+            "maxLength": 400000,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "contentType",
+          "dataBase64"
+        ],
+        "type": "object"
+      },
+      "UsageDay_Output": {
+        "additionalProperties": false,
+        "properties": {
+          "activeUsers": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "apiCalls": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "day": {
+            "type": "string"
+          },
+          "documents": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "ingestJobs": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "ocrPages": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "storageBytes": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "usersTotal": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "day",
+          "storageBytes",
+          "documents",
+          "usersTotal",
+          "activeUsers",
+          "ocrPages",
+          "ingestJobs",
+          "apiCalls"
+        ],
+        "type": "object"
+      },
+      "UsageHistory_Output": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/UsageDay_Output"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "UsageMeter": {
+        "properties": {
+          "exceeded": {
+            "type": "boolean"
+          },
+          "limit": {
+            "anyOf": [
+              {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "metric": {
+            "enum": [
+              "storageBytes",
+              "documents",
+              "users",
+              "ocrPagesPerMonth"
+            ],
+            "type": "string"
+          },
+          "ratio": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "used": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "warning": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "metric",
+          "used",
+          "limit",
+          "ratio",
+          "warning",
+          "exceeded"
+        ],
+        "type": "object"
+      },
+      "UsageMeter_Output": {
+        "additionalProperties": false,
+        "properties": {
+          "exceeded": {
+            "type": "boolean"
+          },
+          "limit": {
+            "anyOf": [
+              {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "metric": {
+            "enum": [
+              "storageBytes",
+              "documents",
+              "users",
+              "ocrPagesPerMonth"
+            ],
+            "type": "string"
+          },
+          "ratio": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "used": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "warning": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "metric",
+          "used",
+          "limit",
+          "ratio",
+          "warning",
+          "exceeded"
+        ],
+        "type": "object"
+      },
+      "UsageSnapshot": {
+        "properties": {
+          "documents": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "ocrPagesThisMonth": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "storageBytes": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "users": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "storageBytes",
+          "documents",
+          "users",
+          "ocrPagesThisMonth"
+        ],
+        "type": "object"
+      },
+      "UsageSnapshot_Output": {
+        "additionalProperties": false,
+        "properties": {
+          "documents": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "ocrPagesThisMonth": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "storageBytes": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "users": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "storageBytes",
+          "documents",
+          "users",
+          "ocrPagesThisMonth"
         ],
         "type": "object"
       },
@@ -7117,6 +8900,25 @@
           "zoom"
         ],
         "type": "object"
+      },
+      "VolumeRole": {
+        "enum": [
+          "primary",
+          "staging",
+          "derived",
+          "quarantine",
+          "archive"
+        ],
+        "type": "string"
+      },
+      "VolumeStatus": {
+        "enum": [
+          "active",
+          "read_only",
+          "draining",
+          "retired"
+        ],
+        "type": "string"
       },
       "WordBox": {
         "properties": {
@@ -16506,6 +18308,1097 @@
         ]
       }
     },
+    "/api/v1/tenant": {
+      "get": {
+        "operationId": "getTenantSettings",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantSettings_Output"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not authenticated (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden (ACL_DENIED, FORBIDDEN, CSRF_TOKEN_INVALID, TENANT_SUSPENDED)"
+          }
+        },
+        "summary": "Workspace settings: name, plan, domain, branding (admin.tenant)",
+        "tags": [
+          "tenant"
+        ]
+      },
+      "patch": {
+        "operationId": "updateTenantSettings",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateTenantSettings"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantSettings_Output"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid request (VALIDATION_FAILED)"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not authenticated (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden (ACL_DENIED, FORBIDDEN, CSRF_TOKEN_INVALID, TENANT_SUSPENDED)"
+          }
+        },
+        "summary": "Rename the workspace (admin.tenant); also renames the sign-in realm display name",
+        "tags": [
+          "tenant"
+        ]
+      }
+    },
+    "/api/v1/tenant/idps": {
+      "get": {
+        "operationId": "listIdps",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdpList_Output"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not authenticated (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden (ACL_DENIED, FORBIDDEN, CSRF_TOKEN_INVALID, TENANT_SUSPENDED)"
+          }
+        },
+        "summary": "Upstream identity providers (OIDC, SAML) of the workspace, with their mappers; secrets are never returned (admin.tenant)",
+        "tags": [
+          "tenant"
+        ]
+      },
+      "post": {
+        "operationId": "createIdp",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateIdp"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Idp_Output"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid request (VALIDATION_FAILED)"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not authenticated (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden (ACL_DENIED, FORBIDDEN, CSRF_TOKEN_INVALID, TENANT_SUSPENDED)"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT)"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable (IDEMPOTENCY_KEY_REUSED; METADATA_INVALID with errors[] = {path, field, code, message})"
+          }
+        },
+        "summary": "Add an OIDC or SAML identity provider through the Keycloak Admin API: the workspace sign-in then offers \"Sign in with <name>\" (admin.tenant). 409 when the alias exists; 422 IDP_UNREACHABLE when discovery or metadata fails",
+        "tags": [
+          "tenant"
+        ]
+      }
+    },
+    "/api/v1/tenant/idps/test": {
+      "post": {
+        "operationId": "testIdpConfig",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TestIdpConfig"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdpTestResult_Output"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid request (VALIDATION_FAILED)"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not authenticated (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden (ACL_DENIED, FORBIDDEN, CSRF_TOKEN_INVALID, TENANT_SUSPENDED)"
+          }
+        },
+        "summary": "Test connection of a not yet saved provider: OIDC discovery and signing keys, or SAML metadata (admin.tenant)",
+        "tags": [
+          "tenant"
+        ]
+      }
+    },
+    "/api/v1/tenant/idps/{alias}": {
+      "delete": {
+        "operationId": "deleteIdp",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "alias",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9-]{1,40}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Removed"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not authenticated (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden (ACL_DENIED, FORBIDDEN, CSRF_TOKEN_INVALID, TENANT_SUSPENDED)"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not found, or no READ_META right (NOT_FOUND, TENANT_NOT_FOUND)"
+          }
+        },
+        "summary": "Remove an identity provider (admin.tenant). Users that signed in through it keep their accounts",
+        "tags": [
+          "tenant"
+        ]
+      },
+      "get": {
+        "operationId": "getIdp",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "alias",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9-]{1,40}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Idp_Output"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not authenticated (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden (ACL_DENIED, FORBIDDEN, CSRF_TOKEN_INVALID, TENANT_SUSPENDED)"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not found, or no READ_META right (NOT_FOUND, TENANT_NOT_FOUND)"
+          }
+        },
+        "summary": "One identity provider (admin.tenant)",
+        "tags": [
+          "tenant"
+        ]
+      },
+      "patch": {
+        "operationId": "updateIdp",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "alias",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9-]{1,40}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateIdp"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Idp_Output"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid request (VALIDATION_FAILED)"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not authenticated (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden (ACL_DENIED, FORBIDDEN, CSRF_TOKEN_INVALID, TENANT_SUSPENDED)"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not found, or no READ_META right (NOT_FOUND, TENANT_NOT_FOUND)"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable (IDEMPOTENCY_KEY_REUSED; METADATA_INVALID with errors[] = {path, field, code, message})"
+          }
+        },
+        "summary": "Change name, enabled flag, `managesUsers` or configuration (the client secret is kept when omitted) (admin.tenant)",
+        "tags": [
+          "tenant"
+        ]
+      }
+    },
+    "/api/v1/tenant/idps/{alias}/mappers": {
+      "put": {
+        "operationId": "setIdpMappers",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "alias",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9-]{1,40}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetIdpMappers"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Idp_Output"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid request (VALIDATION_FAILED)"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not authenticated (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden (ACL_DENIED, FORBIDDEN, CSRF_TOKEN_INVALID, TENANT_SUSPENDED)"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not found, or no READ_META right (NOT_FOUND, TENANT_NOT_FOUND)"
+          }
+        },
+        "summary": "Replace the claim mappers (claim to user attribute) and group mappers (members whose claim matches a regular expression join a workspace group) of a provider (admin.tenant)",
+        "tags": [
+          "tenant"
+        ]
+      }
+    },
+    "/api/v1/tenant/idps/{alias}/test": {
+      "post": {
+        "operationId": "testIdp",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "alias",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9-]{1,40}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdpTestResult_Output"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not authenticated (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden (ACL_DENIED, FORBIDDEN, CSRF_TOKEN_INVALID, TENANT_SUSPENDED)"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not found, or no READ_META right (NOT_FOUND, TENANT_NOT_FOUND)"
+          }
+        },
+        "summary": "Test connection of a saved provider (admin.tenant)",
+        "tags": [
+          "tenant"
+        ]
+      }
+    },
+    "/api/v1/tenant/logo": {
+      "delete": {
+        "operationId": "removeTenantLogo",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantSettings_Output"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not authenticated (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden (ACL_DENIED, FORBIDDEN, CSRF_TOKEN_INVALID, TENANT_SUSPENDED)"
+          }
+        },
+        "summary": "Remove the logo (admin.tenant)",
+        "tags": [
+          "tenant"
+        ]
+      },
+      "get": {
+        "operationId": "getTenantLogo",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "image/*": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The image (png, jpeg, webp or svg)"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not found, or no READ_META right (NOT_FOUND, TENANT_NOT_FOUND)"
+          }
+        },
+        "summary": "The workspace logo (public: shown on the sign-in page). 404 when none",
+        "tags": [
+          "tenant"
+        ]
+      },
+      "put": {
+        "operationId": "uploadTenantLogo",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UploadLogo"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantSettings_Output"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid request (VALIDATION_FAILED)"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not authenticated (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden (ACL_DENIED, FORBIDDEN, CSRF_TOKEN_INVALID, TENANT_SUSPENDED)"
+          }
+        },
+        "summary": "Upload the logo: PNG, JPEG, WebP or SVG as base64, 256 KiB at most (admin.tenant)",
+        "tags": [
+          "tenant"
+        ]
+      }
+    },
+    "/api/v1/tenant/support-access": {
+      "get": {
+        "operationId": "listSupportAccess",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportGrantList"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not authenticated (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden (ACL_DENIED, FORBIDDEN, CSRF_TOKEN_INVALID, TENANT_SUSPENDED)"
+          }
+        },
+        "summary": "Support-access requests and sessions of this workspace (admin.tenant)",
+        "tags": [
+          "tenant"
+        ]
+      }
+    },
+    "/api/v1/tenant/support-access/{gid}/approve": {
+      "post": {
+        "operationId": "approveSupportAccess",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "gid",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApproveSupportAccess"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportGrant"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid request (VALIDATION_FAILED)"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not authenticated (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden (ACL_DENIED, FORBIDDEN, CSRF_TOKEN_INVALID, TENANT_SUSPENDED)"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not found, or no READ_META right (NOT_FOUND, TENANT_NOT_FOUND)"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT)"
+          }
+        },
+        "summary": "Approve a request for a time-box (5 minutes to 7 days): the operator may then read the workspace, read-only (admin.tenant)",
+        "tags": [
+          "tenant"
+        ]
+      }
+    },
+    "/api/v1/tenant/support-access/{gid}/deny": {
+      "post": {
+        "operationId": "denySupportAccess",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "gid",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportGrant"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not authenticated (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden (ACL_DENIED, FORBIDDEN, CSRF_TOKEN_INVALID, TENANT_SUSPENDED)"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not found, or no READ_META right (NOT_FOUND, TENANT_NOT_FOUND)"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT)"
+          }
+        },
+        "summary": "Deny a request (admin.tenant)",
+        "tags": [
+          "tenant"
+        ]
+      }
+    },
+    "/api/v1/tenant/support-access/{gid}/revoke": {
+      "post": {
+        "operationId": "revokeTenantSupportAccess",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "gid",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportGrant"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not authenticated (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden (ACL_DENIED, FORBIDDEN, CSRF_TOKEN_INVALID, TENANT_SUSPENDED)"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not found, or no READ_META right (NOT_FOUND, TENANT_NOT_FOUND)"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT)"
+          }
+        },
+        "summary": "End an approved session early (admin.tenant)",
+        "tags": [
+          "tenant"
+        ]
+      }
+    },
+    "/api/v1/tenant/usage": {
+      "get": {
+        "operationId": "getTenantUsage",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantUsage_Output"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not authenticated (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden (ACL_DENIED, FORBIDDEN, CSRF_TOKEN_INVALID, TENANT_SUSPENDED)"
+          }
+        },
+        "summary": "Usage against the plan quota: storage, documents, users, OCR pages, with the 80% warning flags (admin.tenant)",
+        "tags": [
+          "tenant"
+        ]
+      }
+    },
     "/api/v1/uploads": {
       "post": {
         "operationId": "createUpload",
@@ -17384,6 +20277,1457 @@
         "summary": "Readiness: database and registered dependencies (S3, queue) answer; 503 otherwise",
         "tags": [
           "health"
+        ]
+      }
+    },
+    "/platform/v1/audit": {
+      "get": {
+        "operationId": "listPlatformAudit",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "tenantId",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "before",
+            "required": false,
+            "schema": {
+              "maximum": 9007199254740991,
+              "minimum": -9007199254740991,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditPage"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not authenticated (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden (ACL_DENIED, FORBIDDEN, CSRF_TOKEN_INVALID, TENANT_SUSPENDED)"
+          }
+        },
+        "summary": "Platform audit events, newest first (`before` = last id of the previous page)",
+        "tags": [
+          "platform"
+        ]
+      }
+    },
+    "/platform/v1/me": {
+      "get": {
+        "operationId": "platformMe",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlatformMe_Output"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not authenticated (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden (ACL_DENIED, FORBIDDEN, CSRF_TOKEN_INVALID, TENANT_SUSPENDED)"
+          }
+        },
+        "summary": "The authenticated platform operator",
+        "tags": [
+          "platform"
+        ]
+      }
+    },
+    "/platform/v1/plans": {
+      "get": {
+        "operationId": "listPlans",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanList_Output"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not authenticated (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden (ACL_DENIED, FORBIDDEN, CSRF_TOKEN_INVALID, TENANT_SUSPENDED)"
+          }
+        },
+        "summary": "Plan definitions (Trial, Standard, Enterprise) with their quotas",
+        "tags": [
+          "platform"
+        ]
+      }
+    },
+    "/platform/v1/support-grants": {
+      "get": {
+        "operationId": "listSupportGrants",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "enum": [
+                "requested",
+                "approved",
+                "denied",
+                "revoked",
+                "expired"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportGrantList"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not authenticated (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden (ACL_DENIED, FORBIDDEN, CSRF_TOKEN_INVALID, TENANT_SUSPENDED)"
+          }
+        },
+        "summary": "Support-access grants of all tenants, newest first",
+        "tags": [
+          "platform"
+        ]
+      }
+    },
+    "/platform/v1/support-grants/{gid}/revoke": {
+      "post": {
+        "operationId": "revokeSupportAccess",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "gid",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportGrant"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not authenticated (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden (ACL_DENIED, FORBIDDEN, CSRF_TOKEN_INVALID, TENANT_SUSPENDED)"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not found, or no READ_META right (NOT_FOUND, TENANT_NOT_FOUND)"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT)"
+          }
+        },
+        "summary": "End a support-access session or withdraw a request",
+        "tags": [
+          "platform"
+        ]
+      }
+    },
+    "/platform/v1/tenants": {
+      "get": {
+        "operationId": "listPlatformTenants",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlatformTenantList"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not authenticated (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden (ACL_DENIED, FORBIDDEN, CSRF_TOKEN_INVALID, TENANT_SUSPENDED)"
+          }
+        },
+        "summary": "Tenants with status, domain, plan and storage used",
+        "tags": [
+          "platform"
+        ]
+      },
+      "post": {
+        "operationId": "createPlatformTenant",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateTenant"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlatformTenant"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid request (VALIDATION_FAILED)"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not authenticated (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden (ACL_DENIED, FORBIDDEN, CSRF_TOKEN_INVALID, TENANT_SUSPENDED)"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT)"
+          }
+        },
+        "summary": "Create a tenant: 202 with status `provisioning`; a background job creates the realm, seeds the workspace and invites the first admin, then the status becomes `active` (or `failed`). 409 when the slug exists",
+        "tags": [
+          "platform"
+        ]
+      }
+    },
+    "/platform/v1/tenants/{id}": {
+      "get": {
+        "operationId": "getPlatformTenant",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlatformTenantDetail"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not authenticated (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden (ACL_DENIED, FORBIDDEN, CSRF_TOKEN_INVALID, TENANT_SUSPENDED)"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not found, or no READ_META right (NOT_FOUND, TENANT_NOT_FOUND)"
+          }
+        },
+        "summary": "Tenant detail: status, provisioning progress, effective quota and overrides, usage against quota",
+        "tags": [
+          "platform"
+        ]
+      },
+      "patch": {
+        "operationId": "updatePlatformTenant",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdatePlatformTenant"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlatformTenantDetail"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid request (VALIDATION_FAILED)"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not authenticated (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden (ACL_DENIED, FORBIDDEN, CSRF_TOKEN_INVALID, TENANT_SUSPENDED)"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not found, or no READ_META right (NOT_FOUND, TENANT_NOT_FOUND)"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT)"
+          }
+        },
+        "summary": "Change name, plan or per-tenant quota overrides",
+        "tags": [
+          "platform"
+        ]
+      }
+    },
+    "/platform/v1/tenants/{id}/reactivate": {
+      "post": {
+        "operationId": "reactivatePlatformTenant",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlatformTenant"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not authenticated (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden (ACL_DENIED, FORBIDDEN, CSRF_TOKEN_INVALID, TENANT_SUSPENDED)"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not found, or no READ_META right (NOT_FOUND, TENANT_NOT_FOUND)"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT)"
+          }
+        },
+        "summary": "Reactivate a suspended tenant",
+        "tags": [
+          "platform"
+        ]
+      }
+    },
+    "/platform/v1/tenants/{id}/retry-provisioning": {
+      "post": {
+        "operationId": "retryPlatformTenantProvisioning",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlatformTenant"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not authenticated (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden (ACL_DENIED, FORBIDDEN, CSRF_TOKEN_INVALID, TENANT_SUSPENDED)"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not found, or no READ_META right (NOT_FOUND, TENANT_NOT_FOUND)"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT)"
+          }
+        },
+        "summary": "Re-run the provisioning of a `failed` tenant (completed steps are skipped)",
+        "tags": [
+          "platform"
+        ]
+      }
+    },
+    "/platform/v1/tenants/{id}/support-grants": {
+      "post": {
+        "operationId": "requestSupportAccess",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestSupportAccess"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportGrant"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid request (VALIDATION_FAILED)"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not authenticated (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden (ACL_DENIED, FORBIDDEN, CSRF_TOKEN_INVALID, TENANT_SUSPENDED)"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not found, or no READ_META right (NOT_FOUND, TENANT_NOT_FOUND)"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT)"
+          }
+        },
+        "summary": "Ask a tenant admin for read-only access to the workspace (reason required). Usable once approved, until the time-box ends",
+        "tags": [
+          "platform"
+        ]
+      }
+    },
+    "/platform/v1/tenants/{id}/suspend": {
+      "post": {
+        "operationId": "suspendPlatformTenant",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SuspendTenant"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlatformTenant"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid request (VALIDATION_FAILED)"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not authenticated (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden (ACL_DENIED, FORBIDDEN, CSRF_TOKEN_INVALID, TENANT_SUSPENDED)"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not found, or no READ_META right (NOT_FOUND, TENANT_NOT_FOUND)"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT)"
+          }
+        },
+        "summary": "Suspend: sessions are revoked, the tenant API answers 403 TENANT_SUSPENDED, background jobs are deferred. Data is untouched",
+        "tags": [
+          "platform"
+        ]
+      }
+    },
+    "/platform/v1/tenants/{id}/usage": {
+      "get": {
+        "operationId": "getPlatformTenantUsage",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "maximum": 366,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsageHistory_Output"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not authenticated (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden (ACL_DENIED, FORBIDDEN, CSRF_TOKEN_INVALID, TENANT_SUSPENDED)"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not found, or no READ_META right (NOT_FOUND, TENANT_NOT_FOUND)"
+          }
+        },
+        "summary": "Daily usage history (metering job), oldest first",
+        "tags": [
+          "platform"
+        ]
+      }
+    },
+    "/platform/v1/tenants/{id}/volumes": {
+      "get": {
+        "operationId": "listPlatformTenantVolumes",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantVolumeList"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not authenticated (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden (ACL_DENIED, FORBIDDEN, CSRF_TOKEN_INVALID, TENANT_SUSPENDED)"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not found, or no READ_META right (NOT_FOUND, TENANT_NOT_FOUND)"
+          }
+        },
+        "summary": "Volumes assigned to a tenant (a role without mapping uses the default volume)",
+        "tags": [
+          "platform"
+        ]
+      }
+    },
+    "/platform/v1/tenants/{id}/volumes/{role}": {
+      "delete": {
+        "operationId": "unassignPlatformTenantVolume",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "role",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/TenantVolumeRole"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantVolumeList"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not authenticated (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden (ACL_DENIED, FORBIDDEN, CSRF_TOKEN_INVALID, TENANT_SUSPENDED)"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not found, or no READ_META right (NOT_FOUND, TENANT_NOT_FOUND)"
+          }
+        },
+        "summary": "Remove the mapping: the tenant uses the default volume of the role again",
+        "tags": [
+          "platform"
+        ]
+      },
+      "put": {
+        "operationId": "assignPlatformTenantVolume",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "role",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/TenantVolumeRole"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssignTenantVolume"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantVolumeList"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid request (VALIDATION_FAILED)"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not authenticated (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden (ACL_DENIED, FORBIDDEN, CSRF_TOKEN_INVALID, TENANT_SUSPENDED)"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not found, or no READ_META right (NOT_FOUND, TENANT_NOT_FOUND)"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT)"
+          }
+        },
+        "summary": "Assign a volume to a tenant for a role: new objects go there, existing ones stay",
+        "tags": [
+          "platform"
+        ]
+      }
+    },
+    "/platform/v1/usage/meter": {
+      "post": {
+        "operationId": "meterPlatformUsage",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MeterRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeterResult_Output"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not authenticated (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden (ACL_DENIED, FORBIDDEN, CSRF_TOKEN_INVALID, TENANT_SUSPENDED)"
+          }
+        },
+        "summary": "Run the usage metering now (also scheduled daily): fills tenant_usage_daily and sends the signed tenant.usage_reported webhooks",
+        "tags": [
+          "platform"
+        ]
+      }
+    },
+    "/platform/v1/volumes": {
+      "get": {
+        "operationId": "listPlatformVolumes",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlatformVolumeList"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not authenticated (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden (ACL_DENIED, FORBIDDEN, CSRF_TOKEN_INVALID, TENANT_SUSPENDED)"
+          }
+        },
+        "summary": "Storage volumes with the number of tenants mapped to each",
+        "tags": [
+          "platform"
+        ]
+      },
+      "post": {
+        "operationId": "createPlatformVolume",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreatePlatformVolume"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlatformVolume"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid request (VALIDATION_FAILED)"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not authenticated (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden (ACL_DENIED, FORBIDDEN, CSRF_TOKEN_INVALID, TENANT_SUSPENDED)"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT)"
+          }
+        },
+        "summary": "Register a volume (bucket and optional prefix; the bucket must exist). `isDefault` replaces the default of its role",
+        "tags": [
+          "platform"
+        ]
+      }
+    },
+    "/platform/v1/volumes/{id}": {
+      "patch": {
+        "operationId": "updatePlatformVolume",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdatePlatformVolume"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlatformVolume"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid request (VALIDATION_FAILED)"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not authenticated (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden (ACL_DENIED, FORBIDDEN, CSRF_TOKEN_INVALID, TENANT_SUSPENDED)"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not found, or no READ_META right (NOT_FOUND, TENANT_NOT_FOUND)"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT)"
+          }
+        },
+        "summary": "Change a volume status (active, read_only, draining, retired)",
+        "tags": [
+          "platform"
         ]
       }
     }

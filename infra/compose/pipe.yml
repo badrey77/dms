@@ -21,6 +21,8 @@ services:
       # Single-key KMS enabling SSE-S3 in dev (D-36). DEV ONLY: the `kms` profile (KES, per-tenant
       # keys) replaces it in staging/production.
       MINIO_KMS_SECRET_KEY: ${DMS_MINIO_KMS_SECRET_KEY:-dms-dev-key:smVAvriXDqAz6aA+mgwMZQxzV1ejIFsjHGMY558Uy5s=}
+      # `kms` profile (T7.20): see infra/kes/gen-dev-certs.sh. Start minio from infra/compose/kms.yml (override file) so
+      # the single-key variable above is replaced by the KES endpoint (MinIO accepts one KMS backend only).
       # Presigned PUT/GET straight from the browser on tenant subdomains.
       MINIO_API_CORS_ALLOW_ORIGIN: ${DMS_S3_CORS_ORIGINS:-http://*.localhost:8080,http://*.localhost:5173}
       MINIO_BROWSER_REDIRECT_URL: http://localhost:9001

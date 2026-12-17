@@ -1,3 +1,4 @@
+import { assertUserQuota } from '../tenancy/quota-check.js';
 import { Injectable } from '@nestjs/common';
 import { sql } from 'kysely';
 import type { OidcIdentity } from '@dms/auth';
@@ -18,6 +19,9 @@ export interface UserRecord {
 export class UsersService {
   /** Insert or refresh the user for an identity of this tenant's issuer. Returns the stored row. */
   async upsertFromIdentity(trx: Tx, tenantId: string, identity: OidcIdentity): Promise<UserRecord & { created: boolean }> {
+    // D-38: a new user counts against the plan's user cap (known and invited users are not new).
+    const known = await trx.selectFrom('user').select('id').where('oidc_subject', '=', identity.subject).executeTakeFirst();
+    if (!known) await assertUserQuota(trx);
     const row = await trx
       .insertInto('user')
       .values({

@@ -83,6 +83,23 @@ export const routes: RouteObject[] = [
                 path: 'admin/templates/:templateId',
                 lazy: async () => ({ Component: (await import('../features/admin/TemplateEditorPage')).TemplateEditorPage }),
               },
+              {
+                // Tenant administration (Phase 7, `admin.tenant`): identity providers, branding, support access, usage vs quota.
+                path: 'admin/idps',
+                lazy: async () => ({ Component: (await import('../features/admin/AdminIdpPage')).AdminIdpPage }),
+              },
+              {
+                path: 'admin/branding',
+                lazy: async () => ({ Component: (await import('../features/admin/AdminBrandingPage')).AdminBrandingPage }),
+              },
+              {
+                path: 'admin/support-access',
+                lazy: async () => ({ Component: (await import('../features/admin/AdminSupportAccessPage')).AdminSupportAccessPage }),
+              },
+              {
+                path: 'admin/usage',
+                lazy: async () => ({ Component: (await import('../features/admin/AdminUsagePage')).AdminUsagePage }),
+              },
               { path: '403', element: <ForbiddenPage /> },
               { path: '*', element: <NotFoundPage /> },
             ],

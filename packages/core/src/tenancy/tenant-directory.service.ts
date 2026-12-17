@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { Env } from '@dms/config';
+import { sql } from '@dms/db';
 import { ENV } from '../platform/tokens.js';
 import { PlatformDbService } from './platform-db.js';
 import type { ResolvedTenant, TenantStatus } from './types.js';
@@ -54,7 +55,7 @@ export class TenantDirectory {
       trx
         .selectFrom('tenant_domain as d')
         .innerJoin('tenant as t', 't.id', 'd.tenant_id')
-        .select(['t.id', 't.slug', 't.name', 't.status', 't.oidc_issuer', 't.oidc_client_id', 't.oidc_client_secret_ref', 't.settings'])
+        .select(['t.id', 't.slug', 't.name', 't.status', 't.oidc_issuer', 't.oidc_client_id', 't.oidc_client_secret_ref', sql<unknown>`t.settings - 'branding'`.as('settings')])
         .where('d.domain', '=', domain)
         .executeTakeFirst(),
     );
@@ -69,7 +70,7 @@ export class TenantDirectory {
     const row = await this.platform.platformTx((trx) =>
       trx
         .selectFrom('tenant as t')
-        .select(['t.id', 't.slug', 't.name', 't.status', 't.oidc_issuer', 't.oidc_client_id', 't.oidc_client_secret_ref', 't.settings'])
+        .select(['t.id', 't.slug', 't.name', 't.status', 't.oidc_issuer', 't.oidc_client_id', 't.oidc_client_secret_ref', sql<unknown>`t.settings - 'branding'`.as('settings')])
         .where('t.slug', '=', slug)
         .executeTakeFirst(),
     );
@@ -80,7 +81,7 @@ export class TenantDirectory {
     const row = await this.platform.platformTx((trx) =>
       trx
         .selectFrom('tenant as t')
-        .select(['t.id', 't.slug', 't.name', 't.status', 't.oidc_issuer', 't.oidc_client_id', 't.oidc_client_secret_ref', 't.settings'])
+        .select(['t.id', 't.slug', 't.name', 't.status', 't.oidc_issuer', 't.oidc_client_id', 't.oidc_client_secret_ref', sql<unknown>`t.settings - 'branding'`.as('settings')])
         .where('t.id', '=', id)
         .executeTakeFirst(),
     );
@@ -103,7 +104,7 @@ export class TenantDirectory {
     const rows = await this.platform.platformTx((trx) =>
       trx
         .selectFrom('tenant as t')
-        .select(['t.id', 't.slug', 't.name', 't.status', 't.oidc_issuer', 't.oidc_client_id', 't.oidc_client_secret_ref', 't.settings'])
+        .select(['t.id', 't.slug', 't.name', 't.status', 't.oidc_issuer', 't.oidc_client_id', 't.oidc_client_secret_ref', sql<unknown>`t.settings - 'branding'`.as('settings')])
         .where('t.status', '=', 'active')
         .orderBy('t.slug')
         .execute(),
@@ -111,9 +112,37 @@ export class TenantDirectory {
     return rows.map(toResolved);
   }
 
+  readonly #suspended = new Map<string, { until: number; value: boolean }>();
+
+  /** Suspended tenants defer their background jobs (T7.06); cached 5 s. */
+  async isSuspended(tenantId: string): Promise<boolean> {
+    const hit = this.#suspended.get(tenantId);
+    if (hit && hit.until > Date.now()) return hit.value;
+    const row = await this.platform.platformTx((trx) => trx.selectFrom('tenant').select('status').where('id', '=', tenantId).executeTakeFirst());
+    const value = row?.status === 'suspended';
+    this.#suspended.set(tenantId, { until: Date.now() + 5_000, value });
+    return value;
+  }
+
+  readonly #concurrency = new Map<string, { until: number; value: number | null }>();
+
+  /** `tenant_quota.ingest_concurrency` (fair share of the worker, T7.21); cached 15 s. */
+  async ingestConcurrency(tenantId: string): Promise<number | null> {
+    const hit = this.#concurrency.get(tenantId);
+    if (hit && hit.until > Date.now()) return hit.value;
+    const row = await this.platform.platformTx((trx) =>
+      trx.selectFrom('tenant_quota').select('ingest_concurrency').where('tenant_id', '=', tenantId).executeTakeFirst(),
+    );
+    const value = row?.ingest_concurrency ?? null;
+    this.#concurrency.set(tenantId, { until: Date.now() + 15_000, value });
+    return value;
+  }
+
   /** Drop cached entries (after provisioning, suspension, domain changes). */
   invalidate(): void {
     this.#cache.clear();
+    this.#suspended.clear();
+    this.#concurrency.clear();
   }
 }
 

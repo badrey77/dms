@@ -12,5 +12,8 @@ export const PLATFORM_TABLES: readonly string[] = [
   'platform_audit_event',
   // PIPE (T1.20): storage volumes are infrastructure (D-36); tenants read them through the volume_info view.
   'volume',
-  // Phase 7: 'tenant_usage_daily', 'platform_user', 'support_grant'.
+  // Phase 7 (T7.02-T7.07): plans, daily usage, support-access grants.
+  'tenant_plan',
+  'tenant_usage_daily',
+  'support_access_grant',
 ];

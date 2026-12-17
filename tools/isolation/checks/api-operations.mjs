@@ -6,9 +6,11 @@
  */
 import { randomUUID } from 'node:crypto';
 
-/** Creation routes without any tenant-scoped input: calling them would only create globex data. */
-const SKIP = new Set(['createGroup', 'createRole', 'createUpload', 'logout', 'login', 'authCallback', 'createTemplate', 'createTag', 'reindexSearch', 'createStamp', 'createOperation']);
-const PUBLIC = new Set(['getLiveness', 'getReadiness', 'login', 'authCallback', 'getSession']);
+/** Routes without any tenant-scoped input: calling them would only create (or, for the logo, remove) globex data. */
+const SKIP = new Set(['createGroup', 'createRole', 'createUpload', 'logout', 'login', 'authCallback', 'createTemplate', 'createTag', 'reindexSearch', 'createStamp', 'createOperation', 'removeTenantLogo']);
+const PUBLIC = new Set(['getLiveness', 'getReadiness', 'login', 'authCallback', 'getSession', 'getTenantLogo']);
+/** Public without a session (the sign-in page shows the logo): any session, or none, gets the host's own data. */
+const ANONYMOUS = new Set(['getTenantLogo']);
 
 function pick(ids) {
   const folder = ids.folders[1] ?? ids.folders[0];
@@ -133,6 +135,8 @@ export default {
             .replace('{id}', path.includes('{linkId}') && ids.linkDocument ? ids.linkDocument : (byPrefix[seg] ?? randomUUID()))
             .replace('{fieldId}', ids.fields?.[0] ?? randomUUID())
             .replace('{linkId}', ids.links?.[0] ?? randomUUID())
+            .replace('{alias}', 'acme-probe')
+            .replace('{gid}', randomUUID())
             .replace('{aid}', ids.annotations?.[0] ?? randomUUID())
             .replace('{n}', '1')
             .replace('{kind}', 'normalized_pdf') + queryFor(params, ids);
@@ -158,7 +162,7 @@ export default {
         }
 
         // 2. acme admin's session, globex host
-        if (path.startsWith('/api/')) {
+        if (path.startsWith('/api/') && !ANONYMOUS.has(opId)) {
           const r = await ctx.raw(ctx.acme.session, M, url, body, { headers, host: ctx.origin('globex') });
           ctx.check(`acme session on globex  ${M} ${path}`, r.status === 401, String(r.status));
         }

@@ -10,6 +10,9 @@ export * from './generated/endpoints/tags/tags';
 // Phase 6: annotations, stamps (T6.01/T6.02) and bulk operations (T6.03); version metadata is in documents.
 export * from './generated/endpoints/annotations/annotations';
 export * from './generated/endpoints/operations/operations';
+// Phase 7: platform console API (`/platform/v1`) and tenant administration (`/api/v1/tenant`).
+export * from './generated/endpoints/platform/platform';
+export * from './generated/endpoints/tenant/tenant';
 // Hand-written: endpoints not in the contract yet (uploads, ingest, content) + ETag-aware reads.
 export * from './phase1/types';
 export * from './phase1/api';
@@ -38,6 +41,7 @@ export {
   apiFetchWithHeaders,
   isApiError,
   readCookie,
+  setBearerTokenProvider,
   CSRF_COOKIE,
   CSRF_HEADER,
   type ErrorType,

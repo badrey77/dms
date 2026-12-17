@@ -1,13 +1,20 @@
-import { Inject, Injectable, Logger } from '@nestjs/common';
-import { randomToken, rewriteUrl } from '@dms/auth';
+import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
+import { randomToken } from '@dms/auth';
 import { tenantOrigins, type Env } from '@dms/config';
 import { newId } from '@dms/contracts';
 import { TenantProvisioned, createEvent } from '@dms/contracts/events';
+import { sql } from '@dms/db';
 import { DatabaseService } from '../platform/database.js';
 import { AppError } from '../platform/errors.js';
 import { ENV } from '../platform/tokens.js';
 import { FoldersService } from '../repository/folders.service.js';
+import { discoverOidc, oidcKcConfig } from './idp-config.js';
 import { KeycloakAdmin, type KcUser } from './keycloak-admin.js';
+import { NOOP_TENANT_KMS, TENANT_KMS_PORT, type TenantKmsPort } from './kms.port.js';
+import { Mailer } from './mailer.js';
+import { PlatformAuditService } from './platform-audit.service.js';
+import { QuotaService } from './quota.service.js';
+import { TenantIdentityService, EmailTakenInIdpError } from './tenant-identity.service.js';
 import { PlatformDbService } from './platform-db.js';
 import { loadRealmTemplate, renderRealmTemplate } from './realm-template.js';
 import { SecretRefs } from './secret-refs.js';
@@ -15,6 +22,8 @@ import { TenantDirectory } from './tenant-directory.service.js';
 import { validateSlug } from './types.js';
 
 export const WEB_CLIENT_ID = 'dms-web';
+/** Same lifetime as user invitations (INVITATION_LIFESPAN_SECONDS). */
+const INVITATION_LIFESPAN_SECONDS = 72 * 3600;
 
 export interface BrokeredOidcIdp {
   /** Issuer of the tenant's corporate IdP, e.g. http://auth.localhost:8180/realms/ext-globex. */
@@ -29,6 +38,10 @@ export interface ProvisionTenantInput {
   slug: string;
   name: string;
   adminEmail?: string;
+  /** Plan id (`trial`, `standard`, ...). Default `standard` (CLI) / `trial` (platform API). */
+  plan?: string;
+  /** Platform-created tenants: invite the first admin (UPDATE_PASSWORD + CONFIGURE_TOTP) and send "workspace ready". */
+  inviteAdmin?: boolean;
   idp?: BrokeredOidcIdp;
   /** Dev/demo only: local accounts created in the tenant realm. */
   localUsers?: KcUser[];
@@ -43,17 +56,24 @@ export interface ProvisionResult {
   domain: string;
   rootFolderId: string;
   /** Which steps changed something; all false on an idempotent re-run. */
-  changed: { tenant: boolean; realm: boolean; idp: boolean; users: string[]; root: boolean; activated: boolean };
+  changed: { tenant: boolean; realm: boolean; idp: boolean; users: string[]; root: boolean; activated: boolean; kms: boolean; invited: boolean };
 }
 
 /**
- * Tenant provisioning (D-39), idempotent, Phase 0 subset:
- *   1. tenant + tenant_domain (+ default quota) rows
- *   2. Keycloak realm `t-<slug>` from the template (optionally brokering the tenant's OIDC IdP), client secret ref
- *   3. KMS key: skipped in dev (Phase 7)
- *   4. seed in the tenant's context: root ACL + root folder named after the tenant
- *   5. admin invitation: Phase 7 (the admin email is recorded)
- *   6. `tenant.provisioned` recorded in platform_audit_event (the outbox arrives with T1.04)
+ * Tenant provisioning (D-39, T7.02): an idempotent, resumable state machine.
+ *
+ *   provisioning --(all steps done)--> active        provisioning --(retries exhausted)--> failed --retry--> provisioning
+ *
+ * Steps (completed ones are recorded in `tenant.provision_steps`; every step is also idempotent by itself):
+ *   rows    tenant + tenant_domain + tenant_quota (plan applied)
+ *   realm   Keycloak realm `t-<slug>` from the template, client secret reference (+ optional brokered IdP, dev users)
+ *   kms     the KMS key hook (`TENANT_KMS_PORT`; no-op until PIPE binds KES, T7.20)
+ *   seed    in the tenant's context: root folder + ACL, system roles, default stamps
+ *   invite  first admin: Keycloak user (set password + TOTP required actions), "workspace ready" email
+ *   active  status -> active, `tenant.provisioned` in platform_audit_event
+ *
+ * Entry points: `provision(input)` (CLI, tests: rows + all steps, synchronously), `createPending(input)` (platform API:
+ * rows only, a job runs the rest), `runJob(tenantId, attempt)` (the pg-boss handler).
  */
 @Injectable()
 export class ProvisioningService {
@@ -66,6 +86,11 @@ export class ProvisioningService {
     private readonly keycloak: KeycloakAdmin,
     private readonly secrets: SecretRefs,
     private readonly directory: TenantDirectory,
+    private readonly quotas: QuotaService,
+    private readonly audit: PlatformAuditService,
+    private readonly identity: TenantIdentityService,
+    private readonly mailer: Mailer,
+    @Optional() @Inject(TENANT_KMS_PORT) private readonly kms: TenantKmsPort = NOOP_TENANT_KMS,
   ) {}
 
   realmName(slug: string): string {
@@ -76,18 +101,60 @@ export class ProvisioningService {
     return `${this.env.KEYCLOAK_PUBLIC_URL.replace(/\/$/, '')}/realms/${this.realmName(slug)}`;
   }
 
+  /** Step `rows` only (platform API): the tenant exists as `provisioning`; a job completes it. */
+  async createPending(input: ProvisionTenantInput): Promise<{ tenantId: string; slug: string; created: boolean }> {
+    const { id, slug, created } = await this.ensureRows(input, true);
+    return { tenantId: id, slug, created };
+  }
+
   async provision(input: ProvisionTenantInput): Promise<ProvisionResult> {
+    const { id } = await this.ensureRows(input);
+    return this.execute(id, input);
+  }
+
+  /**
+   * The `platform.provision` job: runs the remaining steps. Each failed attempt is recorded; on the last attempt the
+   * tenant becomes `failed` (an operator can retry from the console) and the error is rethrown for pg-boss.
+   */
+  async runJob(tenantId: string, attempt: { retryCount: number; retryLimit: number }): Promise<void> {
+    await this.platform.platformTx((trx) =>
+      trx
+        .updateTable('tenant')
+        .set({ provision_attempts: sql<number>`provision_attempts + 1`, status: 'provisioning' })
+        .where('id', '=', tenantId)
+        .where('status', 'in', ['provisioning', 'failed'])
+        .execute(),
+    );
+    try {
+      await this.execute(tenantId);
+    } catch (e) {
+      const message = e instanceof Error ? e.message : String(e);
+      const final = attempt.retryCount >= attempt.retryLimit;
+      await this.platform.platformTx(async (trx) => {
+        await trx
+          .updateTable('tenant')
+          .set({ provision_error: message.slice(0, 1000), ...(final ? { status: 'failed' as const } : {}) })
+          .where('id', '=', tenantId)
+          .where('status', 'in', ['provisioning', 'failed'])
+          .execute();
+        if (final) await this.audit.record(trx, { actorType: 'system', actorId: null, action: 'tenant.provisioning_failed', tenantId, targetType: 'tenant', targetId: tenantId, details: { error: message.slice(0, 500) } });
+      });
+      this.directory.invalidate();
+      throw e;
+    }
+  }
+
+  /** Step 1: tenant, domain and quota rows (idempotent). */
+  private async ensureRows(input: ProvisionTenantInput, rejectExisting = false): Promise<{ id: string; slug: string; created: boolean }> {
     const slug = input.slug.trim().toLowerCase();
     const bad = validateSlug(slug);
-    if (bad) throw new AppError('VALIDATION_FAILED', `Invalid slug: ${bad}`);
+    if (bad) throw new AppError('VALIDATION_FAILED', `Invalid slug: ${bad}`, { errors: [{ path: 'slug', message: bad }] });
     if (!input.name.trim()) throw new AppError('VALIDATION_FAILED', 'Tenant name is required');
-    const realm = this.realmName(slug);
-    const issuer = this.issuerFor(slug);
     const domain = `${slug}.${this.env.BASE_DOMAIN}`.toLowerCase();
-    const changed: ProvisionResult['changed'] = { tenant: false, realm: false, idp: false, users: [], root: false, activated: false };
-
-    // 1. rows
-    const tenant = await this.platform.platformTx(async (trx) => {
+    const planId = input.plan ?? 'standard';
+    const plan = await this.quotas.plan(planId);
+    let created = false;
+    const id = await this.platform.platformTx(async (trx) => {
       let t = await trx.selectFrom('tenant').selectAll().where('slug', '=', slug).forUpdate().executeTakeFirst();
       if (!t) {
         t = await trx
@@ -97,13 +164,16 @@ export class ProvisioningService {
             slug,
             name: input.name.trim(),
             status: 'provisioning',
-            settings: JSON.stringify({ adminEmail: input.adminEmail ?? null }),
+            plan: planId,
+            settings: JSON.stringify({ adminEmail: input.adminEmail ?? null, inviteAdmin: input.inviteAdmin ?? false }),
           })
           .returningAll()
           .executeTakeFirstOrThrow();
-        changed.tenant = true;
+        created = true;
       } else if (t.status === 'deleting' || t.status === 'deleted') {
         throw new AppError('CONFLICT', `Tenant ${slug} is ${t.status}`);
+      } else if (rejectExisting) {
+        throw new AppError('CONFLICT', `Tenant ${slug} already exists`);
       }
       const d = await trx
         .insertInto('tenant_domain')
@@ -111,12 +181,37 @@ export class ProvisioningService {
         .onConflict((oc) => oc.column('domain').doNothing())
         .returning('domain')
         .executeTakeFirst();
-      if (d) changed.tenant = true;
+      if (d) created = true;
       const owner = await trx.selectFrom('tenant_domain').select('tenant_id').where('domain', '=', domain).executeTakeFirstOrThrow();
       if (owner.tenant_id !== t.id) throw new AppError('CONFLICT', `Domain ${domain} belongs to another tenant`);
-      await trx.insertInto('tenant_quota').values({ tenant_id: t.id }).onConflict((oc) => oc.column('tenant_id').doNothing()).execute();
-      return t;
+      const hasQuota = await trx.selectFrom('tenant_quota').select('tenant_id').where('tenant_id', '=', t.id).executeTakeFirst();
+      if (!hasQuota) await this.quotas.apply(trx, t.id, plan, {});
+      return t.id;
     });
+    return { id, slug, created };
+  }
+
+  /** Steps 2-6 for an existing tenant row. */
+  async execute(tenantId: string, extra: Partial<ProvisionTenantInput> = {}): Promise<ProvisionResult> {
+    const row = await this.platform.platformTx((trx) => trx.selectFrom('tenant').selectAll().where('id', '=', tenantId).executeTakeFirstOrThrow());
+    const slug = row.slug;
+    const settings = (row.settings ?? {}) as { adminEmail?: string | null; inviteAdmin?: boolean };
+    const done = new Set(Object.keys((row.provision_steps ?? {}) as Record<string, unknown>));
+    const mark = async (step: string): Promise<void> => {
+      done.add(step);
+      await this.platform.platformTx((trx) =>
+        trx
+          .updateTable('tenant')
+          .set({ provision_steps: JSON.stringify(Object.fromEntries([...done].map((k) => [k, true]))), provision_error: null })
+          .where('id', '=', tenantId)
+          .execute(),
+      );
+    };
+    const realm = this.realmName(slug);
+    const issuer = this.issuerFor(slug);
+    const domain = `${slug}.${this.env.BASE_DOMAIN}`.toLowerCase();
+    const changed: ProvisionResult['changed'] = { tenant: row.status === 'provisioning' && done.size === 0, realm: false, idp: false, users: [], root: false, activated: false, kms: false, invited: false };
+    const tenant = { id: row.id, name: row.name, oidc_issuer: row.oidc_issuer, oidc_client_id: row.oidc_client_id, oidc_client_secret_ref: row.oidc_client_secret_ref };
 
     // 2. Keycloak realm + client secret reference
     let clientSecret: string | null = null;
@@ -143,60 +238,101 @@ export class ProvisioningService {
     if (tenant.oidc_issuer !== issuer || tenant.oidc_client_id !== WEB_CLIENT_ID || currentSecret !== clientSecret) {
       const ref = this.secrets.toRef(clientSecret);
       await this.platform.platformTx((trx) =>
-        trx
-          .updateTable('tenant')
-          .set({ oidc_issuer: issuer, oidc_client_id: WEB_CLIENT_ID, oidc_client_secret_ref: ref })
-          .where('id', '=', tenant.id)
-          .execute(),
+        trx.updateTable('tenant').set({ oidc_issuer: issuer, oidc_client_id: WEB_CLIENT_ID, oidc_client_secret_ref: ref }).where('id', '=', tenant.id).execute(),
       );
       changed.tenant = true;
     }
-
-    // 2b. brokered corporate IdP (optional)
-    if (input.idp) changed.idp = await this.ensureIdp(tenant.id, realm, input.idp);
-
-    // dev/demo local accounts
-    for (const u of input.localUsers ?? []) {
+    if (extra.idp) changed.idp = await this.ensureIdp(tenant.id, realm, extra.idp);
+    for (const u of extra.localUsers ?? []) {
       if (await this.keycloak.ensureUser(realm, u)) changed.users.push(u.username);
     }
+    await mark('realm');
 
-    // 4. seed in the tenant's context (RLS applies: dms_api role + app.tenant_id)
-    const { rootId, created } = await this.database.db.tx({ tenantId: tenant.id }, (trx) => FoldersService.seedRoot(trx, tenant.id, tenant.name));
+    // 3. KMS key hook (no-op until the PIPE stream binds KES)
+    if (!done.has('kms')) {
+      const ref = await (this.kms ?? NOOP_TENANT_KMS).ensureKey({ id: tenant.id, slug });
+      if (ref) {
+        await this.platform.platformTx((trx) => trx.updateTable('tenant').set({ kms_key_ref: ref }).where('id', '=', tenant.id).execute());
+        changed.kms = true;
+      }
+      await mark('kms');
+    }
+
+    // 4. seed in the tenant's context (RLS applies: dms_api role + app.tenant_id): root folder + ACL, system roles, stamps
+    const { rootId, created } = await this.database.db.tx({ tenantId: tenant.id }, async (trx) => {
+      const r = await FoldersService.seedRoot(trx, tenant.id, tenant.name);
+      await sql`select app_seed_tenant_stamps()`.execute(trx);
+      return r;
+    });
     changed.root = created;
+    await mark('seed');
 
-    // activate + 6. record tenant.provisioned
+    // 5. first admin (platform-created tenants): required actions UPDATE_PASSWORD + CONFIGURE_TOTP, "workspace ready" email
+    const adminEmail = settings.adminEmail ?? extra.adminEmail ?? null;
+    if ((settings.inviteAdmin || extra.inviteAdmin) && adminEmail && !done.has('invite')) {
+      changed.invited = await this.inviteFirstAdmin({ id: tenant.id, slug, name: tenant.name, adminEmail, realm, issuer });
+      await mark('invite');
+    }
+
+    // 6. activate + record tenant.provisioned
     await this.platform.platformTx(async (trx) => {
       const res = await trx
         .updateTable('tenant')
-        .set({ status: 'active' })
+        .set({ status: 'active', provision_error: null })
         .where('id', '=', tenant.id)
-        .where('status', '=', 'provisioning')
+        .where('status', 'in', ['provisioning', 'failed'])
         .executeTakeFirst();
       if (res.numUpdatedRows > 0n) {
         changed.activated = true;
         const event = createEvent(TenantProvisioned, {
           tenantId: tenant.id,
-          actor: { type: 'system', id: input.actor ?? null },
+          actor: { type: 'system', id: extra.actor ?? null },
           aggregateId: tenant.id,
           payload: { tenantId: tenant.id, slug, name: tenant.name },
         });
-        await trx
-          .insertInto('platform_audit_event')
-          .values({
-            actor_type: 'cli',
-            actor_id: input.actor ?? null,
-            action: 'tenant.provisioned',
-            tenant_id: tenant.id,
-            target_type: 'tenant',
-            target_id: tenant.id,
-            details: JSON.stringify({ event, realm, domain }),
-          })
-          .execute();
+        await this.audit.record(trx, {
+          actorType: extra.actor === 'cli' ? 'cli' : 'system',
+          actorId: extra.actor ?? null,
+          action: 'tenant.provisioned',
+          tenantId: tenant.id,
+          targetType: 'tenant',
+          targetId: tenant.id,
+          details: { event, realm, domain },
+        });
       }
     });
+    await mark('active');
     this.directory.invalidate();
     this.#log.log(`tenant ${slug} provisioned (${JSON.stringify(changed)})`);
     return { tenantId: tenant.id, slug, realm, issuer, domain, rootFolderId: rootId, changed };
+  }
+
+  private async inviteFirstAdmin(t: { id: string; slug: string; name: string; adminEmail: string; realm: string; issuer: string }): Promise<boolean> {
+    const id = { realm: t.realm, issuer: t.issuer, clientId: WEB_CLIENT_ID, externalIdp: null };
+    try {
+      await this.identity.createInvitedUser(id, {
+        email: t.adminEmail,
+        groups: [],
+        lifespanSeconds: INVITATION_LIFESPAN_SECONDS,
+        requiredActions: ['UPDATE_PASSWORD', 'CONFIGURE_TOTP'],
+      });
+    } catch (e) {
+      if (!(e instanceof EmailTakenInIdpError)) throw e;
+      return false; // already invited (a previous attempt, or a dev user with this email)
+    }
+    const origin = tenantOrigins(this.env, t.slug)[0] ?? `http://${t.slug}.${this.env.BASE_DOMAIN}`;
+    const url = `${origin}/`;
+    try {
+      await this.mailer.send({
+        to: t.adminEmail,
+        subject: `Your ${t.name} workspace is ready`,
+        text: `Your ${t.name} workspace is ready.\n\nOpen it here: ${url}\n\nYou will also receive a separate message from the workspace identity service with the link to set your password and enrol a two-factor authenticator (required for administrators).\n`,
+        html: `<p>Your <strong>${escapeHtml(t.name)}</strong> workspace is ready.</p><p><a href="${url}">Open ${escapeHtml(t.name)}</a></p><p>You will also receive a separate message from the workspace identity service with the link to set your password and enrol a two-factor authenticator (required for administrators).</p>`,
+      });
+    } catch (e) {
+      this.#log.warn(`workspace-ready email to ${t.adminEmail} failed: ${(e as Error).message}`);
+    }
+    return true;
   }
 
   private async ensureIdp(tenantId: string, realm: string, idp: BrokeredOidcIdp): Promise<boolean> {
@@ -204,36 +340,13 @@ export class ProvisioningService {
     const displayName = idp.displayName ?? 'Corporate SSO';
     let created = false;
     if (!(await this.keycloak.identityProviderExists(realm, alias))) {
-      // Discover the IdP. Keycloak calls its token/JWKS endpoints server-side: when the IdP is our own
-      // Keycloak (simulated corporate IdP), those calls must target Keycloak itself, not the browser URL.
-      const res = await fetch(rewriteUrl(`${idp.issuer.replace(/\/$/, '')}/.well-known/openid-configuration`, { from: this.env.KEYCLOAK_PUBLIC_URL, to: this.env.KEYCLOAK_INTERNAL_URL }));
-      if (!res.ok) throw new AppError('VALIDATION_FAILED', `Cannot discover IdP ${idp.issuer}: ${res.status}`);
-      const meta = (await res.json()) as Record<string, string>;
-      const backchannel = (u: string | undefined) =>
-        u ? rewriteUrl(rewriteUrl(u, { from: this.env.KEYCLOAK_INTERNAL_URL, to: this.env.KEYCLOAK_PUBLIC_URL }), { from: this.env.KEYCLOAK_PUBLIC_URL, to: this.env.KEYCLOAK_SELF_URL }) : '';
-      const browser = (u: string | undefined) => (u ? rewriteUrl(u, { from: this.env.KEYCLOAK_INTERNAL_URL, to: this.env.KEYCLOAK_PUBLIC_URL }) : '');
+      const d = await discoverOidc(this.env, idp.issuer);
       await this.keycloak.createIdentityProvider(realm, {
         alias,
         displayName,
         providerId: 'oidc',
         trustEmail: true,
-        config: {
-          issuer: meta.issuer ?? idp.issuer,
-          authorizationUrl: browser(meta.authorization_endpoint),
-          tokenUrl: backchannel(meta.token_endpoint),
-          jwksUrl: backchannel(meta.jwks_uri),
-          userInfoUrl: backchannel(meta.userinfo_endpoint),
-          logoutUrl: browser(meta.end_session_endpoint),
-          clientId: idp.clientId,
-          clientSecret: idp.clientSecret,
-          clientAuthMethod: 'client_secret_post',
-          defaultScope: 'openid profile email',
-          validateSignature: 'true',
-          useJwksUrl: 'true',
-          pkceEnabled: 'true',
-          pkceMethod: 'S256',
-          syncMode: 'FORCE',
-        },
+        config: oidcKcConfig(d, { clientId: idp.clientId, clientSecret: idp.clientSecret }),
       });
       created = true;
     }
@@ -256,6 +369,10 @@ export class ProvisioningService {
     );
     return created;
   }
+}
+
+function escapeHtml(v: string): string {
+  return v.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 }
 
 function safeResolve(secrets: SecretRefs, ref: string): string | null {

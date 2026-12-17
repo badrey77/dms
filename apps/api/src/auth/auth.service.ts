@@ -18,7 +18,9 @@ import {
   DatabaseService,
   ENV,
   GroupSyncService,
+  PlatformAuthService,
   PrincipalDirectory,
+  SupportAccessService,
   RequestContext,
   SecretRefs,
   SessionsService,
@@ -28,6 +30,17 @@ import {
   type UserRecord,
 } from '@dms/core';
 import { AuthCookies, safeReturnTo } from './cookies.js';
+
+const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
+
+function unverifiedIssuer(token: string): string | undefined {
+  try {
+    const claims = JSON.parse(Buffer.from(token.split('.')[1] ?? '', 'base64url').toString('utf8')) as { iss?: unknown };
+    return typeof claims.iss === 'string' ? claims.iss : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 /** Origin the browser used (Host incl. port; behind nginx via X-Forwarded-*). */
 export function requestOrigin(req: Request): string {
@@ -64,6 +77,8 @@ export class AuthService {
     private readonly secrets: SecretRefs,
     private readonly groupSync: GroupSyncService,
     private readonly directory: PrincipalDirectory,
+    private readonly platformAuth: PlatformAuthService,
+    private readonly support: SupportAccessService,
   ) {
     this.cookies = new AuthCookies(env.COOKIE_SECURE);
     this.#loginSealer = new Sealer(env.SECRETS_KEY, 'login-state');
@@ -154,7 +169,12 @@ export class AuthService {
     const tenant = this.ctx.tenant;
     if (!tenant) return null;
     const authz = req.headers.authorization;
-    if (authz?.startsWith('Bearer ')) return this.bearerPrincipal(tenant, authz.slice(7).trim());
+    if (authz?.startsWith('Bearer ')) {
+      const token = authz.slice(7).trim();
+      // A platform-realm token on a tenant host is only valid inside an approved support-access window (T7.07).
+      if (unverifiedIssuer(token) === this.platformAuth.issuer) return this.supportPrincipal(tenant, token, req);
+      return this.bearerPrincipal(tenant, token);
+    }
     return (await this.sessionPrincipal(req, tenant))?.principal ?? null;
   }
 
@@ -234,6 +254,16 @@ export class AuthService {
     }
     (req as Request & { dmsSession?: ResolvedSession | null }).dmsSession = out;
     return out;
+  }
+
+  /** Read-only principal of a platform operator during an approved support-access grant; null (401) otherwise. */
+  private async supportPrincipal(tenant: ResolvedTenant, token: string, req: Request): Promise<Principal | null> {
+    const operator = await this.platformAuth.tryOperator(token);
+    if (!operator) return null;
+    const session = await this.support.session(tenant.id, operator, this.platformAuth.issuer);
+    if (!session) return null;
+    if (!SAFE_METHODS.has(req.method)) throw new AppError('SUPPORT_ACCESS_READ_ONLY', 'Support access is read-only');
+    return { tenantId: tenant.id, userId: session.userId, displayName: session.displayName, email: operator.email, via: 'bearer', groupIds: [], roleIds: [], permissions: [] };
   }
 
   private async bearerPrincipal(tenant: ResolvedTenant, token: string): Promise<Principal | null> {

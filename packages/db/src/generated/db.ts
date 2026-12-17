@@ -28,7 +28,7 @@ export type JsonValue = JsonArray | JsonObject | JsonPrimitive;
 
 export type Numeric = ColumnType<string, number | string, number | string>;
 
-export type TenantStatus = "active" | "deleted" | "deleting" | "provisioning" | "suspended";
+export type TenantStatus = "active" | "deleted" | "deleting" | "failed" | "provisioning" | "suspended";
 
 export type Timestamp = ColumnType<Date, Date | string, Date | string>;
 
@@ -528,6 +528,22 @@ export interface Stamp {
   updated_at: Generated<Timestamp>;
 }
 
+export interface SupportAccessGrant {
+  decided_at: Timestamp | null;
+  decided_by: string | null;
+  decided_by_name: string | null;
+  expires_at: Timestamp | null;
+  id: string;
+  reason: string;
+  requested_at: Generated<Timestamp>;
+  requested_by: string;
+  requested_by_name: string;
+  revoked_at: Timestamp | null;
+  starts_at: Timestamp | null;
+  status: Generated<string>;
+  tenant_id: string;
+}
+
 export interface Tag {
   color: string | null;
   created_at: Generated<Timestamp>;
@@ -583,9 +599,14 @@ export interface Tenant {
   oidc_issuer: string | null;
   org_claim: string | null;
   plan: Generated<string>;
+  provision_attempts: Generated<number>;
+  provision_error: string | null;
+  provision_steps: Generated<Json>;
   settings: Generated<Json>;
   slug: string;
   status: Generated<TenantStatus>;
+  suspended_at: Timestamp | null;
+  suspended_reason: string | null;
   updated_at: Generated<Timestamp>;
 }
 
@@ -611,6 +632,15 @@ export interface TenantIdp {
   updated_at: Generated<Timestamp>;
 }
 
+export interface TenantPlan {
+  description: Generated<string>;
+  id: string;
+  name: string;
+  quota: Generated<Json>;
+  sort_order: Generated<number>;
+  updated_at: Generated<Timestamp>;
+}
+
 export interface TenantQuota {
   api_rate_per_minute: Generated<number>;
   documents: Int8 | null;
@@ -618,15 +648,34 @@ export interface TenantQuota {
   ingest_concurrency: Generated<number>;
   max_file_bytes: Generated<Int8>;
   ocr_pages_per_month: number | null;
+  overrides: Generated<Json>;
   storage_bytes: Int8 | null;
   tenant_id: string;
   updated_at: Generated<Timestamp>;
   users: number | null;
+  warned: Generated<Json>;
 }
 
 export interface TenantUploadLimits {
+  documents: Int8 | null;
   files_per_batch: number | null;
   max_file_bytes: Int8 | null;
+  storage_bytes: Int8 | null;
+  users: number | null;
+}
+
+export interface TenantUsageDaily {
+  active_users: Generated<number>;
+  api_calls: Generated<Int8>;
+  day: Timestamp;
+  documents: Generated<Int8>;
+  ingest_jobs: Generated<number>;
+  ocr_pages: Generated<number>;
+  reported_at: Timestamp | null;
+  storage_bytes: Generated<Int8>;
+  tenant_id: string;
+  updated_at: Generated<Timestamp>;
+  users_total: Generated<number>;
 }
 
 export interface TenantVolume {
@@ -772,14 +821,17 @@ export interface DB {
   search_document: SearchDocument;
   search_page: SearchPage;
   stamp: Stamp;
+  support_access_grant: SupportAccessGrant;
   tag: Tag;
   template: Template;
   template_field: TemplateField;
   tenant: Tenant;
   tenant_domain: TenantDomain;
   tenant_idp: TenantIdp;
+  tenant_plan: TenantPlan;
   tenant_quota: TenantQuota;
   tenant_upload_limits: TenantUploadLimits;
+  tenant_usage_daily: TenantUsageDaily;
   tenant_volume: TenantVolume;
   upload: Upload;
   user: User;

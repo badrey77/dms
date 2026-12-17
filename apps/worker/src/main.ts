@@ -7,6 +7,7 @@ import { loadWorkerConfig } from './config.js';
 import { AuditJobs } from './jobs/audit.job.js';
 import { OperationJobs } from './jobs/operations.job.js';
 import { OutboxJobs } from './jobs/outbox.job.js';
+import { PlatformJobs } from './jobs/platform.job.js';
 import { PipelineJobs } from './jobs/pipeline.job.js';
 import { WorkerMetrics } from './ops/metrics.js';
 import { WorkerModule, createWorkerQueue } from './worker.module.js';
@@ -30,7 +31,7 @@ async function bootstrap(): Promise<void> {
       metrics,
       queue,
       imports: [CoreModule.forRoot({ env, mode: 'standalone' }), PipeModule.forRoot({ env, queue })],
-      providers: [PipelineJobs, AuditJobs, OutboxJobs, OperationJobs],
+      providers: [PipelineJobs, AuditJobs, OutboxJobs, OperationJobs, PlatformJobs],
       runnerProvider: { useFactory: (database: DatabaseService) => database.db, inject: [DatabaseService] },
       tenantsProvider: { useExisting: TenantDirectory },
     }),

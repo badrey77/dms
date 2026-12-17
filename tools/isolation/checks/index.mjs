@@ -11,8 +11,9 @@
 import annotations from './annotations.mjs';
 import apiOperations from './api-operations.mjs';
 import database from './database.mjs';
+import platform from './platform.mjs';
 import pipe from './pipe-harness.mjs';
 import search from './search.mjs';
 import storage from './storage.mjs';
 
-export const CHECKS = [apiOperations, database, storage, pipe, search, annotations];
+export const CHECKS = [apiOperations, database, storage, pipe, search, annotations, platform];

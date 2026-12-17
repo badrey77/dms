@@ -32,3 +32,15 @@ export async function stopTestDatabases(): Promise<void> {
   await server.stop();
   shared = undefined;
 }
+
+/** Run one statement as `role` (e.g. `dms_platform`) on a test database; for assertions and fixtures on platform tables. */
+export async function execAs(db: TestDatabase, role: DbRole, text: string, params: unknown[] = []): Promise<Record<string, unknown>[]> {
+  const { default: pg } = await import('pg');
+  const client = new pg.Client({ connectionString: db.url(role) });
+  await client.connect();
+  try {
+    return (await client.query(text, params)).rows as Record<string, unknown>[];
+  } finally {
+    await client.end();
+  }
+}

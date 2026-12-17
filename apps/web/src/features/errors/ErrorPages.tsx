@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StandaloneLayout } from '../../app/StandaloneLayout';
 import { usePageTitle } from '../../app/usePageTitle';
+import { markWorkspaceSuspended } from '../tenant/suspended';
 
 /**
  * Error and workspace states (T0.44). `standalone` pages render their own landmarks (no session / no shell);
@@ -39,6 +40,17 @@ export function WorkspaceSuspendedPage() {
         title={t('errors.workspaceSuspendedTitle')}
         description={t('errors.workspaceSuspendedBody')}
         code="TENANT_SUSPENDED"
+        actions={
+          <Button
+            variant="primary"
+            onPress={() => {
+              markWorkspaceSuspended(false);
+              window.location.reload();
+            }}
+          >
+            {t('app.retry')}
+          </Button>
+        }
       />
     </Frame>
   );

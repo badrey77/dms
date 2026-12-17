@@ -20,6 +20,9 @@ export const PHASE1_STAGES: readonly StageName[] = [
   'file',
 ];
 
+/** `ingest.normalize` and `ingest.ocr`: the queues with a per-tenant fair share (D-34). */
+export const HEAVY_STAGES: ReadonlySet<StageName> = new Set<StageName>(['normalize', 'ocr']);
+
 /**
  * Ingest pipeline consumers (T1.23): one worker per stage queue, the dead-letter queue, and the per-tenant
  * upload expiry cron (T1.21). Stage handlers open their own short transactions (no wrapping tx).
@@ -53,7 +56,9 @@ export class PipelineJobs implements OnModuleInit {
         },
         {
           localConcurrency: stage === 'normalize' || stage === 'scan' ? 2 : 4,
-          perTenantConcurrency: 4,
+          // Hard ceiling across replicas (pg-boss groups); the tenant's own cap (ingest_concurrency) applies below it.
+          perTenantConcurrency: 8,
+          fairShare: HEAVY_STAGES.has(stage),
         },
       );
     }

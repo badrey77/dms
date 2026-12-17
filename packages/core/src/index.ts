@@ -24,6 +24,20 @@ export { ViewDedupe } from './audit/view-dedupe.js';
 export { TenancyModule } from './tenancy/tenancy.module.js';
 export { TenantDirectory, type HostResolution } from './tenancy/tenant-directory.service.js';
 export { SecretRefs } from './tenancy/secret-refs.js';
+export { PlatformVolumesService } from './tenancy/platform-volumes.service.js';
+export { PlatformTenantsService } from './tenancy/platform-tenants.service.js';
+export { PlatformAuditService } from './tenancy/platform-audit.service.js';
+export { PlatformAuthService, PLATFORM_OPERATOR_ROLE, PLATFORM_CLIENT_IDS } from './tenancy/platform-auth.service.js';
+export { QuotaService, WARN_AT, mergeQuota } from './tenancy/quota.service.js';
+export { assertStorageQuota, assertUserQuota, storageUsedBytes, formatBytes } from './tenancy/quota-check.js';
+export { MeteringService, signWebhook, SIGNATURE_HEADER } from './tenancy/metering.service.js';
+export { SupportAccessService, type SupportSession } from './tenancy/support-access.service.js';
+export { TenantAdminService } from './tenancy/tenant-admin.service.js';
+export { KesTenantKms, kesTransport, type KesTransport } from './tenancy/kes-kms.js';
+export { TenantKeyRefs } from './tenancy/tenant-key-refs.js';
+export { TENANT_KMS_PORT, NOOP_TENANT_KMS, type TenantKmsPort } from './tenancy/kms.port.js';
+export { PLATFORM_PROVISION, PLATFORM_METER_USAGE, PROVISION_RETRY_LIMIT, type ProvisionJobPayload } from './tenancy/queues.js';
+export type { PlatformOperator } from './context/request-context.js';
 export {
   ProvisioningService,
   WEB_CLIENT_ID,

@@ -6,6 +6,7 @@ import { useAccess } from '../features/auth/access';
 import { useSession } from '../features/auth/session';
 import { SessionExpiryWarning } from '../features/auth/SessionExpiryWarning';
 import { useSignOut } from '../features/auth/useSignOut';
+import { TenantLogo } from '../features/tenant/branding';
 import { GlobalSearch } from '../features/search/GlobalSearch';
 import { useOnlineStatus } from './useOnlineStatus';
 
@@ -76,7 +77,7 @@ function TopBar() {
       <span className="h-6 border-l border-subtle" aria-hidden="true" />
       <p className="m-0 flex items-center gap-2 min-w-0">
         <span className="sr-only">{t('app.workspace')}: </span>
-        <Icon name="building" className="text-muted shrink-0" />
+        <TenantLogo className="w-6 h-6 shrink-0" />
         <span className="font-semibold text-ink truncate" data-testid="tenant-name">
           {tenant.name}
         </span>
@@ -139,6 +140,14 @@ function SideNav() {
     ...(can('admin.roles') ? [{ to: '/admin/roles', label: t('nav.adminRoles'), icon: 'key' as const }] : []),
     ...(can('admin.acls') ? [{ to: '/admin/folders', label: t('nav.adminFolders'), icon: 'folder' as const }] : []),
     ...(can('admin.templates') ? [{ to: '/admin/templates', label: t('nav.adminTemplates'), icon: 'template' as const }] : []),
+    ...(can('admin.tenant')
+      ? [
+          { to: '/admin/idps', label: t('nav.adminIdps'), icon: 'shield' as const },
+          { to: '/admin/branding', label: t('nav.adminBranding'), icon: 'image' as const },
+          { to: '/admin/support-access', label: t('nav.adminSupport'), icon: 'lock' as const },
+          { to: '/admin/usage', label: t('nav.adminUsage'), icon: 'activity' as const },
+        ]
+      : []),
   ];
   return (
     <nav aria-label={t('nav.main')} className="w-14 md:w-56 shrink-0 border-r border-subtle bg-surface py-3 flex flex-col gap-4">

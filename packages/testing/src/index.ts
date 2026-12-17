@@ -2,7 +2,7 @@
  * @dms/testing (T0.10): Testcontainers Postgres + MinIO, template-DB cloning, a test JWT issuer per tenant,
  * tenant factories. Test-only: never import from production code.
  */
-export { createTestDatabase, stopTestDatabases, type TestDatabase } from './database.js';
+export { createTestDatabase, execAs, stopTestDatabases, type TestDatabase } from './database.js';
 export { TestIssuer, type IssuedTokenOptions } from './test-issuer.js';
 export { createTestTenant, type TestTenant, type CreateTestTenantOptions } from './tenants.js';
 export { startMinio, type TestS3 } from './minio.js';

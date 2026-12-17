@@ -28,6 +28,7 @@ import {
   type BlobStore,
   type CompletedPart,
   type CopyOptions,
+  type AsyncEncryptionResolver,
   type EncryptionResolver,
   type GetOptions,
   type GetResult,
@@ -50,7 +51,7 @@ export interface S3BlobStoreOptions {
    */
   presignClient?: S3Client;
   /** Per-tenant SSE (D-36). `undefined` = bucket default (SSE-S3 in dev). */
-  encryption?: EncryptionResolver;
+  encryption?: EncryptionResolver | AsyncEncryptionResolver;
   /** Part size for streaming puts of unknown length (default 8 MiB). */
   partSize?: number;
   /** Concurrent parts for streaming puts (default 4). Memory ceiling = partSize * queueSize. */
@@ -126,15 +127,15 @@ export class S3BlobStore implements BlobStore {
     parseTenantKey(loc.key);
   }
 
-  private sse(key: string): { ServerSideEncryption?: S3Sse; SSEKMSKeyId?: string } {
-    const enc = this.options.encryption?.(parseTenantKey(key).tenantId);
+  private async sse(key: string): Promise<{ ServerSideEncryption?: S3Sse; SSEKMSKeyId?: string }> {
+    const enc = await this.options.encryption?.(parseTenantKey(key).tenantId);
     if (!enc) return {};
     if (enc.kind === 'sse-s3') return { ServerSideEncryption: 'AES256' };
     return { ServerSideEncryption: 'aws:kms', SSEKMSKeyId: enc.kmsKeyId };
   }
 
-  private sseHeaders(key: string): Record<string, string> {
-    const sse = this.sse(key);
+  private async sseHeaders(key: string): Promise<Record<string, string>> {
+    const sse = await this.sse(key);
     const headers: Record<string, string> = {};
     if (sse.ServerSideEncryption) headers[SSE_HEADER] = sse.ServerSideEncryption;
     if (sse.SSEKMSKeyId) headers[SSE_KMS_KEY_HEADER] = sse.SSEKMSKeyId;
@@ -156,7 +157,7 @@ export class S3BlobStore implements BlobStore {
         Body: hasher,
         ...(options.contentType && { ContentType: options.contentType }),
         ...(options.metadata && { Metadata: options.metadata }),
-        ...this.sse(loc.key),
+        ...(await this.sse(loc.key)),
       },
     });
     // Feed the hasher concurrently; Upload consumes it.
@@ -250,7 +251,7 @@ export class S3BlobStore implements BlobStore {
             ...(options.contentType && { ContentType: options.contentType }),
             Metadata: options.metadata ?? {},
           }),
-          ...this.sse(target.key),
+          ...(await this.sse(target.key)),
         }),
       );
     } catch (err) {
@@ -281,14 +282,14 @@ export class S3BlobStore implements BlobStore {
 
   async presignPut(loc: BlobLocation, options: PresignPutOptions): Promise<PresignedRequest> {
     this.check(loc);
-    const sseHeaders = this.sseHeaders(loc.key);
+    const sseHeaders = await this.sseHeaders(loc.key);
     const url = await getSignedUrl(
       this.presignClient,
       new PutObjectCommand({
         Bucket: loc.bucket,
         Key: loc.key,
         ...(options.contentType && { ContentType: options.contentType }),
-        ...this.sse(loc.key),
+        ...(await this.sse(loc.key)),
       }),
       {
         expiresIn: options.expiresInSeconds,
@@ -308,7 +309,7 @@ export class S3BlobStore implements BlobStore {
         Bucket: loc.bucket,
         Key: loc.key,
         ...(options.contentType && { ContentType: options.contentType }),
-        ...this.sse(loc.key),
+        ...(await this.sse(loc.key)),
       }),
     );
     if (!res.UploadId) throw new MultipartError('no UploadId returned');
