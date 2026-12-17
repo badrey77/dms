@@ -236,9 +236,9 @@ export class AutoFileService {
     let words: Word[];
     if (at.w !== undefined && at.h !== undefined) words = wordsInBox(page, { x: at.x, y: at.y, w: at.w, h: at.h });
     else {
-      // The words of a plain-text anchor ("Vendor") are the field's label: a click next to it never takes it.
+      // The words of a plain-text anchor and of the field label ("Vendor") are labels: a click next to them never takes them.
       const anchor = f.hints?.anchor;
-      words = phraseAt(page, at, anchor && !anchor.regex ? anchor.text.split(/\s+/) : []);
+      words = phraseAt(page, at, [...(anchor && !anchor.regex ? anchor.text.split(/\s+/) : []), ...f.label.split(/\s+/)]);
     }
 
     if (!words.length) return null;
