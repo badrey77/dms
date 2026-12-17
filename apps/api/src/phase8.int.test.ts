@@ -45,7 +45,7 @@ interface Sse {
   status: number;
   headers: IncomingMessage['headers'];
   events: { id?: string; event: string; data: unknown }[];
-  waitFor(event: string, ms?: number): Promise<{ event: string; data: any }>;
+  waitFor(event: string, ms?: number): Promise<{ event: string; data: Record<string, unknown> }>;
   close(): void;
 }
 function openStream(who: string, t: TestTenant = acme, extra: Record<string, string> = {}): Promise<Sse> {
@@ -77,7 +77,7 @@ function openStream(who: string, t: TestTenant = acme, extra: Record<string, str
           const until = Date.now() + ms;
           for (;;) {
             const e = events.find((x) => x.event === event);
-            if (e) return e as { event: string; data: any };
+            if (e) return e as { event: string; data: Record<string, unknown> };
             if (Date.now() > until) throw new Error(`no ${event} event; got ${events.map((x) => x.event).join(',')}`);
             await new Promise((r) => setTimeout(r, 25));
           }

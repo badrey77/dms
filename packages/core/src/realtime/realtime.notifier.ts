@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { EventEnvelope } from '@dms/contracts';
 import { sql, type Tx } from '@dms/db';
+import { documentPlacement, folderPlacement } from '../repository/placement.js';
 
 /** One Postgres channel for every tenant; the payload carries the tenant id (D-37). */
 export const REALTIME_CHANNEL = 'dms_realtime';
@@ -74,23 +75,23 @@ export class RealtimeNotifier {
     if (env.type.startsWith('document.')) {
       const id = uuid(p.documentId);
       if (!id) return null;
-      const doc = await trx.selectFrom('document').select(['folder_id', 'acl_id']).where('id', '=', id).executeTakeFirst();
+      const doc = await documentPlacement(trx, id);
       if (!doc) return null;
-      const folders = new Set<string>([doc.folder_id]);
+      const folders = new Set<string>([doc.folderId]);
       for (const k of ['folderId', 'fromFolderId', 'toFolderId']) {
         const v = uuid(p[k]);
         if (v) folders.add(v);
       }
-      return { t, k: 'document', e: env.type, d: id, a: doc.acl_id, f: [...folders] };
+      return { t, k: 'document', e: env.type, d: id, a: doc.aclId, f: [...folders] };
     }
     if (env.type.startsWith('folder.')) {
       const id = uuid(p.folderId);
       if (!id) return null;
-      const folder = await trx.selectFrom('folder').select(['parent_id', 'acl_id']).where('id', '=', id).executeTakeFirst();
+      const folder = await folderPlacement(trx, id);
       if (!folder) return null;
       const parents = new Set<string>();
-      for (const v of [folder.parent_id, uuid(p.parentId), uuid(p.fromParentId), uuid(p.toParentId), uuid(p.targetFolderId)]) if (v) parents.add(v);
-      return { t, k: 'folder', e: env.type, f: id, a: folder.acl_id, p: [...parents] };
+      for (const v of [folder.parentId, uuid(p.parentId), uuid(p.fromParentId), uuid(p.toParentId), uuid(p.targetFolderId)]) if (v) parents.add(v);
+      return { t, k: 'folder', e: env.type, f: id, a: folder.aclId, p: [...parents] };
     }
     return null;
   }
