@@ -17,7 +17,7 @@ import { randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { api, origin, raw, signIn, waitForIngest } from './session.mjs';
+import { api, openEventStream, raw, signIn, waitForIngest } from './session.mjs';
 
 const fixtures = fileURLToPath(new URL('./fixtures/', import.meta.url));
 const sidecar = fileURLToPath(new URL('./sidecar-fault.mjs', import.meta.url));
@@ -46,31 +46,7 @@ async function upload(session, folderId, filename, bytes, contentType, ocrLangua
 }
 
 /** Opens `GET /me/stream` with the session cookie; collects events until closed. */
-async function openStream(session) {
-  const ctl = new AbortController();
-  const events = [];
-  const r = await fetch(`${origin(session.slug)}/api/v1/me/stream`, { headers: { Cookie: session.cookie, Accept: 'text/event-stream' }, signal: ctl.signal });
-  void (async () => {
-    const dec = new TextDecoder();
-    let buf = '';
-    try {
-      for await (const chunk of r.body) {
-        buf += dec.decode(chunk, { stream: true });
-        let i;
-        while ((i = buf.indexOf('\n\n')) >= 0) {
-          const block = buf.slice(0, i);
-          buf = buf.slice(i + 2);
-          const ev = /^event: (.*)$/m.exec(block)?.[1];
-          const data = /^data: (.*)$/m.exec(block)?.[1];
-          if (ev) events.push({ event: ev, data: data ? JSON.parse(data) : null });
-        }
-      }
-    } catch {
-      /* closed */
-    }
-  })();
-  return { status: r.status, type: r.headers.get('content-type') ?? '', events, close: () => ctl.abort() };
-}
+const openStream = (session) => openEventStream(session);
 
 async function waitFor(fn, ms, step = 1000) {
   const until = Date.now() + ms;

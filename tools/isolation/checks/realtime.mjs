@@ -4,33 +4,12 @@
  * receives nothing but its own `ready`.
  */
 import { randomUUID } from 'node:crypto';
+import { openEventStream } from '../../demo/session.mjs';
 
 async function open(ctx, session, host) {
-  const ctl = new AbortController();
-  const events = [];
-  const r = await fetch(`${host ?? ctx.origin(session.slug)}/api/v1/me/stream`, { headers: { Cookie: session.cookie, Accept: 'text/event-stream' }, signal: ctl.signal });
-  if (r.status !== 200) {
-    ctl.abort();
-    return { status: r.status, events, close: () => undefined };
-  }
-  void (async () => {
-    const dec = new TextDecoder();
-    let buf = '';
-    try {
-      for await (const chunk of r.body) {
-        buf += dec.decode(chunk, { stream: true });
-        let i;
-        while ((i = buf.indexOf('\n\n')) >= 0) {
-          const ev = /^event: (.*)$/m.exec(buf.slice(0, i))?.[1];
-          buf = buf.slice(i + 2);
-          if (ev) events.push(ev);
-        }
-      }
-    } catch {
-      /* closed */
-    }
-  })();
-  return { status: r.status, events, close: () => ctl.abort() };
+  const s = await openEventStream(session, { host: host ?? ctx.origin(session.slug) });
+  if (s.status !== 200) s.close();
+  return { status: s.status, get events() { return s.events.map((e) => e.event); }, close: s.close };
 }
 const until = async (fn, ms) => {
   for (const end = Date.now() + ms; Date.now() < end; ) {

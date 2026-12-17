@@ -3,6 +3,7 @@
  * session cookie + CSRF header. Used by demo:phase1/phase2 seeding and the isolation suite.
  */
 import { randomUUID } from 'node:crypto';
+import http from 'node:http';
 import { cookieJar, login, request } from '../dev/login-flow.mjs';
 
 export const PORT = process.env.DMS_EDGE_PORT ?? '8080';
@@ -104,3 +105,49 @@ export const PRESET = {
     'manageRecords',
   ],
 };
+
+/**
+ * Opens a server-sent event stream (`GET /api/v1/me/stream` by default) with the session cookie and collects its events
+ * (`{ event, data }`) until `close()`. Node's fetch cannot resolve *.localhost on Windows, so this goes through
+ * http.request to 127.0.0.1 with the tenant host in the Host header (like login-flow's `request`).
+ */
+export function openEventStream(session, { host, path = '/api/v1/me/stream' } = {}) {
+  const u = new URL(`${host ?? origin(session.slug)}${path}`);
+  const events = [];
+  return new Promise((resolve, reject) => {
+    const req = http.request(
+      {
+        host: u.hostname.endsWith('localhost') ? '127.0.0.1' : u.hostname,
+        port: u.port,
+        path: u.pathname + u.search,
+        method: 'GET',
+        headers: { Host: u.host, Cookie: session.cookie, Accept: 'text/event-stream' },
+      },
+      (res) => {
+        let buf = '';
+        res.setEncoding('utf8');
+        res.on('data', (chunk) => {
+          buf += chunk;
+          let i;
+          while ((i = buf.indexOf('\n\n')) >= 0) {
+            const block = buf.slice(0, i);
+            buf = buf.slice(i + 2);
+            const event = /^event: (.*)$/m.exec(block)?.[1];
+            const data = /^data: (.*)$/m.exec(block)?.[1];
+            let parsed = null;
+            try {
+              parsed = data ? JSON.parse(data) : null;
+            } catch {
+              parsed = data;
+            }
+            if (event) events.push({ event, data: parsed });
+          }
+        });
+        res.on('error', () => undefined);
+        resolve({ status: res.statusCode, type: String(res.headers['content-type'] ?? ''), events, close: () => req.destroy() });
+      },
+    );
+    req.on('error', (e) => (req.destroyed ? undefined : reject(e)));
+    req.end();
+  });
+}
