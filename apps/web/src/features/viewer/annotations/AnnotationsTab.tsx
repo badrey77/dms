@@ -112,7 +112,11 @@ export function AnnotationsTab() {
                         author: a.author?.displayName ?? '—',
                       })}
                     </span>
-                    {detail && <span className="text-sm text-fg break-words">{detail}</span>}
+                    {detail && (
+                      <bdi dir="auto" className="text-sm text-fg break-words">
+                        {detail}
+                      </bdi>
+                    )}
                   </span>
                 </button>
                 {a.canEdit && (

@@ -23,7 +23,7 @@ export function PageHeader({ title, documentTitle, before, actions }: PageHeader
       {before}
       <div className="flex items-center gap-4">
         <h1 ref={ref} tabIndex={-1} className="m-0 text-xl font-semibold text-ink outline-none truncate">
-          {title}
+          <bdi>{title}</bdi>
         </h1>
         {actions && <div className="ml-auto flex gap-2">{actions}</div>}
       </div>

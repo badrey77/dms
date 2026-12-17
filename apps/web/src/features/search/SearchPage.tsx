@@ -49,7 +49,7 @@ function ResultItem({ hit, q, isPreviewed, onPreview }: { hit: SearchResultItem;
         <Icon name="document" className="mt-0.5 text-muted shrink-0" />
         <h3 className="m-0 text-base font-semibold min-w-0">
           <Link to={hitHref(hit, q)} className="text-ink underline-offset-2 hover:underline break-words">
-            {hit.name}
+            <bdi>{hit.name}</bdi>
           </Link>
         </h3>
         {hit.template && (
@@ -87,12 +87,12 @@ function ResultItem({ hit, q, isPreviewed, onPreview }: { hit: SearchResultItem;
         <p className="m-0 text-xs text-fg flex flex-wrap gap-x-3 gap-y-1">
           {hit.fields.map((f) => (
             <span key={f.key}>
-              <span className="label-mono text-muted">{f.label}</span> {f.value}
+              <span className="label-mono text-muted">{f.label}</span> <bdi>{f.value}</bdi>
             </span>
           ))}
           {hit.tags.length > 0 && (
             <span>
-              <span className="label-mono text-muted">{t('search.tags')}</span> {hit.tags.join(', ')}
+              <span className="label-mono text-muted">{t('search.tags')}</span> <bdi>{hit.tags.join(', ')}</bdi>
             </span>
           )}
         </p>

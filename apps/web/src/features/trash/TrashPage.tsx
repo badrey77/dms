@@ -52,7 +52,7 @@ export function TrashPage() {
         cell: (r) => (
           <span className="inline-flex items-center gap-2">
             <Icon name="document" size={18} className="text-muted shrink-0" />
-            {r.name}
+            <bdi>{r.name}</bdi>
           </span>
         ),
       },

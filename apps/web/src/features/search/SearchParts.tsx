@@ -10,8 +10,9 @@ import { useTranslation } from 'react-i18next';
  * Every part is rendered as a React text node, so markup in a document's text is shown, never injected.
  */
 export function Snippet({ text }: { text: string }) {
+  // dir="auto" + isolation: an Arabic snippet reads right to left inside a left-to-right row (and the other way round).
   return (
-    <>
+    <bdi dir="auto">
       {splitSnippet(text).map((p, i) =>
         p.marked ? (
           <mark key={i} className="bg-highlight text-ink rounded-[2px] px-px">
@@ -21,7 +22,7 @@ export function Snippet({ text }: { text: string }) {
           <span key={i}>{p.text}</span>
         ),
       )}
-    </>
+    </bdi>
   );
 }
 

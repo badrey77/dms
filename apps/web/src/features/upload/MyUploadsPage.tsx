@@ -20,6 +20,7 @@ import { PageHeader } from '../../app/PageHeader';
 import { ingestErrorMessage, problemMessage } from '../../lib/problems';
 import { POLL_MS } from '../documents/queries';
 import { documentHref } from '../viewer/paths';
+import { StageTimeline } from './StageTimeline';
 
 const FILTERS = ['all', 'running', 'failed', 'completed', 'cancelled'] as const;
 type Filter = (typeof FILTERS)[number];
@@ -84,7 +85,13 @@ export function MyUploadsPage() {
         cell: (j) => (
           <span className="inline-flex items-center gap-2">
             <Icon name="document" size={18} className="text-muted shrink-0" />
-            {j.status === 'completed' && j.documentId ? <Link href={documentHref(j.documentId)}>{fileOf(j)}</Link> : fileOf(j)}
+            {j.status === 'completed' && j.documentId ? (
+              <Link href={documentHref(j.documentId)}>
+                <bdi>{fileOf(j)}</bdi>
+              </Link>
+            ) : (
+              <bdi>{fileOf(j)}</bdi>
+            )}
           </span>
         ),
       },
@@ -97,6 +104,7 @@ export function MyUploadsPage() {
               {jobStatusText(j, t)}
             </StatusPill>
             {j.status === 'failed' && !isRetryable(j) && <span className="text-xs text-muted">{t('uploads.notRetryable')}</span>}
+            <StageTimeline job={j} />
           </span>
         ),
       },

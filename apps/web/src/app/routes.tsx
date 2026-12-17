@@ -75,6 +75,10 @@ export const routes: RouteObject[] = [
                 lazy: async () => ({ Component: (await import('../features/admin/AdminRolesPage')).AdminRolesPage }),
               },
               {
+                path: 'admin/pipeline',
+                lazy: async () => ({ Component: (await import('../features/admin/AdminPipelinePage')).AdminPipelinePage }),
+              },
+              {
                 // Admin → Templates (A3, T4.42): list, then New / Edit (`:templateId` = "new" for a new one).
                 path: 'admin/templates',
                 lazy: async () => ({ Component: (await import('../features/admin/AdminTemplatesPage')).AdminTemplatesPage }),

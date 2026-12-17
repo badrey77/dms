@@ -31,6 +31,25 @@ export interface TextPaneProps {
   tracksCurrent: boolean;
 }
 
+/** Words under this OCR confidence are underlined in the Text view (the page's mean is shown in the heading). */
+export const LOW_CONFIDENCE = 0.6;
+
+/** Splits a run of a line into plain and low-confidence pieces; `from` is the run's offset in the line. */
+function splitLow(text: string, from: number, low: ReadonlyArray<[number, number]>): Array<{ text: string; low: boolean }> {
+  const out: Array<{ text: string; low: boolean }> = [];
+  let pos = 0;
+  for (const [s, e] of low) {
+    const a = Math.max(s - from, pos);
+    const b = Math.min(e - from, text.length);
+    if (b <= a) continue;
+    if (a > pos) out.push({ text: text.slice(pos, a), low: false });
+    out.push({ text: text.slice(a, b), low: true });
+    pos = b;
+  }
+  if (pos < text.length) out.push({ text: text.slice(pos), low: false });
+  return out;
+}
+
 const TextPage = memo(function TextPage({
   documentId,
   versionNo,
@@ -59,18 +78,45 @@ const TextPage = memo(function TextPage({
     const lines = linesOf(index, query.data.words);
     if (lines.length === 0) return <p className="m-0 text-muted text-sm">{t('viewer.text.empty')}</p>;
     const pageHits = hits ?? [];
+    const ocr = query.data.source === 'ocr';
+    const real = query.data.words.filter((x) => x.t.trim() !== '');
+    const percent = query.data.confidence === null ? null : Math.round(query.data.confidence * 100);
     return (
-      <div className="flex flex-col gap-0.5">
+      // OCR text is in logical order: the browser's bidi algorithm lays an Arabic page out right to left (never reverse the text).
+      <div className="flex flex-col gap-0.5" dir={ocr && query.data.dir ? query.data.dir : undefined} data-source={query.data.source}>
+        {ocr && (
+          <p className="m-0 mb-1 text-muted text-xs" data-testid="ocr-info">
+            {t('viewer.text.ocrInfo', { language: query.data.language ?? '', confidence: percent ?? 0 })}
+          </p>
+        )}
         {lines.map((line, i) => {
           const inLine = pageHits
             .filter((h) => h.start < line.end && h.end > line.start)
             .map((h) => ({ index: h.index, start: Math.max(h.start, line.start) - line.start, end: Math.min(h.end, line.end) - line.start }));
           const runs = splitRuns(index.text.slice(line.start, line.end), inLine);
+          const low: Array<[number, number]> = ocr
+            ? line.words.flatMap((w) => ((real[w]?.c ?? 1) < LOW_CONFIDENCE ? [[index.spans[w]![0] - line.start, index.spans[w]![1] - line.start] as [number, number]] : []))
+            : [];
+          let at = 0;
           return (
-            <p key={i} data-line-start={line.start} className="m-0 text-ink leading-6 whitespace-pre-wrap break-words">
-              {runs.map((r, j) =>
-                r.hit === null ? (
-                  <span key={j}>{r.text}</span>
+            <p key={i} data-line-start={line.start} dir="auto" className="m-0 text-ink leading-6 whitespace-pre-wrap break-words">
+              {runs.map((r, j) => {
+                const from = at;
+                at += r.text.length;
+                return r.hit === null ? (
+                  low.length ? (
+                    splitLow(r.text, from, low).map((piece, k) =>
+                      piece.low ? (
+                        <span key={`${j}-${k}`} data-low-confidence="true" title={t('viewer.text.lowWord')} className="underline decoration-dotted decoration-warning underline-offset-4">
+                          {piece.text}
+                        </span>
+                      ) : (
+                        <span key={`${j}-${k}`}>{piece.text}</span>
+                      ),
+                    )
+                  ) : (
+                    <span key={j}>{r.text}</span>
+                  )
                 ) : (
                   <mark
                     key={j}
@@ -80,8 +126,8 @@ const TextPage = memo(function TextPage({
                   >
                     {r.text}
                   </mark>
-                ),
-              )}
+                );
+              })}
             </p>
           );
         })}

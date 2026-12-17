@@ -42,9 +42,12 @@ import { useBulkOperations } from '../files/bulk';
 import { useItemOperations, type OpItem } from '../files/operations';
 import { PermissionsDialog } from '../permissions/PermissionsDialog';
 import { UploadDialog } from '../upload/UploadDialog';
+import { hasFiles, readDropped } from '../upload/dropped';
+import type { PickedFile } from '../upload/uploader';
 import { documentHref } from '../viewer/paths';
 import { DMS_ITEMS_TYPE, FolderTree } from './FolderTree';
 import { NewFolderDialog, RenameDialog } from './ItemDialogs';
+import { FolderOcrDialog } from './FolderOcrDialog';
 import { browseHref } from './paths';
 
 const PAGE_SIZE = 200;
@@ -96,7 +99,8 @@ const toOp = (i: FolderChildItem): OpItem => ({ id: i.id, kind: i.kind, name: i.
 type DialogState =
   | null
   | { kind: 'new-folder' }
-  | { kind: 'upload' }
+  | { kind: 'upload'; files?: PickedFile[] }
+  | { kind: 'ocr' }
   | { kind: 'rename'; item: FolderChildItem }
   | { kind: 'move'; items: OpItem[] }
   | { kind: 'trash'; items: OpItem[] }
@@ -210,6 +214,7 @@ export function BrowsePage() {
   const awaitingFreshRoot = staleRoot && (rootRetriedFor.current !== root.data?.id || root.isFetching);
 
   const [dialog, setDialog] = useState<DialogState>(null);
+  const [fileDrag, setFileDrag] = useState(false);
   const ops = useItemOperations();
   const bulk = useBulkOperations();
   const [visibleColumns, setVisibleColumns] = useState<string[] | undefined>(readVisibleColumns);
@@ -271,7 +276,7 @@ export function BrowsePage() {
         cell: (r) => (
           <span className="inline-flex items-center gap-2 min-w-0">
             <Thumb item={r} />
-            <span className="truncate">{r.name}</span>
+            <bdi className="truncate">{r.name}</bdi>
           </span>
         ),
       },
@@ -379,6 +384,7 @@ export function BrowsePage() {
       <Menu
         aria-label={t('browse.moreActions')}
         onAction={(key) => {
+          if (key === 'folder-ocr') setDialog({ kind: 'ocr' });
           if (key === 'folder-permissions') setDialog({ kind: 'permissions', target: { kind: 'folder', id: current.id, name: current.name } });
           if (key === 'item-permissions' && single) setDialog({ kind: 'permissions', target: { kind: single.kind, id: single.id, name: single.name } });
         }}
@@ -392,6 +398,12 @@ export function BrowsePage() {
           <MenuItem id="item-permissions" textValue={t('permissions.openFor', { name: single.name })}>
             <Icon name="shield" />
             {t('permissions.openFor', { name: single.name })}
+          </MenuItem>
+        )}
+        {has(current, 'editMeta') && (
+          <MenuItem id="folder-ocr" textValue={t('ocr.folderSettings')}>
+            <Icon name="settings" />
+            {t('ocr.folderSettings')}
           </MenuItem>
         )}
         <MenuItem id="folder-permissions" textValue={t('permissions.openFolder')}>
@@ -419,7 +431,30 @@ export function BrowsePage() {
         </div>
       </aside>
 
-      <div className="flex-1 min-w-0">
+      <div
+        className="flex-1 min-w-0 relative"
+        data-testid="browse-drop-area"
+        onDragOver={(e) => {
+          if (canCreate && hasFiles(e.dataTransfer)) {
+            e.preventDefault();
+            setFileDrag(true);
+          }
+        }}
+        onDragLeave={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setFileDrag(false);
+        }}
+        onDrop={(e) => {
+          if (!canCreate || !hasFiles(e.dataTransfer)) return;
+          e.preventDefault();
+          setFileDrag(false);
+          void readDropped(e.dataTransfer).then((files) => files.length && setDialog({ kind: 'upload', files }));
+        }}
+      >
+        {fileDrag && (
+          <div className="absolute inset-0 z-10 flex items-center justify-center rounded-card border-2 border-dashed border-ink bg-selected/80 pointer-events-none">
+            <p className="m-0 text-ink font-semibold">{t('upload.dropOnFolder', { folder: current.name })}</p>
+          </div>
+        )}
         <PageHeader
           title={current.name}
           documentTitle={`${t('browse.title')}: ${current.name}`}
@@ -519,7 +554,10 @@ export function BrowsePage() {
           }}
         />
       )}
-      {dialog?.kind === 'upload' && <UploadDialog folderId={current.id} folderName={current.name} onClose={() => setDialog(null)} />}
+      {dialog?.kind === 'upload' && (
+        <UploadDialog folderId={current.id} folderName={current.name} pathIds={pathIds} initialFiles={dialog.files} onClose={() => setDialog(null)} />
+      )}
+      {dialog?.kind === 'ocr' && <FolderOcrDialog folderId={current.id} folderName={current.name} onClose={() => setDialog(null)} />}
       {dialog?.kind === 'rename' && <RenameDialog item={dialog.item} parentId={current.id} onClose={() => setDialog(null)} />}
       {dialog?.kind === 'move' && (
         <MoveDialog
