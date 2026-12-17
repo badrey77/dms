@@ -23,7 +23,7 @@ import https from 'node:https';
 import { createHash, randomUUID } from 'node:crypto';
 
 const PIPE_QUEUE = /^(ingest|upload)\./;
-const PIPE_EVENTS = ['ingest.completed', 'ingest.failed', 'rendition.created', 'document.text_extracted'];
+const PIPE_EVENTS = ['ingest.completed', 'ingest.failed', 'rendition.created', 'document.text_extracted', 'ingest.stage_changed'];
 const prefixOf = (key) => /(?:^|\/)tenants\/([0-9a-f-]{36})\//.exec(key ?? '')?.[1];
 
 /** Default HTTP client: no fetch, because Node cannot resolve *.localhost everywhere. */
@@ -306,7 +306,30 @@ export async function run(ctx = {}) {
             if (![401, 404].includes(r.status)) leaks.push(`${method} ${path} (${creds === acme ? 'acme' : 'globex'} creds) → ${r.status}`);
           }
         }
-        add(name, leaks.length === 0, leaks.join('; ') || `${probes.length * 2} requests`);
+        // Phase 8 (T8.23): the admin monitor is tenant scoped too. A foreign job id is never found (404), a caller
+        // without admin.pipeline is refused (403), and the listing of globex never contains an acme job.
+        const adminProbes = [
+          ['POST', `/api/v1/admin/jobs/${jobId}/retry`],
+          ['POST', `/api/v1/admin/jobs/${jobId}/cancel`],
+        ];
+        for (const [method, path] of adminProbes) {
+          for (const creds of [globex, acme]) {
+            const r = await call(globex, method, path, {
+              as: creds,
+              json: {},
+              headers: { 'idempotency-key': randomUUID() },
+            });
+            if (![401, 403, 404].includes(r.status)) leaks.push(`${method} ${path} (${creds === acme ? 'acme' : 'globex'} creds) → ${r.status}`);
+          }
+        }
+        for (const creds of [globex, acme]) {
+          const r = await call(globex, 'GET', '/api/v1/admin/jobs?limit=200', { as: creds });
+          if (r.status === 200 && r.body.toString().includes(jobId)) leaks.push(`GET /api/v1/admin/jobs lists the acme job (${creds === acme ? 'acme' : 'globex'} creds)`);
+          else if (![200, 401, 403].includes(r.status)) leaks.push(`GET /api/v1/admin/jobs → ${r.status}`);
+          const st = await call(globex, 'GET', '/api/v1/admin/pipeline/stats', { as: creds });
+          if (![200, 401, 403].includes(st.status)) leaks.push(`GET /api/v1/admin/pipeline/stats → ${st.status}`);
+        }
+        add(name, leaks.length === 0, leaks.join('; ') || `${probes.length * 2 + 8} requests`);
       } catch (e) {
         add(name, false, e.message);
       }

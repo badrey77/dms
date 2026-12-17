@@ -216,6 +216,8 @@
       "CORRUPT_FILE": "the file is damaged or unreadable",
       "DUPLICATE": "this file already exists",
       "UPLOAD_NOT_FOUND": "the upload expired",
+      "OCR_FAILED": "text recognition failed",
+      "CONVERSION_FAILED": "the file could not be converted to PDF",
       "TARGET_NOT_FOUND": "the target folder or document no longer exists",
       "DOCUMENT_LOCKED": "the document is checked out by someone else",
       "STAGE_TIMEOUT": "processing timed out",

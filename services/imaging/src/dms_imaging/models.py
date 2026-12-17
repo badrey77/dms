@@ -138,6 +138,103 @@ class TextLayerResponse(_Model):
     engine: EngineInfo
 
 
+class StoredPdf(_Model):
+    key: ObjectKey
+    sha256: Sha256
+    bytes: Annotated[int, Field(ge=0)]
+
+
+#: `auto`, or a tesseract language spec (`eng`, `ara`, `ara+eng`, `fas+eng`): 3-letter codes joined with `+`.
+LanguageSpec = Annotated[str, Field(min_length=3, max_length=40, pattern=r"^(auto|[a-z]{3}(_[a-z]+)?(\+[a-z]{3}(_[a-z]+)?)*)$")]
+Direction = Literal["rtl", "ltr"]
+
+
+class CleanupRequest(_Model):
+    """Deskew + despeckle (+ optional OSD rotation) of a raster source or an image-only PDF; one cleaned PDF out.
+
+    Page geometry is preserved (same page sizes). Deskew rotates the content inside the page canvas; OSD
+    rotation is applied to the page content only when `rotate` is true (the page then changes orientation)."""
+
+    source: ObjectRef
+    deskew: bool = True
+    despeckle: bool = True
+    rotate: bool = False
+    output: OutputPrefix
+
+
+class CleanedPage(_Model):
+    pageNo: Annotated[int, Field(ge=1)]
+    #: Degrees the content was rotated counter-clockwise to straighten it (0 = untouched).
+    deskewDeg: float
+    #: Degrees clockwise the page content was rotated for orientation (0, 90, 180, 270); 0 unless `rotate`.
+    rotatedDeg: Annotated[int, Field(ge=0, le=270)]
+    despeckled: bool
+
+
+class CleanupResponse(_Model):
+    key: ObjectKey
+    sha256: Sha256
+    bytes: Annotated[int, Field(ge=0)]
+    pageCount: Annotated[int, Field(ge=1)]
+    pages: list[CleanedPage]
+    engine: EngineInfo
+
+
+class OcrRequest(_Model):
+    """OCR of pages of a PDF/TIFF/JPEG/PNG: words with boxes, per-word confidence and direction, in logical order.
+
+    `languages`: a tesseract spec (`eng`, `ara`, `ara+eng`) or `auto` (OSD script detection per page: Arabic
+    script -> `ara+eng`, anything else -> `defaultLanguage`). `searchablePdf` also returns the source as a
+    searchable PDF (ocrmypdf), stored under `output`."""
+
+    source: ObjectRef
+    pages: list[Annotated[int, Field(ge=1)]] | None = Field(default=None, max_length=5000)
+    languages: LanguageSpec = "auto"
+    defaultLanguage: LanguageSpec = "eng"
+    autoRotate: bool = True
+    searchablePdf: bool = False
+    output: OutputPrefix | None = None
+
+
+class OcrWord(_Model):
+    """A word in logical order. `c` is the OCR confidence (0..1), `d` the direction of its script."""
+
+    t: Annotated[str, Field(min_length=1)]
+    x: Unit
+    y: Unit
+    w: Unit
+    h: Unit
+    c: Unit
+    d: Direction
+
+
+class OcrPage(_Model):
+    pageNo: Annotated[int, Field(ge=1)]
+    #: Words joined in logical order: " " inside a line, "\n" between lines (top to bottom).
+    text: str
+    words: list[OcrWord]
+    #: Mean word confidence (0..1); null when the page has no words.
+    confidence: Annotated[float, Field(ge=0, le=1)] | None
+    #: The dominant direction of the page text.
+    dir: Direction
+    #: Tesseract language spec actually used for the page.
+    language: str
+    #: Script reported by OSD (`Latin`, `Arabic`, ...), null when it could not be detected.
+    script: str | None
+    #: Degrees clockwise the scan was rotated for recognition (boxes are mapped back to the source frame).
+    rotation: Annotated[int, Field(ge=0, le=270)]
+    lines: Annotated[int, Field(ge=0)]
+    truncated: bool
+
+
+class OcrResponse(_Model):
+    format: Literal["pdf", "tiff", "jpeg", "png"]
+    pageCount: Annotated[int, Field(ge=0)]
+    pages: list[OcrPage]
+    searchablePdf: StoredPdf | None
+    engine: EngineInfo
+
+
 #: Models with a committed JSON Schema in `schemas/` (file stem -> model).
 CONTRACT_MODELS: dict[str, type[BaseModel]] = {
     "inspect-request": InspectRequest,
@@ -148,4 +245,8 @@ CONTRACT_MODELS: dict[str, type[BaseModel]] = {
     "to-pdf-response": ToPdfResponse,
     "text-layer-request": TextLayerRequest,
     "text-layer-response": TextLayerResponse,
+    "cleanup-request": CleanupRequest,
+    "cleanup-response": CleanupResponse,
+    "ocr-request": OcrRequest,
+    "ocr-response": OcrResponse,
 }

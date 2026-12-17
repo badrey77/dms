@@ -128,11 +128,15 @@ export class QuotaService implements OnModuleInit, OnModuleDestroy {
       const storageBytes = await storageUsedBytes(trx);
       const docs = await sql<{ n: string }>`select count(*)::text as n from document where deleted_at is null`.execute(trx);
       const users = await sql<{ n: string }>`select count(*)::text as n from "user" where status = 'active'`.execute(trx);
+      // OCR pages of the month: one `ocr_words` rendition per page read by the sidecar `/ocr` (T8.21).
+      const ocr = await sql<{ n: string }>`
+        select count(*)::text as n from rendition
+        where kind = 'ocr_words' and produced_by = 'imaging/ocr' and created_at >= date_trunc('month', now())`.execute(trx);
       return {
         storageBytes,
         documents: Number(docs.rows[0]?.n ?? 0),
         users: Number(users.rows[0]?.n ?? 0),
-        ocrPagesThisMonth: 0, // the `ocr` stage arrives in Phase 8
+        ocrPagesThisMonth: Number(ocr.rows[0]?.n ?? 0),
       };
     });
   }

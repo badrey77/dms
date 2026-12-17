@@ -1,16 +1,33 @@
+import { createHash } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
+import { TenantKeys, type BlobStore } from '@dms/storage';
 import { RenditionCreated, createEvent } from '@dms/contracts/events';
 import { loadItems } from '../../capture/ingest-jobs.js';
 import { ContentService } from '../../content/content.service.js';
+import { CONVERTER_PORT, ConversionError, type ConverterPort } from '../../content/converter.js';
 import { IMAGING_PORT, ImagingError, type ImagingPort } from '../../content/imaging.client.js';
 import { PIPE_EVENTS_PORT, type PipeEventsPort } from '../../content/ports.js';
 import { RenditionService } from '../../content/rendition.service.js';
 import { NORMALIZED_PDF_PARAMS_HASH, PDF } from '../../content/renditions.js';
 import { TextLayerService, type TextLayerResult } from '../../content/text-layer.service.js';
-import { VolumeRegistry } from '../../content/volume-registry.js';
+import { BLOB_STORE } from '../../content/tokens.js';
+import { VolumeRegistry, type VolumeInfo } from '../../content/volume-registry.js';
 import { CORE_INGEST_PORT, type CoreIngestPort } from '../../repository/core-ingest.port.js';
 import { StageError } from '../errors.js';
+import { isConvertible, type ConvertibleMime } from '../sniff.js';
 import type { StageContext, StageHandler, StageOutcome } from '../stage.js';
+
+/** The PDF rendition of a version: made by the sidecar (`images`) or Gotenberg (`Office`, HTML, e-mail). */
+interface NormalizedPdf {
+  sha256: string;
+  key: string;
+  bytes: number;
+  engine: { version: string };
+  producedBy: string;
+}
+
+/** Originals above this are not sent to Gotenberg (memory: the bytes are held while converting). */
+export const MAX_CONVERT_BYTES = 100 * 1024 * 1024;
 
 /**
  * Pages rendered eagerly (`view` + `thumb`); the others are rendered on first request, single-flight
@@ -44,32 +61,49 @@ export class NormalizeStage implements StageHandler {
     @Inject(IMAGING_PORT) private readonly imaging: ImagingPort,
     @Inject(PIPE_EVENTS_PORT) private readonly events: PipeEventsPort,
     @Inject(CORE_INGEST_PORT) private readonly core: CoreIngestPort,
+    @Inject(CONVERTER_PORT) private readonly converter: ConverterPort,
+    @Inject(BLOB_STORE) private readonly store: BlobStore,
   ) {}
 
   async run(ctx: StageContext): Promise<StageOutcome> {
     const { tenantId, job } = ctx;
     const versionId = job.versionId;
     if (!versionId) throw new StageError('INTERNAL', 'normalize before register');
-    const { original, derived, mime } = await ctx.tx(async (trx) => {
+    const { original, derived, mime, filename, converted } = await ctx.tx(async (trx) => {
       const item = (await loadItems(trx, job.id)).find((i) => i.role === 'primary');
       if (!item?.sha256 || !item.mime) throw new StageError('INTERNAL', 'normalize before scan');
+      // A retry from `normalize` reuses the PDF an earlier attempt converted (Gotenberg output is not byte-stable).
+      const done = isConvertible(item.mime)
+        ? await this.content.findRendition(trx, versionId, 'normalized_pdf', null, NORMALIZED_PDF_PARAMS_HASH)
+        : undefined;
       return {
         original: await this.renditions.locate(trx, item.sha256),
         derived: await this.volumes.forRole(trx, 'derived'),
         mime: item.mime,
+        filename: item.filename,
+        converted: done ? await this.renditions.locate(trx, done.blobSha256) : undefined,
       };
     });
     const opts = { ...(ctx.traceparent && { traceparent: ctx.traceparent }), signal: ctx.signal };
-    const source = { bucket: original.bucket, key: original.key };
+    let source = { bucket: original.bucket, key: original.key };
+    const keyPrefix = this.renditions.tenantRoot(derived, tenantId);
+
+    // Office, HTML and e-mail originals: the PDF rendition (T8.22) is what the sidecar inspects, renders and reads text from.
+    let pdf: NormalizedPdf | undefined;
+    if (isConvertible(mime)) {
+      pdf = converted
+        ? { sha256: converted.sha256, key: converted.key, bytes: converted.sizeBytes, engine: { version: 'gotenberg' }, producedBy: 'gotenberg/convert' }
+        : await this.convert(original, mime, filename, derived, tenantId, opts);
+      source = { bucket: derived.bucket, key: pdf.key };
+    }
 
     const info = await this.imaging.inspect({ source }, opts);
     if (info.pageCount < 1) throw new StageError('CORRUPT_FILE', 'the document has no pages');
-    const keyPrefix = this.renditions.tenantRoot(derived, tenantId);
 
-    const pdf =
-      mime === PDF
-        ? undefined
-        : await this.imaging.toPdf({ source, output: { bucket: derived.bucket, keyPrefix } }, opts);
+    if (!pdf && mime !== PDF) {
+      const made = await this.imaging.toPdf({ source, output: { bucket: derived.bucket, keyPrefix } }, opts);
+      pdf = { ...made, producedBy: 'imaging/to-pdf' };
+    }
     const eager = Array.from({ length: Math.min(EAGER_PAGES, info.pageCount) }, (_, i) => i + 1);
     const view = await this.renditions.render(source, derived, tenantId, eager, 'view', opts);
     const thumb = await this.renditions.render(source, derived, tenantId, eager, 'thumb', opts);
@@ -152,7 +186,7 @@ export class NormalizeStage implements StageHandler {
             kind: 'normalized_pdf',
             blobSha256: pdf.sha256,
             paramsHash: NORMALIZED_PDF_PARAMS_HASH,
-            producedBy: 'imaging/to-pdf',
+            producedBy: pdf.producedBy,
             producedByVersion: pdf.engine.version,
             contentType: PDF,
             sizeBytes: pdf.bytes,
@@ -186,6 +220,35 @@ export class NormalizeStage implements StageHandler {
         };
       },
     };
+  }
+
+  /** Gotenberg: the original's bytes in, a PDF out, stored content-addressed on the derived volume. */
+  private async convert(
+    original: { bucket: string; key: string; sizeBytes: number },
+    mime: ConvertibleMime,
+    filename: string,
+    derived: VolumeInfo,
+    tenantId: string,
+    opts: { traceparent?: string; signal: AbortSignal },
+  ): Promise<NormalizedPdf> {
+    if (original.sizeBytes > MAX_CONVERT_BYTES)
+      throw new StageError('FILE_TOO_LARGE', `${original.sizeBytes} bytes exceeds the conversion limit of ${MAX_CONVERT_BYTES}`);
+    const res = await this.store.get({ bucket: original.bucket, key: original.key as never });
+    const chunks: Buffer[] = [];
+    for await (const c of res.body) chunks.push(Buffer.from(c as Uint8Array));
+    let data: Uint8Array;
+    try {
+      data = await this.converter.toPdf({ mime, filename, data: Buffer.concat(chunks) }, opts);
+    } catch (e) {
+      if (e instanceof ConversionError && !e.retryable)
+        throw new StageError('CONVERSION_FAILED', e.message, false, { cause: e });
+      throw e;
+    }
+    const sha256 = createHash('sha256').update(data).digest('hex');
+    const key = new TenantKeys(tenantId, derived.prefix ? { volumePrefix: derived.prefix } : {}).blob(sha256);
+    if (!(await this.store.head({ bucket: derived.bucket, key })))
+      await this.store.put({ bucket: derived.bucket, key }, Buffer.from(data), { contentType: PDF, contentLength: data.length });
+    return { sha256, key: key as string, bytes: data.length, engine: { version: 'gotenberg' }, producedBy: 'gotenberg/convert' };
   }
 
   /** The text layer; a permanent sidecar refusal (unreadable text, caps) leaves the document without text. */

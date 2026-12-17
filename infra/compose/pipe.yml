@@ -1,4 +1,4 @@
-# Owned by the PIPE stream (T0.20): object storage, malware scanning, imaging sidecar.
+# Owned by the PIPE stream (T0.20): object storage, malware scanning, imaging sidecar (OCR since Phase 8), Gotenberg.
 # Paths are relative to this file (compose `include`).
 #
 # Object storage: MinIO upstream no longer publishes community images, so the default is
@@ -79,6 +79,11 @@ services:
     environment:
       WEB_CONCURRENCY: ${DMS_IMAGING_WORKERS:-2}
       IMAGING_MAX_PAGES_PER_REQUEST: "50"
+      # Phase 8 OCR: pages per /ocr call, budget per call, raster DPI.
+      IMAGING_MAX_OCR_PAGES_PER_REQUEST: "20"
+      IMAGING_OCR_TIMEOUT_SECONDS: "300"
+      # Demo hook (pnpm demo:break-sidecar): `touch /tmp/dms-imaging-ocr-disabled` makes /ocr answer 503. Dev only.
+      IMAGING_ALLOW_FAULT_FLAG: ${DMS_IMAGING_FAULT_FLAG:-1}
       # Reads sources and writes renditions by key (S3 API only, D-26); tenant-agnostic.
       S3_ENDPOINT: http://minio:9000
       S3_ACCESS_KEY: ${DMS_S3_ACCESS_KEY:-dms-app}
@@ -92,7 +97,7 @@ services:
     cap_drop: [ALL]
     security_opt:
       - no-new-privileges:true
-    mem_limit: 2g
+    mem_limit: 3g
     pids_limit: 256
     healthcheck:
       test:
@@ -102,6 +107,31 @@ services:
         - "import sys, urllib.request; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8090/healthz', timeout=2).status == 200 else 1)"
       interval: 10s
       timeout: 3s
+      retries: 6
+      start_period: 15s
+    restart: unless-stopped
+
+  # Office / HTML / e-mail to PDF (T8.22). Chromium runs without JavaScript and without network access (remote
+  # images in a mail are not fetched); LibreOffice handles docx, xlsx, pptx and odt.
+  gotenberg:
+    image: ${DMS_GOTENBERG_IMAGE:-gotenberg/gotenberg:8}
+    profiles: [app]
+    command:
+      - gotenberg
+      - --chromium-disable-javascript=true
+      - --chromium-deny-private-ips=true
+      - --chromium-deny-public-ips=true
+      - --api-timeout=120s
+    ports:
+      - "127.0.0.1:3000:3000"
+    mem_limit: 2g
+    pids_limit: 512
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "curl", "--silent", "--fail", "http://localhost:3000/health"]
+      interval: 10s
+      timeout: 5s
       retries: 6
       start_period: 15s
     restart: unless-stopped

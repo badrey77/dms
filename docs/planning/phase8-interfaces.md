@@ -1,0 +1,149 @@
+# Phase 8 interfaces: OCR and conversion
+
+PIPE stream (T8.20 to T8.24 and the demo fixtures). The OpenAPI document (`packages/contracts/openapi.json`) and the generated
+client are the source of truth for API shapes; the sidecar contract is the committed JSON Schemas in
+`services/imaging/src/dms_imaging/schemas/` (`cleanup-*`, `ocr-*`) with the Zod side in `packages/contracts/src/content/imaging.ts`.
+
+## 1. Imaging sidecar
+
+| Endpoint | Request | Response |
+|---|---|---|
+| `POST /cleanup` | `{source, deskew=true, despeckle=true, rotate=false, output}` | `{key, sha256, bytes, pageCount, pages[{pageNo, deskewDeg, rotatedDeg, despeckled}], engine}`: one cleaned PDF on the derived volume, same page sizes as the source |
+| `POST /ocr` | `{source, pages?, languages='auto', defaultLanguage='eng', autoRotate=true, searchablePdf=false, output?}` | `{format, pageCount, pages[OcrPage], searchablePdf: {key,sha256,bytes}\|null, engine}` |
+
+`OcrPage = {pageNo, text, words[{t,x,y,w,h,c,d}], confidence|null, dir, language, script|null, rotation, lines, truncated}`.
+
+* `x,y,w,h`: fractions of the displayed page of the source (same frame as the text layer and the page images).
+* `c`: word confidence 0..1 (Tesseract `x_wconf / 100`); `confidence`: mean over the page's words.
+* `d`: `rtl` or `ltr` per word, from its first strong character. `dir`: dominant direction of the page.
+* **Logical order.** `words` and `text` are in reading order: lines top to bottom; inside a line, the first word of the
+  sentence first, for Arabic too (a line made only of RTL words is ordered right to left by its boxes). `text` is the words joined
+  with `" "` in a line and `"\n"` between lines, so `text.split(/\s+/)` equals `words[].t` (the i-th word starts after the i-th
+  separator, as for the text layer). Bidi marks (U+200E/F, U+202A-E, U+2066-9, U+061C) are removed from words.
+* **hOCR is the source of truth.** ocrmypdf's PDF text layer reverses word order of RTL lines; it is only produced on request
+  (`searchablePdf`) and never read back.
+* `languages`: a Tesseract spec (`eng`, `ara`, `ara+eng`, `fas+eng`, `urd+eng`) or `auto`. `auto` runs OSD per page: script
+  `Arabic` gives `ara+eng`, other scripts or an undetectable page give `defaultLanguage`. `language` in the response is what was
+  used. Unknown data gives `422 UNSUPPORTED_LANGUAGE`.
+* `rotation`: degrees clockwise the scan was turned for recognition (OSD, confidence >= 2); boxes are already mapped back to
+  the source frame.
+* Installed data: `eng ara fas urd osd` (Debian packages = tessdata_fast; sizes and the `tessdata_best` swap are in the sidecar README).
+* Calls take minutes on big scans: `IMAGING_OCR_TIMEOUT_MS` (client, default 330 s) vs `IMAGING_OCR_TIMEOUT_SECONDS` (sidecar, 300).
+  The worker sends at most 10 pages per `/ocr` call and cleans at most 100 pages per `/cleanup` call.
+
+## 2. Pipeline
+
+### Profiles and stages
+`PROFILE_STAGES` is unchanged (D-04). `full` is now accepted and is the **default for a new document** (`POST /ingest` without
+`profile` and with `targetFolderId`); a check-in still defaults to `new_version`. Tests that need the old behaviour pass
+`profile: 'minimal'`.
+
+| Stage | Behaviour |
+|---|---|
+| `normalize` | unchanged for PDF/TIFF/JPEG/PNG. Office, HTML and `.eml` originals are converted by Gotenberg (section 3); the converted PDF is the `normalized_pdf` rendition and the source for page images and the text layer |
+| `cleanup` | runs only when ALL pages need OCR (raster or image-only PDF, at most 100 pages). Output `{cleanedPdf: sha256, pages[{pageNo, deskewDeg}], engine}`; the blob is registered on the derived volume. Otherwise `skipped` with a `reason` |
+| `ocr` | OCRs the pages that have no text (`page.text_blob_sha256` null and no OCR rendition yet). Input: the cleaned PDF of the last `done` cleanup run, else the original or converted PDF. Output `{pages, pagesWithText, confidence, languages, scripts, language:{language,source}, usedCleaned, engine}`; `skipped` (`reason: every page has text`) for PDFs with a text layer |
+| `classify`, `extract`, `validate` | no handler until Phase 9: `skipped` (`reason: not configured yet`), the job still completes |
+| `new_version` | runs the same `cleanup` and `ocr` |
+
+Stage queues exist for all nine stages in the worker (`PIPELINE_STAGES`); `normalize`, `cleanup` and `ocr` are in the per-tenant fair share (`HEAVY_STAGES`).
+Quota behaviour is unchanged (`scan` still enforces `assertStorageQuota`). OCR pages feed the usage meter: `ocrPagesThisMonth`
+(`tenant_usage_daily.ocr_pages`, quota `ocrPagesPerMonth`) counts `ocr_words` renditions produced by `imaging/ocr` this month;
+the quota is reported, not yet enforced.
+
+### Where the OCR text lives (what the Text view and search read)
+Per OCR'd page two renditions on the derived volume, like the text layer but with their own identity (`OCR_PARAMS_HASH`, `produced_by = 'imaging/ocr'`):
+`ocr_text` (UTF-8, logical order) and `ocr_words` (JSON `{v, source:'ocr', confidence, truncated, dir, lang, words[{t,x,y,w,h,c,d}]}`),
+and `page.text_blob_sha256` points at the `ocr_text` blob, the single place search reads page text from. A scan keeps its empty
+text-layer rows from `normalize`; `TextLayerService.locate` prefers the OCR rows. `GET /documents/{id}/pages/{n}/text` answers
+`source: 'ocr'`, `confidence` (mean), `words[].c`, and the additions `dir` (`rtl`/`ltr`), `language`, `words[].d`.
+Re-running OCR writes nothing new (content-addressed blobs, insert-if-absent rows); a page OCR'd to nothing keeps an empty rendition and is not retried.
+
+### OCR language (`ocrLanguage`)
+Resolution, first match wins: the job option (`POST /ingest` JSON field or multipart field `ocrLanguage`, stored in
+`ingest_job.options`, migration 0026) -> the target folder's setting -> the tenant default -> env `OCR_DEFAULT_LANGUAGE` (default
+`auto`). Values: `auto` or a Tesseract spec (`^(auto|[a-z]{3}(\+[a-z]{3})*)$`). **CORE** supplies the two middle sources by
+providing `OCR_SETTINGS_PORT` (`OcrSettingsPort { folderLanguage?(trx, folderId), tenantLanguage?(trx) }`, `@dms/core`); with no
+provider only the job option and the env default apply. `OCR_FALLBACK_LANGUAGE` (default `eng`) is the sidecar's `defaultLanguage`.
+
+### Events
+| Event | Payload | When |
+|---|---|---|
+| `ingest.stage_changed` (new) | `{jobId, profile, stage, status: running\|done\|skipped\|failed, documentId}` | a stage run starts / ends (the final failed attempt only); drives "My imports" and the pipeline monitor |
+| `document.text_extracted` | `{versionId, source: 'text_layer'\|'ocr', pageCount, pageNos}` | `ocr` emits it with `source: 'ocr'`; the search projection already reindexes on it |
+| `ingest.completed` / `ingest.failed` / `rendition.created` | unchanged | |
+
+## 3. Conversion (Gotenberg)
+
+* Compose service `gotenberg` (profile `app`, image `gotenberg/gotenberg:8`, `127.0.0.1:3000`): Chromium without JavaScript and
+  without network (`--chromium-deny-private-ips/public-ips`), LibreOffice for Office. Env `GOTENBERG_URL`, `GOTENBERG_TIMEOUT_MS`.
+* Accepted by `scan` (magic bytes + a matching extension; a renamed file is refused `UNSUPPORTED_TYPE`):
+  `.docx .xlsx .pptx` (ZIP with `[Content_Types].xml` and `word/`, `xl/` or `ppt/`), `.odt` (`mimetype` entry), `.html/.htm`
+  (doctype or `<html`), `.eml` (RFC 5322 headers). Stored mimes: the OOXML/ODF types, `text/html`, `message/rfc822`.
+* The original is kept as is and downloads with its own content type; `GET /documents/{id}/renditions/normalized_pdf` serves the
+  PDF (the viewer reads that for non-PDF originals). Lazy page images and lazy page text of such documents are rendered from the
+  `normalized_pdf` (`RenditionService.locateRenderable`).
+* `.eml`: headers (From, To, Cc, Date, Subject), the HTML body (scripts, handlers, remote resources removed) or the plain text, and
+  the attachment names, as one HTML page. Phase 10 replaces this with real attachment documents.
+* Failures: Gotenberg 4xx (password protected, corrupt) -> `CONVERSION_FAILED`, permanent; 5xx/timeouts retry (`INTERNAL`).
+  A retry from `normalize` reuses the PDF an earlier attempt converted. Originals above 100 MB are not converted (`FILE_TOO_LARGE`).
+
+## 4. Admin routes (T8.23)
+
+Permission `admin.pipeline` or `ingest.admin` (403 `PERMISSION_REQUIRED` otherwise); every route is scoped to the caller's tenant
+(a job id of another tenant is 404). Audited.
+
+| Route | Notes |
+|---|---|
+| `GET /admin/jobs?status&stage&submittedBy&code&limit&cursor` | `IngestJobPage`, newest first (index `ingest_job_created_idx`, `ingest_job_stage_idx`); `code` filters failed jobs by their last error code |
+| `POST /admin/jobs/{id}/retry?fromStage=` | Idempotency-Key required; 202 `IngestJob`. Any **failed** job but MALWARE, also permanent codes; `fromStage` must be in the profile and not after the failed stage (400); resets the attempt counter; audit `ingest.retried` with `details.admin = true`. Earlier stage outputs are reused: retry from `ocr` runs only `ocr` (and what follows), not `normalize` |
+| `POST /admin/jobs/{id}/cancel` | like `POST /ingest/{id}/cancel`; audit `ingest.cancelled` |
+| `POST /admin/jobs/retry` `{ids[<=100], fromStage?}` | bulk: `{retried[], skipped[{id, reason}]}`; audit `ingest.bulk_retried` |
+| `GET /admin/pipeline/stats` | `{byStatus{queued,running,review,completed,failed,cancelled}, byStage[{stage, queued, running, failed, avgSeconds24h}], failedByCode[{code, count}], completedLastHour, failedLast24h, oldestQueuedAt, ocrPagesThisMonth, generatedAt}` |
+
+Unchanged and available to every user: `GET /ingest?submittedBy=me` is **My imports** (the list carries `stage`, `stages`,
+`runs[{stage, attempt, status, startedAt, finishedAt, error}]`, `failure`, `retryable`, `cancellable`); there is no separate `/me/imports`.
+`POST /ingest/{id}/retry` for the submitter still only accepts transient failures (`INTERNAL`, `STAGE_TIMEOUT`).
+New `IngestErrorCode` values: `OCR_FAILED` (unknown language, unreadable page), `CONVERSION_FAILED`.
+
+## 5. What CORE builds against
+
+* **Arabic search normalization.** The text is indexed as extracted (`page.text_blob_sha256`). For Arabic to be findable, the
+  search projection should normalise both the indexed text and the query: remove tashkeel (U+064B-0652) and tatweel (U+0640),
+  fold alef forms (U+0622/0623/0625 -> U+0627), alef maqsura to ya (U+0649 -> U+064A), teh marbuta to heh (U+0629 -> U+0647, optional),
+  map Arabic-Indic and Persian digits to ASCII, and keep NFC. Tesseract output is NFC and contains no bidi marks. Tokenisation
+  on whitespace is enough (words are space separated); `simple` configuration, no stemming.
+* **SSE.** Fan out `ingest.stage_changed` (plus `ingest.completed/failed`) as `ingest.updated` for the submitter and for
+  `admin.pipeline` holders; the payload is thin, the client re-reads the job.
+* **Settings.** Provide `OCR_SETTINGS_PORT` with the folder and tenant `ocrLanguage` settings (section 2); validate values against
+  `OcrLanguage` from `@dms/contracts`.
+* **Upload API.** `ocrLanguage` is accepted by `POST /ingest` (JSON and multipart); the upload drawer can pass it.
+* **Demo orchestration (`demo:phase8`).** Build and start the stack with the new imaging image and Gotenberg; fixtures:
+  `tools/demo/fixtures/scan-contract-300dpi.tif`, `scan-arabic-letter.tif`, `memo.docx` (committed, regenerate with
+  `make_phase8_fixtures.py`), `big-1gb.pdf` (`pnpm demo:fixtures:phase8`, git-ignored, 1,000,000,000 bytes); `pnpm demo:break-sidecar`
+  / `demo:fix-sidecar` toggle `/ocr` only (needs `IMAGING_ALLOW_FAULT_FLAG=1`, set in `infra/compose/pipe.yml`; the docker compose
+  project of the demo must be the one in `infra/docker-compose.yml`, or set `DMS_IMAGING_CONTAINER`). After `break`, an upload fails at
+  `ocr` after its retries (about 1 minute: `retryLimit 3`, back-off from 10 s); after `fix`, Admin > Pipeline > Retry from ocr completes it.
+
+## 6. What the UI builds against
+
+* **Upload drawer.** `POST /ingest` JSON with `uploadIds`, `targetFolderId`, optional `ocrLanguage` (`auto`, `eng`, `ara`, `ara+eng`).
+  Accepted file types now include Office, HTML and `.eml`.
+* **My imports.** `GET /ingest?submittedBy=me` + the `ingest.stage_changed` stream. Stage timeline = `job.stages` merged with `job.runs`
+  (a stage with no run yet is pending). `skipped` stages (cleanup/ocr for PDFs with text, classify/extract/validate) render as skipped.
+  A failed job shows `failure.code`/`message`; submitters can retry only when `retryable`.
+* **Text view.** `PageText`: `source: 'ocr'`, `confidence` (page mean, 0..1), `words[].c` (per word, for low-confidence shading),
+  `dir` and `words[].d`. For `dir: 'rtl'` render the page text with `dir="rtl"` and right-align; word boxes are in the page frame
+  and need no mirroring. The text is in logical order: do not reverse it.
+* **Admin > Pipeline.** `GET /admin/pipeline/stats` for the counters, `GET /admin/jobs?status=failed` (+ `stage`, `code`) for the failed list,
+  `POST /admin/jobs/{id}/retry?fromStage=` (offer the stages up to the failed one), `POST /admin/jobs/retry` for the bulk action.
+* **Viewer for Office/HTML/e-mail.** Load `/renditions/normalized_pdf`; the download button serves the original.
+
+## 7. Known limits
+
+* Tesseract's layout analysis (psm 3) can skip a short isolated line (seen on the last line of the Arabic fixture).
+* A deskewed page keeps its canvas, so word boxes follow the straightened content: up to the skew angle (a few degrees) from the
+  original raster; OSD rotation is mapped back exactly.
+* Cleanup and OCR of one document are sequential and limited to 100 and unlimited pages respectively; page fan-out is T10.26.
+* `searchablePdf` is not requested by the pipeline; the Arabic invisible text layer needs a font with Arabic glyphs (ocrmypdf warns without one).
+* The OCR quota is metered, not enforced. Folder and tenant language settings depend on CORE.

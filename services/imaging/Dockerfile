@@ -17,7 +17,20 @@ ENV PATH=/opt/venv/bin:$PATH \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     TMPDIR=/tmp \
+    OMP_THREAD_LIMIT=1 \
+    HOME=/tmp \
+    XDG_CACHE_HOME=/tmp \
     WEB_CONCURRENCY=2
+# OCR toolchain (T8.20/T8.24). Debian's tesseract-ocr-<lang> packages ship the tessdata_fast LSTM models:
+# eng ~4 MB, osd ~10 MB, ara ~1.4 MB, fas ~1.2 MB, urd ~1.1 MB (about 20 MB with the engine's shared libraries
+# on top). tessdata_best (ara ~1.4 MB, eng ~15 MB) is a drop-in: mount it and set TESSDATA_PREFIX, see README.
+# ghostscript/qpdf/unpaper are ocrmypdf's helpers (searchable PDF output, cleaning).
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends \
+      tesseract-ocr tesseract-ocr-osd tesseract-ocr-eng tesseract-ocr-ara tesseract-ocr-fas tesseract-ocr-urd \
+      ghostscript qpdf unpaper libraqm0 \
+ && rm -rf /var/lib/apt/lists/* \
+ && tesseract --list-langs
 RUN groupadd --system --gid 10001 imaging \
  && useradd --system --uid 10001 --gid imaging --no-create-home --shell /usr/sbin/nologin imaging
 COPY --from=build /opt/venv /opt/venv

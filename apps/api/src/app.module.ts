@@ -9,6 +9,7 @@ import { AuthGuard } from './auth/auth.guard.js';
 import { AuthService } from './auth/auth.service.js';
 import { ContentController } from './content/content.controller.js';
 import { IngestController } from './content/ingest.controller.js';
+import { PipelineAdminController } from './admin/pipeline-admin.controller.js';
 import { UploadsController } from './content/uploads.controller.js';
 import { DocumentsController } from './documents/documents.controller.js';
 import { FoldersController } from './folders/folders.controller.js';
@@ -72,6 +73,7 @@ export const API_CONTROLLERS = [
   ContentController,
   UploadsController,
   IngestController,
+  PipelineAdminController,
   MetricsController,
 ];
 

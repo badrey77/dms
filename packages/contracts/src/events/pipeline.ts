@@ -33,6 +33,23 @@ export const IngestFailed = defineEvent({
   }),
 });
 
+/**
+ * A stage of an ingest job started or finished (T8.01/T8.42: live stage indicator in "My imports" and the pipeline
+ * monitor). Thin: the consumer re-reads `GET /ingest/{id}` for the timeline. `status` is the stage run's status.
+ */
+export const IngestStageChanged = defineEvent({
+  type: 'ingest.stage_changed',
+  version: 1,
+  aggregateType: 'ingest_job',
+  payload: z.object({
+    jobId: z.uuid(),
+    profile: IngestProfile,
+    stage: StageName,
+    status: z.enum(['running', 'done', 'skipped', 'failed']),
+    documentId: z.uuid().nullable(),
+  }),
+});
+
 /** One event per version and kind produced by a stage (not one per page). */
 export const RenditionCreated = defineEvent({
   type: 'rendition.created',
@@ -63,4 +80,4 @@ export const DocumentTextExtracted = defineEvent({
   }),
 });
 
-export const PIPE_EVENTS = [IngestCompleted, IngestFailed, RenditionCreated, DocumentTextExtracted] as const;
+export const PIPE_EVENTS = [IngestCompleted, IngestFailed, IngestStageChanged, RenditionCreated, DocumentTextExtracted] as const;

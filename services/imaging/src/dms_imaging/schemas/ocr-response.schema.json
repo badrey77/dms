@@ -1,0 +1,247 @@
+{
+  "$defs": {
+    "EngineInfo": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "version": {
+          "title": "Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "version"
+      ],
+      "title": "EngineInfo",
+      "type": "object"
+    },
+    "OcrPage": {
+      "additionalProperties": false,
+      "properties": {
+        "confidence": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Confidence"
+        },
+        "dir": {
+          "enum": [
+            "rtl",
+            "ltr"
+          ],
+          "title": "Dir",
+          "type": "string"
+        },
+        "language": {
+          "title": "Language",
+          "type": "string"
+        },
+        "lines": {
+          "minimum": 0,
+          "title": "Lines",
+          "type": "integer"
+        },
+        "pageNo": {
+          "minimum": 1,
+          "title": "Pageno",
+          "type": "integer"
+        },
+        "rotation": {
+          "maximum": 270,
+          "minimum": 0,
+          "title": "Rotation",
+          "type": "integer"
+        },
+        "script": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Script"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        },
+        "truncated": {
+          "title": "Truncated",
+          "type": "boolean"
+        },
+        "words": {
+          "items": {
+            "$ref": "#/$defs/OcrWord"
+          },
+          "title": "Words",
+          "type": "array"
+        }
+      },
+      "required": [
+        "pageNo",
+        "text",
+        "words",
+        "confidence",
+        "dir",
+        "language",
+        "script",
+        "rotation",
+        "lines",
+        "truncated"
+      ],
+      "title": "OcrPage",
+      "type": "object"
+    },
+    "OcrWord": {
+      "additionalProperties": false,
+      "description": "A word in logical order. `c` is the OCR confidence (0..1), `d` the direction of its script.",
+      "properties": {
+        "c": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "C",
+          "type": "number"
+        },
+        "d": {
+          "enum": [
+            "rtl",
+            "ltr"
+          ],
+          "title": "D",
+          "type": "string"
+        },
+        "h": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "H",
+          "type": "number"
+        },
+        "t": {
+          "minLength": 1,
+          "title": "T",
+          "type": "string"
+        },
+        "w": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "W",
+          "type": "number"
+        },
+        "x": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "X",
+          "type": "number"
+        },
+        "y": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Y",
+          "type": "number"
+        }
+      },
+      "required": [
+        "t",
+        "x",
+        "y",
+        "w",
+        "h",
+        "c",
+        "d"
+      ],
+      "title": "OcrWord",
+      "type": "object"
+    },
+    "StoredPdf": {
+      "additionalProperties": false,
+      "properties": {
+        "bytes": {
+          "minimum": 0,
+          "title": "Bytes",
+          "type": "integer"
+        },
+        "key": {
+          "maxLength": 1024,
+          "minLength": 1,
+          "pattern": "^([a-z0-9][a-z0-9._/-]*/)?tenants/[0-9a-f-]{36}/[^\\s]+$",
+          "title": "Key",
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        }
+      },
+      "required": [
+        "key",
+        "sha256",
+        "bytes"
+      ],
+      "title": "StoredPdf",
+      "type": "object"
+    }
+  },
+  "$id": "https://dms.local/schemas/imaging/ocr-response.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "engine": {
+      "$ref": "#/$defs/EngineInfo"
+    },
+    "format": {
+      "enum": [
+        "pdf",
+        "tiff",
+        "jpeg",
+        "png"
+      ],
+      "title": "Format",
+      "type": "string"
+    },
+    "pageCount": {
+      "minimum": 0,
+      "title": "Pagecount",
+      "type": "integer"
+    },
+    "pages": {
+      "items": {
+        "$ref": "#/$defs/OcrPage"
+      },
+      "title": "Pages",
+      "type": "array"
+    },
+    "searchablePdf": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/StoredPdf"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "format",
+    "pageCount",
+    "pages",
+    "searchablePdf",
+    "engine"
+  ],
+  "title": "OcrResponse",
+  "type": "object"
+}

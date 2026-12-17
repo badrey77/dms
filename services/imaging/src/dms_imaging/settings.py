@@ -37,6 +37,13 @@ class Settings:
     #: Text layer caps per page: words and characters beyond them are dropped (`truncated: true`).
     max_words_per_page: int = 10_000
     max_text_chars_per_page: int = 100_000
+    #: OCR / cleanup (T8.20): pages per call, budget per call, raster DPI and per-tesseract-run timeout.
+    max_ocr_pages_per_request: int = 20
+    ocr_timeout_seconds: int = 300
+    #: Pages /cleanup takes in one call (one cleaned PDF out); larger documents skip cleanup in the pipeline.
+    max_cleanup_pages: int = 100
+    ocr_dpi: int = 300
+    tesseract_timeout_seconds: int = 120
 
     @classmethod
     def from_env(cls, env: dict[str, str] | None = None) -> "Settings":
@@ -52,4 +59,9 @@ class Settings:
             max_text_pages_per_request=_int(e, "IMAGING_MAX_TEXT_PAGES_PER_REQUEST", cls.max_text_pages_per_request),
             max_words_per_page=_int(e, "IMAGING_MAX_WORDS_PER_PAGE", cls.max_words_per_page),
             max_text_chars_per_page=_int(e, "IMAGING_MAX_TEXT_CHARS_PER_PAGE", cls.max_text_chars_per_page),
+            max_ocr_pages_per_request=_int(e, "IMAGING_MAX_OCR_PAGES_PER_REQUEST", cls.max_ocr_pages_per_request),
+            max_cleanup_pages=_int(e, "IMAGING_MAX_CLEANUP_PAGES", cls.max_cleanup_pages),
+            ocr_timeout_seconds=_int(e, "IMAGING_OCR_TIMEOUT_SECONDS", cls.ocr_timeout_seconds),
+            ocr_dpi=_int(e, "IMAGING_OCR_DPI", cls.ocr_dpi),
+            tesseract_timeout_seconds=_int(e, "IMAGING_TESSERACT_TIMEOUT_SECONDS", cls.tesseract_timeout_seconds),
         )

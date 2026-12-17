@@ -304,6 +304,7 @@ export interface IngestJob {
   errors: Generated<Json>;
   id: string;
   idempotency_key: string | null;
+  options: Generated<Json>;
   profile: string;
   request_hash: string | null;
   result: Json | null;

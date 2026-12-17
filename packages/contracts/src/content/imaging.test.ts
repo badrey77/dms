@@ -30,6 +30,10 @@ function nonNull(node: Json, root: Json): Json {
     const rest = anyOf.filter((b) => b.type !== 'null');
     if (rest.length === 1) return nonNull(rest[0]!, root);
   }
+  if (Array.isArray(n.type)) {
+    const rest = (n.type as string[]).filter((t) => t !== 'null');
+    if (rest.length === 1) return { ...n, type: rest[0] };
+  }
   return n;
 }
 

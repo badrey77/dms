@@ -1,6 +1,6 @@
 # imaging
 
-Python 3.12 FastAPI sidecar (D-26): render, text layer, later cleanup/OCR/barcodes/redaction.
+Python 3.12 FastAPI sidecar (D-26): render, text layer, cleanup and OCR (Phase 8), later barcodes/redaction.
 Stateless HTTP; no database or queue access; tenant-agnostic (it only receives S3 object keys,
 which must sit under `tenants/<uuid>/`).
 
@@ -10,7 +10,9 @@ which must sit under `tenants/<uuid>/`).
 | `POST /inspect` | format (sniffed: PDF, TIFF, JPEG, PNG), page count, page sizes in points |
 | `POST /render` | pages → WebP at a preset: `thumb` (256 px long edge), `view` (150 dpi), `zoom` (300 dpi) |
 | `POST /to-pdf` | images (JPEG embedded as-is, PNG, multi-page TIFF) → one PDF (deterministic bytes) |
-| `POST /text-layer` | embedded PDF text per page: `text` + `words[{t,x,y,w,h}]` normalised 0–1 to the displayed page (origin top-left, `/Rotate` applied); raster pages answer `hasTextLayer: false` (OCR later). Returned inline, nothing stored |
+| `POST /text-layer` | embedded PDF text per page: `text` + `words[{t,x,y,w,h}]` normalised 0–1 to the displayed page (origin top-left, `/Rotate` applied); raster pages answer `hasTextLayer: false` (OCR candidates). Returned inline, nothing stored |
+| `POST /cleanup` | deskew (projection profile, +-8 deg) + despeckle (+ OSD rotation when `rotate: true`) of a raster or image-only PDF -> one cleaned PDF with the **same page sizes**, per-page `deskewDeg`/`rotatedDeg` |
+| `POST /ocr` | Tesseract on pages: `languages` (`eng`, `ara`, `ara+eng`, `auto`), `defaultLanguage`, `autoRotate`, optional `searchablePdf` (ocrmypdf). Returns per page `text` + `words[{t,x,y,w,h,c,d}]` in **logical order** (`c` confidence 0..1, `d` rtl/ltr), mean `confidence`, `dir`, `language`, `script`, `rotation`. hOCR is the source of truth |
 
 Outputs are written **content-addressed** under the request's tenant root:
 `<output.keyPrefix>/sha256/ab/cd/<sha256>` (the `@dms/storage` `TenantKeys.blob` layout), skipped when the
@@ -49,3 +51,29 @@ python -m venv .venv
 .venv/Scripts/python -m dms_imaging.schema_drift
 .venv/Scripts/uvicorn dms_imaging.app:app --port 8090
 ```
+
+
+## OCR (Phase 8)
+
+- **Engine:** Tesseract 5.3 through its CLI (one `--psm 3` run per page, hOCR out), OSD (`--psm 0`) for page orientation and
+  script. `ocrmypdf` 17 only builds the optional searchable PDF (`searchablePdf: true`, off in the pipeline): its text layer for
+  right-to-left text comes out in visual word order, so words and text are never taken from it (the pytest checks this).
+- **Languages** (Debian `tesseract-ocr-*` = tessdata_fast LSTM models): `eng` 4.1 MB, `ara` 1.4 MB, `fas` 0.4 MB, `urd` 1.4 MB,
+  `osd` 10.6 MB (about 18 MB in the image; the image is about 1 GB with Ghostscript, qpdf and unpaper). `tessdata_best` is a drop-in
+  (larger, a little more accurate, slower): mount its files and set `TESSDATA_PREFIX`. Language specs are validated against the
+  installed data (`422 UNSUPPORTED_LANGUAGE`).
+- **`auto`:** OSD detects the script per page; Arabic script selects `ara+eng`, anything else (or an OSD failure on a short page)
+  `defaultLanguage` (default `eng`). Persian and Urdu pages read with `fas+eng` / `urd+eng` when asked for explicitly.
+- **Right to left:** every word carries `d` (by its first strong character). A line whose words are all RTL is put in right-to-left
+  order by box position, so `text` reads in logical order and can be indexed as is; bidi marks (LRM/RLM, embeddings) are
+  stripped. Known limit: Tesseract's page layout can drop a short isolated line (psm 3); the pipeline does not retry with psm 6.
+- **Boxes:** fractions of the displayed page of the source. A sideways scan (OSD rotation >= 90 deg, confidence >= 2) is rotated
+  for recognition and its boxes are mapped back to the source frame.
+- **Env:** `IMAGING_MAX_OCR_PAGES_PER_REQUEST` (20), `IMAGING_OCR_TIMEOUT_SECONDS` (300), `IMAGING_OCR_DPI` (300),
+  `IMAGING_TESSERACT_TIMEOUT_SECONDS` (120), `IMAGING_MAX_CLEANUP_PAGES` (100). Heavy work runs outside the pdfium lock.
+- **Errors:** `422 UNSUPPORTED_LANGUAGE`, `503 OCR_UNAVAILABLE` (engine missing, or the demo fault flag), `500 OCR_FAILED`.
+- **Demo fault flag:** with `IMAGING_ALLOW_FAULT_FLAG=1` the file `/tmp/dms-imaging-ocr-disabled` makes `/ocr` answer 503
+  (`pnpm demo:break-sidecar` / `demo:fix-sidecar`; `/tmp` is a tmpfs, so a restart clears it). Never set in production.
+- **Tests:** `tests/test_ocr.py` needs tesseract; run it in the image (`docker build -t dms-imaging:phase8-dev .`, then a
+  throwaway layer with `pip install pytest httpx`, mounting `services/imaging` and `PYTHONPATH=src`). Fixtures
+  `tests/corpus/ocr-contract.tif` and `ocr-arabic.tif` come from `tools/demo/fixtures/make_phase8_fixtures.py`.

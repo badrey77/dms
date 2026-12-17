@@ -1,0 +1,87 @@
+{
+  "$defs": {
+    "ObjectRef": {
+      "additionalProperties": false,
+      "properties": {
+        "bucket": {
+          "maxLength": 63,
+          "minLength": 3,
+          "pattern": "^[a-z0-9][a-z0-9.-]+[a-z0-9]$",
+          "title": "Bucket",
+          "type": "string"
+        },
+        "key": {
+          "maxLength": 1024,
+          "minLength": 1,
+          "pattern": "^([a-z0-9][a-z0-9._/-]*/)?tenants/[0-9a-f-]{36}/[^\\s]+$",
+          "title": "Key",
+          "type": "string"
+        }
+      },
+      "required": [
+        "bucket",
+        "key"
+      ],
+      "title": "ObjectRef",
+      "type": "object"
+    },
+    "OutputPrefix": {
+      "additionalProperties": false,
+      "properties": {
+        "bucket": {
+          "maxLength": 63,
+          "minLength": 3,
+          "pattern": "^[a-z0-9][a-z0-9.-]+[a-z0-9]$",
+          "title": "Bucket",
+          "type": "string"
+        },
+        "keyPrefix": {
+          "maxLength": 1024,
+          "minLength": 1,
+          "pattern": "^([a-z0-9][a-z0-9._/-]*/)?tenants/[0-9a-f-]{36}$",
+          "title": "Keyprefix",
+          "type": "string"
+        }
+      },
+      "required": [
+        "bucket",
+        "keyPrefix"
+      ],
+      "title": "OutputPrefix",
+      "type": "object"
+    }
+  },
+  "$id": "https://dms.local/schemas/imaging/cleanup-request.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Deskew + despeckle (+ optional OSD rotation) of a raster source or an image-only PDF; one cleaned PDF out.\n\nPage geometry is preserved (same page sizes). Deskew rotates the content inside the page canvas; OSD\nrotation is applied to the page content only when `rotate` is true (the page then changes orientation).",
+  "properties": {
+    "deskew": {
+      "default": true,
+      "title": "Deskew",
+      "type": "boolean"
+    },
+    "despeckle": {
+      "default": true,
+      "title": "Despeckle",
+      "type": "boolean"
+    },
+    "output": {
+      "$ref": "#/$defs/OutputPrefix"
+    },
+    "rotate": {
+      "default": false,
+      "title": "Rotate",
+      "type": "boolean"
+    },
+    "source": {
+      "$ref": "#/$defs/ObjectRef"
+    }
+  },
+  "required": [
+    "source",
+    "output"
+  ],
+  "title": "CleanupRequest",
+  "type": "object"
+}
