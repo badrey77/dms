@@ -1,3 +1,4 @@
+import { seedReviewDemo } from './phase9seed';
 import { HttpResponse } from 'msw';
 import type { Problem } from '../generated/model';
 import { CSRF_COOKIE, readCookie } from '../http/fetcher';
@@ -102,7 +103,10 @@ export function worldOf(tenant: MockTenant): MockWorld {
         world = undefined;
       }
     }
-    world ??= createWorld(tenant, buildFolderStore(tenant, sample === true), sample);
+    if (!world) {
+      world = createWorld(tenant, buildFolderStore(tenant, sample === true), sample);
+      if (sample === 'phase9') seedReviewDemo(world);
+    }
     worlds.set(key, world);
   }
   touched.add(key);

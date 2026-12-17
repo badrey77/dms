@@ -87,3 +87,31 @@ existing tenants). `review_item` has forced RLS; one open or claimed item per jo
 ## 7. Known gaps
 
 Barcode decoding; lookup is a no-op port (`LOOKUP_PORT`); `pnpm db:types` needs a retry or the ECONNRESET workaround on Docker Desktop.
+
+## 8. UI (T9.40 to T9.43)
+
+Routes (web app, `review.process` unless noted; others get the 403 page):
+
+| Route | Screen |
+|---|---|
+| `/review` | Review queue S14: filters (template, reason, folder, claimed by anyone / me / nobody / someone else), claim and release, who holds an item and until when, badge in the side nav (`count`) |
+| `/review/:itemId` | Review workbench S15 |
+| `/admin/templates/:templateId/autofile` (`admin.templates`) | Classification rules, extraction hints per field, "Test against a document"; opened from the template editor ("Auto-filing") |
+
+Behaviour worth knowing:
+
+* The badge reads `GET /review-items?limit=1` (`count`); `review.updated` on `/me/stream` invalidates every review query (queue, badge, an open item). Polling every 30 s in the queue is the fallback.
+* Opening the workbench claims the item (`claim`, renewed every 4 minutes while open, `release` on leaving without finishing). `409 REVIEW_CLAIMED` / `REVIEW_NOT_CLAIMED` (also from the draft, capture, reclassify, submit and reject calls) lock the workbench and show "You no longer hold this item"; `REVIEW_CLOSED` shows the item as closed.
+* The page is the server page image (`/documents/{id}/pages/{n}`, `size=view|zoom`); boxes are drawn in percent, so they follow zoom. First problem field = first reason with a `field`, else the first field without a proposed value. The page opens at 150% scrolled to that field's `bbox`.
+* Click = `capture {fieldKey, page, x, y}`, drag = `{x, y, w, h}`. The keyboard alternative ("Pick words from the page text") lists `GET /documents/{id}/pages/{n}/text` words, one word is sent as its centre point, several as their bounding rectangle. `captured: null` shows "No word there".
+* The draft is saved 800 ms after the last change (`PUT /review-items/{id}` with `{templateId, values: {key: {value, bbox}}}`); the form reads the draft over the proposal on open. Ctrl+Enter (or the Submit button) validates the form and calls `submit` with the same payload; `METADATA_INVALID` errors are mapped to fields by `errors[].path` / `field`.
+* Re-extracting with another template (`reclassify`) and rejecting (`reject {reason}`) both ask for confirmation first.
+* The template rules page saves `PATCH /templates/{id} {classificationRules, extractionHints}` and then one `PATCH /templates/{id}/fields/{fieldId} {extractionHints}` per changed field, each with the ETag of the previous answer. A 400 maps `errors[].path` (`classificationRules.keywords.0.pattern`, `extractionHints.minConfidence`, `fields.<i>.extractionHints.regex.pattern`) to the inputs. Barcode rules and hints can be edited but are marked "Not available yet".
+* Mocks: `dms.mock.sample=phase9` (Invoice rules and hints, ivan as indexer, two invoices in review, one claimed by Maria); `dms.mock.review.leaseLost=1` makes every review write answer 409 `REVIEW_NOT_CLAIMED`.
+
+Gaps and contract mismatches:
+
+* `GET /documents/{id}/metadata` has no `source` or `confidence` per value (and `ExtractedValue.source` / `confidence` are only on the review item), so the Metadata tab cannot show "extraction" or a confidence yet. Needs the metadata response to carry `{source, confidence}` per key (or a `provenance` map).
+* Rotate, split and delete-blank are not review actions (no endpoints): the workbench says so and links to the viewer.
+* `ReviewItem.pageCount` and the item's `versionId` are present but the page image is requested without `version`; if a version is replaced while an item is open, the image may differ from the one the boxes were read on.
+* Folder names in the queue come from one `GET /folders/{id}` per distinct `folderId` (the item only carries the id).

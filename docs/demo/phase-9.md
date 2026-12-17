@@ -24,9 +24,9 @@ pnpm demo:phase9
 1. Sign in as `alice` / `demo` on http://acme.localhost:8080, open **Finance / Invoice inbox** and drop the five invoices.
    Expected: after the OCR the four clean invoices are active, with template Invoice and Invoice no, Vendor, Date, Amount filled in.
 2. The fifth stays in status **review**: its vendor was read with low confidence.
-3. Sign in as `ivan` / `demo`. The review queue (`GET /api/v1/review-items`) lists the degraded invoice with the reason `LOW_CONFIDENCE` on `vendor`.
-   Claim it (a second reviewer gets 409 for 15 minutes).
-4. Correct the vendor to `Acme SA` (or capture it from the page: `POST /review-items/{id}/capture` with a point on the word) and submit.
+3. Sign in as `ivan` / `demo`. In the app, **Review** in the side nav shows a badge; the queue lists the degraded invoice with the reason `LOW_CONFIDENCE` on `vendor`.
+   Open it: the workbench claims it for 15 minutes (a second reviewer sees "claimed by ivan until ..."), focus is on **Vendor** and the page is zoomed to its box.
+4. Click the vendor name on the page (or drag a box, or use "Pick words from the page text"): the field fills. Press **Ctrl+Enter**.
    Expected: the job completes, the document becomes active, the vendor value has source `review`.
 5. Search `vendor:"Acme SA"`: the invoice is found. Search `amount:>1000` to list the invoices above 1000.
 6. As `admin`, `GET /api/v1/admin/classification/rules` lists the rules; `POST /api/v1/admin/classification/test {documentId}` shows the candidates and

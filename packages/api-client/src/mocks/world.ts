@@ -3,7 +3,6 @@ import type { FolderChildItem, IngestErrorCode, StageName } from '../phase1/type
 import { RIGHT_PRESETS, type Right } from '../phase2/types';
 import type { Preferences } from '../generated/model';
 import type { FieldValue, LinkType, MetadataHistoryEntry, Tag, Template, TemplateField } from '../generated/model';
-import { seedReviewDemo } from './phase9';
 import type { SavedSearchState } from '../phase5/types';
 import type { MockFolderNode, MockTenant } from './data';
 import { buildDirectory, MOCK_IDS, principalKey, principalKeys, type MockDirectory, type MockUser, type StoredEntry } from './identity';
@@ -576,7 +575,6 @@ export function createWorld(tenant: MockTenant, folders: Map<string, MockFolderN
     if (sample === 'phase5' || sample === 'phase6' || sample === 'phase8' || sample === 'phase9') seedPhase5(world);
     if (sample === 'phase6' || sample === 'phase8' || sample === 'phase9') seedPhase6(world);
     if (sample === 'phase8' || sample === 'phase9') seedPhase8(world);
-    if (sample === 'phase9') seedPhase9(world);
     return world;
   }
   // Phase 1 seed (D-31): "everyone: Owner" on the root.
@@ -738,11 +736,6 @@ function seedPhase8(world: MockWorld) {
     mj.createdMs = at;
     tickJob(world, mj, 0, bob, at + 1000);
   }
-}
-
-/** Phase 9 demo seed (`dms.mock.sample=phase9`), see `./phase9`. */
-function seedPhase9(world: MockWorld) {
-  seedReviewDemo(world);
 }
 
 /* ------------------------------------------------------------------ Phase 4 seed (T4.90) */
