@@ -31,6 +31,8 @@ import { StampsController } from './annotations/stamps.controller.js';
 import { TemplatesController } from './metadata/templates.controller.js';
 import { AclController } from './acl/acl.controller.js';
 import { IdentityAdminController } from './admin/identity-admin.controller.js';
+import { ClassificationAdminController } from './admin/classification-admin.controller.js';
+import { ReviewController } from './review/review.controller.js';
 import { AuditController } from './audit/audit.controller.js';
 import { TenantAdminController } from './admin/tenant-admin.controller.js';
 import { PlatformController } from './platform/platform.controller.js';
@@ -57,6 +59,8 @@ export const API_CONTROLLERS = [
   FoldersController,
   AclController,
   IdentityAdminController,
+  ClassificationAdminController,
+  ReviewController,
   TenantAdminController,
   PlatformController,
   AuditController,

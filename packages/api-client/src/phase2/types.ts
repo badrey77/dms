@@ -80,6 +80,7 @@ export const PERMISSION_NAMES = [
   'admin.pipeline',
   'admin.workflows',
   'capture.review',
+  'review.process',
   'records.manage',
   'records.legal_hold',
   'records.dispose_approve',

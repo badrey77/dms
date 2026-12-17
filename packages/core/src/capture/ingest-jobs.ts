@@ -2,6 +2,7 @@ import {
   MANUALLY_RETRYABLE_CODES,
   PROFILE_STAGES,
   type IngestError,
+  type IngestManifest,
   type IngestJob,
   type IngestProfile,
   type IngestSource,
@@ -29,8 +30,8 @@ export interface IngestJobRow {
   attempts: number;
   errors: IngestError[];
   result: Record<string, unknown> | null;
-  /** Submission options (T8.24): `ocrLanguage`. */
-  options: { ocrLanguage?: string };
+  /** Submission options: `ocrLanguage` (T8.24), `manifest` (T9.21). */
+  options: { ocrLanguage?: string; manifest?: IngestManifest };
   traceparent: string | null;
   createdAt: Date;
   updatedAt: Date;
@@ -106,7 +107,7 @@ export function toJobRow(r: JobSelect): IngestJobRow {
     attempts: r.attempts,
     errors: (r.errors ?? []) as unknown as IngestError[],
     result: (r.result ?? null) as Record<string, unknown> | null,
-    options: (r.options ?? {}) as { ocrLanguage?: string },
+    options: (r.options ?? {}) as { ocrLanguage?: string; manifest?: IngestManifest },
     traceparent: r.traceparent,
     createdAt: r.created_at,
     updatedAt: r.updated_at,

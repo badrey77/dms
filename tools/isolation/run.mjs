@@ -90,6 +90,9 @@ async function collectIds(admin) {
       break;
     }
   }
+  // Phase 9: review items (the admin role holds review.process); an empty queue falls back to a random id.
+  const review = await raw(admin, 'GET', '/api/v1/review-items?status=all&limit=5');
+  ids.reviewItems = review.status === 200 ? review.json.items.map((i) => i.id) : [];
   return ids;
 }
 

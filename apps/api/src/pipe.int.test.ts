@@ -120,6 +120,14 @@ class FakeScanner implements MalwareScanner {
 }
 
 /** Writes content-addressed fake WebP/PDF outputs into the blob store, like the sidecar does in S3. */
+/** Invoice scans of the Phase 9 tests: words per line with optional per-word confidence. */
+const INVOICES: Record<string, { lines: { words: string[]; conf?: number[] }[] }> = {
+  CLEAN: { lines: [{ words: ['INVOICE'] }, { words: ['Invoice', 'No:', 'INV-2026-0042'] }, { words: ['Vendor', 'Globex', 'SARL'] }, { words: ['Date', '05/03/2026'] }, { words: ['Total', '1', '250,00', 'EUR'] }] },
+  DEGRADED: { lines: [{ words: ['INVOICE'] }, { words: ['Invoice', 'No:', 'INV-2026-0099'] }, { words: ['Vendor', 'Acme', 'SA'], conf: [0.95, 0.6, 0.6] }, { words: ['Date', '06/03/2026'] }, { words: ['Total', '2', '400,00', 'EUR'] }] },
+  NOVENDOR: { lines: [{ words: ['INVOICE'] }, { words: ['Invoice', 'No:', 'INV-2026-0100'] }, { words: ['Date', '07/03/2026'] }, { words: ['Total', '10,00', 'EUR'] }] },
+  MEMO: { lines: [{ words: ['Meeting', 'notes'] }] },
+};
+
 class FakeImaging implements ImagingPort {
   calls = { inspect: 0, render: 0, toPdf: 0, textLayer: 0, cleanup: 0, ocr: 0 };
   /** Last `/ocr` request, and an error to throw on the next `/ocr` call. */
@@ -220,7 +228,7 @@ class FakeImaging implements ImagingPort {
     const out = await this.put(
       req.output.bucket,
       req.output.keyPrefix,
-      Buffer.from(`%PDF-1.7 cleaned PAGES=${n} ${src.includes('ARABIC') ? 'ARABIC' : ''} of ${sha(src)}`),
+      Buffer.from(`%PDF-1.7 cleaned PAGES=${n} ${src.includes('ARABIC') ? 'ARABIC' : ''} ${/INV=\w+/.exec(src.toString('latin1'))?.[0] ?? ''} of ${sha(src)}`),
       'application/pdf',
     );
     return {
@@ -241,6 +249,13 @@ class FakeImaging implements ImagingPort {
     }
     const src = await this.source(req);
     const n = this.pagesOf(src);
+    const inv = /INV=(\w+)/.exec(src.toString('latin1'))?.[1];
+    if (inv && INVOICES[inv]) {
+      const lines = INVOICES[inv]!.lines;
+      const flat = lines.flatMap((line, li) => line.words.map((t, wi) => ({ t, x: 0.05 + wi * 0.1, y: 0.1 + li * 0.05, w: 0.08, h: 0.03, c: line.conf?.[wi] ?? 0.95, d: 'ltr' as const })));
+      const page = { pageNo: 1, text: lines.map((l) => l.words.join(' ')).join('\n'), words: flat, confidence: 0.9, dir: 'ltr' as const, language: 'eng', script: 'Latin', rotation: 0, lines: lines.length, truncated: false };
+      return { format: 'pdf', pageCount: 1, pages: [page], searchablePdf: null, engine: { name: 'fake', version: 'tesseract-5' } };
+    }
     const rtl = src.includes('ARABIC');
     const words = rtl ? ['مرحبا', 'بالعالم'] : ['Scanned', 'contract'];
     const pages = (req.pages ?? Array.from({ length: n }, (_, i) => i + 1)).map((p) => ({
@@ -323,6 +338,12 @@ class SpyCore implements CoreIngestPort, PipeAccessPort, PipeAuditPort, PipeEven
     const d = this.byDoc(input.documentId);
     if (d) d.status = input.to;
   }
+  async applyCapturedMetadata(trx: Tx, input: Parameters<NonNullable<CoreIngestPort['applyCapturedMetadata']>>[1]) {
+    await this.real.ingest.applyCapturedMetadata!(trx, input);
+  }
+  readableAclIds(trx: Tx, principal: Principal) {
+    return this.real.access.readableAclIds!(trx, principal);
+  }
   async recordPageCount(trx: Tx, input: RecordPageCountInput) {
     await this.real.ingest.recordPageCount!(trx, input);
     this.pageCounts.set(input.versionId, input.pageCount);
@@ -404,6 +425,8 @@ const as = (t: TestTenant, token: string) => ({
     http().get(url).set('Host', host(t)).set('Authorization', `Bearer ${token}`),
   post: (url: string) =>
     http().post(url).set('Host', host(t)).set('Authorization', `Bearer ${token}`),
+  put: (url: string) => http().put(url).set('Host', host(t)).set('Authorization', `Bearer ${token}`),
+  patch: (url: string) => http().patch(url).set('Host', host(t)).set('Authorization', `Bearer ${token}`),
 });
 const alice = () => as(acme, aliceToken);
 
@@ -1904,5 +1927,296 @@ describe('Phase 8: cleanup, ocr, conversion, admin jobs', () => {
     expect(failedAtOcr).not.toContain('Seq Scan');
     const failedOnly = await explain(kSql`where status = 'failed'`);
     expect(failedOnly).not.toContain('Seq Scan');
+  });
+});
+
+// ---------------------------------------------------------------------------------------------- Phase 9
+
+describe('Phase 9: auto-filing and review', () => {
+  let carol: ReturnType<typeof as>;
+  let ivan: ReturnType<typeof as>;
+  let dana: ReturnType<typeof as>;
+  let bob: ReturnType<typeof as>;
+  let gina: ReturnType<typeof as>;
+  let ivanId = '';
+  let inbox = '';
+  let templateId = '';
+  let receiptId = '';
+  const items: Record<string, { id: string; documentId: string; jobId: string }> = {};
+  const docs: Record<string, { jobId: string; documentId: string }> = {};
+  const withRole = async (who: string, role: string, t: TestTenant = acme) => {
+    const token = await issuer.accessToken(`t-${t.domain.split('.')[0]}`, { subject: `${who}-sub`, name: who });
+    const me = (await as(t, token).get('/api/v1/me').expect(200)).body.user.id as string;
+    await t.assignRole(me, role);
+    return { token, id: me, api: as(t, token) };
+  };
+  const invoice = async (tag: string, variant: string, folderId = inbox) => {
+    const id = await upload(Buffer.concat([fixture('scan.png'), Buffer.from(`\nNOTEXT PAGES=1 INV=${variant} %${tag}`)]), `${tag}.png`, 'image/png');
+    const created = await ingestWith(id, { targetFolderId: folderId });
+    await queue.drain();
+    const j = await job(created.id);
+    docs[tag] = { jobId: created.id, documentId: j.documentId };
+    return j;
+  };
+  const itemOf = async (tag: string) => {
+    const row = await acme.withTenant((trx) => trx.selectFrom('review_item').select(['id', 'document_id', 'job_id']).where('job_id', '=', docs[tag]!.jobId).executeTakeFirstOrThrow());
+    items[tag] = { id: row.id, documentId: row.document_id, jobId: row.job_id };
+    return items[tag]!;
+  };
+  const docStatus = async (id: string) => (await alice().get(`/api/v1/documents/${id}`).expect(200)).body.status as string;
+  const metadata = async (id: string) => (await alice().get(`/api/v1/documents/${id}/metadata`).expect(200)).body;
+
+  beforeAll(async () => {
+    carol = (await withRole('carol', 'admin')).api;
+    const i = await withRole('ivan', 'indexer');
+    ivan = i.api;
+    ivanId = i.id;
+    dana = (await withRole('dana', 'indexer')).api;
+    bob = as(acme, bobToken);
+    const g = await withRole('gina2', 'indexer', globex);
+    gina = g.api;
+    inbox = (await alice().post('/api/v1/folders').send({ parentId: acme.rootFolderId, name: 'Inbox P9' }).expect(201)).body.id;
+  });
+
+  it('T9.01: the template carries classification rules and extraction hints, validated and versioned', async () => {
+    const bad = await carol
+      .post('/api/v1/templates')
+      .send({ name: 'Bad rules', classificationRules: { keywords: [{ pattern: '(a+)+', kind: 'regex' }] }, fields: [{ label: 'X', type: 'text', extractionHints: { regex: { pattern: '(' } } }] })
+      .expect(400);
+    const paths = (bad.body.errors as { path: string }[]).map((e) => e.path);
+    expect(paths).toEqual(['classificationRules.keywords.0.pattern', 'fields.0.extractionHints.regex.pattern']);
+    const shape = await carol.post('/api/v1/templates').send({ name: 'Bad shape', classificationRules: { sources: [{ folderId: inbox, confidence: 2 }] } }).expect(400);
+    expect((shape.body.errors as { path: string }[]).map((e) => e.path)).toEqual(['classificationRules.sources.0.confidence']);
+    const created = await carol
+      .post('/api/v1/templates')
+      .send({
+        key: 'invoice_p9',
+        name: 'Invoice P9',
+        classificationRules: { threshold: 0.8, sources: [{ folderId: inbox, confidence: 0.9 }], keywords: [{ pattern: 'invoice', weight: 2 }, { pattern: 'total', weight: 1 }] },
+        extractionHints: { minConfidence: 0.8, duplicateKey: ['vendor', 'invoice_no'] },
+        fields: [
+          { key: 'invoice_no', label: 'Invoice no', type: 'text', required: true, extractionHints: { anchor: { text: 'Invoice No', position: 'right' }, regex: { pattern: '(INV-\\d{4}-\\d+)' } } },
+          { key: 'vendor', label: 'Vendor', type: 'text', required: true, extractionHints: { anchor: { text: 'Vendor' } } },
+          { key: 'invoice_date', label: 'Invoice date', type: 'date', extractionHints: { anchor: { text: 'Date' } } },
+          { key: 'amount', label: 'Amount', type: 'money', validation: { currency: 'EUR' }, extractionHints: { anchor: { text: 'Total' }, regex: { pattern: '([\\d ,.]+\\d)' } } },
+        ],
+      })
+      .expect(201);
+    templateId = created.body.id;
+    expect(created.body.classificationRules.sources[0].folderId).toBe(inbox);
+    const etag = created.headers.etag as string;
+    const upd = await carol.patch(`/api/v1/templates/${templateId}`).set('If-Match', etag).send({ extractionHints: { minConfidence: 0.8, duplicateKey: ['vendor', 'invoice_no'] } }).expect(200);
+    expect(upd.headers.etag).not.toBe(etag);
+    const receipt = await carol.post('/api/v1/templates').send({ key: 'receipt_p9', name: 'Receipt P9', fields: [{ key: 'paid', label: 'Paid', type: 'number', extractionHints: { anchor: { text: 'Total' }, regex: { pattern: '([\\d ,.]+\\d)' } } }] }).expect(201);
+    receiptId = receipt.body.id;
+    const rules = await carol.get('/api/v1/admin/classification/rules').expect(200);
+    expect(rules.body.items.find((r: { key: string }) => r.key === 'invoice_p9').classificationRules.keywords).toHaveLength(2);
+    await as(acme, aliceToken).get('/api/v1/admin/classification/rules').expect(403);
+  });
+
+  it('T9.20 to T9.22: clean invoices are classified, extracted and filed; the others wait in review', async () => {
+    const clean = await invoice('p9-clean', 'CLEAN');
+    expect(runsOf(clean)).toEqual(['scan:done', 'register:done', 'normalize:done', 'cleanup:done', 'ocr:done', 'classify:done', 'extract:done', 'validate:done', 'file:done']);
+    expect(clean.status).toBe('completed');
+    expect(await docStatus(docs['p9-clean']!.documentId)).toBe('active');
+    const md = await metadata(docs['p9-clean']!.documentId);
+    expect(md.template.key).toBe('invoice_p9');
+    expect(md.values).toMatchObject({ invoice_no: 'INV-2026-0042', vendor: 'Globex SARL', invoice_date: '2026-03-05', amount: { amount: 1250, currency: 'EUR' } });
+    const stored = await acme.withTenant((trx) =>
+      trx.selectFrom('field_value').select(['source', 'confidence', 'bbox']).where('document_id', '=', docs['p9-clean']!.documentId).execute(),
+    );
+    expect(stored).toHaveLength(4);
+    for (const r of stored) {
+      expect(r.source).toBe('extraction');
+      expect(r.confidence).toBeGreaterThan(0.9);
+      expect(r.bbox).toMatchObject({ page: 1 });
+    }
+    const classify = (await acme.withTenant((trx) => trx.selectFrom('ingest_stage_run').select('output').where('job_id', '=', docs['p9-clean']!.jobId).where('stage', '=', 'classify').executeTakeFirstOrThrow())).output;
+    expect(classify).toMatchObject({ status: 'classified', confidence: 1, source: 'rules' });
+
+    const degraded = await invoice('p9-degraded', 'DEGRADED');
+    expect(degraded.status).toBe('review');
+    expect(await docStatus(docs['p9-degraded']!.documentId)).toBe('review');
+    const it1 = await itemOf('p9-degraded');
+    const got = (await ivan.get(`/api/v1/review-items/${it1.id}`).expect(200)).body;
+    expect(got.reasons).toEqual([{ code: 'LOW_CONFIDENCE', field: 'vendor', confidence: 0.6, threshold: 0.8 }]);
+    expect(got.proposed.vendor).toMatchObject({ raw: 'Acme SA', value: 'Acme SA', source: 'extraction', confidence: 0.6 });
+    expect(got.proposed.vendor.bbox).toMatchObject({ page: 1 });
+    expect(got.proposed.amount.value).toEqual({ amount: 2400, currency: 'EUR' });
+    expect(got).toMatchObject({ status: 'open', templateId, claimedByMe: false });
+
+    await invoice('p9-novendor', 'NOVENDOR');
+    const it2 = await itemOf('p9-novendor');
+    const nv = (await ivan.get(`/api/v1/review-items/${it2.id}`).expect(200)).body;
+    expect(nv.reasons).toEqual([{ code: 'REQUIRED_MISSING', field: 'vendor', message: 'Vendor is required' }]);
+
+    // Same vendor and invoice number as the clean one: a duplicate (new bytes, same content).
+    await invoice('p9-dup', 'CLEAN');
+    const it3 = await itemOf('p9-dup');
+    const dup = (await ivan.get(`/api/v1/review-items/${it3.id}`).expect(200)).body;
+    expect(dup.reasons).toMatchObject([{ code: 'POSSIBLE_DUPLICATE', documentIds: [docs['p9-clean']!.documentId] }]);
+
+    // A memo in an unmapped folder has no evidence: untouched, no template, still filed.
+    const memo = await invoice('p9-memo', 'MEMO', acme.rootFolderId);
+    expect(memo.status).toBe('completed');
+    expect(runsOf(memo).slice(-4)).toEqual(['classify:done', 'extract:skipped', 'validate:skipped', 'file:done']);
+    expect((await metadata(docs['p9-memo']!.documentId)).template).toBeNull();
+    // A memo in the Inbox is mapped by folder, extracts nothing and needs a person.
+    await invoice('p9-wrongdoc', 'MEMO');
+    const it4 = await itemOf('p9-wrongdoc');
+    expect((await ivan.get(`/api/v1/review-items/${it4.id}`).expect(200)).body.reasons.map((r: { code: string }) => r.code)).toEqual(['REQUIRED_MISSING', 'REQUIRED_MISSING']);
+  });
+
+  it('the rule test route is a dry run: candidates, matches and the values it would extract', async () => {
+    const r = await carol.post('/api/v1/admin/classification/test').send({ documentId: docs['p9-clean']!.documentId }).expect(200);
+    expect(r.body.best).toMatchObject({ key: 'invoice_p9', confidence: 1 });
+    expect(r.body.best.matches.map((m: { kind: string }) => m.kind).sort()).toEqual(['keyword', 'keyword', 'source']);
+    expect(r.body.values.vendor.raw).toBe('Globex SARL');
+    await alice().post('/api/v1/admin/classification/test').send({ documentId: docs['p9-clean']!.documentId }).expect(403);
+  });
+
+  it('T9.23: the queue needs review.process, lists with filters and a badge count', async () => {
+    await bob.get('/api/v1/review-items').expect(403);
+    const all = (await ivan.get('/api/v1/review-items').expect(200)).body;
+    expect(all.count).toBe(4);
+    expect(all.items.map((i: { id: string }) => i.id)).toEqual([items['p9-degraded']!.id, items['p9-novendor']!.id, items['p9-dup']!.id, items['p9-wrongdoc']!.id]);
+    const low = (await ivan.get('/api/v1/review-items?reason=LOW_CONFIDENCE').expect(200)).body;
+    expect(low.items).toHaveLength(1);
+    expect((await ivan.get('/api/v1/review-items?reason=POSSIBLE_DUPLICATE').expect(200)).body.items).toHaveLength(1);
+    expect((await ivan.get(`/api/v1/review-items?templateId=${templateId}&claimed=unclaimed&limit=2`).expect(200)).body.nextCursor).not.toBeNull();
+    expect((await ivan.get(`/api/v1/review-items?folderId=${inbox}`).expect(200)).body.items).toHaveLength(4);
+    expect((await ivan.get('/api/v1/review-items?claimed=me').expect(200)).body.items).toHaveLength(0);
+  });
+
+  it('claims are leases: a second reviewer gets 409 until release or expiry, and work needs the claim', async () => {
+    const id = items['p9-degraded']!.id;
+    await ivan.put(`/api/v1/review-items/${id}`).send({ values: { vendor: { value: 'X' } } }).expect(409).expect((r) => expect(r.body.code).toBe('REVIEW_NOT_CLAIMED'));
+    const claimed = await ivan.post(`/api/v1/review-items/${id}/claim`).expect(200);
+    expect(claimed.body).toMatchObject({ status: 'claimed', claimedByMe: true, claimedBy: { id: ivanId } });
+    await dana.post(`/api/v1/review-items/${id}/claim`).expect(409).expect((r) => expect(r.body.code).toBe('REVIEW_CLAIMED'));
+    await dana.put(`/api/v1/review-items/${id}`).send({ values: {} }).expect(409);
+    expect((await dana.get(`/api/v1/review-items/${id}`).expect(200)).body).toMatchObject({ status: 'claimed', claimedByMe: false });
+    expect((await ivan.get('/api/v1/review-items?claimed=me').expect(200)).body.items).toHaveLength(1);
+    expect((await dana.get('/api/v1/review-items?claimed=others').expect(200)).body.items).toHaveLength(1);
+    await ivan.post(`/api/v1/review-items/${id}/release`).expect(200).expect((r) => expect(r.body.status).toBe('open'));
+    await dana.post(`/api/v1/review-items/${id}/claim`).expect(200);
+    // The lease expires: ivan takes over.
+    await acme.withTenant((trx) => kSql`update review_item set lease_until = now() - interval '1 minute' where id = ${id}::uuid`.execute(trx));
+    expect((await ivan.get(`/api/v1/review-items/${id}`).expect(200)).body.status).toBe('open');
+    await ivan.post(`/api/v1/review-items/${id}/claim`).expect(200);
+    await dana.post(`/api/v1/review-items/${id}/release`).expect(409);
+  });
+
+  it('click-to-capture reads the word under a point, then submit resumes the job at validate with source review', async () => {
+    const id = items['p9-degraded']!.id;
+    // "Acme" sits at x 0.15..0.23, y 0.2..0.23 (third line).
+    const cap = await ivan.post(`/api/v1/review-items/${id}/capture`).send({ fieldKey: 'vendor', page: 1, x: 0.18, y: 0.21 }).expect(200);
+    expect(cap.body.captured).toMatchObject({ raw: 'Acme', source: 'review', confidence: 0.6 });
+    expect(cap.body.captured.bbox.page).toBe(1);
+    const box = await ivan.post(`/api/v1/review-items/${id}/capture`).send({ fieldKey: 'vendor', page: 1, x: 0.14, y: 0.19, w: 0.2, h: 0.05 }).expect(200);
+    expect(box.body.captured.raw).toBe('Acme SA');
+    expect((await ivan.post(`/api/v1/review-items/${id}/capture`).send({ fieldKey: 'vendor', page: 1, x: 0.9, y: 0.9 }).expect(200)).body.captured).toBeNull();
+    await ivan.post(`/api/v1/review-items/${id}/capture`).send({ fieldKey: 'nope', page: 1, x: 0.1, y: 0.1 }).expect(400);
+
+    const saved = await ivan.put(`/api/v1/review-items/${id}`).send({ values: { vendor: { value: 'Acme SA', bbox: box.body.captured.bbox } } }).expect(200);
+    expect(saved.body.draft.values.vendor).toMatchObject({ value: 'Acme SA', source: 'review', confidence: 1 });
+    await ivan.put(`/api/v1/review-items/${id}`).set('If-Match', 'W/"999"').send({ values: {} }).expect(412);
+
+    const done = await ivan.post(`/api/v1/review-items/${id}/submit`).send({}).expect(200);
+    expect(done.body.status).toBe('resolved');
+    expect((await ivan.get('/api/v1/review-items').expect(200)).body.count).toBe(3);
+    expect((await job(docs['p9-degraded']!.jobId)).status).toBe('queued');
+    await queue.drain();
+    const j = await job(docs['p9-degraded']!.jobId);
+    expect(j.status).toBe('completed');
+    expect(runsOf(j).slice(-3)).toEqual(['validate:done', 'validate:done', 'file:done']);
+    expect(await docStatus(docs['p9-degraded']!.documentId)).toBe('active');
+    const md = await metadata(docs['p9-degraded']!.documentId);
+    expect(md.values).toMatchObject({ vendor: 'Acme SA', invoice_no: 'INV-2026-0099', amount: { amount: 2400, currency: 'EUR' } });
+    const rows = await acme.withTenant((trx) =>
+      trx.selectFrom('field_value as v').innerJoin('template_field as f', 'f.id', 'v.field_id').select(['f.key', 'v.source', 'v.confidence']).where('v.document_id', '=', docs['p9-degraded']!.documentId).execute(),
+    );
+    expect(rows.find((r) => r.key === 'vendor')).toMatchObject({ source: 'review', confidence: 1 });
+    await ivan.post(`/api/v1/review-items/${id}/submit`).send({}).expect(409).expect((r) => expect(r.body.code).toBe('REVIEW_CLOSED'));
+    const hist = (await alice().get(`/api/v1/documents/${docs['p9-degraded']!.documentId}/metadata/history`).expect(200)).body;
+    expect(JSON.stringify(hist)).toContain('Acme SA');
+  });
+
+  it('a submit that leaves a required field empty is refused with the field list; reclassify extracts for another template', async () => {
+    const id = items['p9-novendor']!.id;
+    await ivan.post(`/api/v1/review-items/${id}/claim`).expect(200);
+    const refused = await ivan.post(`/api/v1/review-items/${id}/submit`).send({}).expect(422);
+    expect(refused.body.code).toBe('METADATA_INVALID');
+    expect(refused.body.errors[0]).toMatchObject({ field: 'vendor', code: 'required' });
+    await ivan.post(`/api/v1/review-items/${id}/reclassify`).send({ templateId: randomUUID() }).expect(400);
+    const re = await ivan.post(`/api/v1/review-items/${id}/reclassify`).send({ templateId: receiptId }).expect(200);
+    expect(re.body.templateId).toBe(receiptId);
+    expect(re.body.proposed.paid).toMatchObject({ raw: '10,00', value: 10 });
+    expect(re.body.reasons).toEqual([]);
+    const sub = await ivan.post(`/api/v1/review-items/${id}/submit`).send({}).expect(200);
+    expect(sub.body.status).toBe('resolved');
+    await queue.drain();
+    expect((await job(docs['p9-novendor']!.jobId)).status).toBe('completed');
+    expect((await metadata(docs['p9-novendor']!.documentId)).template.key).toBe('receipt_p9');
+  });
+
+  it('reject cancels the job, marks the document failed and keeps the original', async () => {
+    const id = items['p9-dup']!.id;
+    await ivan.post(`/api/v1/review-items/${id}/reject`).send({ reason: 'already filed' }).expect(409).expect((r) => expect(r.body.code).toBe('REVIEW_NOT_CLAIMED'));
+    await ivan.post(`/api/v1/review-items/${id}/claim`).expect(200);
+    await ivan.post(`/api/v1/review-items/${id}/reject`).send({ reason: '' }).expect(400);
+    const rej = await ivan.post(`/api/v1/review-items/${id}/reject`).send({ reason: 'already filed' }).expect(200);
+    expect(rej.body.status).toBe('rejected');
+    expect((await job(docs['p9-dup']!.jobId)).status).toBe('cancelled');
+    expect(await docStatus(docs['p9-dup']!.documentId)).toBe('failed');
+    // Cancelling a job that waits in review takes its item along.
+    await alice().post(`/api/v1/ingest/${docs['p9-wrongdoc']!.jobId}/cancel`).expect(200);
+    expect((await ivan.get(`/api/v1/review-items/${items['p9-wrongdoc']!.id}`).expect(200)).body.status).toBe('rejected');
+    expect((await ivan.get('/api/v1/review-items').expect(200)).body.count).toBe(0);
+  });
+
+  it('review items of one workspace are 404 in another, and events and audit rows exist', async () => {
+    const id = items['p9-degraded']!.id;
+    await gina.get(`/api/v1/review-items/${id}`).expect(404);
+    await gina.post(`/api/v1/review-items/${id}/claim`).expect(404);
+    expect((await gina.get('/api/v1/review-items').expect(200)).body).toMatchObject({ items: [], count: 0 });
+    const kinds = core.events.filter((e) => e.type === 'review.updated' && (e.payload as { reviewItemId: string }).reviewItemId === id).map((e) => (e.payload as { kind: string }).kind);
+    expect(kinds).toEqual(expect.arrayContaining(['created', 'claimed', 'released', 'draft', 'resolved']));
+    const actions = core.audit.filter((a) => a.resourceId === id).map((a) => a.action);
+    expect(actions).toEqual(expect.arrayContaining(['review.created', 'review.claimed', 'review.released', 'review.draft_saved', 'review.submitted']));
+  });
+
+  it('the queue list uses the queue index (forced RLS hides planner stats, so the plan is checked on real rows)', async () => {
+    const docId = docs['p9-clean']!.documentId;
+    await acme.withTenant((trx) =>
+      kSql`insert into ingest_job (tenant_id, id, source, profile, status, stage, created_by, target_folder_id, errors)
+           select ${acme.id}::uuid, gen_random_uuid(), 'upload', 'full', 'review', 'validate', ${ivanId}::uuid, ${acme.rootFolderId}::uuid, '[]'::jsonb
+           from generate_series(1, 4000) n`.execute(trx),
+    );
+    await acme.withTenant((trx) =>
+      kSql`insert into review_item (tenant_id, id, job_id, document_id, status, reasons, reason_codes, created_at)
+           select j.tenant_id, gen_random_uuid(), j.id, ${docId}::uuid,
+                  case when row_number() over () % 4 = 0 then 'resolved' else 'open' end,
+                  '[]'::jsonb, array['LOW_CONFIDENCE'], now() - (row_number() over () || ' seconds')::interval
+           from ingest_job j where j.status = 'review' and j.stage = 'validate' and not exists (select 1 from review_item r where r.job_id = j.id)`.execute(trx),
+    );
+    const owner = Db.connect({ connectionString: db.url('dms_owner'), max: 1 });
+    try {
+      await owner.tx({ tenantId: acme.id }, (trx) => kSql`analyze review_item`.execute(trx));
+    } finally {
+      await owner.destroy();
+    }
+    const plan = await acme.withTenant(async (trx) => {
+      const r = await kSql<{ 'QUERY PLAN': unknown }>`explain (format json)
+        select ri.id from review_item ri join document d on d.id = ri.document_id and d.tenant_id = ri.tenant_id
+        where d.deleted_at is null and ri.status in ('open', 'claimed') and ri.reason_codes @> array['LOW_CONFIDENCE']::text[]
+        order by ri.created_at, ri.id limit 51`.execute(trx);
+      return JSON.stringify(r.rows[0]!['QUERY PLAN']);
+    });
+    expect(plan).toContain('review_item_queue_idx');
+    expect(plan).not.toContain('"Seq Scan","Parallel Aware":false,"Async Capable":false,"Relation Name":"review_item"');
+    const page = (await ivan.get('/api/v1/review-items?limit=50').expect(200)).body;
+    expect(page.items).toHaveLength(50);
+    expect(page.count).toBe(3000);
   });
 });

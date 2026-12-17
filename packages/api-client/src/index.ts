@@ -35,6 +35,8 @@ export * from './phase5/api';
 export * from './phase5/wire';
 // Phase 8 adapter (admin pipeline, OCR language choices, realtime stream URL), see docs/planning/phase8-interfaces.md.
 export * from './phase8/api';
+// Phase 9 adapter (review queue and workbench, classification admin, template rules save), see docs/planning/phase9-interfaces.md.
+export * from './phase9/api';
 export * as schemas from './schemas';
 export {
   ApiError,

@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { CreateIngestRequestDuplicatePolicy } from './createIngestRequestDuplicatePolicy';
+import type { IngestManifest } from './ingestManifest';
 import type { OcrLanguage } from './ocrLanguage';
 import type { CreateIngestRequestProfile } from './createIngestRequestProfile';
 
@@ -13,6 +14,7 @@ export interface CreateIngestRequest {
   /** @maxLength 2000 */
   comment?: string;
   duplicatePolicy?: CreateIngestRequestDuplicatePolicy;
+  manifest?: IngestManifest;
   ocrLanguage?: OcrLanguage;
   profile?: CreateIngestRequestProfile;
   /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */

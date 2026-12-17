@@ -260,6 +260,46 @@ function linkBody(c: Ctx, l: MockLink, selfId: string): DocumentLink | null {
   } as DocumentLink;
 }
 
+const regexError = (pattern: unknown): string | null => {
+  if (typeof pattern !== 'string' || !pattern) return 'A pattern is required';
+  try {
+    new RegExp(pattern);
+    return null;
+  } catch {
+    return 'This is not a valid regular expression';
+  }
+};
+
+/** Validation of the Phase 9 template configuration (T9.01): the paths match what CORE reports (`classificationRules.keywords.0.pattern`). */
+function checkRules(rules: unknown, hints: unknown): PathError[] {
+  const errors: PathError[] = [];
+  const r = rules as { threshold?: number; keywords?: Array<{ pattern?: string; kind?: string; weight?: number }>; sources?: Array<{ folderId?: string; origin?: string }> } | null | undefined;
+  if (r) {
+    if (r.threshold !== undefined && (r.threshold < 0 || r.threshold > 1)) errors.push({ path: 'classificationRules.threshold', message: 'Must be between 0 and 1' });
+    (r.keywords ?? []).forEach((k, i) => {
+      if (!k.pattern) errors.push({ path: `classificationRules.keywords.${i}.pattern`, message: 'A pattern is required' });
+      else if (k.kind === 'regex' && regexError(k.pattern)) errors.push({ path: `classificationRules.keywords.${i}.pattern`, message: regexError(k.pattern)! });
+      if (k.weight !== undefined && (k.weight < 0.01 || k.weight > 100)) errors.push({ path: `classificationRules.keywords.${i}.weight`, message: 'Must be between 0.01 and 100' });
+    });
+    (r.sources ?? []).forEach((s, i) => {
+      if (!s.folderId && !s.origin) errors.push({ path: `classificationRules.sources.${i}`, message: 'folderId or origin is required' });
+    });
+  }
+  const h = hints as { minConfidence?: number } | null | undefined;
+  if (h && h.minConfidence !== undefined && (h.minConfidence < 0 || h.minConfidence > 1)) errors.push({ path: 'extractionHints.minConfidence', message: 'Must be between 0 and 1' });
+  return errors;
+}
+
+function checkFieldHints(h: Record<string, unknown>): PathError[] {
+  const errors: PathError[] = [];
+  const rx = h.regex as { pattern?: string } | undefined;
+  if (rx && regexError(rx.pattern)) errors.push({ path: 'extractionHints.regex.pattern', message: regexError(rx.pattern)! });
+  const anchor = h.anchor as { text?: string; regex?: boolean } | undefined;
+  if (anchor && !anchor.text) errors.push({ path: 'extractionHints.anchor.text', message: 'The label text is required' });
+  if (anchor?.regex && anchor.text && regexError(anchor.text)) errors.push({ path: 'extractionHints.anchor.text', message: regexError(anchor.text)! });
+  return errors;
+}
+
 export const phase4Handlers: HttpHandler[] = [
   /* -------------------------------------------------------------- templates (T4.01) */
   http.get('*/api/v1/templates', ({ request }) => {
@@ -342,6 +382,12 @@ export const phase4Handlers: HttpHandler[] = [
       if (body.status === 'draft' && usage(c.world, t.id).count > 0) return conflict('A template in use cannot go back to draft');
       t.status = body.status;
     }
+    if (body.classificationRules !== undefined || body.extractionHints !== undefined) {
+      const errors = checkRules(body.classificationRules, body.extractionHints);
+      if (errors.length) return badRequest(errors);
+      if (body.classificationRules !== undefined) t.classificationRules = body.classificationRules as Template['classificationRules'];
+      if (body.extractionHints !== undefined) t.extractionHints = body.extractionHints as Template['extractionHints'];
+    }
     if (body.fieldOrder) {
       const first = body.fieldOrder.map((id) => t.fields.find((f) => f.id === id)).filter((f): f is TemplateField => !!f);
       const rest = [...t.fields].sort((a, b) => a.position - b.position).filter((f) => !first.includes(f));
@@ -397,6 +443,10 @@ export const phase4Handlers: HttpHandler[] = [
     const errors = checkFieldDefinition({ key: next.key, type: next.type, multi: next.multi, validation: next.validation as FieldDef['validation'], defaultValue: next.defaultValue });
     if (errors.length) return badRequest(errors);
     if (next.key !== old.key && t.fields.some((x) => x.key === next.key)) return conflict(`The key "${next.key}" is already used in this template`, 'NAME_CONFLICT');
+    if (body.extractionHints) {
+      const hintErrors = checkFieldHints(body.extractionHints as Record<string, unknown>);
+      if (hintErrors.length) return badRequest(hintErrors);
+    }
     let fields = t.fields.map((f) => (f.id === old.id ? next : f));
     if (body.position !== undefined) {
       const sorted = [...fields].sort((a, b) => a.position - b.position).filter((f) => f.id !== old.id);

@@ -3,12 +3,14 @@ import { newId } from '@dms/contracts';
 import { DocumentCaptured, DocumentUnlocked, DocumentVersionCreated } from '@dms/contracts/events';
 import { canAddVersion, type DocumentStatus } from '@dms/domain/lifecycle';
 import { sql, type Tx } from '@dms/db';
+import { applyCapturedMetadata } from '../metadata/captured-values.js';
 import { AuditService, type AuditActor } from '../audit/audit.service.js';
 import { AppError } from '../platform/errors.js';
 import { OutboxService } from '../platform/outbox.service.js';
 import type {
   CoreIngestPort,
   FileFromIngestInput,
+  ApplyCapturedMetadataInput,
   RecordPageCountInput,
   RegisterFromIngestInput,
   RegisterFromIngestResult,
@@ -189,6 +191,10 @@ export class CoreIngestService implements CoreIngestPort {
       }
       return;
     }
+    if (input.to === 'review') {
+      if (doc.status === 'processing') await this.lifecycle.transition(trx, input.documentId, 'review', { stage, actor: SYSTEM });
+      return; // already in review (or past it): a replay
+    }
     if (input.to === 'processing') {
       if (doc.status === 'processing') {
         if (doc.processing_stage !== stage) await trx.updateTable('document').set({ processing_stage: stage }).where('id', '=', input.documentId).execute();
@@ -199,9 +205,25 @@ export class CoreIngestService implements CoreIngestPort {
       }
       return; // already filed/active: a replay
     }
-    if (doc.status === 'captured' || doc.status === 'processing') {
+    if (doc.status === 'review') await this.lifecycle.transition(trx, input.documentId, 'processing', { stage, actor: SYSTEM });
+    if (doc.status === 'captured' || doc.status === 'processing' || doc.status === 'review') {
       await this.lifecycle.transition(trx, input.documentId, 'failed', { reason: input.reason ?? null, stage, actor: SYSTEM });
     }
+  }
+
+  async applyCapturedMetadata(trx: Tx, input: ApplyCapturedMetadataInput): Promise<void> {
+    await applyCapturedMetadata(
+      trx,
+      { audit: this.audit, outbox: this.outbox },
+      {
+        documentId: input.documentId,
+        templateId: input.templateId,
+        userId: input.userId,
+        via: input.via,
+        actor: input.via === 'review' ? { type: 'user', id: input.userId } : { type: 'system', id: null, onBehalfOf: input.userId },
+        values: input.values.map((v) => ({ fieldKey: v.fieldKey, value: v.value as never, confidence: v.confidence, source: v.source === 'import' ? 'extraction' : v.source, bbox: v.bbox })),
+      },
+    );
   }
 
   async recordPageCount(trx: Tx, input: RecordPageCountInput): Promise<void> {

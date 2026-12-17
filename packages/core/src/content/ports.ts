@@ -62,6 +62,11 @@ export interface PipeAccessPort {
    * invalidation) owns the answer. Never grants content access.
    */
   hasPermission(principal: Principal, permission: string): Promise<boolean>;
+  /**
+   * Phase 9 (review queue): ids of the ACLs the principal can read (READ_META), for list queries over documents.
+   * Optional: hand-built test adapters may omit it (then lists are not ACL-filtered, which only tests do).
+   */
+  readableAclIds?(trx: Tx, principal: Principal): Promise<string[]>;
 }
 
 export interface PipeAuditEntry {
@@ -69,7 +74,7 @@ export interface PipeAuditEntry {
   action: string;
   /** Acting user; null for the system (pipeline without a user). */
   actorId: string | null;
-  resourceType: 'upload' | 'ingest_job' | 'document';
+  resourceType: 'upload' | 'ingest_job' | 'document' | 'review_item';
   resourceId: string;
   documentId?: string;
   versionNo?: number;

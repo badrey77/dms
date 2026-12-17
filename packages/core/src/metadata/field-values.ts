@@ -180,14 +180,22 @@ export async function readValues(trx: Tx, documentId: string, fields: readonly F
 }
 
 /** Replace the values of these fields (null = delete). */
-export async function writeValues(trx: Tx, documentId: string, items: readonly { field: FieldRow; value: MetadataValue }[], source: 'user' | 'extraction' | 'import' | 'lookup' = 'user'): Promise<void> {
+export type ValueSource = 'user' | 'extraction' | 'import' | 'lookup' | 'review';
+export interface ValueProvenance {
+  source?: ValueSource;
+  confidence?: number | null;
+  /** Where on the page the value was read: `{page, x, y, w, h}` (0..1, OCR word coordinates). */
+  bbox?: { page: number; x: number; y: number; w: number; h: number } | null;
+}
+
+export async function writeValues(trx: Tx, documentId: string, items: readonly ({ field: FieldRow; value: MetadataValue } & ValueProvenance)[], source: ValueSource = 'user'): Promise<void> {
   if (!items.length) return;
   await trx
     .deleteFrom('field_value')
     .where('document_id', '=', documentId)
     .where(sql<SqlBool>`field_id = any(${sql.val(items.map((i) => i.field.id))}::uuid[])`)
     .execute();
-  const rows = items.flatMap(({ field, value }) =>
+  const rows = items.flatMap(({ field, value, source: itemSource, confidence, bbox }) =>
     value === null
       ? []
       : (Array.isArray(value) ? value : [value]).map((v, ordinal) => ({
@@ -196,7 +204,9 @@ export async function writeValues(trx: Tx, documentId: string, items: readonly {
           document_id: documentId,
           field_id: field.id,
           ordinal,
-          source,
+          source: itemSource ?? source,
+          confidence: confidence ?? null,
+          bbox: bbox ? JSON.stringify(bbox) : null,
           ...toColumns(field.type, v),
         })),
   );

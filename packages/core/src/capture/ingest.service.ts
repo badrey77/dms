@@ -16,6 +16,7 @@ import {
   type DuplicatePolicy,
   type IngestJob,
   type IngestJobPage,
+  type IngestManifest,
   type IngestProfile,
   type IngestSource,
   type ListIngestQuery,
@@ -60,6 +61,8 @@ export interface CreateIngestJobInput {
   comment?: string;
   /** OCR language option (tesseract spec or `auto`), see `OcrLanguageResolver`. */
   ocrLanguage?: string;
+  /** Capture manifest (T9.21). */
+  manifest?: IngestManifest;
   idempotencyKey?: string;
   requestHash?: string;
   traceparent?: string;
@@ -150,6 +153,7 @@ export class IngestService {
         ...(body.duplicatePolicy && { duplicatePolicy: body.duplicatePolicy }),
         ...(body.comment !== undefined && { comment: body.comment }),
         ...(body.ocrLanguage && { ocrLanguage: body.ocrLanguage }),
+        ...(body.manifest && { manifest: body.manifest }),
         idempotencyKey,
         requestHash: requestHash(body),
         ...(opts.traceparent && { traceparent: opts.traceparent }),
@@ -247,7 +251,7 @@ export class IngestService {
         target_document_id: input.target.kind === 'document' ? input.target.documentId : null,
         duplicate_policy: input.duplicatePolicy ?? 'allow',
         comment: input.comment ?? null,
-        options: JSON.stringify(input.ocrLanguage ? { ocrLanguage: input.ocrLanguage } : {}),
+        options: JSON.stringify({ ...(input.ocrLanguage && { ocrLanguage: input.ocrLanguage }), ...(input.manifest && { manifest: input.manifest }) }),
         traceparent: input.traceparent ?? null,
       })
       .execute();
@@ -456,6 +460,13 @@ export class IngestService {
           reason: 'CANCELLED',
         });
       }
+      // A job waiting in review takes its review item with it (Phase 9).
+      await trx
+        .updateTable('review_item')
+        .set({ status: 'rejected', decision: JSON.stringify({ reason: 'job cancelled', rejectedBy: userId }), claimed_by: null, lease_until: null, resolved_at: new Date(), row_version: sql<number>`row_version + 1` })
+        .where('job_id', '=', id)
+        .where('status', 'in', ['open', 'claimed'])
+        .execute();
       await this.audit.record(trx, {
         action: 'ingest.cancelled',
         actorId: userId,

@@ -30,6 +30,7 @@
     "demo:phase6": "node tools/demo/phase6.mjs",
     "demo:phase7": "node tools/demo/phase7.mjs",
     "demo:phase8": "node tools/demo/phase8.mjs",
+    "demo:phase9": "node tools/demo/phase9.mjs",
     "demo:break-sidecar": "node tools/demo/sidecar-fault.mjs break",
     "demo:fix-sidecar": "node tools/demo/sidecar-fault.mjs fix",
     "demo:fixtures:phase8": "node tools/demo/fixtures/generate-big-pdf.mjs",

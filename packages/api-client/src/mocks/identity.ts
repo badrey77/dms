@@ -74,7 +74,7 @@ function systemRoles(): Role[] {
       name: 'Indexer',
       description: 'Works the review queue.',
       system: true,
-      permissions: ['capture.review'],
+      permissions: ['capture.review', 'review.process'],
       userCount: 0,
       rowVersion: 1,
     },

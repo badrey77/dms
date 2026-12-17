@@ -9,6 +9,7 @@ import { SessionExpiryWarning } from '../features/auth/SessionExpiryWarning';
 import { useSignOut } from '../features/auth/useSignOut';
 import { TenantLogo } from '../features/tenant/branding';
 import { GlobalSearch } from '../features/search/GlobalSearch';
+import { useReviewCount } from '../features/review/queries';
 import { startRealtime } from '../lib/realtime';
 import { useOnlineStatus } from './useOnlineStatus';
 
@@ -106,6 +107,9 @@ interface NavItem {
   label: string;
   icon: IconName;
   end?: boolean;
+  /** A count shown next to the label (read as part of the name). */
+  badge?: number;
+  badgeLabel?: string;
 }
 
 function NavList({ items, labelledBy }: { items: NavItem[]; labelledBy?: string }) {
@@ -125,6 +129,12 @@ function NavList({ items, labelledBy }: { items: NavItem[]; labelledBy?: string 
           >
             <Icon name={item.icon} size={18} />
             <span className="sr-only md:not-sr-only">{item.label}</span>
+            {item.badge ? (
+              <span data-testid="nav-badge" className="ms-auto min-w-5 h-5 px-1 rounded-full bg-ink text-white text-xs font-semibold inline-flex items-center justify-center">
+                {item.badge}
+                <span className="sr-only"> {item.badgeLabel}</span>
+              </span>
+            ) : null}
           </NavLink>
         </li>
       ))}
@@ -136,11 +146,13 @@ function NavList({ items, labelledBy }: { items: NavItem[]; labelledBy?: string 
 function SideNav() {
   const { t } = useTranslation();
   const { can } = useAccess();
+  const reviewCount = useReviewCount();
   const items: NavItem[] = [
     { to: '/', label: t('nav.home'), icon: 'home', end: true },
     { to: '/browse', label: t('nav.browse'), icon: 'browse' },
     { to: '/search', label: t('nav.search'), icon: 'search', end: true },
     { to: '/search/saved', label: t('nav.savedSearches'), icon: 'bookmark' },
+    ...(can('review.process') ? [{ to: '/review', label: t('nav.review'), icon: 'check' as const, badge: reviewCount, badgeLabel: t('nav.reviewBadge', { count: reviewCount }) }] : []),
     { to: '/uploads', label: t('nav.uploads'), icon: 'inbox' },
     { to: '/trash', label: t('nav.trash'), icon: 'trash' },
   ];

@@ -53,6 +53,15 @@ export const routes: RouteObject[] = [
                 path: 'search/saved',
                 lazy: async () => ({ Component: (await import('../features/search/SavedSearchesPage')).SavedSearchesPage }),
               },
+              {
+                // Review queue S14 and workbench S15 (Phase 9, `review.process`).
+                path: 'review',
+                lazy: async () => ({ Component: (await import('../features/review/ReviewQueuePage')).ReviewQueuePage }),
+              },
+              {
+                path: 'review/:itemId',
+                lazy: async () => ({ Component: (await import('../features/review/ReviewWorkbenchPage')).ReviewWorkbenchPage }),
+              },
               { path: 'uploads', element: <MyUploadsPage /> },
               { path: 'trash', element: <TrashPage /> },
               {
@@ -82,6 +91,11 @@ export const routes: RouteObject[] = [
                 // Admin → Templates (A3, T4.42): list, then New / Edit (`:templateId` = "new" for a new one).
                 path: 'admin/templates',
                 lazy: async () => ({ Component: (await import('../features/admin/AdminTemplatesPage')).AdminTemplatesPage }),
+              },
+              {
+                // Auto-filing rules of a template (T9.43): classification rules, extraction hints, test against a document.
+                path: 'admin/templates/:templateId/autofile',
+                lazy: async () => ({ Component: (await import('../features/admin/TemplateRulesPage')).TemplateRulesPage }),
               },
               {
                 path: 'admin/templates/:templateId',

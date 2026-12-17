@@ -8,7 +8,7 @@
 import type { TemplateClassificationRules } from './templateClassificationRules';
 import type { TemplateDescription } from './templateDescription';
 import type { TemplateDocType } from './templateDocType';
-import type { TemplateExtractionHints } from './templateExtractionHints';
+import type { TemplateExtractionHintsProperty } from './templateExtractionHintsProperty';
 import type { TemplateField } from './templateField';
 import type { TemplateStatus } from './templateStatus';
 
@@ -18,7 +18,7 @@ export interface Template {
   createdAt: string;
   description: TemplateDescription;
   docType: TemplateDocType;
-  extractionHints: TemplateExtractionHints;
+  extractionHints: TemplateExtractionHintsProperty;
   fields: TemplateField[];
   /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   id: string;
