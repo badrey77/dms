@@ -39,6 +39,9 @@ const probes = {
   // Phase 7: isolation (platform vs tenant tokens, tenant admin routes), then the platform API, quotas, metering + webhook,
   // suspend/reactivate and support access (tools/demo/phase7-probe.mjs). The browser script is the UI stream's phase7.demo.ts.
   7: ['tools/demo/cross-tenant-probe.mjs', 'tools/isolation/run.mjs', 'tools/demo/phase7-probe.mjs'],
+  // Phase 8: isolation again, then realtime stream, OCR (English and Arabic scans), conversion, language settings,
+  // break/fix sidecar and retry from ocr (tools/demo/phase8-probe.mjs). The browser script is the UI stream's phase8.demo.ts.
+  8: ['tools/demo/cross-tenant-probe.mjs', 'tools/isolation/run.mjs', 'tools/demo/phase8-probe.mjs'],
 };
 for (const probe of probes[phase] ?? []) {
   console.log(`\n== Phase ${phase}: ${probe}`);
