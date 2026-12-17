@@ -183,4 +183,15 @@ describe('Arabic search (T8.02)', () => {
     expect(snippet).toContain('الإِيجَارِ');
     expect(snippet).toMatch(/<mark>[^<]*الإِيجَارِ[^<]*<\/mark>/);
   });
+
+  it('the folded query is a plan-time constant, not evaluated per row (EXPLAIN under forced RLS)', async () => {
+    const plan = await acme.withTenant(async (trx) => {
+      const r = await sql<{ 'QUERY PLAN': unknown }>`explain (format json)
+        select id from search_page where tsv @@ plainto_tsquery('dms_search'::regconfig, dms_fold('الأيجار'))`.execute(trx);
+      return JSON.stringify(r.rows[0]!['QUERY PLAN']);
+    });
+    // Under forced RLS the planner filters on tsv (leakproof limit noted in migration 0020), as before; dms_fold adds no per-row call.
+    expect(plan).toContain("'الايجار'");
+    expect(plan).not.toContain('dms_fold');
+  });
 });
