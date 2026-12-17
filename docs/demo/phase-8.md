@@ -17,7 +17,7 @@ pnpm i
 pnpm demo:phase8
 ```
 
-`demo:phase8` runs `demo:phase7` (the stack with the imaging sidecar (Tesseract `eng ara fas urd`) and Gotenberg, acme and
+`demo:phase8` runs `demo:phase7` (the stack with the imaging sidecar (Tesseract `eng ara fas urd fra`) and Gotenberg, acme and
 globex, users, documents), then checks both services answer, and generates `tools/demo/fixtures/big-1gb.pdf` (1,000,000,000
 bytes, git-ignored; `--skip-big` skips it). Fixtures in `tools/demo/fixtures/`: `scan-contract-300dpi.tif`, `memo.docx`,
 `scan-arabic-letter.tif`.

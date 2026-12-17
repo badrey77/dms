@@ -27,7 +27,7 @@ client are the source of truth for API shapes; the sidecar contract is the commi
   used. Unknown data gives `422 UNSUPPORTED_LANGUAGE`.
 * `rotation`: degrees clockwise the scan was turned for recognition (OSD, confidence >= 2); boxes are already mapped back to
   the source frame.
-* Installed data: `eng ara fas urd osd` (Debian packages = tessdata_fast; sizes and the `tessdata_best` swap are in the sidecar README).
+* Installed data: `eng ara fas urd fra osd` (Debian packages = tessdata_fast; sizes and the `tessdata_best` swap are in the sidecar README).
 * Calls take minutes on big scans: `IMAGING_OCR_TIMEOUT_MS` (client, default 330 s) vs `IMAGING_OCR_TIMEOUT_SECONDS` (sidecar, 300).
   The worker sends at most 10 pages per `/ocr` call and cleans at most 100 pages per `/cleanup` call.
 

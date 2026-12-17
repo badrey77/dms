@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * `pnpm demo:phase8` (T8.90): the Phase 7 stack and seed (`phase7.mjs` -> ... -> phase0: tenants acme and globex, users,
- * documents; the stack build includes the imaging image with Tesseract (eng, ara, fas, urd) and Gotenberg), then the
+ * documents; the stack build includes the imaging image with Tesseract (eng, ara, fas, urd, fra) and Gotenberg), then the
  * Phase 8 prerequisites (docs/planning/phase8-interfaces.md §5):
  *
  *  - imaging (OCR sidecar) and gotenberg (Office to PDF) are up and answering;

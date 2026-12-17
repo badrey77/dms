@@ -55,10 +55,10 @@ python -m venv .venv
 
 ## OCR (Phase 8)
 
-- **Engine:** Tesseract 5.3 through its CLI (one `--psm 3` run per page, hOCR out), OSD (`--psm 0`) for page orientation and
+- **Engine:** Tesseract 5.3 through its CLI (one `--psm 3` run per page, plus a `--psm 6` pass on right-to-left pages; hOCR out), OSD (`--psm 0`) for page orientation and
   script. `ocrmypdf` 17 only builds the optional searchable PDF (`searchablePdf: true`, off in the pipeline): its text layer for
   right-to-left text comes out in visual word order, so words and text are never taken from it (the pytest checks this).
-- **Languages** (Debian `tesseract-ocr-*` = tessdata_fast LSTM models): `eng` 4.1 MB, `ara` 1.4 MB, `fas` 0.4 MB, `urd` 1.4 MB,
+- **Languages** (Debian `tesseract-ocr-*` = tessdata_fast LSTM models): `eng` 4.1 MB, `ara` 1.4 MB, `fas` 0.4 MB, `urd` 1.4 MB, `fra` ~1 MB,
   `osd` 10.6 MB (about 18 MB in the image; the image is about 1 GB with Ghostscript, qpdf and unpaper). `tessdata_best` is a drop-in
   (larger, a little more accurate, slower): mount its files and set `TESSDATA_PREFIX`. Language specs are validated against the
   installed data (`422 UNSUPPORTED_LANGUAGE`).
@@ -66,7 +66,7 @@ python -m venv .venv
   `defaultLanguage` (default `eng`). Persian and Urdu pages read with `fas+eng` / `urd+eng` when asked for explicitly.
 - **Right to left:** every word carries `d` (by its first strong character). A line whose words are all RTL is put in right-to-left
   order by box position, so `text` reads in logical order and can be indexed as is; bidi marks (LRM/RLM, embeddings) are
-  stripped. Known limit: Tesseract's page layout can drop a short isolated line (psm 3); the pipeline does not retry with psm 6.
+  stripped. Tesseract's page layout (psm 3) can drop a short isolated line (a signature); an RTL page is therefore read again as one block (psm 6), and that reading wins when it has more words at a confidence at most 0.05 lower.
 - **Boxes:** fractions of the displayed page of the source. A sideways scan (OSD rotation >= 90 deg, confidence >= 2) is rotated
   for recognition and its boxes are mapped back to the source frame.
 - **Env:** `IMAGING_MAX_OCR_PAGES_PER_REQUEST` (20), `IMAGING_OCR_TIMEOUT_SECONDS` (300), `IMAGING_OCR_DPI` (300),
