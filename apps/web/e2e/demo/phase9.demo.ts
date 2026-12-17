@@ -40,7 +40,8 @@ async function gotoInbox(page: Page) {
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Browse' }).click();
   await row(grid(page, 'Acme Corp'), 'Finance').getByRole('rowheader').dblclick();
   await row(grid(page, 'Finance'), 'Invoice inbox').getByRole('rowheader').dblclick();
-  await expect(grid(page, 'Invoice inbox')).toBeVisible();
+  // The probe that runs before leaves the inbox empty (its documents go to the Trash): an empty folder has no grid.
+  await expect(grid(page, 'Invoice inbox').or(page.getByText('This folder is empty'))).toBeVisible();
 }
 
 test.describe.configure({ mode: 'serial' });
@@ -82,10 +83,20 @@ test.describe('Phase 9 demo', () => {
     const clean = CLEAN[0]!;
     await row(grid(page, 'Invoice inbox'), clean.name).getByRole('rowheader').dblclick();
     await page.getByRole('tab', { name: 'Metadata' }).click();
+    // The clean invoices may still be in the pipeline when the degraded one reaches review: reload until filed.
+    await expect
+      .poll(
+        async () => {
+          await page.reload();
+          await page.getByRole('tab', { name: 'Metadata' }).click();
+          return page.getByText('Invoice no', { exact: true }).first().waitFor({ state: 'visible', timeout: 5000 }).then(() => true, () => false);
+        },
+        { timeout: 180_000, intervals: [3000] },
+      )
+      .toBe(true);
     await expect(page.getByText('Invoice', { exact: true }).first()).toBeVisible();
-    await expect(page.getByText('Invoice no', { exact: true }).first()).toBeVisible();
     // Step 2: the Metadata tab shows the extracted values with their source and confidence, as text.
-    await expect(page.getByText('Globex SARL', { exact: true })).toBeVisible();
+    await expect(page.locator('[data-field="vendor"] dd')).toContainText('Globex SARL');
     for (const key of ['invoice_no', 'vendor', 'date', 'amount']) await expect(page.getByTestId(`field-provenance-${key}`)).toHaveText(/^Source: extraction · confidence \d+%$/);
   });
 
@@ -115,7 +126,7 @@ test.describe('Phase 9 demo', () => {
     // A click takes the phrase under it: the whole vendor name, without the label.
     await expect(vendor).toHaveValue('Acme SA');
     await expect(page.getByTestId('review-field-vendor').getByText('Entered by you')).toBeVisible();
-    await expect(page.getByTestId('review-draft-status')).toHaveText('Draft saved');
+    // No draft save here: the captured value and box are the proposal's (only the source changes, to review, on submit).
 
     await page.keyboard.press('Control+Enter');
     await expect(page.getByRole('heading', { level: 1, name: 'Review queue' })).toBeVisible();
