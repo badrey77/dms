@@ -1,3 +1,4 @@
+import { phraseAt, type Word as DomainWord } from '@dms/domain/autofile';
 import { http, HttpResponse, type HttpHandler } from 'msw';
 import type {
   ClassificationCandidate,
@@ -242,7 +243,7 @@ export const phase9Handlers: HttpHandler[] = [
     const found =
       body.w !== undefined && body.h !== undefined
         ? ws.filter((w) => w.x + w.w / 2 >= body.x && w.x + w.w / 2 <= body.x + body.w! && w.y + w.h / 2 >= body.y && w.y + w.h / 2 <= body.y + body.h!)
-        : ws.filter((w) => body.x >= w.x - 0.005 && body.x <= w.x + w.w + 0.005 && body.y >= w.y - 0.005 && body.y <= w.y + w.h + 0.005).slice(0, 1);
+        : (phraseAt({ pageNo: body.page, words: ws as DomainWord[], text: '', starts: [] }, body) as Word[]);
     const box = found.length
       ? { page: body.page, x: Math.min(...found.map((w) => w.x)), y: Math.min(...found.map((w) => w.y)), w: Math.max(...found.map((w) => w.x + w.w)) - Math.min(...found.map((w) => w.x)), h: Math.max(...found.map((w) => w.h)) }
       : null;

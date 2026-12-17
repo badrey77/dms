@@ -116,8 +116,9 @@ function PageWordsDialog({ documentId, versionNo, page, onPick, onClose }: { doc
     const y0 = Math.min(...chosen.map((w) => w.y));
     const x1 = Math.max(...chosen.map((w) => w.x + w.w));
     const y1 = Math.max(...chosen.map((w) => w.y + w.h));
-    // One word: its centre as a click. Several: the rectangle around them (the server returns the words inside, in reading order).
-    onPick(chosen.length === 1 ? { x: x0 + (x1 - x0) / 2, y: y0 + (y1 - y0) / 2 } : { x: x0, y: y0, w: x1 - x0, h: y1 - y0 });
+    // The rectangle around the chosen words (the server returns the words whose centre is inside, in reading order). A point would
+    // capture the whole phrase under it, not just the word picked.
+    onPick({ x: x0, y: y0, w: x1 - x0, h: y1 - y0 });
     onClose();
   };
   return (

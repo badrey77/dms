@@ -4,6 +4,7 @@ import {
   indexPage,
   parseAmount,
   parseDate,
+  phraseAt,
   safeRegex,
   scoreTemplate,
   typeRawValue,
@@ -219,5 +220,30 @@ describe('edge cases', () => {
     expect(typeRawValue({ key: 'e', label: 'E', type: 'enum' }, 'z')).toMatchObject({ ok: false, code: 'option' });
     expect(typeRawValue({ key: 't', label: 'T', type: 'text' }, '  hi ')).toEqual({ ok: true, value: 'hi' });
     expect(typeRawValue({ key: 'm', label: 'M', type: 'money' }, '10 USD', { currency: 'GBP' })).toEqual({ ok: true, value: { amount: 10, currency: 'GBP' } });
+  });
+});
+
+describe('phraseAt (click-to-capture on a point)', () => {
+  const p = indexPage(page(['Vendor: Acme SA', 'Total: 3 400,00', 'Ref 12']));
+  const text = (ws: Word[]) => ws.map((w) => w.t).join(' ');
+  it('takes the words next to the one clicked, without the label', () => {
+    expect(text(phraseAt(p, { x: 0.18, y: 0.11 }))).toBe('Acme SA');
+    expect(text(phraseAt(p, { x: 0.28, y: 0.11 }))).toBe('Acme SA');
+    expect(text(phraseAt(p, { x: 0.28, y: 0.16 }))).toBe('3 400,00');
+  });
+  it('a click on a label takes the label only; nothing there is empty; a wide gap ends the phrase', () => {
+    expect(text(phraseAt(p, { x: 0.08, y: 0.11 }))).toBe('Vendor:');
+    expect(phraseAt(p, { x: 0.9, y: 0.9 })).toEqual([]);
+    const far = indexPage({ pageNo: 1, text: 'Ref 12', words: [{ t: 'Ref', x: 0.05, y: 0.1, w: 0.06, h: 0.03, c: 1 }, { t: '12', x: 0.5, y: 0.1, w: 0.04, h: 0.03, c: 1 }] });
+    expect(text(phraseAt(far, { x: 0.07, y: 0.11 }))).toBe('Ref');
+  });
+  it('leaves out the anchor words of the field when the label has no colon', () => {
+    const q = indexPage(page(['Vendor Acme SA']));
+    expect(text(phraseAt(q, { x: 0.18, y: 0.11 }))).toBe('Vendor Acme SA');
+    expect(text(phraseAt(q, { x: 0.18, y: 0.11 }, ['vendor']))).toBe('Acme SA');
+  });
+  it('keeps the reading order on right-to-left lines', () => {
+    const r = indexPage(page(['المورد: شركة أكمي'], { rtl: true }));
+    expect(text(phraseAt(r, { x: 0.74, y: 0.11 }))).toBe('شركة أكمي');
   });
 });

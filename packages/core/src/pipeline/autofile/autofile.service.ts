@@ -9,7 +9,7 @@ import {
   type ExtractedValue,
   type ReviewReason,
 } from '@dms/contracts';
-import { extractField, indexPage, scoreTemplate, typeRawValue, wordsInBox, joinWords, unionBox, type ClassifyEvidence, type IndexedPage, type Word } from '@dms/domain/autofile';
+import { extractField, indexPage, phraseAt, scoreTemplate, typeRawValue, wordsInBox, joinWords, unionBox, type ClassifyEvidence, type IndexedPage, type Word } from '@dms/domain/autofile';
 import { normalizeFieldValue } from '@dms/domain/metadata';
 import { sql, type Tx } from '@dms/db';
 import { ContentService } from '../../content/content.service.js';
@@ -236,11 +236,11 @@ export class AutoFileService {
     let words: Word[];
     if (at.w !== undefined && at.h !== undefined) words = wordsInBox(page, { x: at.x, y: at.y, w: at.w, h: at.h });
     else {
-      const hit = page.words
-        .filter((w) => at.x >= w.x - 0.004 && at.x <= w.x + w.w + 0.004 && at.y >= w.y - 0.004 && at.y <= w.y + w.h + 0.004)
-        .sort((a, b) => a.w * a.h - b.w * b.h);
-      words = hit.slice(0, 1);
+      // The words of a plain-text anchor ("Vendor") are the field's label: a click next to it never takes it.
+      const anchor = f.hints?.anchor;
+      words = phraseAt(page, at, anchor && !anchor.regex ? anchor.text.split(/\s+/) : []);
     }
+
     if (!words.length) return null;
     const raw = joinWords(words);
     const mean = words.reduce((a, w) => a + w.c, 0) / words.length;

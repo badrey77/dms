@@ -429,6 +429,33 @@ export function wordsInBox(p: IndexedPage, z: Box): Word[] {
   return out;
 }
 
+/**
+ * Click-to-capture on a point: the phrase under it, in reading order. The word hit (the smallest one containing the
+ * point, with a small tolerance) grows along its line to neighbours separated by an ordinary space (at most 1.5
+ * average character widths), so "Acme SA" or "3 400,00" come whole. A label (any word ending with ":", or one of the
+ * labels, typically the words of the field's anchor such as "Vendor") is never taken next to the hit word, and a click on
+ * a label takes only the label. Empty when no word is there.
+ */
+export function phraseAt(p: IndexedPage, at: { x: number; y: number }, labels: readonly string[] = []): Word[] {
+  const tol = 0.004;
+  const hit = p.words
+    .filter((w) => at.x >= w.x - tol && at.x <= w.x + w.w + tol && at.y >= w.y - tol && at.y <= w.y + w.h + tol)
+    .sort((a, b) => a.w * a.h - b.w * b.h)[0];
+  if (!hit) return [];
+  const stop = new Set(labels.map((l) => fold(l).toLowerCase().replace(/[:：]$/, '')).filter(Boolean));
+  const isLabel = (w: Word) => /[:：]$/.test(w.t) || stop.has(fold(w.t).toLowerCase().replace(/[:：]$/, ''));
+  if (isLabel(hit)) return [hit];
+  const line = (lines(p).find((l) => l.includes(hit)) ?? [hit]).sort((a, b) => a.x - b.x);
+  const charW = (w: Word) => w.w / Math.max(1, [...w.t].length);
+  const near = (a: Word, b: Word) => b.x - (a.x + a.w) <= 1.5 * Math.max(charW(a), charW(b));
+  let i = line.indexOf(hit);
+  let j = i;
+  while (i > 0 && !isLabel(line[i - 1]!) && near(line[i - 1]!, line[i]!)) i -= 1;
+  while (j < line.length - 1 && !isLabel(line[j + 1]!) && near(line[j]!, line[j + 1]!)) j += 1;
+  const words = line.slice(i, j + 1);
+  return isRtl(hit, p) ? words.reverse() : words;
+}
+
 /** Text and confidence of the regex group in a set of words (the text of the words, folded). */
 function regexOnWords(p: IndexedPage, words: Word[], re: RegExp, group: number): { text: string; words: Word[] } | null {
   const idx = indexPage({ pageNo: p.pageNo, words, text: joinWords(words), dir: p.dir });

@@ -2109,9 +2109,9 @@ describe('Phase 9: auto-filing and review', () => {
 
   it('click-to-capture reads the word under a point, then submit resumes the job at validate with source review', async () => {
     const id = items['p9-degraded']!.id;
-    // "Acme" sits at x 0.15..0.23, y 0.2..0.23 (third line).
+    // "Acme" sits at x 0.15..0.23, y 0.2..0.23 (third line): a click takes the phrase under it ("Acme SA", not the "Vendor:" label).
     const cap = await ivan.post(`/api/v1/review-items/${id}/capture`).send({ fieldKey: 'vendor', page: 1, x: 0.18, y: 0.21 }).expect(200);
-    expect(cap.body.captured).toMatchObject({ raw: 'Acme', source: 'review', confidence: 0.6 });
+    expect(cap.body.captured).toMatchObject({ raw: 'Acme SA', value: 'Acme SA', source: 'review', confidence: 0.6 });
     expect(cap.body.captured.bbox.page).toBe(1);
     const box = await ivan.post(`/api/v1/review-items/${id}/capture`).send({ fieldKey: 'vendor', page: 1, x: 0.14, y: 0.19, w: 0.2, h: 0.05 }).expect(200);
     expect(box.body.captured.raw).toBe('Acme SA');
@@ -2134,9 +2134,13 @@ describe('Phase 9: auto-filing and review', () => {
     const md = await metadata(docs['p9-degraded']!.documentId);
     expect(md.values).toMatchObject({ vendor: 'Acme SA', invoice_no: 'INV-2026-0099', amount: { amount: 2400, currency: 'EUR' } });
     // The metadata read model carries where each value came from (Metadata tab: source and confidence).
+    // A submit confirms every value: all are saved with source review, confidence 1.
     expect(md.provenance.vendor).toEqual({ source: 'review', confidence: 1 });
-    expect(md.provenance.invoice_no.source).toBe('extraction');
-    expect(md.provenance.invoice_no.confidence).toBeGreaterThan(0.8);
+    expect(md.provenance.invoice_no).toEqual({ source: 'review', confidence: 1 });
+    // A clean invoice filed without a person keeps the extraction source and confidence.
+    const clean = await metadata(docs['p9-clean']!.documentId);
+    expect(clean.provenance.vendor.source).toBe('extraction');
+    expect(clean.provenance.vendor.confidence).toBeGreaterThanOrEqual(0.8);
     const rows = await acme.withTenant((trx) =>
       trx.selectFrom('field_value as v').innerJoin('template_field as f', 'f.id', 'v.field_id').select(['f.key', 'v.source', 'v.confidence']).where('v.document_id', '=', docs['p9-degraded']!.documentId).execute(),
     );
