@@ -7,7 +7,7 @@
 import { randomUUID } from 'node:crypto';
 
 /** Routes without any tenant-scoped input: calling them would only create (or, for the logo, remove) globex data. */
-const SKIP = new Set(['createGroup', 'createRole', 'createUpload', 'logout', 'login', 'authCallback', 'createTemplate', 'createTag', 'reindexSearch', 'createStamp', 'createOperation', 'removeTenantLogo']);
+const SKIP = new Set(['createGroup', 'createRole', 'createUpload', 'logout', 'login', 'authCallback', 'createTemplate', 'createTag', 'reindexSearch', 'createStamp', 'createOperation', 'removeTenantLogo', 'streamMyEvents']); // streamMyEvents never ends: the realtime module covers it
 const PUBLIC = new Set(['getLiveness', 'getReadiness', 'login', 'authCallback', 'getSession', 'getTenantLogo']);
 /** Public without a session (the sign-in page shows the logo): any session, or none, gets the host's own data. */
 const ANONYMOUS = new Set(['getTenantLogo']);

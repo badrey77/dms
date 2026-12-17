@@ -5,6 +5,7 @@
  */
 import { z } from 'zod';
 import { UserSummarySchema } from '../iam.js';
+import { OcrLanguage } from '../ingest/ingest.js';
 import { PageQuerySchema, cursorPage } from '../pagination.js';
 import { RightsSchema } from '../rights.js';
 import { TemplateRefSchema } from '../template-ref.js';
@@ -85,7 +86,14 @@ export const CreateFolderSchema = z
 export type CreateFolder = z.infer<typeof CreateFolderSchema>;
 
 /** `PATCH /folders/{id}` (If-Match). Move arrives in Phase 2. */
-export const UpdateFolderSchema = z.object({ name: z.string().trim().min(1).max(255) }).meta({ id: 'UpdateFolder' });
+export const UpdateFolderSchema = z
+  .object({
+    name: z.string().trim().min(1).max(255).optional(),
+    /** OCR language of the folder (T8.02); `null` clears it (inherit). */
+    ocrLanguage: OcrLanguage.nullable().optional(),
+  })
+  .refine((v) => v.name !== undefined || v.ocrLanguage !== undefined, { message: 'Send name and/or ocrLanguage' })
+  .meta({ id: 'UpdateFolder' });
 export type UpdateFolder = z.infer<typeof UpdateFolderSchema>;
 
 /** `PATCH /documents/{id}` (If-Match). */

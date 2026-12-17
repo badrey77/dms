@@ -38,6 +38,8 @@ export type IngestErrorCode =
   | 'CORRUPT_FILE'
   | 'DUPLICATE'
   | 'UPLOAD_NOT_FOUND'
+  | 'OCR_FAILED'
+  | 'CONVERSION_FAILED'
   | 'TARGET_NOT_FOUND'
   | 'DOCUMENT_LOCKED'
   | 'STAGE_TIMEOUT'

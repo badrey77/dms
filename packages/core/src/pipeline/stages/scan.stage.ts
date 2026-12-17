@@ -196,13 +196,13 @@ export class ScanStage implements StageHandler {
       );
 
     const head = Buffer.concat(headChunks);
-    const sniffed = sniff(head, MAX_IMAGE_PIXELS);
+    const sniffed = sniff(head, MAX_IMAGE_PIXELS, { filename: item.filename });
     if (!sniffed.ok) {
       const err =
         sniffed.reason === 'unsupported'
           ? new StageError(
               'UNSUPPORTED_TYPE',
-              `${sniffed.detected} is not accepted (PDF, TIFF, JPEG or PNG)`,
+              `${sniffed.detected} is not accepted (PDF, TIFF, JPEG, PNG, Office, HTML or e-mail)`,
             )
           : new StageError(
               'FILE_TOO_LARGE',

@@ -17,7 +17,7 @@
     "main": "Main",
     "home": "Home",
     "browse": "Browse",
-    "uploads": "My uploads",
+    "uploads": "My imports",
     "trash": "Trash",
     "admin": "Admin",
     "adminUsers": "Users",
@@ -29,7 +29,8 @@
     "adminIdps": "Identity providers",
     "adminBranding": "Branding",
     "adminSupport": "Support access",
-    "adminUsage": "Usage"
+    "adminUsage": "Usage",
+    "adminPipeline": "Pipeline"
   },
   "user": {
     "menuSuffix": ", account menu",
@@ -185,7 +186,7 @@
   },
   "upload": {
     "title": "Upload to {{folder}}",
-    "hint": "PDF, TIFF, JPEG or PNG files. They are scanned, then processed into pages.",
+    "hint": "PDF, TIFF, JPEG, PNG, Word, Excel, PowerPoint, OpenDocument text, HTML or e-mail (.eml) files. They are scanned, converted and read (OCR) into pages.",
     "chooseFiles": "Choose files…",
     "selectedFiles": "Selected files",
     "files": "Uploads",
@@ -202,7 +203,19 @@
     "summaryRunning": "{{done}} of {{total}} files finished…",
     "summaryDone": "Finished: {{done}} added, {{failed}} failed.",
     "close": "Close",
-    "stopAndClose": "Stop and close"
+    "stopAndClose": "Stop and close",
+    "paused": "Paused, {{percent}}% sent",
+    "retrying": "Reconnecting, {{percent}}% sent",
+    "retry": "Retry",
+    "retryFile": "Retry {{name}}",
+    "offline": "You are offline. Uploads are paused and go on from where they stopped when the connection is back.",
+    "chooseFolder": "Choose a folder…",
+    "dropHint": "You can also drop files or a folder here. Folders keep their subfolders.",
+    "options": "Upload options",
+    "destination": "Destination",
+    "changeDestination": "Change destination…",
+    "destinationTree": "Destination folder",
+    "dropOnFolder": "Drop to upload to {{folder}}"
   },
   "ingest": {
     "failedGeneric": "processing failed",
@@ -216,6 +229,8 @@
       "CORRUPT_FILE": "the file is damaged or unreadable",
       "DUPLICATE": "this file already exists",
       "UPLOAD_NOT_FOUND": "the upload expired",
+      "OCR_FAILED": "text recognition failed",
+      "CONVERSION_FAILED": "the file could not be converted to PDF",
       "TARGET_NOT_FOUND": "the target folder or document no longer exists",
       "DOCUMENT_LOCKED": "the document is checked out by someone else",
       "STAGE_TIMEOUT": "processing timed out",
@@ -324,7 +339,9 @@
       "pageHeading": "Page {{page}}",
       "empty": "No text on this page.",
       "loadFailed": "The text of this page could not be loaded.",
-      "lowConfidence": "Low OCR confidence: the text may contain errors."
+      "lowConfidence": "Low OCR confidence: the text may contain errors.",
+      "ocrInfo": "Text read by OCR ({{language}}), confidence {{confidence}}%",
+      "lowWord": "Low OCR confidence"
     },
     "tabMetadata": "Metadata",
     "tabAnnotations": "Annotations"
@@ -535,7 +552,7 @@
     }
   },
   "uploads": {
-    "title": "My uploads",
+    "title": "My imports",
     "filter": "Show",
     "filters": {
       "all": "All uploads",
@@ -1382,5 +1399,80 @@
     "deleteBody": "People who sign in with this provider will no longer be able to. Their accounts and documents stay.",
     "deleted": "Identity provider deleted",
     "deleteFailed": "The provider could not be deleted"
+  },
+  "stages": {
+    "label": "Processing stages",
+    "status": {
+      "pending": "waiting",
+      "running": "in progress",
+      "done": "done",
+      "skipped": "skipped",
+      "failed": "failed"
+    }
+  },
+  "ocr": {
+    "language": "OCR language",
+    "languageHint": "The language of the text in scanned pages. “Auto” detects the script (Arabic pages are read right to left).",
+    "languages": {
+      "inherit": "Inherited (folder or workspace default)",
+      "default": "Automatic (server default)",
+      "auto": "Auto",
+      "eng": "English",
+      "ara": "Arabic",
+      "ara+eng": "Arabic and English",
+      "fra": "French",
+      "fas": "Persian",
+      "urd": "Urdu"
+    },
+    "folderSettings": "Folder OCR language…",
+    "folderTitle": "OCR language of {{folder}}",
+    "folderHelp": "Scans uploaded into this folder and its subfolders are read in this language, unless the upload picks another one.",
+    "folderSaved": "OCR language of “{{name}}” saved",
+    "save": "Save",
+    "workspaceHeading": "OCR language",
+    "workspaceHelp": "The default language for scanned documents in this workspace. A folder or an upload can choose another one.",
+    "workspaceSaved": "Default OCR language saved"
+  },
+  "pipeline": {
+    "title": "Pipeline",
+    "intro": "Documents being processed, failures and what to do about them. Retrying from a stage reuses the earlier results: retry from OCR does not convert the file again.",
+    "statsLabel": "Pipeline figures",
+    "status": {
+      "queued": "Queued",
+      "running": "Running",
+      "review": "In review",
+      "completed": "Completed",
+      "failed": "Failed",
+      "cancelled": "Cancelled"
+    },
+    "completedLastHour": "Completed, last hour",
+    "failedLast24h": "Failed, last 24 h",
+    "ocrPages": "OCR pages this month",
+    "oldestQueued": "Oldest queued",
+    "none": "None",
+    "byStage": "By stage",
+    "stage": "Stage",
+    "avgSeconds": "Average (s, 24 h)",
+    "jobs": "Jobs",
+    "filterStatus": "Status",
+    "filterStage": "Stage",
+    "filterCode": "Failure",
+    "allStages": "All stages",
+    "allCodes": "All failures",
+    "allStatuses": "All statuses",
+    "retry": "Retry",
+    "retryMenu": "Retry {{name}}",
+    "retryFrom": "Retry from {{stage}}",
+    "retried": "Retrying “{{name}}” from {{stage}}",
+    "retryFailed": "Could not retry “{{name}}”",
+    "cancelled": "Cancelled “{{name}}”",
+    "cancelFailed": "Could not cancel “{{name}}”",
+    "bulkDone": "{{retried}} retried, {{skipped}} skipped",
+    "bulkFailed": "Could not retry the selected jobs",
+    "retrySelected_one": "Retry {{count}} selected",
+    "retrySelected_other": "Retry {{count}} selected",
+    "emptyTitle": "Nothing here",
+    "emptyBody": "No job matches these filters.",
+    "failedAt": "Failed at {{stage}}: {{reason}}"
   }
 }

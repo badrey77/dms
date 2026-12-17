@@ -13,3 +13,7 @@ infra
 services
 docs
 design_handoff_dms_architecture
+# Generated demo files (1 GB, 25 MB) and local scratch: never part of an image.
+tools/demo/fixtures/big-*.pdf
+.tmp
+**/test-results-demo

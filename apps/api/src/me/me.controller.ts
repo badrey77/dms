@@ -1,9 +1,9 @@
-import { Body, Controller, Get, Headers, Patch, Query, Res } from '@nestjs/common';
-import { ApiHeader, ApiOperation, ApiTags } from '@nestjs/swagger';
-import type { Response } from 'express';
+import { Body, Controller, Get, Headers, Patch, Query, Req, Res } from '@nestjs/common';
+import { ApiHeader, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import type { Request, Response } from 'express';
 import { ZodResponse, createZodDto } from 'nestjs-zod';
 import { MeSchema, PreferencesPatchSchema, PreferencesSchema, RecentDocumentsPageSchema, RecentDocumentsQuerySchema, toETag } from '@dms/contracts';
-import { DocumentsService, PreferencesService, PrincipalDirectory, RequestContext, TenantDb } from '@dms/core';
+import { DocumentsService, PreferencesService, PrincipalDirectory, RealtimeHub, RequestContext, TenantDb } from '@dms/core';
 import { Audited } from '../http/audited.js';
 import { API_V1 } from '../http/routes.js';
 import { ApiProblem } from '../http/openapi.decorators.js';
@@ -23,7 +23,60 @@ export class MeController {
     private readonly directory: PrincipalDirectory,
     private readonly preferences: PreferencesService,
     private readonly documents: DocumentsService,
+    private readonly realtime: RealtimeHub,
   ) {}
+
+  /** Heartbeat comment interval; proxies close idle connections after 60 s or more. */
+  static readonly HEARTBEAT_MS = 25_000;
+  /** A stream is closed after this long so a changed session or role takes effect when the client reconnects. */
+  static readonly MAX_LIFETIME_MS = 15 * 60_000;
+
+  @Get('stream')
+  @ApiOperation({
+    operationId: 'streamMyEvents',
+    summary:
+      'Server-sent events for the signed-in user (T8.01): `ingest.updated` (own imports; every import for pipeline admins), ' +
+      '`document.changed` and `folder.changed` (invalidation hints for what the user may read), `resync` (refetch everything), `ready`. ' +
+      'Cookie session. Heartbeat comment every 25 s; the server closes the stream every 15 minutes (EventSource reconnects; a request with Last-Event-ID gets `resync`).',
+  })
+  @ApiOkResponse({ description: 'text/event-stream', content: { 'text/event-stream': { schema: { type: 'string' } } } })
+  @ApiHeader({ name: 'last-event-id', required: false, description: 'Sent by EventSource on reconnect; answered with `resync`' })
+  @ApiProblem(401, 403)
+  async stream(@Req() req: Request, @Res() res: Response, @Headers('last-event-id') lastEventId?: string): Promise<void> {
+    const principal = this.ctx.requirePrincipal();
+    const tenant = this.ctx.requireTenant();
+    res.status(200);
+    res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-cache, no-transform');
+    res.setHeader('Connection', 'keep-alive');
+    res.setHeader('X-Accel-Buffering', 'no');
+    req.socket.setTimeout(0);
+    req.socket.setNoDelay(true);
+    res.flushHeaders();
+    const epoch = Date.now().toString(36);
+    let seq = 0;
+    let closed = false;
+    const write = (chunk: string): void => {
+      if (!closed && !res.writableEnded) res.write(chunk);
+    };
+    const send = (event: string, data: unknown): void => write(`id: ${epoch}-${(seq += 1)}\nevent: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+    write('retry: 3000\n\n');
+    send('ready', { heartbeatSeconds: MeController.HEARTBEAT_MS / 1000 });
+    // Events between two connections are not replayed: a reconnecting client refetches (best effort Last-Event-ID).
+    if (lastEventId) send('resync', { reason: 'reconnected' });
+    const unsubscribe = await this.realtime.subscribe({ tenant, principal, send: (m) => send(m.event, m.data) });
+    const heartbeat = setInterval(() => write(': ping\n\n'), MeController.HEARTBEAT_MS);
+    const lifetime = setTimeout(() => res.end(), MeController.MAX_LIFETIME_MS);
+    const cleanup = (): void => {
+      if (closed) return;
+      closed = true;
+      clearInterval(heartbeat);
+      clearTimeout(lifetime);
+      unsubscribe();
+    };
+    req.on('close', cleanup);
+    res.on('close', cleanup);
+  }
 
   @Get()
   @ApiOperation({ operationId: 'getMe', summary: 'The signed-in user, the current tenant, the user’s groups, roles, permissions and preferences' })

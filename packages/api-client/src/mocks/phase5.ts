@@ -19,7 +19,7 @@ import type { CreateInvitation, FacetFilters, HitHighlight, SavedSearchState, Se
 import { fromWireFilters, fromWireSavedQuery, fromWireSort } from '../phase5/wire';
 import { problem } from './common';
 import { MOCK_IDS, permissionsOf, toAdminUser, type MockUser } from './identity';
-import { mockPageLines } from './pdf';
+import { mockOcrText, mockPageLines } from './pdf';
 import { ctx, type Ctx } from './phase1';
 import { aclBody, toPrincipal } from './phase2';
 import { aclSourceOf, contentRevision, effectiveEntries, newId, rightsFor, setAcl, toChildItem, type MockDoc, type MockSavedSearch, type MockWorld } from './world';
@@ -49,8 +49,17 @@ async function jsonBody<T>(request: Request): Promise<T | null> {
 
 /* ------------------------------------------------------------------ text matching */
 
-const WORD_RE = /[\p{L}\p{N}]+/gu;
-const words = (s: string) => s.toLowerCase().match(WORD_RE) ?? [];
+const WORD_RE = /[\p{L}\p{M}\p{N}]+/gu;
+/** Arabic folding as `dms_fold` (T8.02): no tashkeel or tatweel, one alef, ya for alef maqsura, heh for teh marbuta. */
+const fold = (w: string) =>
+  w
+    .toLowerCase()
+    .normalize('NFC')
+    .replace(/[\u064B-\u065F\u0670\u0640]/g, '')
+    .replace(/[\u0622\u0623\u0625\u0671]/g, '\u0627')
+    .replace(/\u0649/g, '\u064A')
+    .replace(/\u0629/g, '\u0647');
+const words = (s: string) => (s.match(WORD_RE) ?? []).map(fold);
 
 function levenshtein(a: string, b: string): number {
   if (Math.abs(a.length - b.length) > 2) return 3;
@@ -96,7 +105,7 @@ function matchWords(ws: string[], term: TextTerm): number[] {
 /** The line with the matched words wrapped in `<mark>…</mark>` (`ts_headline` style). */
 function markLine(line: string, terms: TextTerm[]): string | null {
   const spans: Array<{ start: number; end: number; w: string }> = [];
-  for (const m of line.matchAll(WORD_RE)) spans.push({ start: m.index, end: m.index + m[0].length, w: m[0].toLowerCase() });
+  for (const m of line.matchAll(WORD_RE)) spans.push({ start: m.index, end: m.index + m[0].length, w: fold(m[0]) });
   const ws = spans.map((s) => s.w);
   const marked = new Set<number>();
   for (const t of terms) for (const i of matchWords(ws, t)) marked.add(i);
@@ -149,6 +158,9 @@ function indexFor(c: Ctx): Indexed[] {
     const pages: string[][] = [];
     if (rights.includes('readContent') && v?.pageCount && isPdf(v.mime, md.doc.name)) {
       for (let n = 1; n <= v.pageCount; n++) pages.push(mockPageLines(md.doc.name, n, v.pageCount, contentRevision(md, v.versionNo)).map((l) => l.text));
+    } else if (rights.includes('readContent') && v) {
+      const ocr = mockOcrText(md.doc.name, 1);
+      if (ocr) pages.push(ocr.text.split('\n'));
     }
     const values = meta?.values ?? {};
     out.push({

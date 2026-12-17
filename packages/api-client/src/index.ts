@@ -33,6 +33,8 @@ export * from './phase5/types';
 export * from './phase5/query';
 export * from './phase5/api';
 export * from './phase5/wire';
+// Phase 8 adapter (admin pipeline, OCR language choices, realtime stream URL), see docs/planning/phase8-interfaces.md.
+export * from './phase8/api';
 export * as schemas from './schemas';
 export {
   ApiError,

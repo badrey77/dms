@@ -1,4 +1,5 @@
 import {
+  OCR_LANGUAGE_CHOICES,
   getGetTenantSettingsQueryKey,
   useGetTenantSettings,
   useRemoveTenantLogo,
@@ -6,7 +7,7 @@ import {
   useUploadTenantLogo,
   type UploadLogoContentType,
 } from '@dms/api-client';
-import { Banner, Button, Spinner, TextField, useToast } from '@dms/ui';
+import { Banner, Button, Option, Select, Spinner, TextField, useToast } from '@dms/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -40,6 +41,16 @@ export function AdminBrandingPage() {
   const [name, setName] = useState<string | null>(null);
   const [logoError, setLogoError] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+  const [ocrChoice, setOcrChoice] = useState<string | null>(null);
+  const saveOcr = useUpdateTenantSettings({
+    mutation: {
+      onSuccess: async () => {
+        await qc.invalidateQueries({ queryKey: getGetTenantSettingsQueryKey() });
+        setOcrChoice(null);
+        toast({ tone: 'success', title: t('ocr.workspaceSaved') });
+      },
+    },
+  });
 
   const refresh = async () => {
     bumpBranding();
@@ -114,6 +125,35 @@ export function AdminBrandingPage() {
               </Button>
             </div>
           </form>
+          <section aria-labelledby="branding-ocr" className="bg-surface border border-subtle rounded-card p-4 flex flex-col gap-3">
+            <h2 id="branding-ocr" className="m-0 text-base font-semibold text-ink">
+              {t('ocr.workspaceHeading')}
+            </h2>
+            <p className="m-0 text-sm text-muted">{t('ocr.workspaceHelp')}</p>
+            <Select
+              label={t('ocr.language')}
+              selectedKey={ocrChoice ?? settings.data?.ocrLanguage ?? 'inherit'}
+              onSelectionChange={(k) => setOcrChoice(String(k))}
+              items={[{ id: 'inherit', label: t('ocr.languages.default') }, ...OCR_LANGUAGE_CHOICES.map((id) => ({ id: id as string, label: t(`ocr.languages.${id}`) }))]}
+            >
+              {(o) => <Option id={o.id}>{o.label}</Option>}
+            </Select>
+            {saveOcr.error && (
+              <Banner tone="danger" role="alert">
+                {problemMessage(saveOcr.error, t)}
+              </Banner>
+            )}
+            <div>
+              <Button
+                variant="primary"
+                isPending={saveOcr.isPending}
+                isDisabled={ocrChoice === null || ocrChoice === (settings.data?.ocrLanguage ?? 'inherit')}
+                onPress={() => saveOcr.mutate({ data: { ocrLanguage: ocrChoice === 'inherit' ? null : ocrChoice } })}
+              >
+                {t('ocr.save')}
+              </Button>
+            </div>
+          </section>
           <section aria-labelledby="branding-logo" className="bg-surface border border-subtle rounded-card p-4 flex flex-col gap-3">
             <h2 id="branding-logo" className="m-0 text-base font-semibold text-ink">
               {t('branding.logoHeading')}

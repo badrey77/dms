@@ -225,6 +225,7 @@ export interface Folder {
   deleted_by: string | null;
   id: string;
   name: string;
+  ocr_language: string | null;
   parent_id: string | null;
   path: string;
   row_version: Generated<number>;
@@ -304,6 +305,7 @@ export interface IngestJob {
   errors: Generated<Json>;
   id: string;
   idempotency_key: string | null;
+  options: Generated<Json>;
   profile: string;
   request_hash: string | null;
   result: Json | null;
@@ -594,6 +596,7 @@ export interface Tenant {
   id: string;
   kms_key_ref: string | null;
   name: string;
+  ocr_language: string | null;
   oidc_client_id: string | null;
   oidc_client_secret_ref: string | null;
   oidc_issuer: string | null;
@@ -630,6 +633,10 @@ export interface TenantIdp {
   sync_status: Generated<string>;
   tenant_id: string;
   updated_at: Generated<Timestamp>;
+}
+
+export interface TenantOcrSettings {
+  ocr_language: string | null;
 }
 
 export interface TenantPlan {
@@ -828,6 +835,7 @@ export interface DB {
   tenant: Tenant;
   tenant_domain: TenantDomain;
   tenant_idp: TenantIdp;
+  tenant_ocr_settings: TenantOcrSettings;
   tenant_plan: TenantPlan;
   tenant_quota: TenantQuota;
   tenant_upload_limits: TenantUploadLimits;

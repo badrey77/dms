@@ -200,7 +200,7 @@ describe('my uploads (T2.43)', () => {
     as('alice');
     const user = userEvent.setup();
     renderApp('/uploads');
-    const table = await screen.findByRole('grid', { name: 'My uploads' });
+    const table = await screen.findByRole('grid', { name: 'My imports' });
     expect(await within(table).findByText(/^Failed: /)).toBeInTheDocument();
     const retry = within(table).getByRole('button', { name: 'Retry scan-batch-07.tif' });
     expect(retry).toBeEnabled();

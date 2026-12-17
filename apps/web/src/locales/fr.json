@@ -17,7 +17,7 @@
     "main": "Principal",
     "home": "Accueil",
     "browse": "Parcourir",
-    "uploads": "Mes envois",
+    "uploads": "Mes imports",
     "trash": "Corbeille",
     "admin": "Administration",
     "adminUsers": "Utilisateurs",
@@ -29,7 +29,8 @@
     "adminIdps": "Fournisseurs d'identité",
     "adminBranding": "Image de marque",
     "adminSupport": "Accès support",
-    "adminUsage": "Utilisation"
+    "adminUsage": "Utilisation",
+    "adminPipeline": "Pipeline"
   },
   "user": {
     "menuSuffix": ", menu du compte",
@@ -185,7 +186,7 @@
   },
   "upload": {
     "title": "Importer dans {{folder}}",
-    "hint": "Fichiers PDF, TIFF, JPEG ou PNG. Ils sont analysés puis découpés en pages.",
+    "hint": "Fichiers PDF, TIFF, JPEG, PNG, Word, Excel, PowerPoint, texte OpenDocument, HTML ou e-mail (.eml). Ils sont analysés, convertis et lus (OCR) en pages.",
     "chooseFiles": "Choisir des fichiers…",
     "selectedFiles": "Fichiers sélectionnés",
     "files": "Imports",
@@ -202,7 +203,19 @@
     "summaryRunning": "{{done}} fichier(s) sur {{total}} terminé(s)…",
     "summaryDone": "Terminé : {{done}} ajouté(s), {{failed}} en échec.",
     "close": "Fermer",
-    "stopAndClose": "Arrêter et fermer"
+    "stopAndClose": "Arrêter et fermer",
+    "paused": "En pause, {{percent}} % envoyé",
+    "retrying": "Reconnexion, {{percent}} % envoyé",
+    "retry": "Réessayer",
+    "retryFile": "Réessayer {{name}}",
+    "offline": "Vous êtes hors ligne. Les envois sont en pause et reprennent là où ils se sont arrêtés au retour de la connexion.",
+    "chooseFolder": "Choisir un dossier…",
+    "dropHint": "Vous pouvez aussi déposer des fichiers ou un dossier ici. Les dossiers gardent leurs sous-dossiers.",
+    "options": "Options d’envoi",
+    "destination": "Destination",
+    "changeDestination": "Changer de destination…",
+    "destinationTree": "Dossier de destination",
+    "dropOnFolder": "Déposez pour envoyer dans {{folder}}"
   },
   "ingest": {
     "failedGeneric": "le traitement a échoué",
@@ -216,6 +229,8 @@
       "CORRUPT_FILE": "le fichier est endommagé ou illisible",
       "DUPLICATE": "ce fichier existe déjà",
       "UPLOAD_NOT_FOUND": "l’envoi a expiré",
+      "OCR_FAILED": "la reconnaissance du texte a échoué",
+      "CONVERSION_FAILED": "le fichier n’a pas pu être converti en PDF",
       "TARGET_NOT_FOUND": "le dossier ou document cible n’existe plus",
       "DOCUMENT_LOCKED": "le document est extrait par quelqu’un d’autre",
       "STAGE_TIMEOUT": "le traitement a expiré",
@@ -324,7 +339,9 @@
       "pageHeading": "Page {{page}}",
       "empty": "Aucun texte sur cette page.",
       "loadFailed": "Le texte de cette page n’a pas pu être chargé.",
-      "lowConfidence": "Confiance OCR faible : le texte peut contenir des erreurs."
+      "lowConfidence": "Confiance OCR faible : le texte peut contenir des erreurs.",
+      "ocrInfo": "Texte lu par OCR ({{language}}), confiance {{confidence}} %",
+      "lowWord": "Faible confiance OCR"
     },
     "tabMetadata": "Métadonnées",
     "tabAnnotations": "Annotations"
@@ -535,7 +552,7 @@
     }
   },
   "uploads": {
-    "title": "Mes envois",
+    "title": "Mes imports",
     "filter": "Afficher",
     "filters": {
       "all": "Tous les envois",
@@ -1382,5 +1399,80 @@
     "deleteBody": "Les personnes qui se connectent avec ce fournisseur ne pourront plus le faire. Leurs comptes et documents restent.",
     "deleted": "Fournisseur d'identité supprimé",
     "deleteFailed": "Le fournisseur n'a pas pu être supprimé"
+  },
+  "stages": {
+    "label": "Étapes de traitement",
+    "status": {
+      "pending": "en attente",
+      "running": "en cours",
+      "done": "terminée",
+      "skipped": "ignorée",
+      "failed": "en échec"
+    }
+  },
+  "ocr": {
+    "language": "Langue de l’OCR",
+    "languageHint": "La langue du texte des pages numérisées. « Auto » détecte l’écriture (les pages arabes sont lues de droite à gauche).",
+    "languages": {
+      "inherit": "Héritée (dossier ou espace de travail)",
+      "default": "Automatique (valeur du serveur)",
+      "auto": "Auto",
+      "eng": "Anglais",
+      "ara": "Arabe",
+      "ara+eng": "Arabe et anglais",
+      "fra": "Français",
+      "fas": "Persan",
+      "urd": "Ourdou"
+    },
+    "folderSettings": "Langue OCR du dossier…",
+    "folderTitle": "Langue OCR de {{folder}}",
+    "folderHelp": "Les numérisations envoyées dans ce dossier et ses sous-dossiers sont lues dans cette langue, sauf si l’envoi en choisit une autre.",
+    "folderSaved": "Langue OCR de « {{name}} » enregistrée",
+    "save": "Enregistrer",
+    "workspaceHeading": "Langue de l’OCR",
+    "workspaceHelp": "La langue par défaut des documents numérisés de cet espace de travail. Un dossier ou un envoi peut en choisir une autre.",
+    "workspaceSaved": "Langue OCR par défaut enregistrée"
+  },
+  "pipeline": {
+    "title": "Pipeline",
+    "intro": "Les documents en cours de traitement, les échecs et quoi en faire. Relancer depuis une étape réutilise les résultats précédents : relancer depuis l’OCR ne reconvertit pas le fichier.",
+    "statsLabel": "Chiffres du pipeline",
+    "status": {
+      "queued": "En attente",
+      "running": "En cours",
+      "review": "En revue",
+      "completed": "Terminé",
+      "failed": "En échec",
+      "cancelled": "Annulé"
+    },
+    "completedLastHour": "Terminés, dernière heure",
+    "failedLast24h": "En échec, 24 h",
+    "ocrPages": "Pages OCR ce mois-ci",
+    "oldestQueued": "Plus ancien en attente",
+    "none": "Aucun",
+    "byStage": "Par étape",
+    "stage": "Étape",
+    "avgSeconds": "Moyenne (s, 24 h)",
+    "jobs": "Traitements",
+    "filterStatus": "Statut",
+    "filterStage": "Étape",
+    "filterCode": "Échec",
+    "allStages": "Toutes les étapes",
+    "allCodes": "Tous les échecs",
+    "allStatuses": "Tous les statuts",
+    "retry": "Relancer",
+    "retryMenu": "Relancer {{name}}",
+    "retryFrom": "Relancer depuis {{stage}}",
+    "retried": "« {{name}} » relancé depuis {{stage}}",
+    "retryFailed": "Impossible de relancer « {{name}} »",
+    "cancelled": "« {{name}} » annulé",
+    "cancelFailed": "Impossible d’annuler « {{name}} »",
+    "bulkDone": "{{retried}} relancé(s), {{skipped}} ignoré(s)",
+    "bulkFailed": "Impossible de relancer les traitements sélectionnés",
+    "retrySelected_one": "Relancer {{count}} sélectionné",
+    "retrySelected_other": "Relancer {{count}} sélectionnés",
+    "emptyTitle": "Rien ici",
+    "emptyBody": "Aucun traitement ne correspond à ces filtres.",
+    "failedAt": "Échec à l’étape {{stage}} : {{reason}}"
   }
 }

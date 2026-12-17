@@ -36,6 +36,7 @@ export function TextField({ label, description, errorMessage, placeholder, class
     <RACTextField {...props} className={withClass(className, 'flex flex-col gap-1')}>
       <Label className="text-sm font-medium text-ink">{label}</Label>
       <Input
+        dir="auto"
         placeholder={placeholder}
         className={({ isInvalid, isDisabled }) =>
           cx(
@@ -65,6 +66,7 @@ export function TextAreaField({ label, description, errorMessage, placeholder, r
     <RACTextField {...props} className={withClass(className, 'flex flex-col gap-1')}>
       <Label className="text-sm font-medium text-ink">{label}</Label>
       <RACTextArea
+        dir="auto"
         rows={rows}
         placeholder={placeholder}
         className={({ isInvalid, isDisabled }) =>

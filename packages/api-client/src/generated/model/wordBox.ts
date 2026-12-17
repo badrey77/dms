@@ -5,6 +5,7 @@
  * Multi-tenant DMS API. The tenant is the Host (`<slug>.<domain>`). Versioned API under `/api/v1`; BFF auth under `/auth` (cookie `dms_sid`, CSRF header `X-CSRF-Token` = cookie `dms_csrf` on mutations); health under `/health`. Errors are RFC 9457 `application/problem+json` with a stable `code`.
  * OpenAPI spec version: 0.1.0
  */
+import type { WordBoxD } from './wordBoxD';
 
 export interface WordBox {
   /**
@@ -13,6 +14,8 @@ export interface WordBox {
    * @maximum 1
    */
   c?: number;
+  /** Direction of the word script (OCR only). `text` and `words` are in logical order, also for rtl */
+  d?: WordBoxD;
   /**
    * Height / page height
    * @minimum 0

@@ -117,6 +117,10 @@ export const WordBox = z
     w: z.number().min(0).max(1).describe('Width / page width'),
     h: z.number().min(0).max(1).describe('Height / page height'),
     c: z.number().min(0).max(1).optional().describe('OCR confidence; absent for the text layer'),
+    d: z
+      .enum(['rtl', 'ltr'])
+      .optional()
+      .describe('Direction of the word script (OCR only). `text` and `words` are in logical order, also for rtl'),
   })
   .meta({ id: 'WordBox' });
 export type WordBox = z.infer<typeof WordBox>;
@@ -133,6 +137,8 @@ export const PageText = z
     words: z.array(WordBox),
     confidence: z.number().min(0).max(1).nullable().describe('Mean OCR confidence; null for the text layer'),
     source: z.enum(['text_layer', 'ocr']),
+    dir: z.enum(['rtl', 'ltr']).optional().describe('Dominant direction of the page text (OCR only); render rtl pages with dir="rtl"'),
+    language: z.string().nullable().optional().describe('Tesseract language spec used for OCR (`eng`, `ara+eng`); null for the text layer'),
     truncated: z.boolean().describe('The page hit the extraction caps (10 000 words / 100 000 characters)'),
   })
   .meta({ id: 'PageText' });

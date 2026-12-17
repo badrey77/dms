@@ -35,11 +35,11 @@ export interface StageHandler {
   run(ctx: StageContext): Promise<StageOutcome>;
 }
 
-/** Stages of the profile that do not exist yet in this phase (cleanup, ocr: B3) are recorded as skipped. */
+/** Stages of a profile without a handler (classify, extract, validate until Phase 9) pass through as skipped. */
 export class NotYetAvailableStage implements StageHandler {
   constructor(readonly stage: StageName) {}
 
   async run(): Promise<StageOutcome> {
-    return { skipped: true, output: { reason: 'stage not available in this phase' } };
+    return { skipped: true, output: { reason: 'not configured yet' } };
   }
 }

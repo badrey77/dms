@@ -21,7 +21,7 @@ interface PickerNodeProps {
 }
 
 /** One folder of the picker; loads its subfolders when expanded. Folders refusing new items are disabled. */
-function PickerNode({ id, name, isDisabled, expanded, excluded, fromFolderId, names }: PickerNodeProps) {
+export function PickerNode({ id, name, isDisabled, expanded, excluded, fromFolderId, names }: PickerNodeProps) {
   const { t } = useTranslation();
   const isExpanded = expanded.has(id);
   const children = useQuery({ ...getListFolderChildrenQueryOptions(id, { limit: PAGE }), enabled: isExpanded });

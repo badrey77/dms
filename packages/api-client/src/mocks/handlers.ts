@@ -26,6 +26,7 @@ import { phase4Handlers } from './phase4';
 import { phase5Handlers } from './phase5';
 import { phase6Handlers } from './phase6';
 import { phase7Handlers } from './phase7';
+import { phase8Handlers } from './phase8';
 import { childrenOf, etagOf, rightsFor } from './world';
 
 /**
@@ -41,6 +42,7 @@ import { childrenOf, etagOf, rightsFor } from './world';
  *   dms.mock.sample = 'phase3'       -> Phase 3 demo seed (+ Annual report.pdf, 120 pages; INV-4471.pdf v1 and v2)
  *   dms.mock.sample = 'phase4'       -> Phase 4 demo seed (+ scan-receipt.png in HR, tags, a "Contract" template)
  *   dms.mock.sample = 'phase5'       -> Phase 5 demo seed (+ ~25 invoices / HR documents, "Invoice" template, HR / Private)
+ *   dms.mock.sample = 'phase8'       -> Phase 8 demo seed (+ scan-arabic-letter.tif and scan-contract-ocr.tif with OCR text, three failed jobs of bob)
  *   dms.mock.sample = 'phase6'       -> Phase 6 demo seed (+ ACME INV-4471 with v1 notes, Finance / To file with 4 documents, Archive 2026)
  *   dms.mock.quotaBytes = '20971520' -> storage limit of the tenant (Phase 7: QUOTA_EXCEEDED on uploads, Admin → Usage)
  *   dms.mock.provisionMs = '1500'    -> how long a new tenant stays Provisioning in the console mock
@@ -155,4 +157,4 @@ function persisting(handler: HttpHandler): HttpHandler {
 
 // Phase 4 then Phase 3 first: they extend `GET /documents` (`?q=`, `?checkedOutBy=me`) and Phase 3 overrides Phase 1's
 // `content` for PDFs (fall through otherwise).
-export const handlers: HttpHandler[] = [...phase7Handlers, ...phase6Handlers, ...phase5Handlers, ...phase4Handlers, ...phase3Handlers, ...phase0Handlers, ...phase2Handlers, ...phase1Handlers].map(persisting);
+export const handlers: HttpHandler[] = [...phase8Handlers, ...phase7Handlers, ...phase6Handlers, ...phase5Handlers, ...phase4Handlers, ...phase3Handlers, ...phase0Handlers, ...phase2Handlers, ...phase1Handlers].map(persisting);

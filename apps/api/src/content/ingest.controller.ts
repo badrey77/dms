@@ -77,6 +77,11 @@ export class IngestController {
               file: { type: 'string', format: 'binary' },
               targetFolderId: { type: 'string', format: 'uuid' },
               comment: { type: 'string', maxLength: 2000 },
+              ocrLanguage: {
+                type: 'string',
+                maxLength: 40,
+                description: 'tesseract language spec (eng, ara, ara+eng) or auto',
+              },
             },
           },
         },

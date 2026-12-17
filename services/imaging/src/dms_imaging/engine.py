@@ -168,6 +168,34 @@ class Document:
         data = img.webpsave_buffer(Q=WEBP_QUALITY, strip=True, effort=4)
         return Rendered(data=data, width=img.width, height=img.height)
 
+    def render_raster(self, page_no: int, dpi: int = 300) -> "pyvips.Image":
+        """A page as a grayscale 8-bit raster for OCR/cleanup: PDFs at `dpi` (capped by max_render_pixels), images at
+        their native pixels (never upscaled), EXIF-upright."""
+        if not 1 <= page_no <= self.page_count:
+            raise LimitExceeded(f"page {page_no} out of range 1..{self.page_count}")
+        if self.format == "pdf":
+            assert self._pdf is not None
+            size = self.page_size(page_no)
+            scale = dpi / 72.0
+            pixels = size.width_pt * scale * size.height_pt * scale
+            if pixels > self.settings.max_render_pixels:
+                scale *= math.sqrt(self.settings.max_render_pixels / pixels)
+            page = self._pdf[page_no - 1]
+            try:
+                bitmap = page.render(scale=scale, rev_byteorder=True, may_draw_forms=True)
+                try:
+                    img = _vips_from_bitmap(bitmap)
+                finally:
+                    bitmap.close()
+            finally:
+                page.close()
+        else:
+            img = self._decode_upright(page_no)
+            if img.width * img.height > self.settings.max_render_pixels:
+                img = img.resize(math.sqrt(self.settings.max_render_pixels / (img.width * img.height)))
+        img = _to_srgb_uchar(img)
+        return img.colourspace("b-w") if img.bands > 1 else img
+
     def _target_scale(self, size: PageSize, preset: Preset) -> float:
         if preset == "thumb":
             scale = THUMB_MAX_EDGE_PX / max(size.width_pt, size.height_pt)
@@ -241,7 +269,7 @@ class Document:
                     with open(self.path, "rb") as f:
                         image.load_jpeg(io.BytesIO(f.read()), inline=False)
                 else:
-                    pil = _pil_from_vips(_to_srgb_uchar(self._decode_upright(page_no)))
+                    pil = pil_from_vips(_to_srgb_uchar(self._decode_upright(page_no)))
                     bitmap = pdfium.PdfBitmap.from_pil(pil)
                     image.set_bitmap(bitmap)
                     bitmap.close()
@@ -444,7 +472,7 @@ def _to_srgb_uchar(img: pyvips.Image) -> pyvips.Image:
     return img
 
 
-def _pil_from_vips(img: pyvips.Image):  # type: ignore[no-untyped-def]
+def pil_from_vips(img: pyvips.Image):  # type: ignore[no-untyped-def]
     from PIL import Image
 
     mode = {1: "L", 3: "RGB"}[img.bands]

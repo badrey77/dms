@@ -25,7 +25,10 @@ from dms_imaging.store import MemoryStore
 
 CORPUS = Path(__file__).parent / "corpus"
 GOLDEN = json.loads((CORPUS / "text-golden.json").read_text(encoding="utf-8"))
-BOX_TOLERANCE = 0.002
+# rotated.pdf uses a non-embedded Helvetica: pdfium substitutes a system font, whose metrics differ slightly between the
+# Windows host the goldens were made on and the Debian image (0.0021 of the page width for "Page", same pypdfium2 5.15.2;
+# fails on main too). 0.003 is still well under a character width.
+BOX_TOLERANCE = 0.003
 
 TENANT = "0190a8e2-7c4b-7def-8abc-00000000000a"
 PREFIX = f"tenants/{TENANT}"

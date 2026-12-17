@@ -7,6 +7,7 @@ import type { Env } from '@dms/config';
 import { createLogger, type Logger } from '@dms/observability';
 import { AppModule, type AppModuleOptions } from './app.module.js';
 import { PinoNestLogger } from './http/logging.js';
+import { apiCachePolicy } from './http/api-cache-policy.js';
 
 export interface CreateAppOptions {
   env: Env;
@@ -27,6 +28,7 @@ export async function createApp(opts: CreateAppOptions): Promise<NestExpressAppl
   app.set('trust proxy', opts.env.TRUST_PROXY ? 1 : false);
   app.disable('x-powered-by');
   app.use(cookieParser());
+  app.use(apiCachePolicy);
   app.enableShutdownHooks();
   return app;
 }

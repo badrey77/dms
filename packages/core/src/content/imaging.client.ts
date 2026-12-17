@@ -2,11 +2,15 @@ import { Inject, Injectable } from '@nestjs/common';
 import type { z } from 'zod';
 import type { Env } from '@dms/config';
 import {
+  CleanupResponse,
   InspectResponse,
+  OcrResponse,
   RenderResponse,
   TextLayerResponse,
   ToPdfResponse,
+  type CleanupRequest,
   type InspectRequest,
+  type OcrRequest,
   type RenderRequest,
   type TextLayerRequest,
   type ToPdfRequest,
@@ -35,11 +39,17 @@ export interface ImagingPort {
   toPdf(req: ToPdfRequest, opts?: CallOptions): Promise<ToPdfResponse>;
   /** Embedded text layer of pages (T3.20), returned inline; nothing is stored by the sidecar. */
   textLayer(req: TextLayerRequest, opts?: CallOptions): Promise<TextLayerResponse>;
+  /** Deskew/despeckle (T8.20): one cleaned PDF written to the derived volume. */
+  cleanup(req: CleanupRequest, opts?: CallOptions): Promise<CleanupResponse>;
+  /** OCR (T8.20, T8.24): words with boxes, confidence and direction, in logical order, returned inline. */
+  ocr(req: OcrRequest, opts?: CallOptions): Promise<OcrResponse>;
 }
 
 export interface CallOptions {
   traceparent?: string;
   signal?: AbortSignal;
+  /** Overrides the client timeout for this call (OCR runs minutes). */
+  timeoutMs?: number;
 }
 
 export const IMAGING_PORT = Symbol('ImagingPort');
@@ -49,10 +59,14 @@ export const IMAGING_PORT = Symbol('ImagingPort');
 export class ImagingClient implements ImagingPort {
   private readonly baseUrl: string;
   private readonly timeoutMs: number;
+  private readonly ocrTimeoutMs: number;
 
-  constructor(@Inject(ENV) env: Pick<Env, 'IMAGING_URL' | 'IMAGING_TIMEOUT_MS'>) {
+  constructor(
+    @Inject(ENV) env: Pick<Env, 'IMAGING_URL' | 'IMAGING_TIMEOUT_MS'> & Partial<Pick<Env, 'IMAGING_OCR_TIMEOUT_MS'>>,
+  ) {
     this.baseUrl = env.IMAGING_URL.replace(/\/$/, '');
     this.timeoutMs = env.IMAGING_TIMEOUT_MS;
+    this.ocrTimeoutMs = env.IMAGING_OCR_TIMEOUT_MS ?? 330_000;
   }
 
   inspect(req: InspectRequest, opts?: CallOptions): Promise<InspectResponse> {
@@ -71,13 +85,21 @@ export class ImagingClient implements ImagingPort {
     return this.call('/text-layer', req, TextLayerResponse, opts);
   }
 
+  cleanup(req: CleanupRequest, opts?: CallOptions): Promise<CleanupResponse> {
+    return this.call('/cleanup', req, CleanupResponse, { timeoutMs: this.ocrTimeoutMs, ...opts });
+  }
+
+  ocr(req: OcrRequest, opts?: CallOptions): Promise<OcrResponse> {
+    return this.call('/ocr', req, OcrResponse, { timeoutMs: this.ocrTimeoutMs, ...opts });
+  }
+
   private async call<T>(
     path: string,
     body: unknown,
     schema: z.ZodType<T>,
     opts: CallOptions = {},
   ): Promise<T> {
-    const signals = [AbortSignal.timeout(this.timeoutMs), ...(opts.signal ? [opts.signal] : [])];
+    const signals = [AbortSignal.timeout(opts.timeoutMs ?? this.timeoutMs), ...(opts.signal ? [opts.signal] : [])];
     let res: Response;
     try {
       res = await fetch(`${this.baseUrl}${path}`, {

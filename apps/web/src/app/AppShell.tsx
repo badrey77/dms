@@ -1,5 +1,6 @@
 import { Avatar, Banner, Button, Icon, type IconName, Menu, MenuItem, cx } from '@dms/ui';
-import type { ReactNode } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { useEffect, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NavLink, useNavigate } from 'react-router';
 import { useAccess } from '../features/auth/access';
@@ -8,7 +9,15 @@ import { SessionExpiryWarning } from '../features/auth/SessionExpiryWarning';
 import { useSignOut } from '../features/auth/useSignOut';
 import { TenantLogo } from '../features/tenant/branding';
 import { GlobalSearch } from '../features/search/GlobalSearch';
+import { startRealtime } from '../lib/realtime';
 import { useOnlineStatus } from './useOnlineStatus';
+
+/** One realtime stream per tab (T8.41): keeps lists, documents and import jobs fresh without reloading. */
+function RealtimeSync() {
+  const qc = useQueryClient();
+  useEffect(() => (typeof EventSource === 'undefined' ? undefined : startRealtime(qc)), [qc]);
+  return null;
+}
 
 /** Skip link: first focusable element, visible on focus (SC 2.4.1). */
 function SkipLink() {
@@ -139,6 +148,7 @@ function SideNav() {
     ...(can('admin.users') ? [{ to: '/admin/users', label: t('nav.adminUsers'), icon: 'users' as const }] : []),
     ...(can('admin.roles') ? [{ to: '/admin/roles', label: t('nav.adminRoles'), icon: 'key' as const }] : []),
     ...(can('admin.acls') ? [{ to: '/admin/folders', label: t('nav.adminFolders'), icon: 'folder' as const }] : []),
+    ...(can('admin.pipeline') ? [{ to: '/admin/pipeline', label: t('nav.adminPipeline'), icon: 'activity' as const }] : []),
     ...(can('admin.templates') ? [{ to: '/admin/templates', label: t('nav.adminTemplates'), icon: 'template' as const }] : []),
     ...(can('admin.tenant')
       ? [
@@ -179,6 +189,7 @@ function OfflineBanner() {
 export function AppShell({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-dvh flex flex-col bg-canvas">
+      <RealtimeSync />
       <SkipLink />
       <TopBar />
       <OfflineBanner />

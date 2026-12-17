@@ -186,10 +186,23 @@ export {
   type MalwareScanner,
   type ScanVerdict,
 } from './pipeline/clamav.js';
-export { sniff, PHASE1_ALLOWLIST, type SniffResult } from './pipeline/sniff.js';
+export {
+  sniff,
+  isConvertible,
+  CONVERTIBLE_MIMES,
+  PHASE1_ALLOWLIST,
+  type ConvertibleMime,
+  type SniffResult,
+} from './pipeline/sniff.js';
 export { StageError, classifyError } from './pipeline/errors.js';
 export type { StageHandler, StageContext, StageOutcome } from './pipeline/stage.js';
 export { NormalizeStage, EAGER_PAGES } from './pipeline/stages/normalize.stage.js';
+export { CleanupStage, CLEANUP_MAX_PAGES } from './pipeline/stages/cleanup.stage.js';
+export { OcrStage, OCR_BATCH_PAGES } from './pipeline/stages/ocr.stage.js';
+export { CoreOcrSettings } from './pipeline/core-ocr-settings.js';
+export { OCR_SETTINGS_PORT, resolveOcrLanguage, type OcrSettingsPort } from './pipeline/ocr-language.js';
+export { CONVERTER_PORT, ConversionError, GotenbergConverter, type ConverterPort } from './content/converter.js';
+export { emlToHtml } from './content/eml.js';
 export { loadJob } from './capture/ingest-jobs.js';
 
 // metadata (Phase 4)
@@ -199,6 +212,9 @@ export { MetadataService, type MetadataResult } from './metadata/metadata.servic
 export { TagsService, documentTags } from './metadata/tags.service.js';
 export { loadFields, readValues, type FieldRow } from './metadata/field-values.js';
 // search (Phase 5)
+export { RealtimeModule } from './realtime/realtime.module.js';
+export { RealtimeHub, type RealtimeMessage, type RealtimeSubscriber } from './realtime/realtime.hub.js';
+export { RealtimeNotifier, REALTIME_CHANNEL, REALTIME_EVENT_TYPES, type RealtimeNotice } from './realtime/realtime.notifier.js';
 export { SearchModule } from './search/search.module.js';
 export { AnnotationsModule } from './annotations/annotations.module.js';
 export { AnnotationsService, type AnnotationResult } from './annotations/annotations.service.js';

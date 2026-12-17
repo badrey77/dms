@@ -53,6 +53,30 @@ describe('find', () => {
   });
 });
 
+describe('Arabic', () => {
+  it('folds alef forms so a query with another alef finds the word', () => {
+    const index = indexPage({
+      pageNo: 1,
+      text: 'عقد إيجار',
+      words: [
+        { t: 'عقد', x: 0.7, y: 0.1, w: 0.1, h: 0.03, d: 'rtl' },
+        { t: 'إيجار', x: 0.5, y: 0.1, w: 0.15, h: 0.03, d: 'rtl' },
+      ],
+    });
+    expect(findInPage(index, 'ايجار')).toHaveLength(1);
+  });
+
+  it('keeps right-to-left words on one line and breaks when the next word starts to the right', () => {
+    const words: Word[] = [
+      { t: 'عقد', x: 0.7, y: 0.1, w: 0.1, h: 0.03, d: 'rtl' },
+      { t: 'إيجار', x: 0.5, y: 0.1, w: 0.15, h: 0.03, d: 'rtl' },
+      { t: 'تاريخ', x: 0.7, y: 0.2, w: 0.1, h: 0.03, d: 'rtl' },
+    ];
+    const index = indexPage({ pageNo: 1, text: '', words });
+    expect(linesOf(index, words).map((l) => l.words)).toEqual([[0, 1], [2]]);
+  });
+});
+
 describe('lines', () => {
   it('breaks lines when a word starts left of the previous one or drops below it', () => {
     const lines = linesOf(page1, page1Words);

@@ -26,14 +26,19 @@ import { usePdfDocument } from './pdf/usePdfDocument';
 import { TextPane, type TextHit, type TextPaneHandle } from './TextPane';
 import { pageIndexOf, useFindInDocument } from './text';
 
+/** Originals that `normalize` converts to PDF (T8.22): OOXML, ODF text, HTML and `.eml`. */
+export const isConvertedType = (mime: string | null): boolean =>
+  !!mime && (mime.startsWith('application/vnd.openxmlformats-officedocument.') || mime === 'application/vnd.oasis.opendocument.text' || mime === 'text/html' || mime === 'message/rfc822');
+
 export interface DocumentViewerProps {
   documentId: string;
   documentName: string;
   versionNo: number;
   pageCount: number;
   /**
-   * MIME type of the version's original. PDFs and images render with pdf.js from `renditions/normalized_pdf` (for an
-   * image, the PDF that `normalize` made); anything else, or a failed load, falls back to the page images.
+   * MIME type of the version's original. PDFs, images and, since Phase 8, Office, HTML and e-mail documents render with pdf.js from
+   * `renditions/normalized_pdf` (the PDF that `normalize` made, Gotenberg for Office/HTML/eml); anything else, or a failed load, falls back to
+   * the page images. The download button always serves the original with its own type.
    */
   mime: string | null;
   initialPage: number;
@@ -72,7 +77,7 @@ export function DocumentViewer({
 }: DocumentViewerProps) {
   const { t, i18n } = useTranslation();
   const qc = useQueryClient();
-  const isPdf = mime === 'application/pdf' || !!mime?.startsWith('image/');
+  const isPdf = mime === 'application/pdf' || !!mime?.startsWith('image/') || isConvertedType(mime);
   const pdf = usePdfDocument(normalizedPdfUrl(documentId, { version: versionNo }), isPdf);
   const source: PageSource =
     pdf.status === 'ready' ? { kind: 'pdf', doc: pdf.doc } : isPdf && pdf.status === 'loading' ? { kind: 'loading' } : { kind: 'image' };

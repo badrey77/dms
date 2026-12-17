@@ -1,19 +1,54 @@
 /**
- * Magic-byte type detection for the `scan` stage (D-04). The declared content type and the file extension are
- * hints only: the bytes decide. Phase 1 allowlist: PDF, TIFF, JPEG, PNG.
+ * Magic-byte type detection for the `scan` stage (D-04). The declared content type is a hint only: the bytes decide.
+ * Allowlist: PDF, TIFF, JPEG, PNG (rendered by the sidecar) and, since T8.22, the convertible types Gotenberg turns
+ * into a PDF rendition: Office (docx, xlsx, pptx, odt), HTML and `.eml`. Those have no single magic number, so
+ * the extension must agree with a content check: OOXML/ODF are ZIP containers whose first entries name the format,
+ * HTML must open with a doctype or `<html`, and an e-mail must start with RFC 5322 header lines.
  *
  * For PNG and JPEG the header dimensions are checked against a pixel cap here, so a decompression bomb is
  * refused before any parser decodes it (the sidecar checks again, including TIFF pages).
  */
 
-export type AllowedMime = 'application/pdf' | 'image/tiff' | 'image/jpeg' | 'image/png';
+export const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+export const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+export const PPTX = 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
+export const ODT = 'application/vnd.oasis.opendocument.text';
+export const HTML = 'text/html';
+export const EML = 'message/rfc822';
+
+/** Types Gotenberg converts to PDF in `normalize` (T8.22). */
+export const CONVERTIBLE_MIMES = [DOCX, XLSX, PPTX, ODT, HTML, EML] as const;
+export type ConvertibleMime = (typeof CONVERTIBLE_MIMES)[number];
+
+export type AllowedMime =
+  | 'application/pdf'
+  | 'image/tiff'
+  | 'image/jpeg'
+  | 'image/png'
+  | ConvertibleMime;
 
 export const PHASE1_ALLOWLIST: readonly AllowedMime[] = [
   'application/pdf',
   'image/tiff',
   'image/jpeg',
   'image/png',
+  ...CONVERTIBLE_MIMES,
 ];
+
+export function isConvertible(mime: string): mime is ConvertibleMime {
+  return (CONVERTIBLE_MIMES as readonly string[]).includes(mime);
+}
+
+const EXTENSIONS: Record<ConvertibleMime, readonly string[]> = {
+  [DOCX]: ['docx'],
+  [XLSX]: ['xlsx'],
+  [PPTX]: ['pptx'],
+  [ODT]: ['odt'],
+  [HTML]: ['html', 'htm'],
+  [EML]: ['eml'],
+};
+
+const extOf = (filename: string | undefined) => filename?.split('.').pop()?.toLowerCase() ?? '';
 
 /** Default decoded-image cap: same as the sidecar (`IMAGING_MAX_IMAGE_PIXELS`) and Pillow's default. */
 export const MAX_IMAGE_PIXELS = 178_956_970;
@@ -37,7 +72,11 @@ function describe(head: Uint8Array): string {
 }
 
 /** `head` should hold the first 64 KiB (enough for JPEG SOF after typical EXIF). */
-export function sniff(head: Uint8Array, maxPixels = MAX_IMAGE_PIXELS): SniffResult {
+export function sniff(
+  head: Uint8Array,
+  maxPixels = MAX_IMAGE_PIXELS,
+  opts: { filename?: string } = {},
+): SniffResult {
   let mime: AllowedMime | undefined;
   let dims: { width: number; height: number } | undefined;
   // PDF: readers tolerate junk before %PDF- (polyglots); we only accept the header at offset 0.
@@ -55,6 +94,10 @@ export function sniff(head: Uint8Array, maxPixels = MAX_IMAGE_PIXELS): SniffResu
   } else if (starts(head, [0x49, 0x49, 0x2a, 0x00]) || starts(head, [0x4d, 0x4d, 0x00, 0x2a])) {
     mime = 'image/tiff';
   }
+  if (!mime) {
+    const convertible = sniffConvertible(head, opts.filename);
+    if (convertible) return { ok: true, mime: convertible };
+  }
   if (!mime)
     return {
       ok: false,
@@ -64,6 +107,30 @@ export function sniff(head: Uint8Array, maxPixels = MAX_IMAGE_PIXELS): SniffResu
   if (dims && dims.width * dims.height > maxPixels)
     return { ok: false, reason: 'too_many_pixels', detected: mime, ...dims };
   return { ok: true, mime, ...(dims ?? {}) };
+}
+
+const latin1 = (b: Uint8Array) => Buffer.from(b.buffer, b.byteOffset, b.byteLength).toString('latin1');
+
+/** Office/ODF/HTML/e-mail: content check plus a matching extension (a renamed file is refused). */
+function sniffConvertible(head: Uint8Array, filename: string | undefined): ConvertibleMime | undefined {
+  const ext = extOf(filename);
+  const text = latin1(head.subarray(0, 65536));
+  let mime: ConvertibleMime | undefined;
+  if (starts(head, [0x50, 0x4b, 0x03, 0x04])) {
+    // ZIP: local file header names appear in clear, in order. OOXML starts with [Content_Types].xml.
+    if (text.includes('[Content_Types].xml')) {
+      if (text.includes('word/')) mime = DOCX;
+      else if (text.includes('xl/')) mime = XLSX;
+      else if (text.includes('ppt/')) mime = PPTX;
+    } else if (text.slice(30, 38) === 'mimetype' && text.slice(38, 38 + ODT.length) === ODT) {
+      mime = ODT;
+    }
+  } else if (/^(\uFEFF|\s)*(<!doctype\s+html|<html[\s>])/i.test(text.slice(0, 512))) {
+    mime = HTML;
+  } else if (/^(?:[!-9;-~]+:[^\r\n]*\r?\n(?:[ \t][^\r\n]*\r?\n)*){2,}/.test(text) && /^(from|received|mime-version|return-path|date|message-id|subject|to):/im.test(text.slice(0, 2048))) {
+    mime = EML;
+  }
+  return mime && EXTENSIONS[mime].includes(ext) ? mime : undefined;
 }
 
 function indexOf(hay: Uint8Array, needle: number[]): number {

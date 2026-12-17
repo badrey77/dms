@@ -51,7 +51,7 @@ function DocList({
               <Icon name="document" className="text-muted shrink-0" />
               <div className="min-w-0 flex-1">
                 <Link href={documentHref(r.id)} className="font-medium block truncate">
-                  {r.name}
+                  <bdi>{r.name}</bdi>
                 </Link>
                 <span className="text-xs text-muted truncate block">{r.folderPath || '/'}</span>
               </div>

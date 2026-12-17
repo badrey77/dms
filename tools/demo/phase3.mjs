@@ -47,7 +47,18 @@ async function checkinFile(session, documentId, filename, bytes, contentType, co
   await api(session, 'POST', `/api/v1/documents/${documentId}/checkout`);
   const up = await api(session, 'POST', '/api/v1/uploads', { filename, size: bytes.length, contentType }, { headers: { 'Idempotency-Key': randomUUID() } });
   if (up.target.kind !== 'single') throw new Error(`expected a single-PUT upload target, got ${up.target.kind}`);
-  const put = await fetch(up.target.request.url, { method: 'PUT', headers: up.target.request.headers, body: bytes });
+  // Docker Desktop's port forwarding on Windows now and then resets a fresh connection (ECONNRESET): retry the PUT.
+  let put;
+  for (let attempt = 1; ; attempt++) {
+    try {
+      put = await fetch(up.target.request.url, { method: 'PUT', headers: up.target.request.headers, body: bytes });
+      break;
+    } catch (e) {
+      if (attempt >= 4) throw e;
+      console.log(`  presigned PUT: ${e.cause?.code ?? e.message}, retrying`);
+      await new Promise((r) => setTimeout(r, 1000 * attempt));
+    }
+  }
   if (!put.ok) throw new Error(`presigned PUT -> ${put.status} ${await put.text()}`);
   await api(session, 'POST', `/api/v1/uploads/${up.id}/complete`, {});
   const doc = await raw(session, 'GET', `/api/v1/documents/${documentId}`);

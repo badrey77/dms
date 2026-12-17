@@ -26,6 +26,10 @@ export const createFolderBody = zod.object({
  */
 export const getRootFolderResponseCreatedAtRegExp = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$');
 export const getRootFolderResponseIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const getRootFolderResponseOcrLanguageMaxOne = 40;
+
+
+export const getRootFolderResponseOcrLanguageRegExpOne = new RegExp('^(auto|[a-z]{3}(\\+[a-z]{3})\*)$');
 export const getRootFolderResponseParentIdRegExpOne = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const getRootFolderResponseRowVersionMin = -9007199254740991;
 export const getRootFolderResponseRowVersionMax = 9007199254740991;
@@ -36,6 +40,7 @@ export const getRootFolderResponse = zod.object({
   "createdAt": zod.string().datetime({}).regex(getRootFolderResponseCreatedAtRegExp),
   "id": zod.string().uuid().regex(getRootFolderResponseIdRegExp),
   "name": zod.string(),
+  "ocrLanguage": zod.union([zod.string().max(getRootFolderResponseOcrLanguageMaxOne).regex(getRootFolderResponseOcrLanguageRegExpOne),zod.null()]).optional(),
   "parentId": zod.union([zod.string().uuid().regex(getRootFolderResponseParentIdRegExpOne),zod.null()]),
   "path": zod.string(),
   "rights": zod.array(zod.enum(['readMeta', 'readContent', 'download', 'annotate', 'editMeta', 'editContent', 'create', 'delete', 'manageAcl', 'viewUnredacted', 'redact', 'startWorkflow', 'manageRecords'])),
@@ -68,12 +73,20 @@ export const getFolderParams = zod.object({
 
 export const getFolderResponseAncestorsItemCreatedAtRegExp = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$');
 export const getFolderResponseAncestorsItemIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const getFolderResponseAncestorsItemOcrLanguageMaxOne = 40;
+
+
+export const getFolderResponseAncestorsItemOcrLanguageRegExpOne = new RegExp('^(auto|[a-z]{3}(\\+[a-z]{3})\*)$');
 export const getFolderResponseAncestorsItemParentIdRegExpOne = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const getFolderResponseAncestorsItemRowVersionMin = -9007199254740991;
 export const getFolderResponseAncestorsItemRowVersionMax = 9007199254740991;
 
 export const getFolderResponseCreatedAtRegExp = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$');
 export const getFolderResponseIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const getFolderResponseOcrLanguageMaxOne = 40;
+
+
+export const getFolderResponseOcrLanguageRegExpOne = new RegExp('^(auto|[a-z]{3}(\\+[a-z]{3})\*)$');
 export const getFolderResponseParentIdRegExpOne = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const getFolderResponseRowVersionMin = -9007199254740991;
 export const getFolderResponseRowVersionMax = 9007199254740991;
@@ -85,6 +98,7 @@ export const getFolderResponse = zod.object({
   "createdAt": zod.string().datetime({}).regex(getFolderResponseAncestorsItemCreatedAtRegExp),
   "id": zod.string().uuid().regex(getFolderResponseAncestorsItemIdRegExp),
   "name": zod.string(),
+  "ocrLanguage": zod.union([zod.string().max(getFolderResponseAncestorsItemOcrLanguageMaxOne).regex(getFolderResponseAncestorsItemOcrLanguageRegExpOne),zod.null()]).optional(),
   "parentId": zod.union([zod.string().uuid().regex(getFolderResponseAncestorsItemParentIdRegExpOne),zod.null()]),
   "path": zod.string(),
   "rights": zod.array(zod.enum(['readMeta', 'readContent', 'download', 'annotate', 'editMeta', 'editContent', 'create', 'delete', 'manageAcl', 'viewUnredacted', 'redact', 'startWorkflow', 'manageRecords'])),
@@ -93,6 +107,7 @@ export const getFolderResponse = zod.object({
   "createdAt": zod.string().datetime({}).regex(getFolderResponseCreatedAtRegExp),
   "id": zod.string().uuid().regex(getFolderResponseIdRegExp),
   "name": zod.string(),
+  "ocrLanguage": zod.union([zod.string().max(getFolderResponseOcrLanguageMaxOne).regex(getFolderResponseOcrLanguageRegExpOne),zod.null()]).optional(),
   "parentId": zod.union([zod.string().uuid().regex(getFolderResponseParentIdRegExpOne),zod.null()]),
   "path": zod.string(),
   "rights": zod.array(zod.enum(['readMeta', 'readContent', 'download', 'annotate', 'editMeta', 'editContent', 'create', 'delete', 'manageAcl', 'viewUnredacted', 'redact', 'startWorkflow', 'manageRecords'])),
@@ -115,14 +130,23 @@ export const renameFolderHeader = zod.object({
 
 export const renameFolderBodyNameMax = 255;
 
+export const renameFolderBodyOcrLanguageMaxOne = 40;
+
+
+export const renameFolderBodyOcrLanguageRegExpOne = new RegExp('^(auto|[a-z]{3}(\\+[a-z]{3})\*)$');
 
 
 export const renameFolderBody = zod.object({
-  "name": zod.string().min(1).max(renameFolderBodyNameMax)
+  "name": zod.string().min(1).max(renameFolderBodyNameMax).optional(),
+  "ocrLanguage": zod.union([zod.string().max(renameFolderBodyOcrLanguageMaxOne).regex(renameFolderBodyOcrLanguageRegExpOne),zod.null()]).optional()
 })
 
 export const renameFolderResponseCreatedAtRegExp = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$');
 export const renameFolderResponseIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const renameFolderResponseOcrLanguageMaxOne = 40;
+
+
+export const renameFolderResponseOcrLanguageRegExpOne = new RegExp('^(auto|[a-z]{3}(\\+[a-z]{3})\*)$');
 export const renameFolderResponseParentIdRegExpOne = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const renameFolderResponseRowVersionMin = -9007199254740991;
 export const renameFolderResponseRowVersionMax = 9007199254740991;
@@ -133,6 +157,7 @@ export const renameFolderResponse = zod.object({
   "createdAt": zod.string().datetime({}).regex(renameFolderResponseCreatedAtRegExp),
   "id": zod.string().uuid().regex(renameFolderResponseIdRegExp),
   "name": zod.string(),
+  "ocrLanguage": zod.union([zod.string().max(renameFolderResponseOcrLanguageMaxOne).regex(renameFolderResponseOcrLanguageRegExpOne),zod.null()]).optional(),
   "parentId": zod.union([zod.string().uuid().regex(renameFolderResponseParentIdRegExpOne),zod.null()]),
   "path": zod.string(),
   "rights": zod.array(zod.enum(['readMeta', 'readContent', 'download', 'annotate', 'editMeta', 'editContent', 'create', 'delete', 'manageAcl', 'viewUnredacted', 'redact', 'startWorkflow', 'manageRecords'])),
@@ -228,6 +253,10 @@ export const moveFolderBody = zod.object({
 
 export const moveFolderResponseCreatedAtRegExp = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$');
 export const moveFolderResponseIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const moveFolderResponseOcrLanguageMaxOne = 40;
+
+
+export const moveFolderResponseOcrLanguageRegExpOne = new RegExp('^(auto|[a-z]{3}(\\+[a-z]{3})\*)$');
 export const moveFolderResponseParentIdRegExpOne = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const moveFolderResponseRowVersionMin = -9007199254740991;
 export const moveFolderResponseRowVersionMax = 9007199254740991;
@@ -238,6 +267,7 @@ export const moveFolderResponse = zod.object({
   "createdAt": zod.string().datetime({}).regex(moveFolderResponseCreatedAtRegExp),
   "id": zod.string().uuid().regex(moveFolderResponseIdRegExp),
   "name": zod.string(),
+  "ocrLanguage": zod.union([zod.string().max(moveFolderResponseOcrLanguageMaxOne).regex(moveFolderResponseOcrLanguageRegExpOne),zod.null()]).optional(),
   "parentId": zod.union([zod.string().uuid().regex(moveFolderResponseParentIdRegExpOne),zod.null()]),
   "path": zod.string(),
   "rights": zod.array(zod.enum(['readMeta', 'readContent', 'download', 'annotate', 'editMeta', 'editContent', 'create', 'delete', 'manageAcl', 'viewUnredacted', 'redact', 'startWorkflow', 'manageRecords'])),
@@ -256,6 +286,10 @@ export const restoreFolderParams = zod.object({
 
 export const restoreFolderResponseCreatedAtRegExp = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$');
 export const restoreFolderResponseIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const restoreFolderResponseOcrLanguageMaxOne = 40;
+
+
+export const restoreFolderResponseOcrLanguageRegExpOne = new RegExp('^(auto|[a-z]{3}(\\+[a-z]{3})\*)$');
 export const restoreFolderResponseParentIdRegExpOne = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const restoreFolderResponseRowVersionMin = -9007199254740991;
 export const restoreFolderResponseRowVersionMax = 9007199254740991;
@@ -266,6 +300,7 @@ export const restoreFolderResponse = zod.object({
   "createdAt": zod.string().datetime({}).regex(restoreFolderResponseCreatedAtRegExp),
   "id": zod.string().uuid().regex(restoreFolderResponseIdRegExp),
   "name": zod.string(),
+  "ocrLanguage": zod.union([zod.string().max(restoreFolderResponseOcrLanguageMaxOne).regex(restoreFolderResponseOcrLanguageRegExpOne),zod.null()]).optional(),
   "parentId": zod.union([zod.string().uuid().regex(restoreFolderResponseParentIdRegExpOne),zod.null()]),
   "path": zod.string(),
   "rights": zod.array(zod.enum(['readMeta', 'readContent', 'download', 'annotate', 'editMeta', 'editContent', 'create', 'delete', 'manageAcl', 'viewUnredacted', 'redact', 'startWorkflow', 'manageRecords'])),

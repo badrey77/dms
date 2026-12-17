@@ -18,3 +18,4 @@ test-results-demo/
 
 .tmp/
 tools/demo/fixtures/big-25mb.pdf
+tools/demo/fixtures/big-1gb.pdf

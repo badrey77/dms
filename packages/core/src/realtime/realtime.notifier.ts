@@ -1,0 +1,98 @@
+import { Injectable } from '@nestjs/common';
+import type { EventEnvelope } from '@dms/contracts';
+import { sql, type Tx } from '@dms/db';
+import { documentPlacement, folderPlacement } from '../repository/placement.js';
+
+/** One Postgres channel for every tenant; the payload carries the tenant id (D-37). */
+export const REALTIME_CHANNEL = 'dms_realtime';
+
+/** Event types the `realtime` outbox consumer subscribes to (T8.01). */
+export const REALTIME_INGEST_EVENTS = ['ingest.stage_changed', 'ingest.completed', 'ingest.failed'] as const;
+export const REALTIME_DOCUMENT_EVENTS = [
+  'document.captured',
+  'document.filed',
+  'document.activated',
+  'document.processing_started',
+  'document.processing_failed',
+  'document.review_required',
+  'document.trashed',
+  'document.restored',
+  'document.renamed',
+  'document.moved',
+  'document.version_created',
+  'document.locked',
+  'document.unlocked',
+  'document.record_declared',
+  'document.disposed',
+  'document.metadata_updated',
+  'document.template_changed',
+  'document.tags_changed',
+] as const;
+export const REALTIME_FOLDER_EVENTS = ['folder.created', 'folder.renamed', 'folder.moved', 'folder.trashed', 'folder.restored'] as const;
+export const REALTIME_EVENT_TYPES: readonly string[] = [...REALTIME_INGEST_EVENTS, ...REALTIME_DOCUMENT_EVENTS, ...REALTIME_FOLDER_EVENTS];
+
+/** What travels on the channel: ids only (NOTIFY payloads are limited to 8000 bytes). */
+export type RealtimeNotice =
+  | { t: string; k: 'ingest'; e: 'stage_changed' | 'completed' | 'failed'; j: string; u: string; s?: string; st?: string; d?: string | null }
+  | { t: string; k: 'document'; e: string; d: string; a: string; f: string[] }
+  | { t: string; k: 'folder'; e: string; f: string; a: string; p: string[] };
+
+const uuid = (v: unknown): string | null => (typeof v === 'string' && /^[0-9a-f-]{36}$/i.test(v) ? v : null);
+
+/**
+ * `realtime` consumer (worker): turns an outbox event into one `NOTIFY dms_realtime` (delivered on commit) carrying the
+ * ids and the ACL the API replicas need to decide, per connection, who may see it. It reads at most one row.
+ */
+@Injectable()
+export class RealtimeNotifier {
+  async handle(trx: Tx, env: EventEnvelope): Promise<void> {
+    const notice = await this.notice(trx, env);
+    if (!notice) return;
+    await sql`select pg_notify(${REALTIME_CHANNEL}, ${JSON.stringify(notice)})`.execute(trx);
+  }
+
+  async notice(trx: Tx, env: EventEnvelope): Promise<RealtimeNotice | null> {
+    const t = env.tenantId;
+    if (!t) return null;
+    const p = (env.payload ?? {}) as Record<string, unknown>;
+    if (env.type.startsWith('ingest.')) {
+      const jobId = uuid(p.jobId);
+      if (!jobId) return null;
+      const job = await trx.selectFrom('ingest_job').select('created_by').where('id', '=', jobId).executeTakeFirst();
+      if (!job) return null;
+      const kind = env.type.slice('ingest.'.length) as 'stage_changed' | 'completed' | 'failed';
+      return {
+        t,
+        k: 'ingest',
+        e: kind,
+        j: jobId,
+        u: job.created_by,
+        ...(typeof p.stage === 'string' ? { s: p.stage } : {}),
+        ...(typeof p.status === 'string' ? { st: p.status } : {}),
+        d: uuid(p.documentId),
+      };
+    }
+    if (env.type.startsWith('document.')) {
+      const id = uuid(p.documentId);
+      if (!id) return null;
+      const doc = await documentPlacement(trx, id);
+      if (!doc) return null;
+      const folders = new Set<string>([doc.folderId]);
+      for (const k of ['folderId', 'fromFolderId', 'toFolderId']) {
+        const v = uuid(p[k]);
+        if (v) folders.add(v);
+      }
+      return { t, k: 'document', e: env.type, d: id, a: doc.aclId, f: [...folders] };
+    }
+    if (env.type.startsWith('folder.')) {
+      const id = uuid(p.folderId);
+      if (!id) return null;
+      const folder = await folderPlacement(trx, id);
+      if (!folder) return null;
+      const parents = new Set<string>();
+      for (const v of [folder.parentId, uuid(p.parentId), uuid(p.fromParentId), uuid(p.toParentId), uuid(p.targetFolderId)]) if (v) parents.add(v);
+      return { t, k: 'folder', e: env.type, f: id, a: folder.aclId, p: [...parents] };
+    }
+    return null;
+  }
+}

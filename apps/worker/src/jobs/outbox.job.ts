@@ -1,7 +1,7 @@
 import { Inject, Injectable, Logger, type OnApplicationBootstrap, type OnApplicationShutdown, type OnModuleInit } from '@nestjs/common';
 import type { Env } from '@dms/config';
 import type { EventEnvelope } from '@dms/contracts';
-import { DatabaseService, ENV, SEARCH_EVENT_TYPES, SearchIndexer, SEARCH_REINDEX } from '@dms/core';
+import { DatabaseService, ENV, REALTIME_EVENT_TYPES, RealtimeNotifier, SEARCH_EVENT_TYPES, SearchIndexer, SEARCH_REINDEX } from '@dms/core';
 import type { TenantTxRunner, Tx } from '@dms/db';
 import { RelayDb } from '@dms/db/relay';
 import { OUTBOX_CHANNEL, OutboxRelay, consumerQueue, markProcessed, pruneProcessed, type ConsumerSubscription } from '@dms/events';
@@ -10,7 +10,11 @@ import { JobRegistry } from '../job-registry.js';
 import { JOB_QUEUE, TENANT_TX_RUNNER } from '../tokens.js';
 
 /** Consumers of the outbox (phase5-interfaces §5.1). */
-export const CONSUMERS: readonly ConsumerSubscription[] = [{ name: 'search', types: SEARCH_EVENT_TYPES }];
+export const CONSUMERS: readonly ConsumerSubscription[] = [
+  { name: 'search', types: SEARCH_EVENT_TYPES },
+  { name: 'realtime', types: REALTIME_EVENT_TYPES },
+];
+export const REALTIME_CONSUMER = consumerQueue('realtime');
 export const SEARCH_CONSUMER = consumerQueue('search');
 export const OUTBOX_PRUNE = defineQueue<{ days: number }>('outbox.prune', { platform: true, retryLimit: 2 });
 export const PROCESSED_PRUNE = defineQueue<{ days: number }>('consumer.processed_prune', { retryLimit: 2 });
@@ -39,6 +43,7 @@ export class OutboxJobs implements OnModuleInit, OnApplicationBootstrap, OnAppli
     @Inject(ENV) private readonly env: Env,
     @Inject(DatabaseService) private readonly database: DatabaseService,
     @Inject(SearchIndexer) private readonly indexer: SearchIndexer,
+    @Inject(RealtimeNotifier) private readonly realtime: RealtimeNotifier,
   ) {}
 
   async onModuleInit(): Promise<void> {
@@ -50,6 +55,15 @@ export class OutboxJobs implements OnModuleInit, OnApplicationBootstrap, OnAppli
         await this.indexer.handle(trx as Tx, env);
       },
       { pollingIntervalSeconds: 0.5, batchSize: 5 },
+    );
+    await this.registry.tenant(
+      REALTIME_CONSUMER,
+      async (job, trx) => {
+        const env = job.payload.envelope as EventEnvelope;
+        if (!(await markProcessed(trx as Tx, 'realtime', env))) return;
+        await this.realtime.handle(trx as Tx, env);
+      },
+      { pollingIntervalSeconds: 0.5, batchSize: 10 },
     );
     await this.registry.tenantManaged(SEARCH_REINDEX, async (job) => {
       const r = await this.indexer.reindexAll((fn) => this.runner.tx({ tenantId: job.tenantId }, fn));

@@ -161,8 +161,8 @@ export async function giveRole(page: Page, roleName: string, displayName: string
 
 /** Step 7: My uploads shows the malware failure as text, with Retry disabled (not retryable). */
 export async function expectMalwareInMyUploads(page: Page, fileName: string) {
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'My uploads' }).click();
-  const table = page.getByRole('grid', { name: 'My uploads' });
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'My imports' }).click();
+  const table = page.getByRole('grid', { name: 'My imports' });
   const r = table.getByRole('row').filter({ has: page.getByRole('rowheader', { name: fileName }) }).first();
   await expect(r.getByText('Failed: malware detected (quarantined)')).toBeVisible({ timeout: 60_000 });
   await expect(r.getByRole('button', { name: `Retry ${fileName}` })).toBeDisabled();

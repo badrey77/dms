@@ -67,14 +67,14 @@ export const listIngestJobsResponse = zod.object({
   "errors": zod.array(zod.object({
   "at": zod.string().datetime({}).regex(listIngestJobsResponseItemsItemErrorsItemAtRegExp),
   "attempt": zod.number().min(1).max(listIngestJobsResponseItemsItemErrorsItemAttemptMax),
-  "code": zod.enum(['MALWARE', 'UNSUPPORTED_TYPE', 'FILE_TOO_LARGE', 'QUOTA_EXCEEDED', 'SIZE_MISMATCH', 'CHECKSUM_MISMATCH', 'CORRUPT_FILE', 'DUPLICATE', 'UPLOAD_NOT_FOUND', 'TARGET_NOT_FOUND', 'DOCUMENT_LOCKED', 'STAGE_TIMEOUT', 'MAX_ATTEMPTS', 'INTERNAL']),
+  "code": zod.enum(['MALWARE', 'UNSUPPORTED_TYPE', 'FILE_TOO_LARGE', 'QUOTA_EXCEEDED', 'SIZE_MISMATCH', 'CHECKSUM_MISMATCH', 'CORRUPT_FILE', 'DUPLICATE', 'UPLOAD_NOT_FOUND', 'OCR_FAILED', 'CONVERSION_FAILED', 'TARGET_NOT_FOUND', 'DOCUMENT_LOCKED', 'STAGE_TIMEOUT', 'MAX_ATTEMPTS', 'INTERNAL']),
   "message": zod.string(),
   "retryable": zod.boolean(),
   "stage": zod.union([zod.enum(['scan', 'register', 'normalize', 'cleanup', 'ocr', 'classify', 'extract', 'validate', 'file']),zod.null()])
 })),
   "failure": zod.union([zod.object({
   "at": zod.string().datetime({}).regex(listIngestJobsResponseItemsItemFailureAtRegExp),
-  "code": zod.enum(['MALWARE', 'UNSUPPORTED_TYPE', 'FILE_TOO_LARGE', 'QUOTA_EXCEEDED', 'SIZE_MISMATCH', 'CHECKSUM_MISMATCH', 'CORRUPT_FILE', 'DUPLICATE', 'UPLOAD_NOT_FOUND', 'TARGET_NOT_FOUND', 'DOCUMENT_LOCKED', 'STAGE_TIMEOUT', 'MAX_ATTEMPTS', 'INTERNAL']),
+  "code": zod.enum(['MALWARE', 'UNSUPPORTED_TYPE', 'FILE_TOO_LARGE', 'QUOTA_EXCEEDED', 'SIZE_MISMATCH', 'CHECKSUM_MISMATCH', 'CORRUPT_FILE', 'DUPLICATE', 'UPLOAD_NOT_FOUND', 'OCR_FAILED', 'CONVERSION_FAILED', 'TARGET_NOT_FOUND', 'DOCUMENT_LOCKED', 'STAGE_TIMEOUT', 'MAX_ATTEMPTS', 'INTERNAL']),
   "message": zod.string(),
   "stage": zod.union([zod.enum(['scan', 'register', 'normalize', 'cleanup', 'ocr', 'classify', 'extract', 'validate', 'file']),zod.null()])
 }),zod.null()]),
@@ -98,7 +98,7 @@ export const listIngestJobsResponse = zod.object({
   "error": zod.union([zod.object({
   "at": zod.string().datetime({}).regex(listIngestJobsResponseItemsItemRunsItemErrorAtRegExp),
   "attempt": zod.number().min(1).max(listIngestJobsResponseItemsItemRunsItemErrorAttemptMax),
-  "code": zod.enum(['MALWARE', 'UNSUPPORTED_TYPE', 'FILE_TOO_LARGE', 'QUOTA_EXCEEDED', 'SIZE_MISMATCH', 'CHECKSUM_MISMATCH', 'CORRUPT_FILE', 'DUPLICATE', 'UPLOAD_NOT_FOUND', 'TARGET_NOT_FOUND', 'DOCUMENT_LOCKED', 'STAGE_TIMEOUT', 'MAX_ATTEMPTS', 'INTERNAL']),
+  "code": zod.enum(['MALWARE', 'UNSUPPORTED_TYPE', 'FILE_TOO_LARGE', 'QUOTA_EXCEEDED', 'SIZE_MISMATCH', 'CHECKSUM_MISMATCH', 'CORRUPT_FILE', 'DUPLICATE', 'UPLOAD_NOT_FOUND', 'OCR_FAILED', 'CONVERSION_FAILED', 'TARGET_NOT_FOUND', 'DOCUMENT_LOCKED', 'STAGE_TIMEOUT', 'MAX_ATTEMPTS', 'INTERNAL']),
   "message": zod.string(),
   "retryable": zod.boolean(),
   "stage": zod.union([zod.enum(['scan', 'register', 'normalize', 'cleanup', 'ocr', 'classify', 'extract', 'validate', 'file']),zod.null()])
@@ -130,6 +130,10 @@ export const createIngestJobHeader = zod.object({
 
 export const createIngestJobBodyCommentMax = 2000;
 
+export const createIngestJobBodyOcrLanguageMax = 40;
+
+
+export const createIngestJobBodyOcrLanguageRegExp = new RegExp('^(auto|[a-z]{3}(\\+[a-z]{3})\*)$');
 export const createIngestJobBodyTargetDocumentIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const createIngestJobBodyTargetFolderIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const createIngestJobBodyUploadIdsItemRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
@@ -140,6 +144,7 @@ export const createIngestJobBodyUploadIdsMax = 500;
 export const createIngestJobBody = zod.object({
   "comment": zod.string().max(createIngestJobBodyCommentMax).optional(),
   "duplicatePolicy": zod.enum(['allow', 'link', 'reject']).optional(),
+  "ocrLanguage": zod.string().max(createIngestJobBodyOcrLanguageMax).regex(createIngestJobBodyOcrLanguageRegExp).optional(),
   "profile": zod.enum(['minimal', 'full', 'new_version', 'eform']).optional(),
   "targetDocumentId": zod.string().uuid().regex(createIngestJobBodyTargetDocumentIdRegExp).optional(),
   "targetFolderId": zod.string().uuid().regex(createIngestJobBodyTargetFolderIdRegExp).optional(),
@@ -193,14 +198,14 @@ export const getIngestJobResponse = zod.object({
   "errors": zod.array(zod.object({
   "at": zod.string().datetime({}).regex(getIngestJobResponseErrorsItemAtRegExp),
   "attempt": zod.number().min(1).max(getIngestJobResponseErrorsItemAttemptMax),
-  "code": zod.enum(['MALWARE', 'UNSUPPORTED_TYPE', 'FILE_TOO_LARGE', 'QUOTA_EXCEEDED', 'SIZE_MISMATCH', 'CHECKSUM_MISMATCH', 'CORRUPT_FILE', 'DUPLICATE', 'UPLOAD_NOT_FOUND', 'TARGET_NOT_FOUND', 'DOCUMENT_LOCKED', 'STAGE_TIMEOUT', 'MAX_ATTEMPTS', 'INTERNAL']),
+  "code": zod.enum(['MALWARE', 'UNSUPPORTED_TYPE', 'FILE_TOO_LARGE', 'QUOTA_EXCEEDED', 'SIZE_MISMATCH', 'CHECKSUM_MISMATCH', 'CORRUPT_FILE', 'DUPLICATE', 'UPLOAD_NOT_FOUND', 'OCR_FAILED', 'CONVERSION_FAILED', 'TARGET_NOT_FOUND', 'DOCUMENT_LOCKED', 'STAGE_TIMEOUT', 'MAX_ATTEMPTS', 'INTERNAL']),
   "message": zod.string(),
   "retryable": zod.boolean(),
   "stage": zod.union([zod.enum(['scan', 'register', 'normalize', 'cleanup', 'ocr', 'classify', 'extract', 'validate', 'file']),zod.null()])
 })),
   "failure": zod.union([zod.object({
   "at": zod.string().datetime({}).regex(getIngestJobResponseFailureAtRegExp),
-  "code": zod.enum(['MALWARE', 'UNSUPPORTED_TYPE', 'FILE_TOO_LARGE', 'QUOTA_EXCEEDED', 'SIZE_MISMATCH', 'CHECKSUM_MISMATCH', 'CORRUPT_FILE', 'DUPLICATE', 'UPLOAD_NOT_FOUND', 'TARGET_NOT_FOUND', 'DOCUMENT_LOCKED', 'STAGE_TIMEOUT', 'MAX_ATTEMPTS', 'INTERNAL']),
+  "code": zod.enum(['MALWARE', 'UNSUPPORTED_TYPE', 'FILE_TOO_LARGE', 'QUOTA_EXCEEDED', 'SIZE_MISMATCH', 'CHECKSUM_MISMATCH', 'CORRUPT_FILE', 'DUPLICATE', 'UPLOAD_NOT_FOUND', 'OCR_FAILED', 'CONVERSION_FAILED', 'TARGET_NOT_FOUND', 'DOCUMENT_LOCKED', 'STAGE_TIMEOUT', 'MAX_ATTEMPTS', 'INTERNAL']),
   "message": zod.string(),
   "stage": zod.union([zod.enum(['scan', 'register', 'normalize', 'cleanup', 'ocr', 'classify', 'extract', 'validate', 'file']),zod.null()])
 }),zod.null()]),
@@ -224,7 +229,7 @@ export const getIngestJobResponse = zod.object({
   "error": zod.union([zod.object({
   "at": zod.string().datetime({}).regex(getIngestJobResponseRunsItemErrorAtRegExp),
   "attempt": zod.number().min(1).max(getIngestJobResponseRunsItemErrorAttemptMax),
-  "code": zod.enum(['MALWARE', 'UNSUPPORTED_TYPE', 'FILE_TOO_LARGE', 'QUOTA_EXCEEDED', 'SIZE_MISMATCH', 'CHECKSUM_MISMATCH', 'CORRUPT_FILE', 'DUPLICATE', 'UPLOAD_NOT_FOUND', 'TARGET_NOT_FOUND', 'DOCUMENT_LOCKED', 'STAGE_TIMEOUT', 'MAX_ATTEMPTS', 'INTERNAL']),
+  "code": zod.enum(['MALWARE', 'UNSUPPORTED_TYPE', 'FILE_TOO_LARGE', 'QUOTA_EXCEEDED', 'SIZE_MISMATCH', 'CHECKSUM_MISMATCH', 'CORRUPT_FILE', 'DUPLICATE', 'UPLOAD_NOT_FOUND', 'OCR_FAILED', 'CONVERSION_FAILED', 'TARGET_NOT_FOUND', 'DOCUMENT_LOCKED', 'STAGE_TIMEOUT', 'MAX_ATTEMPTS', 'INTERNAL']),
   "message": zod.string(),
   "retryable": zod.boolean(),
   "stage": zod.union([zod.enum(['scan', 'register', 'normalize', 'cleanup', 'ocr', 'classify', 'extract', 'validate', 'file']),zod.null()])
@@ -296,14 +301,14 @@ export const cancelIngestJobResponse = zod.object({
   "errors": zod.array(zod.object({
   "at": zod.string().datetime({}).regex(cancelIngestJobResponseErrorsItemAtRegExp),
   "attempt": zod.number().min(1).max(cancelIngestJobResponseErrorsItemAttemptMax),
-  "code": zod.enum(['MALWARE', 'UNSUPPORTED_TYPE', 'FILE_TOO_LARGE', 'QUOTA_EXCEEDED', 'SIZE_MISMATCH', 'CHECKSUM_MISMATCH', 'CORRUPT_FILE', 'DUPLICATE', 'UPLOAD_NOT_FOUND', 'TARGET_NOT_FOUND', 'DOCUMENT_LOCKED', 'STAGE_TIMEOUT', 'MAX_ATTEMPTS', 'INTERNAL']),
+  "code": zod.enum(['MALWARE', 'UNSUPPORTED_TYPE', 'FILE_TOO_LARGE', 'QUOTA_EXCEEDED', 'SIZE_MISMATCH', 'CHECKSUM_MISMATCH', 'CORRUPT_FILE', 'DUPLICATE', 'UPLOAD_NOT_FOUND', 'OCR_FAILED', 'CONVERSION_FAILED', 'TARGET_NOT_FOUND', 'DOCUMENT_LOCKED', 'STAGE_TIMEOUT', 'MAX_ATTEMPTS', 'INTERNAL']),
   "message": zod.string(),
   "retryable": zod.boolean(),
   "stage": zod.union([zod.enum(['scan', 'register', 'normalize', 'cleanup', 'ocr', 'classify', 'extract', 'validate', 'file']),zod.null()])
 })),
   "failure": zod.union([zod.object({
   "at": zod.string().datetime({}).regex(cancelIngestJobResponseFailureAtRegExp),
-  "code": zod.enum(['MALWARE', 'UNSUPPORTED_TYPE', 'FILE_TOO_LARGE', 'QUOTA_EXCEEDED', 'SIZE_MISMATCH', 'CHECKSUM_MISMATCH', 'CORRUPT_FILE', 'DUPLICATE', 'UPLOAD_NOT_FOUND', 'TARGET_NOT_FOUND', 'DOCUMENT_LOCKED', 'STAGE_TIMEOUT', 'MAX_ATTEMPTS', 'INTERNAL']),
+  "code": zod.enum(['MALWARE', 'UNSUPPORTED_TYPE', 'FILE_TOO_LARGE', 'QUOTA_EXCEEDED', 'SIZE_MISMATCH', 'CHECKSUM_MISMATCH', 'CORRUPT_FILE', 'DUPLICATE', 'UPLOAD_NOT_FOUND', 'OCR_FAILED', 'CONVERSION_FAILED', 'TARGET_NOT_FOUND', 'DOCUMENT_LOCKED', 'STAGE_TIMEOUT', 'MAX_ATTEMPTS', 'INTERNAL']),
   "message": zod.string(),
   "stage": zod.union([zod.enum(['scan', 'register', 'normalize', 'cleanup', 'ocr', 'classify', 'extract', 'validate', 'file']),zod.null()])
 }),zod.null()]),
@@ -327,7 +332,7 @@ export const cancelIngestJobResponse = zod.object({
   "error": zod.union([zod.object({
   "at": zod.string().datetime({}).regex(cancelIngestJobResponseRunsItemErrorAtRegExp),
   "attempt": zod.number().min(1).max(cancelIngestJobResponseRunsItemErrorAttemptMax),
-  "code": zod.enum(['MALWARE', 'UNSUPPORTED_TYPE', 'FILE_TOO_LARGE', 'QUOTA_EXCEEDED', 'SIZE_MISMATCH', 'CHECKSUM_MISMATCH', 'CORRUPT_FILE', 'DUPLICATE', 'UPLOAD_NOT_FOUND', 'TARGET_NOT_FOUND', 'DOCUMENT_LOCKED', 'STAGE_TIMEOUT', 'MAX_ATTEMPTS', 'INTERNAL']),
+  "code": zod.enum(['MALWARE', 'UNSUPPORTED_TYPE', 'FILE_TOO_LARGE', 'QUOTA_EXCEEDED', 'SIZE_MISMATCH', 'CHECKSUM_MISMATCH', 'CORRUPT_FILE', 'DUPLICATE', 'UPLOAD_NOT_FOUND', 'OCR_FAILED', 'CONVERSION_FAILED', 'TARGET_NOT_FOUND', 'DOCUMENT_LOCKED', 'STAGE_TIMEOUT', 'MAX_ATTEMPTS', 'INTERNAL']),
   "message": zod.string(),
   "retryable": zod.boolean(),
   "stage": zod.union([zod.enum(['scan', 'register', 'normalize', 'cleanup', 'ocr', 'classify', 'extract', 'validate', 'file']),zod.null()])

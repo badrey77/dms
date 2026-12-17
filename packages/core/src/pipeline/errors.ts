@@ -28,6 +28,8 @@ export function classifyError(e: unknown): StageError {
       return new StageError('UNSUPPORTED_TYPE', e.message, false, { cause: e });
     if (e.code === 'LIMIT_EXCEEDED')
       return new StageError('FILE_TOO_LARGE', e.message, false, { cause: e });
+    if (e.code === 'UNSUPPORTED_LANGUAGE')
+      return new StageError('OCR_FAILED', e.message, false, { cause: e });
     if (e.code === 'SOURCE_NOT_FOUND')
       return new StageError('INTERNAL', e.message, true, { cause: e });
     return new StageError('CORRUPT_FILE', e.message, false, { cause: e });

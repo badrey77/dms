@@ -5,6 +5,7 @@
  * Multi-tenant DMS API. The tenant is the Host (`<slug>.<domain>`). Versioned API under `/api/v1`; BFF auth under `/auth` (cookie `dms_sid`, CSRF header `X-CSRF-Token` = cookie `dms_csrf` on mutations); health under `/health`. Errors are RFC 9457 `application/problem+json` with a stable `code`.
  * OpenAPI spec version: 0.1.0
  */
+import type { UpdateTenantSettingsOcrLanguage } from './updateTenantSettingsOcrLanguage';
 
 export interface UpdateTenantSettings {
   /**
@@ -12,4 +13,5 @@ export interface UpdateTenantSettings {
    * @maxLength 200
    */
   name?: string;
+  ocrLanguage?: UpdateTenantSettingsOcrLanguage;
 }

@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { Folder } from './folder';
+import type { FolderWithAncestorsOcrLanguage } from './folderWithAncestorsOcrLanguage';
 import type { FolderWithAncestorsParentId } from './folderWithAncestorsParentId';
 import type { FolderWithAncestorsRightsItem } from './folderWithAncestorsRightsItem';
 
@@ -16,6 +17,7 @@ export interface FolderWithAncestors {
   /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   id: string;
   name: string;
+  ocrLanguage?: FolderWithAncestorsOcrLanguage;
   parentId: FolderWithAncestorsParentId;
   path: string;
   rights: FolderWithAncestorsRightsItem[];

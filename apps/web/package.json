@@ -22,6 +22,8 @@
     "@dms/ui": "workspace:*",
     "@dms/viewer-core": "workspace:^",
     "@tanstack/react-query": "^5.90.0",
+    "@uppy/aws-s3": "^4.3.2",
+    "@uppy/core": "^4.5.3",
     "i18next": "^25.6.0",
     "pdfjs-dist": "^6.5.438",
     "react": "^19.2.0",
