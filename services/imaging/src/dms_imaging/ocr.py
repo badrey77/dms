@@ -27,6 +27,8 @@ from PIL import Image, ImageFilter
 
 #: Script reported by OSD -> tesseract languages used for `languages=auto`.
 SCRIPT_LANGUAGES = {"Arabic": "ara+eng"}
+#: An RTL page is read again as one block (psm 6); that reading wins with more words and at most this much lower confidence.
+RTL_BLOCK_CONF_SLACK = 0.05
 #: OSD orientation confidence below this is ignored (OSD is unreliable on short pages).
 MIN_ORIENTATION_CONFIDENCE = 2.0
 #: Invisible bidi marks tesseract may emit (LRM, RLM, embeddings, isolates): dropped, they break search and equality.
@@ -302,10 +304,19 @@ def ocr_image(
     timeout: int,
     rotated_by: int = 0,
 ) -> OcrPageResult:
-    res = _run(["tesseract", png_path, "stdout", "-l", languages, "--psm", "3", "-c", "hocr_char_boxes=0", "hocr"], timeout)
-    if res.returncode != 0:
-        raise OcrFailed(f"tesseract failed: {(res.stderr or '').strip()[:300]}")
-    page = parse_hocr(res.stdout, width, height, max_words, max_chars, rotated_by)
+    def run(psm: str) -> OcrPageResult:
+        res = _run(["tesseract", png_path, "stdout", "-l", languages, "--psm", psm, "-c", "hocr_char_boxes=0", "hocr"], timeout)
+        if res.returncode != 0:
+            raise OcrFailed(f"tesseract failed: {(res.stderr or '').strip()[:300]}")
+        return parse_hocr(res.stdout, width, height, max_words, max_chars, rotated_by)
+
+    page = run("3")
+    if page.dir == "rtl" and not page.truncated:
+        # Automatic layout analysis (psm 3) tends to drop a short isolated RTL line (a signature, a closing). One
+        # uniform block (psm 6) finds it; keep that reading only when it has more words at a similar confidence.
+        block = run("6")
+        if len(block.words) > len(page.words) and (block.confidence or 0) >= (page.confidence or 0) - RTL_BLOCK_CONF_SLACK:
+            page = block
     page.language = languages
     page.rotation = rotated_by
     return page

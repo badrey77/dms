@@ -91,6 +91,8 @@ def test_arabic_auto_detects_script_and_keeps_logical_order(client: TestClient) 
     assert first_line[0]["x"] > first_line[-1]["x"]
     # No invisible bidi marks in words (they break search).
     assert not any(ch in ocr.BIDI_CONTROLS for w in page["words"] for ch in w["t"])
+    # The short signature line that layout analysis (psm 3) drops is read by the one-block pass (psm 6).
+    assert lines[-1].strip() == "المدير العام"
 
 
 def test_explicit_arabic_without_english_still_reads(client: TestClient) -> None:
