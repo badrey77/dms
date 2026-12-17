@@ -1,8 +1,9 @@
-import type { ActivityEntry, Annotation, Document, DocumentVersion, IngestJob, Stamp, Upload, UserSummary } from '../generated/model';
+import type { ActivityEntry, Annotation, ReviewItem, Document, DocumentVersion, IngestJob, Stamp, Upload, UserSummary } from '../generated/model';
 import type { FolderChildItem, IngestErrorCode, StageName } from '../phase1/types';
 import { RIGHT_PRESETS, type Right } from '../phase2/types';
 import type { Preferences } from '../generated/model';
 import type { FieldValue, LinkType, MetadataHistoryEntry, Tag, Template, TemplateField } from '../generated/model';
+import { seedReviewDemo } from './phase9';
 import type { SavedSearchState } from '../phase5/types';
 import type { MockFolderNode, MockTenant } from './data';
 import { buildDirectory, MOCK_IDS, principalKey, principalKeys, type MockDirectory, type MockUser, type StoredEntry } from './identity';
@@ -108,6 +109,8 @@ export interface MockWorld {
   stamps?: Stamp[];
   annotations?: Map<string, Annotation>;
   operations?: Map<string, MockOperation>;
+  /** Phase 9: review items by id (wire shape). */
+  reviews?: Map<string, ReviewItem>;
 }
 
 /** Phase 6: a bulk operation as stored; the wire shape is derived on each poll. */
@@ -547,7 +550,7 @@ function tenantIdOffset(slug: string): number {
   return (h + 1) * 0x10000000;
 }
 
-export type MockSample = boolean | 'phase2' | 'phase3' | 'phase4' | 'phase5' | 'phase6' | 'phase8';
+export type MockSample = boolean | 'phase2' | 'phase3' | 'phase4' | 'phase5' | 'phase6' | 'phase8' | 'phase9';
 
 export function createWorld(tenant: MockTenant, folders: Map<string, MockFolderNode>, sample: MockSample): MockWorld {
   const world: MockWorld = {
@@ -566,13 +569,14 @@ export function createWorld(tenant: MockTenant, folders: Map<string, MockFolderN
     aclVersions: new Map(),
     aclIds: new Map(),
   };
-  if (sample === 'phase2' || sample === 'phase3' || sample === 'phase4' || sample === 'phase5' || sample === 'phase6' || sample === 'phase8') {
+  if (sample === 'phase2' || sample === 'phase3' || sample === 'phase4' || sample === 'phase5' || sample === 'phase6' || sample === 'phase8' || sample === 'phase9') {
     seedPhase2(world);
     if (sample !== 'phase2') seedPhase3(world);
-    if (sample === 'phase4' || sample === 'phase5' || sample === 'phase6' || sample === 'phase8') seedPhase4(world);
-    if (sample === 'phase5' || sample === 'phase6' || sample === 'phase8') seedPhase5(world);
-    if (sample === 'phase6' || sample === 'phase8') seedPhase6(world);
-    if (sample === 'phase8') seedPhase8(world);
+    if (sample === 'phase4' || sample === 'phase5' || sample === 'phase6' || sample === 'phase8' || sample === 'phase9') seedPhase4(world);
+    if (sample === 'phase5' || sample === 'phase6' || sample === 'phase8' || sample === 'phase9') seedPhase5(world);
+    if (sample === 'phase6' || sample === 'phase8' || sample === 'phase9') seedPhase6(world);
+    if (sample === 'phase8' || sample === 'phase9') seedPhase8(world);
+    if (sample === 'phase9') seedPhase9(world);
     return world;
   }
   // Phase 1 seed (D-31): "everyone: Owner" on the root.
@@ -734,6 +738,11 @@ function seedPhase8(world: MockWorld) {
     mj.createdMs = at;
     tickJob(world, mj, 0, bob, at + 1000);
   }
+}
+
+/** Phase 9 demo seed (`dms.mock.sample=phase9`), see `./phase9`. */
+function seedPhase9(world: MockWorld) {
+  seedReviewDemo(world);
 }
 
 /* ------------------------------------------------------------------ Phase 4 seed (T4.90) */
