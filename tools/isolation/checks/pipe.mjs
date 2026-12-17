@@ -258,13 +258,18 @@ export async function run(ctx = {}) {
         const bad = [];
         let n = 0;
         for (const t of both) {
-          const rows = await ctx.sql(
-            "select type, tenant_id::text as tenant_id, envelope->>'tenantId' as env from outbox_event where type = any($1)",
-            [PIPE_EVENTS],
+          // Counted in SQL: a seeded stack holds thousands of events, more than the docker exec output buffer.
+          const [agg] = await ctx.sql(
+            `select count(*)::int as n,
+                    coalesce(json_agg(json_build_object('type', type, 'row', tenant_id::text, 'env', envelope->>'tenantId'))
+                      filter (where tenant_id::text <> $2 or (envelope->>'tenantId') is distinct from $2), '[]') as bad
+               from outbox_event where type = any($1)`,
+            [PIPE_EVENTS, t.id],
             { tenantId: t.id },
           );
-          n += rows.length;
-          for (const r of rows) if (r.tenant_id !== t.id || r.env !== t.id) bad.push(`${r.type}: row ${r.tenant_id}, envelope ${r.env}`);
+          n += Number(agg?.n ?? 0);
+          const wrong = typeof agg?.bad === 'string' ? JSON.parse(agg.bad) : (agg?.bad ?? []);
+          for (const r of wrong.slice(0, 5)) bad.push(`${r.type}: row ${r.row}, envelope ${r.env}`);
         }
         add(name, bad.length === 0 && n > 0, bad.slice(0, 5).join('; ') || `${n} events`);
       } catch (e) {

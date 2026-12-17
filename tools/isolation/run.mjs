@@ -34,7 +34,7 @@ function psql(user, ...statements) {
   const out = execFileSync(
     'docker',
     [...COMPOSE, 'exec', '-T', 'postgres', 'psql', `postgresql://${user}:${pw}@localhost:5432/dms`, '-v', 'ON_ERROR_STOP=1', '-tAq', ...statements.flatMap((x) => ['-c', x])],
-    { encoding: 'utf8' },
+    { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 },
   );
   return out.trim().split(/\r?\n/).filter(Boolean);
 }
