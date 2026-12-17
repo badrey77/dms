@@ -49,6 +49,9 @@ import type {
   RetryAdminJobParams,
   Role,
   RoleList,
+  RuleSetPage,
+  RuleTestRequest,
+  RuleTestResult,
   SetGroupMembers,
   SetUserRoles,
   TakeOwnership,
@@ -70,6 +73,162 @@ type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 
 /**
+ * @summary Every template with its classification rules and extraction hints (admin.templates)
+ */
+export const listClassificationRules = (
+    
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+      
+      
+      return apiFetch<RuleSetPage>(
+      {url: `/api/v1/admin/classification/rules`, method: 'GET', signal
+    },
+      options);
+    }
+  
+
+
+
+export const getListClassificationRulesQueryKey = () => {
+    return [
+    `/api/v1/admin/classification/rules`
+    ] as const;
+    }
+
+    
+export const getListClassificationRulesQueryOptions = <TData = Awaited<ReturnType<typeof listClassificationRules>>, TError = ErrorType<Problem>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listClassificationRules>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListClassificationRulesQueryKey();
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listClassificationRules>>> = ({ signal }) => listClassificationRules(requestOptions, signal);
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listClassificationRules>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListClassificationRulesQueryResult = NonNullable<Awaited<ReturnType<typeof listClassificationRules>>>
+export type ListClassificationRulesQueryError = ErrorType<Problem>
+
+
+export function useListClassificationRules<TData = Awaited<ReturnType<typeof listClassificationRules>>, TError = ErrorType<Problem>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listClassificationRules>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listClassificationRules>>,
+          TError,
+          Awaited<ReturnType<typeof listClassificationRules>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListClassificationRules<TData = Awaited<ReturnType<typeof listClassificationRules>>, TError = ErrorType<Problem>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listClassificationRules>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listClassificationRules>>,
+          TError,
+          Awaited<ReturnType<typeof listClassificationRules>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListClassificationRules<TData = Awaited<ReturnType<typeof listClassificationRules>>, TError = ErrorType<Problem>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listClassificationRules>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Every template with its classification rules and extraction hints (admin.templates)
+ */
+
+export function useListClassificationRules<TData = Awaited<ReturnType<typeof listClassificationRules>>, TError = ErrorType<Problem>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listClassificationRules>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListClassificationRulesQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * @summary Dry run on a document the caller can read: classification candidates with their matches, and the values the best (or chosen) template would extract. Nothing is written (admin.templates)
+ */
+export const testClassificationRules = (
+    ruleTestRequest: BodyType<RuleTestRequest>,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+      
+      
+      return apiFetch<RuleTestResult>(
+      {url: `/api/v1/admin/classification/test`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: ruleTestRequest, signal
+    },
+      options);
+    }
+  
+
+
+export const getTestClassificationRulesMutationOptions = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof testClassificationRules>>, TError,{data: BodyType<RuleTestRequest>}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof testClassificationRules>>, TError,{data: BodyType<RuleTestRequest>}, TContext> => {
+
+const mutationKey = ['testClassificationRules'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof testClassificationRules>>, {data: BodyType<RuleTestRequest>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  testClassificationRules(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type TestClassificationRulesMutationResult = NonNullable<Awaited<ReturnType<typeof testClassificationRules>>>
+    export type TestClassificationRulesMutationBody = BodyType<RuleTestRequest>
+    export type TestClassificationRulesMutationError = ErrorType<Problem>
+
+    /**
+ * @summary Dry run on a document the caller can read: classification candidates with their matches, and the values the best (or chosen) template would extract. Nothing is written (admin.templates)
+ */
+export const useTestClassificationRules = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof testClassificationRules>>, TError,{data: BodyType<RuleTestRequest>}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof testClassificationRules>>,
+        TError,
+        {data: BodyType<RuleTestRequest>},
+        TContext
+      > => {
+
+      const mutationOptions = getTestClassificationRulesMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * @summary Every folder (also those the caller cannot read) with its permissions, for administrators (admin.acls). No documents
  */
 export const listAdminFolders = (

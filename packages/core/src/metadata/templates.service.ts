@@ -14,6 +14,7 @@ import {
   type UpdateTemplate,
   type UpdateTemplateField,
 } from '@dms/contracts';
+import { assertAutofileConfig } from './autofile-config.js';
 import { checkFieldDefinition, suggestKey, type FieldType, type FieldValidation } from '@dms/domain/metadata';
 import { sql, type Tx } from '@dms/db';
 import type { SqlBool } from 'kysely';
@@ -128,6 +129,7 @@ export class TemplatesService {
 
   async create(input: CreateTemplate): Promise<TemplateResult> {
     const principal = await this.authz.requirePermission('admin.templates', { type: 'template' });
+    assertAutofileConfig({ classificationRules: input.classificationRules, extractionHints: input.extractionHints, fieldHints: input.fields.map((f, i) => ({ path: `fields.${i}.extractionHints`, hints: f.extractionHints })) });
     return this.db.tx(async (trx) => {
       const name = input.name.trim();
       await this.assertNameFree(trx, name, null);
@@ -190,6 +192,7 @@ export class TemplatesService {
         set.status = input.status;
         changed.status = { from: row.status, to: input.status };
       }
+      assertAutofileConfig({ classificationRules: input.classificationRules, extractionHints: input.extractionHints });
       if (input.classificationRules !== undefined) {
         set.classification_rules = json(input.classificationRules);
         changed.classificationRules = true;
@@ -243,6 +246,7 @@ export class TemplatesService {
       const key = input.key ?? uniqueKey(suggestKey(input.label), used);
       if (used.has(key)) throw new AppError('NAME_CONFLICT', `The template already has a field "${key}"`);
       validateDefinition({ key, type: input.type, multi: input.multi, validation: input.validation, defaultValue: input.defaultValue }, '');
+      assertAutofileConfig({ fieldHints: [{ path: 'extractionHints', hints: input.extractionHints }] });
       const position = Math.min(input.position ?? fields.length, fields.length);
       const fieldId = await insertField(trx, id, key, input, fields.length);
       if (position < fields.length) {
@@ -300,6 +304,7 @@ export class TemplatesService {
         set.default_value = json(input.defaultValue);
         changed.defaultValue = { from: field.defaultValue, to: input.defaultValue };
       }
+      assertAutofileConfig({ fieldHints: [{ path: 'extractionHints', hints: input.extractionHints }] });
       if (input.extractionHints !== undefined) {
         set.extraction_hints = json(input.extractionHints);
         changed.extractionHints = true;

@@ -29,12 +29,14 @@ export const REALTIME_DOCUMENT_EVENTS = [
   'document.tags_changed',
 ] as const;
 export const REALTIME_FOLDER_EVENTS = ['folder.created', 'folder.renamed', 'folder.moved', 'folder.trashed', 'folder.restored'] as const;
-export const REALTIME_EVENT_TYPES: readonly string[] = [...REALTIME_INGEST_EVENTS, ...REALTIME_DOCUMENT_EVENTS, ...REALTIME_FOLDER_EVENTS];
+export const REALTIME_REVIEW_EVENTS = ['review.updated'] as const;
+export const REALTIME_EVENT_TYPES: readonly string[] = [...REALTIME_INGEST_EVENTS, ...REALTIME_DOCUMENT_EVENTS, ...REALTIME_FOLDER_EVENTS, ...REALTIME_REVIEW_EVENTS];
 
 /** What travels on the channel: ids only (NOTIFY payloads are limited to 8000 bytes). */
 export type RealtimeNotice =
   | { t: string; k: 'ingest'; e: 'stage_changed' | 'completed' | 'failed'; j: string; u: string; s?: string; st?: string; d?: string | null }
   | { t: string; k: 'document'; e: string; d: string; a: string; f: string[] }
+  | { t: string; k: 'review'; e: string; r: string; d: string; a: string; st: string }
   | { t: string; k: 'folder'; e: string; f: string; a: string; p: string[] };
 
 const uuid = (v: unknown): string | null => (typeof v === 'string' && /^[0-9a-f-]{36}$/i.test(v) ? v : null);
@@ -71,6 +73,14 @@ export class RealtimeNotifier {
         ...(typeof p.status === 'string' ? { st: p.status } : {}),
         d: uuid(p.documentId),
       };
+    }
+    if (env.type === 'review.updated') {
+      const reviewItemId = uuid(p.reviewItemId);
+      const id = uuid(p.documentId);
+      if (!reviewItemId || !id) return null;
+      const doc = await documentPlacement(trx, id);
+      if (!doc) return null;
+      return { t, k: 'review', e: typeof p.kind === 'string' ? p.kind : 'updated', r: reviewItemId, d: id, a: doc.aclId, st: typeof p.status === 'string' ? p.status : 'open' };
     }
     if (env.type.startsWith('document.')) {
       const id = uuid(p.documentId);

@@ -9,6 +9,192 @@ import * as zod from 'zod';
 
 
 /**
+ * @summary Every template with its classification rules and extraction hints (admin.templates)
+ */
+export const listClassificationRulesResponseItemsItemClassificationRulesBarcodesItemConfidenceDefault = 0.95;
+export const listClassificationRulesResponseItemsItemClassificationRulesBarcodesItemConfidenceMin = 0;
+export const listClassificationRulesResponseItemsItemClassificationRulesBarcodesItemConfidenceMax = 1;
+
+export const listClassificationRulesResponseItemsItemClassificationRulesBarcodesItemPatternMax = 200;
+
+export const listClassificationRulesResponseItemsItemClassificationRulesBarcodesDefault = [];
+export const listClassificationRulesResponseItemsItemClassificationRulesBarcodesMax = 20;
+
+export const listClassificationRulesResponseItemsItemClassificationRulesKeywordsItemKindDefault = "keyword";export const listClassificationRulesResponseItemsItemClassificationRulesKeywordsItemPagesItemMax = 9007199254740991;
+
+export const listClassificationRulesResponseItemsItemClassificationRulesKeywordsItemPagesMax = 50;
+
+export const listClassificationRulesResponseItemsItemClassificationRulesKeywordsItemPatternMax = 200;
+
+export const listClassificationRulesResponseItemsItemClassificationRulesKeywordsItemWeightDefault = 1;
+export const listClassificationRulesResponseItemsItemClassificationRulesKeywordsItemWeightMin = 0.01;
+export const listClassificationRulesResponseItemsItemClassificationRulesKeywordsItemWeightMax = 100;
+
+export const listClassificationRulesResponseItemsItemClassificationRulesKeywordsDefault = [];
+export const listClassificationRulesResponseItemsItemClassificationRulesKeywordsMax = 100;
+
+export const listClassificationRulesResponseItemsItemClassificationRulesSourcesItemConfidenceDefault = 0.9;
+export const listClassificationRulesResponseItemsItemClassificationRulesSourcesItemConfidenceMin = 0;
+export const listClassificationRulesResponseItemsItemClassificationRulesSourcesItemConfidenceMax = 1;
+
+export const listClassificationRulesResponseItemsItemClassificationRulesSourcesItemFolderIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const listClassificationRulesResponseItemsItemClassificationRulesSourcesDefault = [];
+export const listClassificationRulesResponseItemsItemClassificationRulesSourcesMax = 50;
+
+export const listClassificationRulesResponseItemsItemClassificationRulesTargetMin = 0.01;
+export const listClassificationRulesResponseItemsItemClassificationRulesTargetMax = 10000;
+
+export const listClassificationRulesResponseItemsItemClassificationRulesThresholdDefault = 0.8;
+export const listClassificationRulesResponseItemsItemClassificationRulesThresholdMin = 0;
+export const listClassificationRulesResponseItemsItemClassificationRulesThresholdMax = 1;
+
+export const listClassificationRulesResponseItemsItemExtractionHintsDuplicateKeyItemMax = 63;
+
+export const listClassificationRulesResponseItemsItemExtractionHintsDuplicateKeyDefault = [];
+export const listClassificationRulesResponseItemsItemExtractionHintsDuplicateKeyMax = 5;
+
+export const listClassificationRulesResponseItemsItemExtractionHintsMinConfidenceDefault = 0.8;
+export const listClassificationRulesResponseItemsItemExtractionHintsMinConfidenceMin = 0;
+export const listClassificationRulesResponseItemsItemExtractionHintsMinConfidenceMax = 1;
+
+export const listClassificationRulesResponseItemsItemTemplateIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+
+
+export const listClassificationRulesResponse = zod.object({
+  "items": zod.array(zod.object({
+  "classificationRules": zod.union([zod.object({
+  "barcodes": zod.array(zod.object({
+  "confidence": zod.number().min(listClassificationRulesResponseItemsItemClassificationRulesBarcodesItemConfidenceMin).max(listClassificationRulesResponseItemsItemClassificationRulesBarcodesItemConfidenceMax).default(listClassificationRulesResponseItemsItemClassificationRulesBarcodesItemConfidenceDefault),
+  "pattern": zod.string().min(1).max(listClassificationRulesResponseItemsItemClassificationRulesBarcodesItemPatternMax)
+})).max(listClassificationRulesResponseItemsItemClassificationRulesBarcodesMax).default(listClassificationRulesResponseItemsItemClassificationRulesBarcodesDefault),
+  "keywords": zod.array(zod.object({
+  "kind": zod.enum(['keyword', 'regex']).default(listClassificationRulesResponseItemsItemClassificationRulesKeywordsItemKindDefault),
+  "pages": zod.array(zod.number().min(1).max(listClassificationRulesResponseItemsItemClassificationRulesKeywordsItemPagesItemMax)).max(listClassificationRulesResponseItemsItemClassificationRulesKeywordsItemPagesMax).optional().describe('Only these pages (default: all)'),
+  "pattern": zod.string().min(1).max(listClassificationRulesResponseItemsItemClassificationRulesKeywordsItemPatternMax).describe('A word or phrase (`kind: keyword`, case and diacritics ignored, Arabic folded) or a regular expression'),
+  "weight": zod.number().min(listClassificationRulesResponseItemsItemClassificationRulesKeywordsItemWeightMin).max(listClassificationRulesResponseItemsItemClassificationRulesKeywordsItemWeightMax).default(listClassificationRulesResponseItemsItemClassificationRulesKeywordsItemWeightDefault)
+})).max(listClassificationRulesResponseItemsItemClassificationRulesKeywordsMax).default(listClassificationRulesResponseItemsItemClassificationRulesKeywordsDefault),
+  "sources": zod.array(zod.object({
+  "confidence": zod.number().min(listClassificationRulesResponseItemsItemClassificationRulesSourcesItemConfidenceMin).max(listClassificationRulesResponseItemsItemClassificationRulesSourcesItemConfidenceMax).default(listClassificationRulesResponseItemsItemClassificationRulesSourcesItemConfidenceDefault),
+  "folderId": zod.string().uuid().regex(listClassificationRulesResponseItemsItemClassificationRulesSourcesItemFolderIdRegExp).optional().describe('The document is captured into this folder (its Inbox)'),
+  "origin": zod.enum(['upload', 'scan', 'email', 'form', 'bulk', 'api', 'mobile']).optional().describe('The ingest source')
+})).max(listClassificationRulesResponseItemsItemClassificationRulesSourcesMax).default(listClassificationRulesResponseItemsItemClassificationRulesSourcesDefault),
+  "target": zod.number().min(listClassificationRulesResponseItemsItemClassificationRulesTargetMin).max(listClassificationRulesResponseItemsItemClassificationRulesTargetMax).optional().describe('Matched keyword weight that gives confidence 1 (default 60% of the total weight)'),
+  "threshold": zod.number().min(listClassificationRulesResponseItemsItemClassificationRulesThresholdMin).max(listClassificationRulesResponseItemsItemClassificationRulesThresholdMax).default(listClassificationRulesResponseItemsItemClassificationRulesThresholdDefault).describe('Below this confidence the document goes to review')
+}),zod.null()]),
+  "extractionHints": zod.union([zod.object({
+  "duplicateKey": zod.array(zod.string().min(1).max(listClassificationRulesResponseItemsItemExtractionHintsDuplicateKeyItemMax)).max(listClassificationRulesResponseItemsItemExtractionHintsDuplicateKeyMax).default(listClassificationRulesResponseItemsItemExtractionHintsDuplicateKeyDefault).describe('Field keys that together identify a document (vendor + invoice number)'),
+  "minConfidence": zod.number().min(listClassificationRulesResponseItemsItemExtractionHintsMinConfidenceMin).max(listClassificationRulesResponseItemsItemExtractionHintsMinConfidenceMax).default(listClassificationRulesResponseItemsItemExtractionHintsMinConfidenceDefault).describe('A value below this confidence goes to review')
+}),zod.null()]),
+  "key": zod.string(),
+  "name": zod.string(),
+  "status": zod.enum(['draft', 'active', 'retired']),
+  "templateId": zod.string().uuid().regex(listClassificationRulesResponseItemsItemTemplateIdRegExp)
+}))
+})
+
+/**
+ * @summary Dry run on a document the caller can read: classification candidates with their matches, and the values the best (or chosen) template would extract. Nothing is written (admin.templates)
+ */
+export const testClassificationRulesBodyDocumentIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const testClassificationRulesBodyExtractDefault = true;export const testClassificationRulesBodyTemplateIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+
+
+export const testClassificationRulesBody = zod.object({
+  "documentId": zod.string().uuid().regex(testClassificationRulesBodyDocumentIdRegExp),
+  "extract": zod.boolean().default(testClassificationRulesBodyExtractDefault),
+  "templateId": zod.string().uuid().regex(testClassificationRulesBodyTemplateIdRegExp).optional().describe('Also run extraction for this template (default: the best candidate)')
+})
+
+export const testClassificationRulesResponseBestConfidenceMin = 0;
+export const testClassificationRulesResponseBestConfidenceMax = 1;
+
+export const testClassificationRulesResponseBestMatchesItemPageMin = -9007199254740991;
+export const testClassificationRulesResponseBestMatchesItemPageMax = 9007199254740991;
+
+export const testClassificationRulesResponseBestTemplateIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const testClassificationRulesResponseBestThresholdMin = 0;
+export const testClassificationRulesResponseBestThresholdMax = 1;
+
+export const testClassificationRulesResponseCandidatesItemConfidenceMin = 0;
+export const testClassificationRulesResponseCandidatesItemConfidenceMax = 1;
+
+export const testClassificationRulesResponseCandidatesItemMatchesItemPageMin = -9007199254740991;
+export const testClassificationRulesResponseCandidatesItemMatchesItemPageMax = 9007199254740991;
+
+export const testClassificationRulesResponseCandidatesItemTemplateIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const testClassificationRulesResponseCandidatesItemThresholdMin = 0;
+export const testClassificationRulesResponseCandidatesItemThresholdMax = 1;
+
+export const testClassificationRulesResponseDocumentIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const testClassificationRulesResponseTemplateIdRegExpOne = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const testClassificationRulesResponseValuesBboxHMin = 0;
+export const testClassificationRulesResponseValuesBboxHMax = 1;
+
+export const testClassificationRulesResponseValuesBboxPageMax = 9007199254740991;
+
+export const testClassificationRulesResponseValuesBboxWMin = 0;
+export const testClassificationRulesResponseValuesBboxWMax = 1;
+
+export const testClassificationRulesResponseValuesBboxXMin = 0;
+export const testClassificationRulesResponseValuesBboxXMax = 1;
+
+export const testClassificationRulesResponseValuesBboxYMin = 0;
+export const testClassificationRulesResponseValuesBboxYMax = 1;
+
+export const testClassificationRulesResponseValuesConfidenceMin = 0;
+export const testClassificationRulesResponseValuesConfidenceMax = 1;
+
+
+
+export const testClassificationRulesResponse = zod.object({
+  "best": zod.union([zod.object({
+  "confidence": zod.number().min(testClassificationRulesResponseBestConfidenceMin).max(testClassificationRulesResponseBestConfidenceMax),
+  "key": zod.string(),
+  "matches": zod.array(zod.object({
+  "kind": zod.enum(['keyword', 'regex', 'source', 'barcode']),
+  "page": zod.number().min(testClassificationRulesResponseBestMatchesItemPageMin).max(testClassificationRulesResponseBestMatchesItemPageMax).optional(),
+  "rule": zod.string(),
+  "weight": zod.number()
+})),
+  "name": zod.string(),
+  "templateId": zod.string().uuid().regex(testClassificationRulesResponseBestTemplateIdRegExp),
+  "threshold": zod.number().min(testClassificationRulesResponseBestThresholdMin).max(testClassificationRulesResponseBestThresholdMax)
+}),zod.null()]),
+  "candidates": zod.array(zod.object({
+  "confidence": zod.number().min(testClassificationRulesResponseCandidatesItemConfidenceMin).max(testClassificationRulesResponseCandidatesItemConfidenceMax),
+  "key": zod.string(),
+  "matches": zod.array(zod.object({
+  "kind": zod.enum(['keyword', 'regex', 'source', 'barcode']),
+  "page": zod.number().min(testClassificationRulesResponseCandidatesItemMatchesItemPageMin).max(testClassificationRulesResponseCandidatesItemMatchesItemPageMax).optional(),
+  "rule": zod.string(),
+  "weight": zod.number()
+})),
+  "name": zod.string(),
+  "templateId": zod.string().uuid().regex(testClassificationRulesResponseCandidatesItemTemplateIdRegExp),
+  "threshold": zod.number().min(testClassificationRulesResponseCandidatesItemThresholdMin).max(testClassificationRulesResponseCandidatesItemThresholdMax)
+})),
+  "documentId": zod.string().uuid().regex(testClassificationRulesResponseDocumentIdRegExp),
+  "templateId": zod.union([zod.string().uuid().regex(testClassificationRulesResponseTemplateIdRegExpOne),zod.null()]),
+  "values": zod.union([zod.record(zod.string(), zod.object({
+  "bbox": zod.union([zod.object({
+  "h": zod.number().min(testClassificationRulesResponseValuesBboxHMin).max(testClassificationRulesResponseValuesBboxHMax),
+  "page": zod.number().min(1).max(testClassificationRulesResponseValuesBboxPageMax),
+  "w": zod.number().min(testClassificationRulesResponseValuesBboxWMin).max(testClassificationRulesResponseValuesBboxWMax),
+  "x": zod.number().min(testClassificationRulesResponseValuesBboxXMin).max(testClassificationRulesResponseValuesBboxXMax),
+  "y": zod.number().min(testClassificationRulesResponseValuesBboxYMin).max(testClassificationRulesResponseValuesBboxYMax)
+}),zod.null()]),
+  "confidence": zod.number().min(testClassificationRulesResponseValuesConfidenceMin).max(testClassificationRulesResponseValuesConfidenceMax),
+  "error": zod.union([zod.object({
+  "code": zod.string(),
+  "message": zod.string()
+}),zod.null()]).optional(),
+  "raw": zod.string().nullable().describe('The text read from the page'),
+  "source": zod.enum(['extraction', 'review', 'manifest']),
+  "value": zod.union([zod.unknown(),zod.null()]).describe('Typed and normalized (ISO date, number, {amount, currency}); null when the raw text is not valid for the type')
+})),zod.null()])
+})
+
+/**
  * @summary Every folder (also those the caller cannot read) with its permissions, for administrators (admin.acls). No documents
  */
 export const listAdminFoldersResponseItemsItemAclIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
