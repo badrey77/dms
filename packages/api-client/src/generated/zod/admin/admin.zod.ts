@@ -105,6 +105,316 @@ export const takeFolderOwnershipResponse = zod.object({
 })
 
 /**
+ * @summary All ingest jobs of the workspace, newest first, cursor paginated; filter by status, stage, submitter or failure code (admin.pipeline)
+ */
+export const listAdminJobsQuerySubmittedByRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const listAdminJobsQueryLimitDefault = 50;
+export const listAdminJobsQueryLimitMax = 200;
+
+export const listAdminJobsQueryCursorMax = 512;
+
+
+
+export const listAdminJobsQueryParams = zod.object({
+  "status": zod.enum(['queued', 'running', 'review', 'completed', 'failed', 'cancelled']).optional(),
+  "stage": zod.enum(['scan', 'register', 'normalize', 'cleanup', 'ocr', 'classify', 'extract', 'validate', 'file']).optional(),
+  "submittedBy": zod.string().uuid().regex(listAdminJobsQuerySubmittedByRegExp).optional(),
+  "code": zod.enum(['MALWARE', 'UNSUPPORTED_TYPE', 'FILE_TOO_LARGE', 'QUOTA_EXCEEDED', 'SIZE_MISMATCH', 'CHECKSUM_MISMATCH', 'CORRUPT_FILE', 'DUPLICATE', 'UPLOAD_NOT_FOUND', 'OCR_FAILED', 'CONVERSION_FAILED', 'TARGET_NOT_FOUND', 'DOCUMENT_LOCKED', 'STAGE_TIMEOUT', 'MAX_ATTEMPTS', 'INTERNAL']).optional(),
+  "limit": zod.number().min(1).max(listAdminJobsQueryLimitMax).default(listAdminJobsQueryLimitDefault),
+  "cursor": zod.string().max(listAdminJobsQueryCursorMax).optional()
+})
+
+export const listAdminJobsResponseItemsItemCompletedAtRegExpOne = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$');
+export const listAdminJobsResponseItemsItemCreatedAtRegExp = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$');
+export const listAdminJobsResponseItemsItemDocumentIdRegExpOne = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const listAdminJobsResponseItemsItemErrorsItemAtRegExp = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$');
+export const listAdminJobsResponseItemsItemErrorsItemAttemptMax = 9007199254740991;
+
+export const listAdminJobsResponseItemsItemFailureAtRegExp = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$');
+export const listAdminJobsResponseItemsItemIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const listAdminJobsResponseItemsItemItemsItemOrderNoMin = 0;
+export const listAdminJobsResponseItemsItemItemsItemOrderNoMax = 9007199254740991;
+
+export const listAdminJobsResponseItemsItemItemsItemSha256RegExpOne = new RegExp('^[0-9a-f]{64}$');
+export const listAdminJobsResponseItemsItemItemsItemUploadIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const listAdminJobsResponseItemsItemResultDuplicateOfRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const listAdminJobsResponseItemsItemRunsItemAttemptMax = 9007199254740991;
+
+export const listAdminJobsResponseItemsItemRunsItemErrorAtRegExp = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$');
+export const listAdminJobsResponseItemsItemRunsItemErrorAttemptMax = 9007199254740991;
+
+export const listAdminJobsResponseItemsItemRunsItemFinishedAtRegExpOne = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$');
+export const listAdminJobsResponseItemsItemRunsItemStartedAtRegExpOne = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$');
+export const listAdminJobsResponseItemsItemSubmittedByRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const listAdminJobsResponseItemsItemTargetDocumentIdRegExpOne = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const listAdminJobsResponseItemsItemTargetFolderIdRegExpOne = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const listAdminJobsResponseItemsItemUpdatedAtRegExp = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$');
+export const listAdminJobsResponseItemsItemVersionNoMaxOne = 9007199254740991;
+
+
+
+export const listAdminJobsResponse = zod.object({
+  "items": zod.array(zod.object({
+  "cancellable": zod.boolean(),
+  "completedAt": zod.union([zod.string().datetime({}).regex(listAdminJobsResponseItemsItemCompletedAtRegExpOne),zod.null()]),
+  "createdAt": zod.string().datetime({}).regex(listAdminJobsResponseItemsItemCreatedAtRegExp),
+  "documentId": zod.union([zod.string().uuid().regex(listAdminJobsResponseItemsItemDocumentIdRegExpOne),zod.null()]),
+  "errors": zod.array(zod.object({
+  "at": zod.string().datetime({}).regex(listAdminJobsResponseItemsItemErrorsItemAtRegExp),
+  "attempt": zod.number().min(1).max(listAdminJobsResponseItemsItemErrorsItemAttemptMax),
+  "code": zod.enum(['MALWARE', 'UNSUPPORTED_TYPE', 'FILE_TOO_LARGE', 'QUOTA_EXCEEDED', 'SIZE_MISMATCH', 'CHECKSUM_MISMATCH', 'CORRUPT_FILE', 'DUPLICATE', 'UPLOAD_NOT_FOUND', 'OCR_FAILED', 'CONVERSION_FAILED', 'TARGET_NOT_FOUND', 'DOCUMENT_LOCKED', 'STAGE_TIMEOUT', 'MAX_ATTEMPTS', 'INTERNAL']),
+  "message": zod.string(),
+  "retryable": zod.boolean(),
+  "stage": zod.union([zod.enum(['scan', 'register', 'normalize', 'cleanup', 'ocr', 'classify', 'extract', 'validate', 'file']),zod.null()])
+})),
+  "failure": zod.union([zod.object({
+  "at": zod.string().datetime({}).regex(listAdminJobsResponseItemsItemFailureAtRegExp),
+  "code": zod.enum(['MALWARE', 'UNSUPPORTED_TYPE', 'FILE_TOO_LARGE', 'QUOTA_EXCEEDED', 'SIZE_MISMATCH', 'CHECKSUM_MISMATCH', 'CORRUPT_FILE', 'DUPLICATE', 'UPLOAD_NOT_FOUND', 'OCR_FAILED', 'CONVERSION_FAILED', 'TARGET_NOT_FOUND', 'DOCUMENT_LOCKED', 'STAGE_TIMEOUT', 'MAX_ATTEMPTS', 'INTERNAL']),
+  "message": zod.string(),
+  "stage": zod.union([zod.enum(['scan', 'register', 'normalize', 'cleanup', 'ocr', 'classify', 'extract', 'validate', 'file']),zod.null()])
+}),zod.null()]),
+  "filename": zod.string(),
+  "id": zod.string().uuid().regex(listAdminJobsResponseItemsItemIdRegExp),
+  "items": zod.array(zod.object({
+  "filename": zod.string(),
+  "mimeType": zod.string().nullable(),
+  "orderNo": zod.number().min(listAdminJobsResponseItemsItemItemsItemOrderNoMin).max(listAdminJobsResponseItemsItemItemsItemOrderNoMax),
+  "role": zod.enum(['primary', 'attachment', 'email_body', 'form_data']),
+  "sha256": zod.union([zod.string().regex(listAdminJobsResponseItemsItemItemsItemSha256RegExpOne),zod.null()]),
+  "uploadId": zod.string().uuid().regex(listAdminJobsResponseItemsItemItemsItemUploadIdRegExp)
+})),
+  "profile": zod.enum(['minimal', 'full', 'new_version', 'eform']),
+  "result": zod.union([zod.object({
+  "duplicateOf": zod.string().uuid().regex(listAdminJobsResponseItemsItemResultDuplicateOfRegExp).optional()
+}),zod.null()]),
+  "retryable": zod.boolean(),
+  "runs": zod.array(zod.object({
+  "attempt": zod.number().min(1).max(listAdminJobsResponseItemsItemRunsItemAttemptMax),
+  "error": zod.union([zod.object({
+  "at": zod.string().datetime({}).regex(listAdminJobsResponseItemsItemRunsItemErrorAtRegExp),
+  "attempt": zod.number().min(1).max(listAdminJobsResponseItemsItemRunsItemErrorAttemptMax),
+  "code": zod.enum(['MALWARE', 'UNSUPPORTED_TYPE', 'FILE_TOO_LARGE', 'QUOTA_EXCEEDED', 'SIZE_MISMATCH', 'CHECKSUM_MISMATCH', 'CORRUPT_FILE', 'DUPLICATE', 'UPLOAD_NOT_FOUND', 'OCR_FAILED', 'CONVERSION_FAILED', 'TARGET_NOT_FOUND', 'DOCUMENT_LOCKED', 'STAGE_TIMEOUT', 'MAX_ATTEMPTS', 'INTERNAL']),
+  "message": zod.string(),
+  "retryable": zod.boolean(),
+  "stage": zod.union([zod.enum(['scan', 'register', 'normalize', 'cleanup', 'ocr', 'classify', 'extract', 'validate', 'file']),zod.null()])
+}),zod.null()]),
+  "finishedAt": zod.union([zod.string().datetime({}).regex(listAdminJobsResponseItemsItemRunsItemFinishedAtRegExpOne),zod.null()]),
+  "stage": zod.enum(['scan', 'register', 'normalize', 'cleanup', 'ocr', 'classify', 'extract', 'validate', 'file']),
+  "startedAt": zod.union([zod.string().datetime({}).regex(listAdminJobsResponseItemsItemRunsItemStartedAtRegExpOne),zod.null()]),
+  "status": zod.enum(['pending', 'running', 'done', 'skipped', 'failed'])
+})),
+  "source": zod.enum(['upload', 'checkin', 'scan', 'email', 'form', 'bulk', 'api', 'mobile']),
+  "stage": zod.union([zod.enum(['scan', 'register', 'normalize', 'cleanup', 'ocr', 'classify', 'extract', 'validate', 'file']),zod.null()]),
+  "stages": zod.array(zod.enum(['scan', 'register', 'normalize', 'cleanup', 'ocr', 'classify', 'extract', 'validate', 'file'])),
+  "status": zod.enum(['queued', 'running', 'review', 'completed', 'failed', 'cancelled']),
+  "submittedBy": zod.string().uuid().regex(listAdminJobsResponseItemsItemSubmittedByRegExp),
+  "targetDocumentId": zod.union([zod.string().uuid().regex(listAdminJobsResponseItemsItemTargetDocumentIdRegExpOne),zod.null()]),
+  "targetFolderId": zod.union([zod.string().uuid().regex(listAdminJobsResponseItemsItemTargetFolderIdRegExpOne),zod.null()]),
+  "updatedAt": zod.string().datetime({}).regex(listAdminJobsResponseItemsItemUpdatedAtRegExp),
+  "versionNo": zod.union([zod.number().min(1).max(listAdminJobsResponseItemsItemVersionNoMaxOne),zod.null()])
+})),
+  "nextCursor": zod.string().nullable()
+})
+
+/**
+ * @summary Retry several failed jobs (admin.pipeline): each from its failed stage, or from `fromStage`. Jobs that cannot be retried are listed in `skipped`
+ */
+export const bulkRetryAdminJobsHeader = zod.object({
+  "Idempotency-Key": zod.string()
+})
+
+export const bulkRetryAdminJobsBodyIdsItemRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const bulkRetryAdminJobsBodyIdsMax = 100;
+
+
+
+export const bulkRetryAdminJobsBody = zod.object({
+  "fromStage": zod.enum(['scan', 'register', 'normalize', 'cleanup', 'ocr', 'classify', 'extract', 'validate', 'file']).optional(),
+  "ids": zod.array(zod.string().uuid().regex(bulkRetryAdminJobsBodyIdsItemRegExp)).min(1).max(bulkRetryAdminJobsBodyIdsMax)
+})
+
+export const bulkRetryAdminJobsResponseRetriedItemRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const bulkRetryAdminJobsResponseSkippedItemIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+
+
+export const bulkRetryAdminJobsResponse = zod.object({
+  "retried": zod.array(zod.string().uuid().regex(bulkRetryAdminJobsResponseRetriedItemRegExp)),
+  "skipped": zod.array(zod.object({
+  "id": zod.string().uuid().regex(bulkRetryAdminJobsResponseSkippedItemIdRegExp),
+  "reason": zod.string()
+}))
+})
+
+/**
+ * @summary Cancel a queued, running, in-review or failed job (admin.pipeline)
+ */
+export const cancelAdminJobPathIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+
+
+export const cancelAdminJobParams = zod.object({
+  "id": zod.string().uuid().regex(cancelAdminJobPathIdRegExp)
+})
+
+export const cancelAdminJobHeader = zod.object({
+  "Idempotency-Key": zod.string().optional().describe('Client-generated key (≤ 255 visible ASCII chars); kept 24 h')
+})
+
+export const cancelAdminJobResponseCompletedAtRegExpOne = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$');
+export const cancelAdminJobResponseCreatedAtRegExp = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$');
+export const cancelAdminJobResponseDocumentIdRegExpOne = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const cancelAdminJobResponseErrorsItemAtRegExp = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$');
+export const cancelAdminJobResponseErrorsItemAttemptMax = 9007199254740991;
+
+export const cancelAdminJobResponseFailureAtRegExp = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$');
+export const cancelAdminJobResponseIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const cancelAdminJobResponseItemsItemOrderNoMin = 0;
+export const cancelAdminJobResponseItemsItemOrderNoMax = 9007199254740991;
+
+export const cancelAdminJobResponseItemsItemSha256RegExpOne = new RegExp('^[0-9a-f]{64}$');
+export const cancelAdminJobResponseItemsItemUploadIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const cancelAdminJobResponseResultDuplicateOfRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const cancelAdminJobResponseRunsItemAttemptMax = 9007199254740991;
+
+export const cancelAdminJobResponseRunsItemErrorAtRegExp = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$');
+export const cancelAdminJobResponseRunsItemErrorAttemptMax = 9007199254740991;
+
+export const cancelAdminJobResponseRunsItemFinishedAtRegExpOne = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$');
+export const cancelAdminJobResponseRunsItemStartedAtRegExpOne = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$');
+export const cancelAdminJobResponseSubmittedByRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const cancelAdminJobResponseTargetDocumentIdRegExpOne = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const cancelAdminJobResponseTargetFolderIdRegExpOne = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const cancelAdminJobResponseUpdatedAtRegExp = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$');
+export const cancelAdminJobResponseVersionNoMaxOne = 9007199254740991;
+
+
+
+export const cancelAdminJobResponse = zod.object({
+  "cancellable": zod.boolean(),
+  "completedAt": zod.union([zod.string().datetime({}).regex(cancelAdminJobResponseCompletedAtRegExpOne),zod.null()]),
+  "createdAt": zod.string().datetime({}).regex(cancelAdminJobResponseCreatedAtRegExp),
+  "documentId": zod.union([zod.string().uuid().regex(cancelAdminJobResponseDocumentIdRegExpOne),zod.null()]),
+  "errors": zod.array(zod.object({
+  "at": zod.string().datetime({}).regex(cancelAdminJobResponseErrorsItemAtRegExp),
+  "attempt": zod.number().min(1).max(cancelAdminJobResponseErrorsItemAttemptMax),
+  "code": zod.enum(['MALWARE', 'UNSUPPORTED_TYPE', 'FILE_TOO_LARGE', 'QUOTA_EXCEEDED', 'SIZE_MISMATCH', 'CHECKSUM_MISMATCH', 'CORRUPT_FILE', 'DUPLICATE', 'UPLOAD_NOT_FOUND', 'OCR_FAILED', 'CONVERSION_FAILED', 'TARGET_NOT_FOUND', 'DOCUMENT_LOCKED', 'STAGE_TIMEOUT', 'MAX_ATTEMPTS', 'INTERNAL']),
+  "message": zod.string(),
+  "retryable": zod.boolean(),
+  "stage": zod.union([zod.enum(['scan', 'register', 'normalize', 'cleanup', 'ocr', 'classify', 'extract', 'validate', 'file']),zod.null()])
+})),
+  "failure": zod.union([zod.object({
+  "at": zod.string().datetime({}).regex(cancelAdminJobResponseFailureAtRegExp),
+  "code": zod.enum(['MALWARE', 'UNSUPPORTED_TYPE', 'FILE_TOO_LARGE', 'QUOTA_EXCEEDED', 'SIZE_MISMATCH', 'CHECKSUM_MISMATCH', 'CORRUPT_FILE', 'DUPLICATE', 'UPLOAD_NOT_FOUND', 'OCR_FAILED', 'CONVERSION_FAILED', 'TARGET_NOT_FOUND', 'DOCUMENT_LOCKED', 'STAGE_TIMEOUT', 'MAX_ATTEMPTS', 'INTERNAL']),
+  "message": zod.string(),
+  "stage": zod.union([zod.enum(['scan', 'register', 'normalize', 'cleanup', 'ocr', 'classify', 'extract', 'validate', 'file']),zod.null()])
+}),zod.null()]),
+  "filename": zod.string(),
+  "id": zod.string().uuid().regex(cancelAdminJobResponseIdRegExp),
+  "items": zod.array(zod.object({
+  "filename": zod.string(),
+  "mimeType": zod.string().nullable(),
+  "orderNo": zod.number().min(cancelAdminJobResponseItemsItemOrderNoMin).max(cancelAdminJobResponseItemsItemOrderNoMax),
+  "role": zod.enum(['primary', 'attachment', 'email_body', 'form_data']),
+  "sha256": zod.union([zod.string().regex(cancelAdminJobResponseItemsItemSha256RegExpOne),zod.null()]),
+  "uploadId": zod.string().uuid().regex(cancelAdminJobResponseItemsItemUploadIdRegExp)
+})),
+  "profile": zod.enum(['minimal', 'full', 'new_version', 'eform']),
+  "result": zod.union([zod.object({
+  "duplicateOf": zod.string().uuid().regex(cancelAdminJobResponseResultDuplicateOfRegExp).optional()
+}),zod.null()]),
+  "retryable": zod.boolean(),
+  "runs": zod.array(zod.object({
+  "attempt": zod.number().min(1).max(cancelAdminJobResponseRunsItemAttemptMax),
+  "error": zod.union([zod.object({
+  "at": zod.string().datetime({}).regex(cancelAdminJobResponseRunsItemErrorAtRegExp),
+  "attempt": zod.number().min(1).max(cancelAdminJobResponseRunsItemErrorAttemptMax),
+  "code": zod.enum(['MALWARE', 'UNSUPPORTED_TYPE', 'FILE_TOO_LARGE', 'QUOTA_EXCEEDED', 'SIZE_MISMATCH', 'CHECKSUM_MISMATCH', 'CORRUPT_FILE', 'DUPLICATE', 'UPLOAD_NOT_FOUND', 'OCR_FAILED', 'CONVERSION_FAILED', 'TARGET_NOT_FOUND', 'DOCUMENT_LOCKED', 'STAGE_TIMEOUT', 'MAX_ATTEMPTS', 'INTERNAL']),
+  "message": zod.string(),
+  "retryable": zod.boolean(),
+  "stage": zod.union([zod.enum(['scan', 'register', 'normalize', 'cleanup', 'ocr', 'classify', 'extract', 'validate', 'file']),zod.null()])
+}),zod.null()]),
+  "finishedAt": zod.union([zod.string().datetime({}).regex(cancelAdminJobResponseRunsItemFinishedAtRegExpOne),zod.null()]),
+  "stage": zod.enum(['scan', 'register', 'normalize', 'cleanup', 'ocr', 'classify', 'extract', 'validate', 'file']),
+  "startedAt": zod.union([zod.string().datetime({}).regex(cancelAdminJobResponseRunsItemStartedAtRegExpOne),zod.null()]),
+  "status": zod.enum(['pending', 'running', 'done', 'skipped', 'failed'])
+})),
+  "source": zod.enum(['upload', 'checkin', 'scan', 'email', 'form', 'bulk', 'api', 'mobile']),
+  "stage": zod.union([zod.enum(['scan', 'register', 'normalize', 'cleanup', 'ocr', 'classify', 'extract', 'validate', 'file']),zod.null()]),
+  "stages": zod.array(zod.enum(['scan', 'register', 'normalize', 'cleanup', 'ocr', 'classify', 'extract', 'validate', 'file'])),
+  "status": zod.enum(['queued', 'running', 'review', 'completed', 'failed', 'cancelled']),
+  "submittedBy": zod.string().uuid().regex(cancelAdminJobResponseSubmittedByRegExp),
+  "targetDocumentId": zod.union([zod.string().uuid().regex(cancelAdminJobResponseTargetDocumentIdRegExpOne),zod.null()]),
+  "targetFolderId": zod.union([zod.string().uuid().regex(cancelAdminJobResponseTargetFolderIdRegExpOne),zod.null()]),
+  "updatedAt": zod.string().datetime({}).regex(cancelAdminJobResponseUpdatedAtRegExp),
+  "versionNo": zod.union([zod.number().min(1).max(cancelAdminJobResponseVersionNoMaxOne),zod.null()])
+})
+
+/**
+ * @summary Retry a failed job from its failed stage or an earlier `fromStage` (admin.pipeline). Earlier stage outputs are reused (no re-normalize when retrying from ocr); only malware cannot be retried
+ */
+export const retryAdminJobPathIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+
+
+export const retryAdminJobParams = zod.object({
+  "id": zod.string().uuid().regex(retryAdminJobPathIdRegExp)
+})
+
+export const retryAdminJobQueryParams = zod.object({
+  "fromStage": zod.enum(['scan', 'register', 'normalize', 'cleanup', 'ocr', 'classify', 'extract', 'validate', 'file']).optional()
+})
+
+export const retryAdminJobHeader = zod.object({
+  "Idempotency-Key": zod.string()
+})
+
+/**
+ * @summary Pipeline counters (admin.pipeline): jobs by status and stage, failures by code, throughput, mean stage durations, OCR pages this month
+ */
+export const getPipelineStatsResponseByStageItemAvgSeconds24hMinOne = 0;
+
+export const getPipelineStatsResponseByStageItemFailedMin = 0;
+export const getPipelineStatsResponseByStageItemFailedMax = 9007199254740991;
+
+export const getPipelineStatsResponseByStageItemQueuedMin = 0;
+export const getPipelineStatsResponseByStageItemQueuedMax = 9007199254740991;
+
+export const getPipelineStatsResponseByStageItemRunningMin = 0;
+export const getPipelineStatsResponseByStageItemRunningMax = 9007199254740991;
+
+export const getPipelineStatsResponseByStatusMinOne = 0;
+export const getPipelineStatsResponseByStatusMaxOne = 9007199254740991;,
+export const getPipelineStatsResponseCompletedLastHourMin = 0;
+export const getPipelineStatsResponseCompletedLastHourMax = 9007199254740991;
+
+export const getPipelineStatsResponseFailedByCodeMinOne = 0;
+export const getPipelineStatsResponseFailedByCodeMaxOne = 9007199254740991;,
+export const getPipelineStatsResponseFailedLast24hMin = 0;
+export const getPipelineStatsResponseFailedLast24hMax = 9007199254740991;
+
+export const getPipelineStatsResponseGeneratedAtRegExp = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$');
+export const getPipelineStatsResponseOcrPagesThisMonthMin = 0;
+export const getPipelineStatsResponseOcrPagesThisMonthMax = 9007199254740991;
+
+export const getPipelineStatsResponseOldestQueuedAtRegExpOne = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$');
+
+
+export const getPipelineStatsResponse = zod.object({
+  "byStage": zod.array(zod.object({
+  "avgSeconds24h": zod.union([zod.number().min(getPipelineStatsResponseByStageItemAvgSeconds24hMinOne),zod.null()]),
+  "failed": zod.number().min(getPipelineStatsResponseByStageItemFailedMin).max(getPipelineStatsResponseByStageItemFailedMax),
+  "queued": zod.number().min(getPipelineStatsResponseByStageItemQueuedMin).max(getPipelineStatsResponseByStageItemQueuedMax),
+  "running": zod.number().min(getPipelineStatsResponseByStageItemRunningMin).max(getPipelineStatsResponseByStageItemRunningMax),
+  "stage": zod.enum(['scan', 'register', 'normalize', 'cleanup', 'ocr', 'classify', 'extract', 'validate', 'file'])
+})),
+  "byStatus": zod.record(zod.string(), zod.number().min(getPipelineStatsResponseByStatusMinOne).max(getPipelineStatsResponseByStatusMaxOne)),
+  "completedLastHour": zod.number().min(getPipelineStatsResponseCompletedLastHourMin).max(getPipelineStatsResponseCompletedLastHourMax),
+  "failedByCode": zod.record(zod.string(), zod.number().min(getPipelineStatsResponseFailedByCodeMinOne).max(getPipelineStatsResponseFailedByCodeMaxOne)),
+  "failedLast24h": zod.number().min(getPipelineStatsResponseFailedLast24hMin).max(getPipelineStatsResponseFailedLast24hMax),
+  "generatedAt": zod.string().datetime({}).regex(getPipelineStatsResponseGeneratedAtRegExp),
+  "ocrPagesThisMonth": zod.number().min(getPipelineStatsResponseOcrPagesThisMonthMin).max(getPipelineStatsResponseOcrPagesThisMonthMax),
+  "oldestQueuedAt": zod.union([zod.string().datetime({}).regex(getPipelineStatsResponseOldestQueuedAtRegExpOne),zod.null()])
+})
+
+/**
  * @summary Groups (local and from the identity provider) with member counts (admin.users)
  */
 export const listGroupsQueryCursorMax = 512;

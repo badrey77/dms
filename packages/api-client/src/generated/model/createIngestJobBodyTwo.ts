@@ -10,5 +10,10 @@ export type CreateIngestJobBodyTwo = {
   /** @maxLength 2000 */
   comment?: string;
   file: Blob;
+  /**
+   * tesseract language spec (eng, ara, ara+eng) or auto
+   * @maxLength 40
+   */
+  ocrLanguage?: string;
   targetFolderId: string;
 };

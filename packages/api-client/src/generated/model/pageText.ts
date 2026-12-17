@@ -6,12 +6,18 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { PageTextConfidence } from './pageTextConfidence';
+import type { PageTextDir } from './pageTextDir';
+import type { PageTextLanguage } from './pageTextLanguage';
 import type { PageTextSource } from './pageTextSource';
 import type { WordBox } from './wordBox';
 
 export interface PageText {
   /** Mean OCR confidence; null for the text layer */
   confidence: PageTextConfidence;
+  /** Dominant direction of the page text (OCR only); render rtl pages with dir="rtl" */
+  dir?: PageTextDir;
+  /** Tesseract language spec used for OCR (`eng`, `ara+eng`); null for the text layer */
+  language?: PageTextLanguage;
   /**
    * @minimum 1
    * @maximum 9007199254740991

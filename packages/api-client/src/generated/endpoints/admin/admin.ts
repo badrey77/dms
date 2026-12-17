@@ -28,18 +28,25 @@ import type {
   AdminFolderTree,
   AdminUser,
   AdminUserPage,
+  BulkRetryRequest,
+  BulkRetryResultOutput,
   CreateGroup,
   CreateRole,
   Group,
   GroupDetail,
   GroupPage,
+  IngestJob,
+  IngestJobPage,
   Invitation,
   InviteUser,
+  ListAdminJobsParams,
   ListGroupsParams,
   ListUsersParams,
   PermissionList,
+  PipelineStats,
   Problem,
   ResourceAcl,
+  RetryAdminJobParams,
   Role,
   RoleList,
   SetGroupMembers,
@@ -220,6 +227,381 @@ export const useTakeFolderOwnership = <TError = ErrorType<Problem>,
       return useMutation(mutationOptions, queryClient);
     }
     /**
+ * @summary All ingest jobs of the workspace, newest first, cursor paginated; filter by status, stage, submitter or failure code (admin.pipeline)
+ */
+export const listAdminJobs = (
+    params?: ListAdminJobsParams,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+      
+      
+      return apiFetch<IngestJobPage>(
+      {url: `/api/v1/admin/jobs`, method: 'GET',
+        params, signal
+    },
+      options);
+    }
+  
+
+
+
+export const getListAdminJobsQueryKey = (params?: ListAdminJobsParams,) => {
+    return [
+    `/api/v1/admin/jobs`, ...(params ? [params]: [])
+    ] as const;
+    }
+
+    
+export const getListAdminJobsQueryOptions = <TData = Awaited<ReturnType<typeof listAdminJobs>>, TError = ErrorType<Problem>>(params?: ListAdminJobsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAdminJobs>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListAdminJobsQueryKey(params);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listAdminJobs>>> = ({ signal }) => listAdminJobs(params, requestOptions, signal);
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listAdminJobs>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListAdminJobsQueryResult = NonNullable<Awaited<ReturnType<typeof listAdminJobs>>>
+export type ListAdminJobsQueryError = ErrorType<Problem>
+
+
+export function useListAdminJobs<TData = Awaited<ReturnType<typeof listAdminJobs>>, TError = ErrorType<Problem>>(
+ params: undefined |  ListAdminJobsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAdminJobs>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listAdminJobs>>,
+          TError,
+          Awaited<ReturnType<typeof listAdminJobs>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListAdminJobs<TData = Awaited<ReturnType<typeof listAdminJobs>>, TError = ErrorType<Problem>>(
+ params?: ListAdminJobsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAdminJobs>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listAdminJobs>>,
+          TError,
+          Awaited<ReturnType<typeof listAdminJobs>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListAdminJobs<TData = Awaited<ReturnType<typeof listAdminJobs>>, TError = ErrorType<Problem>>(
+ params?: ListAdminJobsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAdminJobs>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary All ingest jobs of the workspace, newest first, cursor paginated; filter by status, stage, submitter or failure code (admin.pipeline)
+ */
+
+export function useListAdminJobs<TData = Awaited<ReturnType<typeof listAdminJobs>>, TError = ErrorType<Problem>>(
+ params?: ListAdminJobsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAdminJobs>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListAdminJobsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * @summary Retry several failed jobs (admin.pipeline): each from its failed stage, or from `fromStage`. Jobs that cannot be retried are listed in `skipped`
+ */
+export const bulkRetryAdminJobs = (
+    bulkRetryRequest: BodyType<BulkRetryRequest>,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+      
+      
+      return apiFetch<BulkRetryResultOutput>(
+      {url: `/api/v1/admin/jobs/retry`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: bulkRetryRequest, signal
+    },
+      options);
+    }
+  
+
+
+export const getBulkRetryAdminJobsMutationOptions = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof bulkRetryAdminJobs>>, TError,{data: BodyType<BulkRetryRequest>}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof bulkRetryAdminJobs>>, TError,{data: BodyType<BulkRetryRequest>}, TContext> => {
+
+const mutationKey = ['bulkRetryAdminJobs'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof bulkRetryAdminJobs>>, {data: BodyType<BulkRetryRequest>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  bulkRetryAdminJobs(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type BulkRetryAdminJobsMutationResult = NonNullable<Awaited<ReturnType<typeof bulkRetryAdminJobs>>>
+    export type BulkRetryAdminJobsMutationBody = BodyType<BulkRetryRequest>
+    export type BulkRetryAdminJobsMutationError = ErrorType<Problem>
+
+    /**
+ * @summary Retry several failed jobs (admin.pipeline): each from its failed stage, or from `fromStage`. Jobs that cannot be retried are listed in `skipped`
+ */
+export const useBulkRetryAdminJobs = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof bulkRetryAdminJobs>>, TError,{data: BodyType<BulkRetryRequest>}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof bulkRetryAdminJobs>>,
+        TError,
+        {data: BodyType<BulkRetryRequest>},
+        TContext
+      > => {
+
+      const mutationOptions = getBulkRetryAdminJobsMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * @summary Cancel a queued, running, in-review or failed job (admin.pipeline)
+ */
+export const cancelAdminJob = (
+    id: string,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+      
+      
+      return apiFetch<IngestJob>(
+      {url: `/api/v1/admin/jobs/${id}/cancel`, method: 'POST', signal
+    },
+      options);
+    }
+  
+
+
+export const getCancelAdminJobMutationOptions = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cancelAdminJob>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof cancelAdminJob>>, TError,{id: string}, TContext> => {
+
+const mutationKey = ['cancelAdminJob'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof cancelAdminJob>>, {id: string}> = (props) => {
+          const {id} = props ?? {};
+
+          return  cancelAdminJob(id,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CancelAdminJobMutationResult = NonNullable<Awaited<ReturnType<typeof cancelAdminJob>>>
+    
+    export type CancelAdminJobMutationError = ErrorType<Problem>
+
+    /**
+ * @summary Cancel a queued, running, in-review or failed job (admin.pipeline)
+ */
+export const useCancelAdminJob = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cancelAdminJob>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof cancelAdminJob>>,
+        TError,
+        {id: string},
+        TContext
+      > => {
+
+      const mutationOptions = getCancelAdminJobMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * @summary Retry a failed job from its failed stage or an earlier `fromStage` (admin.pipeline). Earlier stage outputs are reused (no re-normalize when retrying from ocr); only malware cannot be retried
+ */
+export const retryAdminJob = (
+    id: string,
+    params?: RetryAdminJobParams,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+      
+      
+      return apiFetch<IngestJob>(
+      {url: `/api/v1/admin/jobs/${id}/retry`, method: 'POST',
+        params, signal
+    },
+      options);
+    }
+  
+
+
+export const getRetryAdminJobMutationOptions = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof retryAdminJob>>, TError,{id: string;params?: RetryAdminJobParams}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof retryAdminJob>>, TError,{id: string;params?: RetryAdminJobParams}, TContext> => {
+
+const mutationKey = ['retryAdminJob'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof retryAdminJob>>, {id: string;params?: RetryAdminJobParams}> = (props) => {
+          const {id,params} = props ?? {};
+
+          return  retryAdminJob(id,params,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RetryAdminJobMutationResult = NonNullable<Awaited<ReturnType<typeof retryAdminJob>>>
+    
+    export type RetryAdminJobMutationError = ErrorType<Problem>
+
+    /**
+ * @summary Retry a failed job from its failed stage or an earlier `fromStage` (admin.pipeline). Earlier stage outputs are reused (no re-normalize when retrying from ocr); only malware cannot be retried
+ */
+export const useRetryAdminJob = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof retryAdminJob>>, TError,{id: string;params?: RetryAdminJobParams}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof retryAdminJob>>,
+        TError,
+        {id: string;params?: RetryAdminJobParams},
+        TContext
+      > => {
+
+      const mutationOptions = getRetryAdminJobMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * @summary Pipeline counters (admin.pipeline): jobs by status and stage, failures by code, throughput, mean stage durations, OCR pages this month
+ */
+export const getPipelineStats = (
+    
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+      
+      
+      return apiFetch<PipelineStats>(
+      {url: `/api/v1/admin/pipeline/stats`, method: 'GET', signal
+    },
+      options);
+    }
+  
+
+
+
+export const getGetPipelineStatsQueryKey = () => {
+    return [
+    `/api/v1/admin/pipeline/stats`
+    ] as const;
+    }
+
+    
+export const getGetPipelineStatsQueryOptions = <TData = Awaited<ReturnType<typeof getPipelineStats>>, TError = ErrorType<Problem>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPipelineStats>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPipelineStatsQueryKey();
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPipelineStats>>> = ({ signal }) => getPipelineStats(requestOptions, signal);
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPipelineStats>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetPipelineStatsQueryResult = NonNullable<Awaited<ReturnType<typeof getPipelineStats>>>
+export type GetPipelineStatsQueryError = ErrorType<Problem>
+
+
+export function useGetPipelineStats<TData = Awaited<ReturnType<typeof getPipelineStats>>, TError = ErrorType<Problem>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPipelineStats>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPipelineStats>>,
+          TError,
+          Awaited<ReturnType<typeof getPipelineStats>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetPipelineStats<TData = Awaited<ReturnType<typeof getPipelineStats>>, TError = ErrorType<Problem>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPipelineStats>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPipelineStats>>,
+          TError,
+          Awaited<ReturnType<typeof getPipelineStats>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetPipelineStats<TData = Awaited<ReturnType<typeof getPipelineStats>>, TError = ErrorType<Problem>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPipelineStats>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Pipeline counters (admin.pipeline): jobs by status and stage, failures by code, throughput, mean stage durations, OCR pages this month
+ */
+
+export function useGetPipelineStats<TData = Awaited<ReturnType<typeof getPipelineStats>>, TError = ErrorType<Problem>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPipelineStats>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetPipelineStatsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
  * @summary Groups (local and from the identity provider) with member counts (admin.users)
  */
 export const listGroups = (

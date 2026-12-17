@@ -100,12 +100,15 @@ export const getDocumentPageTextResponseWordsItemYMax = 1;
 
 export const getDocumentPageTextResponse = zod.object({
   "confidence": zod.union([zod.number().min(getDocumentPageTextResponseConfidenceMinOne).max(getDocumentPageTextResponseConfidenceMaxOne),zod.null()]).describe('Mean OCR confidence; null for the text layer'),
+  "dir": zod.enum(['rtl', 'ltr']).optional().describe('Dominant direction of the page text (OCR only); render rtl pages with dir=\"rtl\"'),
+  "language": zod.string().nullish().describe('Tesseract language spec used for OCR (`eng`, `ara+eng`); null for the text layer'),
   "pageNo": zod.number().min(1).max(getDocumentPageTextResponsePageNoMax),
   "source": zod.enum(['text_layer', 'ocr']),
   "text": zod.string(),
   "truncated": zod.boolean().describe('The page hit the extraction caps (10 000 words \/ 100 000 characters)'),
   "words": zod.array(zod.object({
   "c": zod.number().min(getDocumentPageTextResponseWordsItemCMin).max(getDocumentPageTextResponseWordsItemCMax).optional().describe('OCR confidence; absent for the text layer'),
+  "d": zod.enum(['rtl', 'ltr']).optional().describe('Direction of the word script (OCR only). `text` and `words` are in logical order, also for rtl'),
   "h": zod.number().min(getDocumentPageTextResponseWordsItemHMin).max(getDocumentPageTextResponseWordsItemHMax).describe('Height \/ page height'),
   "t": zod.string().min(1).describe('The word; never empty, no whitespace'),
   "w": zod.number().min(getDocumentPageTextResponseWordsItemWMin).max(getDocumentPageTextResponseWordsItemWMax).describe('Width \/ page width'),
