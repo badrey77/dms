@@ -385,3 +385,95 @@ export function useListMyRecentDocuments<TData = Awaited<ReturnType<typeof listM
 
 
 
+/**
+ * @summary Server-sent events for the signed-in user (T8.01): `ingest.updated` (own imports; every import for pipeline admins), `document.changed` and `folder.changed` (invalidation hints for what the user may read), `resync` (refetch everything), `ready`. Cookie session. Heartbeat comment every 25 s; the server closes the stream every 15 minutes (EventSource reconnects; a request with Last-Event-ID gets `resync`).
+ */
+export const streamMyEvents = (
+    
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+      
+      
+      return apiFetch<string>(
+      {url: `/api/v1/me/stream`, method: 'GET', signal
+    },
+      options);
+    }
+  
+
+
+
+export const getStreamMyEventsQueryKey = () => {
+    return [
+    `/api/v1/me/stream`
+    ] as const;
+    }
+
+    
+export const getStreamMyEventsQueryOptions = <TData = Awaited<ReturnType<typeof streamMyEvents>>, TError = ErrorType<Problem>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof streamMyEvents>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getStreamMyEventsQueryKey();
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof streamMyEvents>>> = ({ signal }) => streamMyEvents(requestOptions, signal);
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof streamMyEvents>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type StreamMyEventsQueryResult = NonNullable<Awaited<ReturnType<typeof streamMyEvents>>>
+export type StreamMyEventsQueryError = ErrorType<Problem>
+
+
+export function useStreamMyEvents<TData = Awaited<ReturnType<typeof streamMyEvents>>, TError = ErrorType<Problem>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof streamMyEvents>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof streamMyEvents>>,
+          TError,
+          Awaited<ReturnType<typeof streamMyEvents>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useStreamMyEvents<TData = Awaited<ReturnType<typeof streamMyEvents>>, TError = ErrorType<Problem>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof streamMyEvents>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof streamMyEvents>>,
+          TError,
+          Awaited<ReturnType<typeof streamMyEvents>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useStreamMyEvents<TData = Awaited<ReturnType<typeof streamMyEvents>>, TError = ErrorType<Problem>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof streamMyEvents>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Server-sent events for the signed-in user (T8.01): `ingest.updated` (own imports; every import for pipeline admins), `document.changed` and `folder.changed` (invalidation hints for what the user may read), `resync` (refetch everything), `ready`. Cookie session. Heartbeat comment every 25 s; the server closes the stream every 15 minutes (EventSource reconnects; a request with Last-Event-ID gets `resync`).
+ */
+
+export function useStreamMyEvents<TData = Awaited<ReturnType<typeof streamMyEvents>>, TError = ErrorType<Problem>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof streamMyEvents>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getStreamMyEventsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+

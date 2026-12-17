@@ -241,9 +241,9 @@ Not run by CORE (the demo stack belongs to the user): `phase8.mjs`, `phase8-prob
 
 ## 14. Mismatches and gaps found
 
-* `POST /admin/jobs/{id}/retry` requires an `Idempotency-Key` (section 4) but the generated client has no such parameter: `retryAdminJobFromStage` adds the header through the request options.
+* `POST /admin/jobs/{id}/retry` requires an `Idempotency-Key` (section 4). The OpenAPI document declares the header, but Orval's fetch functions never take header parameters (same for `retryIngestJob`), so `retryAdminJobFromStage` adds it through the request options.
 * `@dms/api-client` re-exports the generated admin job routes selectively (`phase8/api.ts`); the generated `ingest` module is not exported (the hand-written Phase 1/2 wrappers cover it).
-* `OCR_LANGUAGE_CHOICES` is duplicated in `@dms/api-client` (the web app does not depend on `@dms/contracts`); keep it equal to `packages/contracts/src/ingest/ingest.ts`.
+* `OCR_LANGUAGE_CHOICES` is duplicated in `@dms/api-client` (the web app does not depend on `@dms/contracts`); keep it equal to `packages/contracts/src/ingest/ingest.ts` (checked by `packages/api-client/src/phase8.test.ts`).
 * Folders show only their own `ocrLanguage` (no inherited value is returned), so the folder dialog says "Inherited" when none is set; the workspace default is only readable by `admin.tenant`.
 * A submitter's **Retry** in My imports is the existing `POST /ingest/{id}/retry` (transient failures only); "Retry from <stage>" is admin-only (Pipeline). `IngestJob` carries the submitter as an id only, so Pipeline shows no submitter name.
 * A page reload loses an in-flight upload (no Golden Retriever persistence): resume covers network drops, not reloads. Demo step 5 (Wi-Fi off 10 s) is manual.

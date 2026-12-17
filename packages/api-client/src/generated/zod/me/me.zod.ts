@@ -208,3 +208,10 @@ export const listMyRecentDocumentsResponse = zod.object({
   "nextCursor": zod.string().nullable()
 })
 
+/**
+ * @summary Server-sent events for the signed-in user (T8.01): `ingest.updated` (own imports; every import for pipeline admins), `document.changed` and `folder.changed` (invalidation hints for what the user may read), `resync` (refetch everything), `ready`. Cookie session. Heartbeat comment every 25 s; the server closes the stream every 15 minutes (EventSource reconnects; a request with Last-Event-ID gets `resync`).
+ */
+export const streamMyEventsHeader = zod.object({
+  "last-event-id": zod.string().optional().describe('Sent by EventSource on reconnect; answered with `resync`')
+})
+

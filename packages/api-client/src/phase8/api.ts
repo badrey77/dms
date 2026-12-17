@@ -21,8 +21,8 @@ export type OcrLanguageChoice = (typeof OCR_LANGUAGE_CHOICES)[number];
 export const PIPELINE_STAGE_ORDER = ['scan', 'register', 'normalize', 'cleanup', 'ocr', 'classify', 'extract', 'validate', 'file'] as const;
 
 /**
- * `POST /admin/jobs/{id}/retry?fromStage=`: the contract requires an Idempotency-Key although the OpenAPI document does not
- * list the header, so it is added here (see the interfaces doc, UI mismatches).
+ * `POST /admin/jobs/{id}/retry?fromStage=`: the OpenAPI document declares the required Idempotency-Key header, but the
+ * generated fetch functions take no header parameters (same as `retryIngestJob`), so it is added through the request options.
  */
 export function retryAdminJobFromStage(id: string, fromStage?: RetryAdminJobParams['fromStage'], idempotencyKey = newIdempotencyKey()) {
   return generatedRetryAdminJob(id, fromStage ? { fromStage } : undefined, { headers: { 'Idempotency-Key': idempotencyKey } });

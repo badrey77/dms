@@ -40,6 +40,7 @@ export class MeController {
       'Cookie session. Heartbeat comment every 25 s; the server closes the stream every 15 minutes (EventSource reconnects; a request with Last-Event-ID gets `resync`).',
   })
   @ApiOkResponse({ description: 'text/event-stream', content: { 'text/event-stream': { schema: { type: 'string' } } } })
+  @ApiHeader({ name: 'last-event-id', required: false, description: 'Sent by EventSource on reconnect; answered with `resync`' })
   @ApiProblem(401, 403)
   async stream(@Req() req: Request, @Res() res: Response, @Headers('last-event-id') lastEventId?: string): Promise<void> {
     const principal = this.ctx.requirePrincipal();

@@ -32,6 +32,8 @@ export const getUpdateMyPreferencesResponseMock = (overrideResponse: Partial< Pr
 
 export const getListMyRecentDocumentsResponseMock = (overrideResponse: Partial< RecentDocumentsPage > = {}): RecentDocumentsPage => ({items: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({currentVersionNo: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.number.int({min: -9007199254740991, max: 9007199254740991}),null,]), undefined]), failureReason: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), undefined]), folderId: faker.string.uuid(), folderPath: faker.string.alpha({length: {min: 10, max: 20}}), id: faker.string.uuid(), kind: faker.helpers.arrayElement(['folder','document'] as const), lastVersionNo: faker.helpers.arrayElement([faker.number.int({min: undefined, max: 9007199254740991}),null,]), lastViewedAt: `${faker.date.past().toISOString().split('.')[0]}Z`, legalHold: faker.helpers.arrayElement([faker.datatype.boolean(), undefined]), lock: faker.helpers.arrayElement([faker.helpers.arrayElement([{expiresAt: `${faker.date.past().toISOString().split('.')[0]}Z`, lockedAt: `${faker.date.past().toISOString().split('.')[0]}Z`, lockedBy: {displayName: faker.string.alpha({length: {min: 10, max: 20}}), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), id: faker.string.uuid()}},null,]), undefined]), mime: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), undefined]), name: faker.string.alpha({length: {min: 10, max: 20}}), pageCount: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.number.int({min: -9007199254740991, max: 9007199254740991}),null,]), undefined]), processingStage: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), undefined]), rights: faker.helpers.arrayElements(['readMeta','readContent','download','annotate','editMeta','editContent','create','delete','manageAcl','viewUnredacted','redact','startWorkflow','manageRecords'] as const), sizeBytes: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.number.int({min: -9007199254740991, max: 9007199254740991}),null,]), undefined]), status: faker.helpers.arrayElement([faker.helpers.arrayElement(['captured','processing','review','filed','in_workflow','active','retained','disposition_pending','disposed','failed','trashed'] as const), undefined]), trashedAt: faker.helpers.arrayElement([`${faker.date.past().toISOString().split('.')[0]}Z`,null,]), trashedBy: faker.helpers.arrayElement([{displayName: faker.string.alpha({length: {min: 10, max: 20}}), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), id: faker.string.uuid()},null,]), updatedAt: `${faker.date.past().toISOString().split('.')[0]}Z`})), nextCursor: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), ...overrideResponse})
 
+export const getStreamMyEventsResponseMock = (): string => (faker.word.sample())
+
 
 export const getGetMeMockHandler = (overrideResponse?: Me | ((info: Parameters<Parameters<typeof http.get>[1]>[0]) => Promise<Me> | Me), options?: RequestHandlerOptions) => {
   return http.get('*/api/v1/me', async (info) => {
@@ -80,9 +82,22 @@ export const getListMyRecentDocumentsMockHandler = (overrideResponse?: RecentDoc
       })
   }, options)
 }
+
+export const getStreamMyEventsMockHandler = (overrideResponse?: string | ((info: Parameters<Parameters<typeof http.get>[1]>[0]) => Promise<string> | string), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v1/me/stream', async (info) => {
+  
+    return new HttpResponse(JSON.stringify(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getStreamMyEventsResponseMock()),
+      { status: 200,
+        headers: { 'Content-Type': 'application/json' }
+      })
+  }, options)
+}
 export const getMeMock = () => [
   getGetMeMockHandler(),
   getGetMyPreferencesMockHandler(),
   getUpdateMyPreferencesMockHandler(),
-  getListMyRecentDocumentsMockHandler()
+  getListMyRecentDocumentsMockHandler(),
+  getStreamMyEventsMockHandler()
 ]
