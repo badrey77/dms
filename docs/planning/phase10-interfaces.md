@@ -96,9 +96,18 @@ Sidecar: `POST /barcodes {source, pages?}` returns `{format, pageCount, pages: [
 The `ocr` stage cuts the pages into chunks of `OCR_PAGES_PER_CALL` (2) and runs up to `OCR_PAGE_CONCURRENCY` (4) sidecar calls at once; the stage joins all chunks (sorted by page)
 before it commits, so `classify` only sees complete text. The stage output records `parallel` and `pagesPerMinute`. The sidecar bounds concurrency again with its own worker count.
 
-**Baseline**: not measured on real Tesseract in this stream (the sidecar needs ocrmypdf and Tesseract, not installed on the build machine). The int test proves the fan-out with a delayed
-fake sidecar (8 pages = 4 calls, more than 1 in flight). To record the number on a stack: ingest a scan of 20+ pages and read `pagesPerMinute` in
-`ingest_stage_run.output` (stage `ocr`); set `OCR_PAGE_CONCURRENCY=1` for the sequential baseline.
+**Baseline** (measured on the demo stack at integration, 2026-12-19): a 24-page image-only PDF (the 300 dpi contract scan
+`tools/demo/fixtures/scan-contract-300dpi.tif` repeated, A4 grey), ingested through the API into Finance / Inbox, `pagesPerMinute` read from
+`ingest_stage_run.output` (stage `ocr`). Machine: 20 logical CPUs (Docker Desktop, WSL 2), sidecar `WEB_CONCURRENCY=2`, Tesseract 5.3.0, `eng`.
+
+| `OCR_PAGE_CONCURRENCY` | `OCR_PAGES_PER_CALL` | OCR stage | pages/min |
+| --- | --- | --- | --- |
+| 1 (sequential) | 2 | 27.3 s | **52.8** |
+| 4 (default) | 2 | 8.1 s | **178.7** (x3.4) |
+
+Whole job (upload to completed, with normalize, renditions and indexing): 58 s sequential, 34 s with the fan-out. The int test also proves the
+fan-out with a delayed fake sidecar (8 pages = 4 calls, more than 1 in flight). To measure again: ingest a scan of 20+ pages and read
+`pagesPerMinute`; set `OCR_PAGE_CONCURRENCY=1` on the worker for the sequential figure.
 
 ## 5. Config
 

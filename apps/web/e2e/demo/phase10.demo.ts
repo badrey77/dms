@@ -27,7 +27,10 @@ const SUBJECT = `Mail demo ${RUN}`;
 
 const manifestText = readFileSync(ROOT + 'fixtures/bulk/manifest.csv', 'utf8');
 const bulkZip = readFileSync(ROOT + 'fixtures/bulk/bulk.zip');
-const withFolder = (csv: string) => csv.replaceAll('/Finance/Bulk import', `/Finance/Bulk import/${BULK_FOLDER}`);
+// Run-stamped folder and invoice numbers: the same vendor + invoice number as an earlier run (or the probe's) would send every row to review
+// as a possible duplicate (Phase 9) instead of completing.
+const withFolder = (csv: string) =>
+  csv.replaceAll('/Finance/Bulk import', `/Finance/Bulk import/${BULK_FOLDER}`).replaceAll(',INV-2026-', `,INV-${RUN.toUpperCase()}-`);
 const asFile = (name: string, mimeType: string, buffer: Buffer) => ({ name, mimeType, buffer });
 
 async function keycloak(page: Page, username: string) {
@@ -144,8 +147,8 @@ test.describe('Phase 10 demo', () => {
     await openRow(page, 'Inbox', `${SUBJECT}.eml`);
     await openMetadataTab(page);
     const panel = metadataPanel(page);
-    await panel.getByRole('tab', { name: 'Links' }).click();
-    const links = panel.getByRole('list', { name: 'Links' });
+    // Links is a section of Metadata > Details (not a tab).
+    const links = panel.getByRole('region', { name: 'Links' }).getByRole('list', { name: 'Links' });
     await expect(links.getByRole('link')).toHaveCount(2, { timeout: 60_000 });
     await expect(links).toContainText('Attachment of');
   });

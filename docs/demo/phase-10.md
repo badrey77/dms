@@ -4,8 +4,11 @@ Import 200 documents from a manifest, drop a scanned batch into a watched folder
 attachments, each becoming a document.
 
 Automated version: `pnpm demo:verify 10` runs the cross-tenant probe, `pnpm test:isolation` and `tools/demo/phase10-probe.mjs` (every API step
-below). The browser script is `apps/web/e2e/demo/phase10.demo.ts` (steps 1 to 5 in the browser, re-runnable: run-stamped folder, scan and mail subject). The probe was **not run** by the backend stream (the demo
-stack belongs to the user); the same behaviour is covered by `apps/api/src/pipe.int.test.ts` (Phase 10 block).
+below), then the browser script `apps/web/e2e/demo/phase10.demo.ts` (steps 1 to 5). Both are re-runnable: the browser script imports into a
+run-stamped subfolder (**Finance / Bulk import / Run …**) and both stamp the invoice numbers, the scan name and the mail subject. Without the
+stamp a second import of the same manifest would be held in review as a possible duplicate (same vendor and invoice number, Phase 9).
+
+**Do the browser steps on a fresh `pnpm demo:phase10`** (not right after `demo:verify 10`): the steps below use the fixture as is.
 
 API reference: [`docs/planning/phase10-interfaces.md`](../planning/phase10-interfaces.md).
 
@@ -33,7 +36,8 @@ Fixtures (`tools/demo/fixtures/`, regenerate with `pnpm demo:fixtures:phase10`):
    Fix the typo in the CSV (`Invoce` to `invoice`), choose it again, **Dry run** (all 200 rows valid) and **Import**. The **batch view**
    (`/uploads/batches/{id}`, also listed under **My imports** > **Bulk imports**) shows the progress bar and the counts by state moving from
    queued to completed (it refetches on the `batch.updated` event, and every 2 s as a fallback). 200 documents appear in
-   **Finance / Bulk import**, each with template Invoice, its invoice number and vendor from the manifest. The **Show** filter on the rows
+   **Finance / Bulk import**, each with template Invoice, its invoice number and vendor from the manifest. The import is all-or-nothing:
+   a real run with any invalid row is refused (400) and creates nothing, which is why the dialog asks for a dry run first. The **Show** filter on the rows
    (**Rows with errors**) is empty when every row succeeded; a failed row shows its reason and a **Retry** button.
    API: `POST /api/v1/ingest/batches` with `dryRun=true`, then with an `Idempotency-Key`.
 2. **Real run.** (Same as step 1; API view.) `GET /api/v1/ingest/batches/{id}` counts move from queued to completed;
@@ -42,7 +46,9 @@ Fixtures (`tools/demo/fixtures/`, regenerate with `pnpm demo:fixtures:phase10`):
    moves to `scanner1/processed/` and **Finance / Inbox** holds three documents (`...-1.pdf`, `-2.pdf`, `-3.pdf`: 2, 1 and 2 pages; the separator
    sheets are gone). **Scanner 1** shows last poll ok and one ingested.
 4. **Mailbox.** `pnpm demo:send-mail`. Within about 20 seconds **Finance / Inbox** holds the message (`.eml`, its body rendered as PDF) and its two
-   attachments. Open the message, **Metadata** > **Links**: the two attachments are listed (`Attachment of`). Sending the same message again (same Message-ID) creates nothing.
+   attachments. The message itself is not auto-classified (its attachments are): the invoice attachment gets template Invoice with its number
+   and vendor, the delivery note none. Open the message: the viewer shows the rendered body (headers, text, attachment names); in **Metadata**, the **Links** section lists the two
+   attachments (`Attachment of`). Each `demo:send-mail` sends a new message (new Message-ID); the probe sends one message twice and checks that the replay creates nothing.
 5. **Capture sources and platform.** As `admin` / `demo`, **Admin > Capture sources** lists **Scanner 1** and **Demo mailbox** with their kind,
    target folder, last poll (status, time, error) and counts; **Poll now** polls one at once, **New source** creates a folder, S3 prefix, IMAP or
    Microsoft 365 source (the password or client secret is write-only: it is never shown again, an empty field keeps it). Below, **Maintenance** shows the

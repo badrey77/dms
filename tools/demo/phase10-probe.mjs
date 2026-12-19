@@ -66,7 +66,10 @@ try {
   check('...and no batch was created', (await api(admin, 'GET', '/api/v1/ingest/batches')).items.length === before);
 
   console.log('\n2. fixed manifest: 200 documents');
-  const fixed = manifest.replace(/,Invoce,/g, ',invoice,');
+  // Run-stamped invoice numbers: the fixture's own numbers would make a later import (the browser demo, or the person following
+  // docs/demo/phase-10.md) a possible duplicate of these 200 documents (Phase 9), sent to review instead of completing.
+  const stamp = randomUUID().slice(0, 6).toUpperCase();
+  const fixed = manifest.replace(/,Invoce,/g, ',invoice,').replaceAll(',INV-2026-', `,INV-P${stamp}-`);
   const ok = await batch(admin, fixed, zip);
   check('batch accepted (202)', ok.status === 202 && ok.json?.batch?.counts?.total === 200, `${ok.status} ${ok.body.slice(0, 120)}`);
   const id = ok.json?.batch?.id;

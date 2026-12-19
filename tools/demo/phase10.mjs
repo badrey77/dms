@@ -71,7 +71,7 @@ try {
   }
   console.log(`
 \x1b[1mPhase 10 demo, facts for the steps (docs/demo/phase-10.md)\x1b[0m
-  Sign in             http://acme.localhost:${PORT}      admin / demo (bulk, capture sources), alice / demo
+  Sign in             http://acme.localhost:${PORT}      alice / demo (bulk import), admin / demo (capture sources), operator / demo (platform.localhost)
   Bulk import         POST /api/v1/ingest/batches   manifest.csv + bulk.zip (dryRun first: row 57 has template 'Invoce')
   Watched folder      copy tools/demo/fixtures/inbox/batch-with-separators.pdf to tools/demo/inbox/scanner1/   (3 documents in Finance / Inbox)
   Mailbox             pnpm demo:send-mail   (1 e-mail + 2 attachments, linked attachment_of)
