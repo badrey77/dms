@@ -47,16 +47,23 @@ export function parseCsv(text: string): { header: string[]; rows: Array<{ line: 
   for (let i = 0; i < src.length; i++) {
     const ch = src[i]!;
     if (quoted) {
-      if (ch === '"' && src[i + 1] === '"') (cur += '"'), i++;
-      else if (ch === '"') quoted = false;
+      if (ch === '"' && src[i + 1] === '"') {
+        cur += '"';
+        i++;
+      } else if (ch === '"') quoted = false;
       else {
         if (ch === '\n') line++;
         cur += ch;
       }
     } else if (ch === '"') quoted = true;
-    else if (ch === delim) (cells.push(cur), (cur = ''));
-    else if (ch === '\n') (endRecord(), line++, (startLine = line));
-    else if (ch !== '\r') cur += ch;
+    else if (ch === delim) {
+      cells.push(cur);
+      cur = '';
+    } else if (ch === '\n') {
+      endRecord();
+      line++;
+      startLine = line;
+    } else if (ch !== '\r') cur += ch;
   }
   if (cur !== '' || cells.length) endRecord();
   const [head, ...rows] = records;

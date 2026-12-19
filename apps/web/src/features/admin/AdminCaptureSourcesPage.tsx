@@ -131,7 +131,7 @@ function SourceDialog({ source, onClose }: { source: CaptureSource | null; onClo
   return (
     <Dialog title={source ? t('capture.editTitle', { name: source.name }) : t('capture.createTitle')} isOpen onOpenChange={(o) => !o && onClose()} size="lg">
       <form className="flex flex-col gap-3" onSubmit={submit} noValidate>
-        <TextField label={t('capture.fields.name')} value={f.name} onChange={(v) => set('name', v)} isRequired autoFocus {...err('name')} />
+        <TextField label={t('capture.fields.name')} value={f.name} onChange={(v) => set('name', v)} isRequired {...err('name')} />
         <Select
           label={t('capture.fields.kind')}
           selectedKey={f.kind}

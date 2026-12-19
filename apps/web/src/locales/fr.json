@@ -1817,7 +1817,7 @@
     "pollError": "Erreur {{when}} : {{error}}",
     "countsText": "{{ingested}} ingérés, {{skipped}} ignorés, {{failed}} en échec",
     "pollNow": "Relever maintenant",
-    "pollNowItem": "Relever {{name}} maintenant",
+    "pollNowItem": "Relever maintenant : {{name}}",
     "polled": "Relève de « {{name}} » lancée",
     "pollFailed": "Impossible de relever « {{name}} »",
     "edit": "Modifier",
@@ -1875,7 +1875,7 @@
       "error": "Échec"
     },
     "runNow": "Lancer maintenant",
-    "runNowItem": "Lancer {{kind}} maintenant",
+    "runNowItem": "Lancer maintenant : {{kind}}",
     "queued": "{{kind}} lancé",
     "runFailed": "Impossible de lancer {{kind}}",
     "gcStats": "{{deleted}} fichiers supprimés sur {{candidates}}",

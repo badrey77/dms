@@ -1817,7 +1817,7 @@
     "pollError": "Error {{when}}: {{error}}",
     "countsText": "{{ingested}} ingested, {{skipped}} skipped, {{failed}} failed",
     "pollNow": "Poll now",
-    "pollNowItem": "Poll {{name}} now",
+    "pollNowItem": "Poll now: {{name}}",
     "polled": "Polling “{{name}}”",
     "pollFailed": "Could not poll “{{name}}”",
     "edit": "Edit",
@@ -1875,7 +1875,7 @@
       "error": "Failed"
     },
     "runNow": "Run now",
-    "runNowItem": "Run {{kind}} now",
+    "runNowItem": "Run now: {{kind}}",
     "queued": "{{kind}} queued",
     "runFailed": "Could not start {{kind}}",
     "gcStats": "{{deleted}} of {{candidates}} files deleted",

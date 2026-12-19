@@ -80,7 +80,7 @@ describe('Admin → Capture sources (T10.41)', () => {
     expect(scanner).toHaveTextContent('3 ingested, 0 skipped, 0 failed');
     expect(within(grid).getByRole('row', { name: /Demo mailbox/ })).toHaveTextContent('IMAP mailbox');
 
-    await user.click(within(grid).getByRole('button', { name: 'Poll Scanner 1 now' }));
+    await user.click(within(grid).getByRole('button', { name: 'Poll now: Scanner 1' }));
     expect(await screen.findByText('Polling “Scanner 1”')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'New source' }));
@@ -120,7 +120,7 @@ describe('Admin → Capture sources (T10.41)', () => {
     expect(maint).toHaveTextContent('Garbage collection');
     expect(maint).toHaveTextContent('12 of 12 files deleted');
     expect(maint).toHaveTextContent('50 files checked');
-    await user.click(within(maint).getByRole('button', { name: 'Run Scrub now' }));
+    await user.click(within(maint).getByRole('button', { name: 'Run now: Scrub' }));
     expect(await screen.findByText('Scrub queued')).toBeInTheDocument();
   }, 20_000);
 
