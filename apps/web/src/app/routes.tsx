@@ -63,6 +63,10 @@ export const routes: RouteObject[] = [
                 lazy: async () => ({ Component: (await import('../features/review/ReviewWorkbenchPage')).ReviewWorkbenchPage }),
               },
               { path: 'uploads', element: <MyUploadsPage /> },
+              {
+                path: 'uploads/batches/:batchId',
+                lazy: async () => ({ Component: (await import('../features/upload/BatchPage')).BatchPage }),
+              },
               { path: 'trash', element: <TrashPage /> },
               {
                 // Preferences (U1, T3.43), from the avatar menu.
@@ -86,6 +90,10 @@ export const routes: RouteObject[] = [
               {
                 path: 'admin/pipeline',
                 lazy: async () => ({ Component: (await import('../features/admin/AdminPipelinePage')).AdminPipelinePage }),
+              },
+              {
+                path: 'admin/capture-sources',
+                lazy: async () => ({ Component: (await import('../features/admin/AdminCaptureSourcesPage')).AdminCaptureSourcesPage }),
               },
               {
                 // Admin → Templates (A3, T4.42): list, then New / Edit (`:templateId` = "new" for a new one).

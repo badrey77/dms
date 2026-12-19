@@ -4,10 +4,12 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import { FileTrigger } from 'react-aria-components';
 import { useTranslation } from 'react-i18next';
+import { useNavigate } from 'react-router';
 import { ingestErrorMessage, problemMessage } from '../../lib/problems';
 import { invalidateFolder, useIngestJob } from '../documents/queries';
 import { FolderPicker } from '../files/FolderPicker';
 import { fromInput, hasFiles, readDropped } from './dropped';
+import { ManifestImport } from './ManifestImport';
 import { createUploader, type PickedFile } from './uploader';
 
 /** Accepted originals (T1.24, T8.22): PDF, TIFF, JPEG, PNG, Office, HTML and e-mail. The scan stage sniffs the real type. */
@@ -158,6 +160,8 @@ export function UploadDialog({ folderId, folderName, pathIds = [], initialFiles,
   const [ocr, setOcr] = useState<string>(INHERIT);
   const [offline, setOffline] = useState(typeof navigator !== 'undefined' && !navigator.onLine);
   const [dragging, setDragging] = useState(false);
+  const [manifestMode, setManifestMode] = useState(false);
+  const navigate = useNavigate();
   const alive = useRef(true);
   const dest = useRef(destination);
   dest.current = destination;
@@ -275,6 +279,19 @@ export function UploadDialog({ folderId, folderName, pathIds = [], initialFiles,
     addFiles(await readDropped(e.dataTransfer));
   };
 
+  if (manifestMode)
+    return (
+      <Dialog title={t('manifest.title')} isOpen onOpenChange={(open) => !open && onClose()} placement="end">
+        <ManifestImport
+          onBack={() => setManifestMode(false)}
+          onImported={(id) => {
+            onClose();
+            void navigate(`/uploads/batches/${id}`);
+          }}
+        />
+      </Dialog>
+    );
+
   const languages = [{ id: INHERIT, label: t('ocr.languages.inherit') }, ...OCR_LANGUAGE_CHOICES.map((id) => ({ id: id as string, label: t(`ocr.languages.${id}`) }))];
 
   return (
@@ -315,6 +332,12 @@ export function UploadDialog({ folderId, folderName, pathIds = [], initialFiles,
                   {t('upload.chooseFolder')}
                 </Button>
               </FileTrigger>
+              {entries.length === 0 && (
+                <Button onPress={() => setManifestMode(true)}>
+                  <Icon name="template" />
+                  {t('manifest.entry')}
+                </Button>
+              )}
             </div>
             <p className="m-0 text-xs text-muted">{t('upload.dropHint')}</p>
           </div>
