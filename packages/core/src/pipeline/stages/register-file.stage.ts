@@ -103,7 +103,10 @@ export async function linkEmailFamily(
         values (app_current_tenant(), ${newId()}, ${from}, ${to}, ${type}, ${userId})
         on conflict (tenant_id, from_document_id, to_document_id, link_type) do nothing`.execute(trx);
   if (link) {
-    const parent = await trx.selectFrom('ingest_job').select('document_id').where('id', '=', link.jobId).executeTakeFirst();
+    // FOR SHARE: when the e-mail and an attachment register at the same moment, neither plain read would see the other's uncommitted
+    // document, and no link would be made. The lock waits for the e-mail's register to commit (then reads its document), or makes the
+    // e-mail's update wait for this one (then its children query below sees this attachment).
+    const parent = await trx.selectFrom('ingest_job').select('document_id').where('id', '=', link.jobId).forShare().executeTakeFirst();
     if (parent?.document_id && parent.document_id !== documentId) await insert(documentId, parent.document_id, link.type);
   }
   const children = await trx

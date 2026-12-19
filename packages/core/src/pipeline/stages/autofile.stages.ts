@@ -66,6 +66,9 @@ export class ClassifyStage implements StageHandler {
   async run(ctx: StageContext): Promise<StageOutcome> {
     const { job } = ctx;
     if (!job.versionId || !job.documentId) throw new StageError('INTERNAL', 'classify before register');
+    // An e-mail is a container: its rendered body lists the attachment names (an "invoice-….pdf" would make the message an invoice
+    // with no invoice number, held in review). Its attachments are documents of their own and are classified on their own.
+    if (job.source === 'email' && !job.options.link) return { skipped: true, output: { reason: 'an e-mail message is not classified (its attachments are)' } };
     const manifest = job.options.manifest;
     const prep = await ctx.tx(async (trx) => ({
       doc: await documentFacts(trx, job.documentId!),

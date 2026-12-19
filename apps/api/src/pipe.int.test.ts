@@ -2468,6 +2468,20 @@ describe('Phase 10: bulk import, capture sources, e-mail, volumes, GC and scrub,
       const links = await acme.withTenant((trx) => trx.selectFrom('document_link').select(['from_document_id', 'to_document_id', 'link_type']).where('link_type', '=', 'attachment_of').execute());
       expect(links).toHaveLength(2);
       expect(new Set(links.map((l) => l.to_document_id)).size).toBe(1);
+      // The message itself is not classified (its body lists "invoice.pdf"); the attachments are.
+      const classify = await acme.withTenant((trx) =>
+        trx
+          .selectFrom('ingest_stage_run as s')
+          .innerJoin('ingest_job as j', 'j.id', 's.job_id')
+          .select(['s.status', 's.output', kSql<boolean>`j.options -> 'link' is null`.as('isMessage')])
+          .where('j.source', '=', 'email')
+          .where('s.stage', '=', 'classify')
+          .execute(),
+      );
+      const message = classify.filter((c) => c.isMessage);
+      expect(message).toHaveLength(1);
+      expect(message[0]!.status).toBe('skipped');
+      expect(JSON.stringify(message[0]!.output)).toContain('e-mail message is not classified');
       expect(JSON.stringify(await ingest.ingestEmail(src, mail))).toContain('skipped');
       const mails = await acme.withTenant((trx) => trx.selectFrom('ingest_job').select('id').where('source', '=', 'email').execute());
       expect(mails).toHaveLength(3);
