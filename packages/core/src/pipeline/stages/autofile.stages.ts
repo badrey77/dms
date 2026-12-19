@@ -5,6 +5,7 @@ import type { Tx } from '@dms/db';
 import { PIPE_AUDIT_PORT, PIPE_EVENTS_PORT, type PipeAuditPort, type PipeEventsPort } from '../../content/ports.js';
 import { CORE_INGEST_PORT, type CoreIngestPort } from '../../repository/core-ingest.port.js';
 import { AutoFileService, type TemplateBundle } from '../autofile/autofile.service.js';
+import { BarcodeService } from '../barcode.service.js';
 import { StageError } from '../errors.js';
 import type { StageContext, StageHandler, StageOutcome } from '../stage.js';
 import { documentFacts } from '../../repository/document-facts.js';
@@ -21,6 +22,8 @@ export interface ClassifyOutput {
   threshold: number;
   source: 'rules' | 'manifest';
   candidates: ClassificationCandidate[];
+  /** Barcodes decoded for the rules (T10.21); `extract` reuses them. */
+  barcodes?: string[];
 }
 
 export interface ExtractOutput {
@@ -55,11 +58,17 @@ async function lastOutput<T>(trx: Tx, jobId: string, stage: string): Promise<T |
 export class ClassifyStage implements StageHandler {
   readonly stage = 'classify' as const;
 
-  constructor(private readonly auto: AutoFileService) {}
+  constructor(
+    private readonly auto: AutoFileService,
+    private readonly barcodeReader: BarcodeService,
+  ) {}
 
   async run(ctx: StageContext): Promise<StageOutcome> {
     const { job } = ctx;
     if (!job.versionId || !job.documentId) throw new StageError('INTERNAL', 'classify before register');
+    // An e-mail is a container: its rendered body lists the attachment names (an "invoice-….pdf" would make the message an invoice
+    // with no invoice number, held in review). Its attachments are documents of their own and are classified on their own.
+    if (job.source === 'email' && !job.options.link) return { skipped: true, output: { reason: 'an e-mail message is not classified (its attachments are)' } };
     const manifest = job.options.manifest;
     const prep = await ctx.tx(async (trx) => ({
       doc: await documentFacts(trx, job.documentId!),
@@ -73,7 +82,8 @@ export class ClassifyStage implements StageHandler {
     }
     if (!prep.bundles.length) return { skipped: true, output: { reason: 'no template has classification rules' } };
     const pages = await this.auto.loadPages(ctx.tx, job.versionId);
-    const candidates = this.auto.classify(prep.bundles, { pages, folderId: job.targetFolderId, origin: job.source, barcodes: [] });
+    const barcodes = prep.bundles.some((b) => (b.rules?.barcodes.length ?? 0) > 0) ? await this.barcodeReader.decode(ctx) : [];
+    const candidates = this.auto.classify(prep.bundles, { pages, folderId: job.targetFolderId, origin: job.source, barcodes });
     const best = candidates[0];
     const status: ClassifyOutput['status'] = !best ? 'none' : best.confidence >= best.threshold ? 'classified' : 'low';
     const out: ClassifyOutput = {
@@ -84,6 +94,7 @@ export class ClassifyStage implements StageHandler {
       threshold: best?.threshold ?? DEFAULT_CLASSIFY_THRESHOLD,
       source: 'rules',
       candidates: candidates.slice(0, 5),
+      ...(barcodes.length > 0 && { barcodes }),
     };
     return { output: { ...out } };
   }
@@ -94,7 +105,10 @@ export class ClassifyStage implements StageHandler {
 export class ExtractStage implements StageHandler {
   readonly stage = 'extract' as const;
 
-  constructor(private readonly auto: AutoFileService) {}
+  constructor(
+    private readonly auto: AutoFileService,
+    private readonly barcodeReader: BarcodeService,
+  ) {}
 
   async run(ctx: StageContext): Promise<StageOutcome> {
     const { job } = ctx;
@@ -108,7 +122,9 @@ export class ExtractStage implements StageHandler {
     if (!prep.bundle || prep.cls?.status === 'none') return { skipped: true, output: { reason: 'no template to extract for' } };
     const pages = await this.auto.loadPages(ctx.tx, job.versionId);
     const manifest = (job.options.manifest?.values ?? {}) as Record<string, unknown>;
-    const values = this.auto.extract(prep.bundle, { pages, manifest, barcodes: [] });
+    const wantsBarcodes = prep.bundle.fields.some((f) => !f.retired && f.hints?.barcode !== undefined);
+    const barcodes = wantsBarcodes ? (prep.cls?.barcodes ?? (await this.barcodeReader.decode(ctx))) : [];
+    const values = this.auto.extract(prep.bundle, { pages, manifest, barcodes });
     const out: ExtractOutput = { templateId: prep.bundle.id, values };
     return { output: { ...out } };
   }

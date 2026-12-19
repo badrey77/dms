@@ -30,12 +30,14 @@ export const REALTIME_DOCUMENT_EVENTS = [
 ] as const;
 export const REALTIME_FOLDER_EVENTS = ['folder.created', 'folder.renamed', 'folder.moved', 'folder.trashed', 'folder.restored'] as const;
 export const REALTIME_REVIEW_EVENTS = ['review.updated'] as const;
-export const REALTIME_EVENT_TYPES: readonly string[] = [...REALTIME_INGEST_EVENTS, ...REALTIME_DOCUMENT_EVENTS, ...REALTIME_FOLDER_EVENTS, ...REALTIME_REVIEW_EVENTS];
+export const REALTIME_BATCH_EVENTS = ['batch.updated'] as const;
+export const REALTIME_EVENT_TYPES: readonly string[] = [...REALTIME_INGEST_EVENTS, ...REALTIME_DOCUMENT_EVENTS, ...REALTIME_FOLDER_EVENTS, ...REALTIME_REVIEW_EVENTS, ...REALTIME_BATCH_EVENTS];
 
 /** What travels on the channel: ids only (NOTIFY payloads are limited to 8000 bytes). */
 export type RealtimeNotice =
   | { t: string; k: 'ingest'; e: 'stage_changed' | 'completed' | 'failed'; j: string; u: string; s?: string; st?: string; d?: string | null }
   | { t: string; k: 'document'; e: string; d: string; a: string; f: string[] }
+  | { t: string; k: 'batch'; e: 'updated'; b: string; u: string; st: string }
   | { t: string; k: 'review'; e: string; r: string; d: string; a: string; st: string }
   | { t: string; k: 'folder'; e: string; f: string; a: string; p: string[] };
 
@@ -73,6 +75,13 @@ export class RealtimeNotifier {
         ...(typeof p.status === 'string' ? { st: p.status } : {}),
         d: uuid(p.documentId),
       };
+    }
+    if (env.type === 'batch.updated') {
+      const batchId = uuid(p.batchId);
+      if (!batchId) return null;
+      const batch = await trx.selectFrom('ingest_batch').select('created_by').where('id', '=', batchId).executeTakeFirst();
+      if (!batch) return null;
+      return { t, k: 'batch', e: 'updated', b: batchId, u: batch.created_by, st: typeof p.status === 'string' ? p.status : 'running' };
     }
     if (env.type === 'review.updated') {
       const reviewItemId = uuid(p.reviewItemId);

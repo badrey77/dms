@@ -1,4 +1,4 @@
-"""FastAPI application: /healthz, /inspect, /render, /to-pdf (T1.27), /text-layer (T3.20)."""
+"""FastAPI application: /healthz, /inspect, /render, /to-pdf (T1.27), /text-layer (T3.20), /barcodes (T10.21)."""
 
 from __future__ import annotations
 
@@ -25,6 +25,10 @@ from .models import (
     CleanupRequest,
     CleanupResponse,
     EngineInfo,
+    BarcodePage,
+    BarcodesRequest,
+    BarcodesResponse,
+    DecodedBarcode,
     InspectedPage,
     InspectRequest,
     InspectResponse,
@@ -240,6 +244,31 @@ def create_app(settings: Settings | None = None, store: ObjectStore | None = Non
                     for i, s in ((i, doc.page_size(i)) for i in range(1, doc.page_count + 1))
                 ]
                 return InspectResponse(format=doc.format, pageCount=doc.page_count, pages=pages, engine=_engine())
+
+        return await run(work)
+
+    @app.post("/barcodes", response_model=BarcodesResponse)
+    async def barcodes(req: BarcodesRequest) -> BarcodesResponse:
+        if req.pages is not None and len(req.pages) > settings.max_pages_per_request:
+            raise ProblemError(
+                422, "LIMIT_EXCEEDED", "Too many pages requested", f"at most {settings.max_pages_per_request} pages per request"
+            )
+
+        def work() -> BarcodesResponse:
+            import zxingcpp  # imported lazily: the other endpoints do not need it
+
+            tmp, doc = open_source(req.source)
+            with tmp, doc:
+                out: list[BarcodePage] = []
+                for page_no in eng.iter_pages(req.pages, doc.page_count, settings.max_pages_per_request):
+                    image = eng.pil_from_vips(doc.render_raster(page_no, 200))
+                    found = [
+                        DecodedBarcode(text=r.text, format=str(r.format.name))
+                        for r in zxingcpp.read_barcodes(image)
+                        if r.valid and r.text
+                    ]
+                    out.append(BarcodePage(pageNo=page_no, barcodes=found))
+                return BarcodesResponse(format=doc.format, pageCount=doc.page_count, pages=out, engine=_engine())
 
         return await run(work)
 

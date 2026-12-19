@@ -37,7 +37,7 @@ export class OcrStage implements StageHandler {
     private readonly volumes: VolumeRegistry,
     private readonly textLayer: TextLayerService,
     @Inject(IMAGING_PORT) private readonly imaging: ImagingPort,
-    @Inject(ENV) private readonly env: Pick<Env, 'OCR_DEFAULT_LANGUAGE' | 'OCR_FALLBACK_LANGUAGE'>,
+    @Inject(ENV) private readonly env: Pick<Env, 'OCR_DEFAULT_LANGUAGE' | 'OCR_FALLBACK_LANGUAGE'> & Partial<Pick<Env, 'OCR_PAGE_CONCURRENCY' | 'OCR_PAGES_PER_CALL'>>,
     @Optional() @Inject(OCR_SETTINGS_PORT) private readonly settings?: OcrSettingsPort,
   ) {}
 
@@ -66,31 +66,45 @@ export class OcrStage implements StageHandler {
 
     const opts = { ...(ctx.traceparent && { traceparent: ctx.traceparent }), signal: ctx.signal };
     const source = { bucket: plan.source.bucket, key: plan.source.key };
-    const pages: OcrPage[] = [];
-    let engine = 'none';
-    for (let i = 0; i < plan.pages.length; i += OCR_BATCH_PAGES) {
-      let res;
-      try {
-        res = await this.imaging.ocr(
-          {
-            source,
-            pages: plan.pages.slice(i, i + OCR_BATCH_PAGES),
-            languages: plan.lang.language,
-            defaultLanguage: this.env.OCR_FALLBACK_LANGUAGE,
-            autoRotate: true,
-            searchablePdf: false,
-          },
-          opts,
-        );
-      } catch (e) {
-        // A permanent refusal from the engine (unknown language, unreadable page) is an OCR failure, not a corrupt file.
-        if (e instanceof ImagingError && !e.retryable && ['UNSUPPORTED_LANGUAGE', 'VALIDATION_FAILED'].includes(e.code))
-          throw new StageError('OCR_FAILED', e.message, false, { cause: e });
-        throw e;
+    // T10.26: page chunks are OCR'd in parallel (bounded per job, and the sidecar bounds it again per replica); the stage joins
+    // them all before it commits, so the next stage only ever sees the complete text.
+    const perCall = this.env.OCR_PAGES_PER_CALL ?? OCR_BATCH_PAGES;
+    const parallel = Math.max(1, this.env.OCR_PAGE_CONCURRENCY ?? 1);
+    const chunks: number[][] = [];
+    for (let i = 0; i < plan.pages.length; i += perCall) chunks.push(plan.pages.slice(i, i + perCall));
+    const results: { pages: OcrPage[]; engine: string }[] = new Array(chunks.length);
+    let next = 0;
+    const startedAt = Date.now();
+    const worker = async (): Promise<void> => {
+      while (next < chunks.length) {
+        const index = next++;
+        let res;
+        try {
+          res = await this.imaging.ocr(
+            {
+              source,
+              pages: chunks[index]!,
+              languages: plan.lang.language,
+              defaultLanguage: this.env.OCR_FALLBACK_LANGUAGE,
+              autoRotate: true,
+              searchablePdf: false,
+            },
+            opts,
+          );
+        } catch (e) {
+          next = chunks.length; // the other workers stop taking chunks
+          // A permanent refusal from the engine (unknown language, unreadable page) is an OCR failure, not a corrupt file.
+          if (e instanceof ImagingError && !e.retryable && ['UNSUPPORTED_LANGUAGE', 'VALIDATION_FAILED'].includes(e.code))
+            throw new StageError('OCR_FAILED', e.message, false, { cause: e });
+          throw e;
+        }
+        results[index] = { pages: res.pages, engine: res.engine.version };
       }
-      pages.push(...res.pages);
-      engine = res.engine.version;
-    }
+    };
+    await Promise.all(Array.from({ length: Math.min(parallel, chunks.length) }, worker));
+    const pages: OcrPage[] = results.flatMap((r) => r.pages).sort((a, b) => a.pageNo - b.pageNo);
+    const engine = results.at(-1)?.engine ?? 'none';
+    const seconds = (Date.now() - startedAt) / 1000;
     const stored = await this.textLayer.storeOcrBlobs(plan.derived, tenantId, pages);
     const withText = pages.filter((p) => p.text.length > 0);
     const confidences = withText.map((p) => p.confidence).filter((c): c is number => c !== null);
@@ -106,6 +120,8 @@ export class OcrStage implements StageHandler {
         language: plan.lang,
         usedCleaned: plan.usedCleaned,
         engine,
+        parallel: Math.min(parallel, chunks.length),
+        pagesPerMinute: seconds > 0 ? Math.round((pages.length / seconds) * 60 * 10) / 10 : null,
       },
       commit: async (trx) => {
         const created = await this.textLayer.record(trx, tenantId, plan.derived, versionId, stored, engine, 'ocr');

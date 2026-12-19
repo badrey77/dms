@@ -3,6 +3,8 @@ import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { ZodResponse, createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 import {
+  PlatformMaintenanceList,
+  VolumeStatsList,
   AssignTenantVolumeSchema,
   CreatePlatformVolumeSchema,
   CreateTenantSchema,
@@ -49,6 +51,8 @@ class AuditQueryDto extends createZodDto(
 ) {}
 class UsageQueryDto extends createZodDto(z.object({ days: z.coerce.number().int().min(1).max(366).default(30) }).meta({ id: 'UsageHistoryQuery' })) {}
 class VolumeListDto extends createZodDto(PlatformVolumeListSchema, { codec: true }) {}
+class VolumeStatsDto extends createZodDto(VolumeStatsList) {}
+class PlatformMaintenanceDto extends createZodDto(PlatformMaintenanceList) {}
 class VolumeDto extends createZodDto(PlatformVolumeSchema, { codec: true }) {}
 class CreateVolumeDto extends createZodDto(CreatePlatformVolumeSchema) {}
 class UpdateVolumeDto extends createZodDto(UpdatePlatformVolumeSchema) {}
@@ -218,13 +222,32 @@ export class PlatformController {
     return this.volumes.create(body);
   }
 
+  @Get('volumes/stats')
+  @ApiOperation({
+    operationId: 'getPlatformVolumeStats',
+    summary: 'Capacity, used bytes and object count per volume, with the split per tenant (T10.24; operators only)',
+  })
+  @ZodResponse({ status: 200, type: VolumeStatsDto })
+  @ApiProblem(401, 403)
+  volumeStats(): Promise<VolumeStatsDto> {
+    return this.volumes.stats();
+  }
+
+  @Get('maintenance')
+  @ApiOperation({ operationId: 'getPlatformMaintenance', summary: 'Last blob GC and scrub run of every tenant (T10.25)' })
+  @ZodResponse({ status: 200, type: PlatformMaintenanceDto })
+  @ApiProblem(401, 403)
+  maintenance(): Promise<PlatformMaintenanceDto> {
+    return this.volumes.maintenance();
+  }
+
   @Patch('volumes/:id')
   @Audited('volume.status_changed')
-  @ApiOperation({ operationId: 'updatePlatformVolume', summary: 'Change a volume status (active, read_only, draining, retired)' })
+  @ApiOperation({ operationId: 'updatePlatformVolume', summary: 'Change a volume status (active, read_only, draining, retired) and/or its capacity in bytes' })
   @ZodResponse({ status: 200, type: VolumeDto })
   @ApiProblem(400, 401, 403, 404, 409)
   updateVolume(@Param() p: IdParamDto, @Body() body: UpdateVolumeDto): Promise<VolumeDto> {
-    return this.volumes.setStatus(p.id, body.status);
+    return this.volumes.update(p.id, body);
   }
 
   @Get('tenants/:id/volumes')

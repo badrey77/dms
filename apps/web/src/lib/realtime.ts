@@ -78,6 +78,8 @@ export function startRealtime(qc: QueryClient, opts: RealtimeOptions = {}): () =
     void qc.invalidateQueries({ queryKey: getGetPipelineStatsQueryKey() });
     if (m.documentId) void invalidateDocument(qc, m.documentId);
   };
+  // T10.40: a bulk import changed (status or counts): the batch, its rows and the lists refetch.
+  const onBatch: Listener = () => void qc.invalidateQueries({ predicate: (q) => String(q.queryKey[0]).startsWith('/api/v1/ingest/batches') });
   const onReview: Listener = () => void invalidateReview(qc);
   const onDocument: Listener = (e) => {
     const m = parse<DocumentChanged>(e);
@@ -96,6 +98,7 @@ export function startRealtime(qc: QueryClient, opts: RealtimeOptions = {}): () =
     const es = create(url);
     source = es;
     es.addEventListener('ingest.updated', onIngest);
+    es.addEventListener('batch.updated', onBatch);
     es.addEventListener('review.updated', onReview);
     es.addEventListener('document.changed', onDocument);
     es.addEventListener('folder.changed', onFolder);

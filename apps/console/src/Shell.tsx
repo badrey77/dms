@@ -47,6 +47,7 @@ function OperatorMenu() {
 
 const NAV = [
   { to: '/tenants', label: 'Tenants', icon: 'building' as const },
+  { to: '/volumes', label: 'Volumes', icon: 'folder' as const },
   { to: '/audit', label: 'Audit', icon: 'history' as const },
 ];
 

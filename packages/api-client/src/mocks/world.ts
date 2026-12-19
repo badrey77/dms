@@ -1,4 +1,4 @@
-import type { ActivityEntry, Annotation, ReviewItem, Document, DocumentVersion, IngestJob, Stamp, Upload, UserSummary } from '../generated/model';
+import type { ActivityEntry, Annotation, ReviewItem, CaptureSource, MaintenanceRun, Document, DocumentVersion, IngestJob, Stamp, Upload, UserSummary } from '../generated/model';
 import type { FolderChildItem, IngestErrorCode, StageName } from '../phase1/types';
 import { RIGHT_PRESETS, type Right } from '../phase2/types';
 import type { Preferences } from '../generated/model';
@@ -110,6 +110,20 @@ export interface MockWorld {
   operations?: Map<string, MockOperation>;
   /** Phase 9: review items by id (wire shape). */
   reviews?: Map<string, ReviewItem>;
+  /** Phase 10: bulk import batches, capture sources and tenant maintenance runs (wire shapes, except the batch). */
+  batches?: Map<string, MockBatch>;
+  captureSources?: Map<string, CaptureSource>;
+  maintenance?: MaintenanceRun[];
+}
+
+/** Phase 10: a bulk import as stored; counts and row states follow the clock (`dms.mock.batchMs`). */
+export interface MockBatch {
+  id: string;
+  name: string | null;
+  rows: Array<{ lineNo: number; filePath: string; folderPath: string; templateKey: string | null; values: Record<string, string> }>;
+  createdMs: number;
+  submittedBy: string;
+  cancelled: boolean;
 }
 
 /** Phase 6: a bulk operation as stored; the wire shape is derived on each poll. */

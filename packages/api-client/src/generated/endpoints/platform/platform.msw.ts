@@ -18,6 +18,7 @@ import type {
 } from 'msw';
 
 import {
+  MaintenanceKindOutput,
   TenantVolumeRole,
   VolumeRole,
   VolumeStatus
@@ -26,6 +27,7 @@ import type {
   AuditPage,
   MeterResultOutput,
   PlanListOutput,
+  PlatformMaintenanceListOutput,
   PlatformMeOutput,
   PlatformTenant,
   PlatformTenantDetail,
@@ -35,13 +37,20 @@ import type {
   SupportGrant,
   SupportGrantList,
   TenantVolumeList,
-  UsageHistoryOutput
+  UsageHistoryOutput,
+  VolumeStatsListOutput
 } from '../../model';
 
 
 export const getListPlatformAuditResponseMock = (overrideResponse: Partial< AuditPage > = {}): AuditPage => ({items: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({action: faker.string.alpha({length: {min: 10, max: 20}}), actor: {displayName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), id: faker.helpers.arrayElement([faker.string.uuid(),null,]), type: faker.helpers.arrayElement(['user','service','system','platform_operator'] as const)}, details: {
         [faker.string.alphanumeric(5)]: {}
       }, documentId: faker.helpers.arrayElement([faker.string.uuid(),null,]), id: faker.string.uuid(), ip: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), occurredAt: `${faker.date.past().toISOString().split('.')[0]}Z`, onBehalfOf: faker.helpers.arrayElement([faker.string.uuid(),null,]), outcome: faker.helpers.arrayElement(['success','denied','error'] as const), requestId: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), resourceId: faker.helpers.arrayElement([faker.string.uuid(),null,]), resourceType: faker.string.alpha({length: {min: 10, max: 20}}), sealSeq: faker.helpers.arrayElement([faker.number.int({min: -9007199254740991, max: 9007199254740991}),null,]), userAgent: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), versionNo: faker.helpers.arrayElement([faker.number.int({min: -9007199254740991, max: 9007199254740991}),null,])})), nextCursor: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), ...overrideResponse})
+
+export const getGetPlatformMaintenanceResponseMock = (overrideResponse: Partial< PlatformMaintenanceListOutput > = {}): PlatformMaintenanceListOutput => ({items: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({gc: faker.helpers.arrayElement([{error: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), finishedAt: faker.helpers.arrayElement([`${faker.date.past().toISOString().split('.')[0]}Z`,null,]), id: faker.string.uuid(), kind: faker.helpers.arrayElement(Object.values(MaintenanceKindOutput)), startedAt: `${faker.date.past().toISOString().split('.')[0]}Z`, stats: {
+        [faker.string.alphanumeric(5)]: {}
+      }, status: faker.helpers.arrayElement(['running','ok','error'] as const)},null,]), scrub: faker.helpers.arrayElement([{error: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), finishedAt: faker.helpers.arrayElement([`${faker.date.past().toISOString().split('.')[0]}Z`,null,]), id: faker.string.uuid(), kind: faker.helpers.arrayElement(Object.values(MaintenanceKindOutput)), startedAt: `${faker.date.past().toISOString().split('.')[0]}Z`, stats: {
+        [faker.string.alphanumeric(5)]: {}
+      }, status: faker.helpers.arrayElement(['running','ok','error'] as const)},null,]), slug: faker.string.alpha({length: {min: 10, max: 20}}), tenantId: faker.string.uuid()})), ...overrideResponse})
 
 export const getPlatformMeResponseMock = (overrideResponse: Partial< PlatformMeOutput > = {}): PlatformMeOutput => ({email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), name: faker.string.alpha({length: {min: 10, max: 20}}), roles: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), subject: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
 
@@ -69,19 +78,21 @@ export const getSuspendPlatformTenantResponseMock = (overrideResponse: Partial< 
 
 export const getGetPlatformTenantUsageResponseMock = (overrideResponse: Partial< UsageHistoryOutput > = {}): UsageHistoryOutput => ({items: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({activeUsers: faker.number.int({min: -9007199254740991, max: 9007199254740991}), apiCalls: faker.number.int({min: -9007199254740991, max: 9007199254740991}), day: faker.string.alpha({length: {min: 10, max: 20}}), documents: faker.number.int({min: -9007199254740991, max: 9007199254740991}), ingestJobs: faker.number.int({min: -9007199254740991, max: 9007199254740991}), ocrPages: faker.number.int({min: -9007199254740991, max: 9007199254740991}), storageBytes: faker.number.int({min: -9007199254740991, max: 9007199254740991}), usersTotal: faker.number.int({min: -9007199254740991, max: 9007199254740991})})), ...overrideResponse})
 
-export const getListPlatformTenantVolumesResponseMock = (overrideResponse: Partial< TenantVolumeList > = {}): TenantVolumeList => ({items: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({assignedAt: `${faker.date.past().toISOString().split('.')[0]}Z`, role: faker.helpers.arrayElement(Object.values(TenantVolumeRole)), volume: {bucket: faker.string.alpha({length: {min: 10, max: 20}}), createdAt: `${faker.date.past().toISOString().split('.')[0]}Z`, id: faker.string.uuid(), isDefault: faker.datatype.boolean(), name: faker.string.alpha({length: {min: 10, max: 20}}), prefix: faker.string.alpha({length: {min: 10, max: 20}}), role: faker.helpers.arrayElement(Object.values(VolumeRole)), status: faker.helpers.arrayElement(Object.values(VolumeStatus))}})), ...overrideResponse})
+export const getListPlatformTenantVolumesResponseMock = (overrideResponse: Partial< TenantVolumeList > = {}): TenantVolumeList => ({items: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({assignedAt: `${faker.date.past().toISOString().split('.')[0]}Z`, role: faker.helpers.arrayElement(Object.values(TenantVolumeRole)), volume: {bucket: faker.string.alpha({length: {min: 10, max: 20}}), capacityBytes: faker.helpers.arrayElement([faker.number.float({min: undefined, max: undefined, fractionDigits: 2}),null,]), createdAt: `${faker.date.past().toISOString().split('.')[0]}Z`, id: faker.string.uuid(), isDefault: faker.datatype.boolean(), name: faker.string.alpha({length: {min: 10, max: 20}}), prefix: faker.string.alpha({length: {min: 10, max: 20}}), role: faker.helpers.arrayElement(Object.values(VolumeRole)), status: faker.helpers.arrayElement(Object.values(VolumeStatus))}})), ...overrideResponse})
 
-export const getUnassignPlatformTenantVolumeResponseMock = (overrideResponse: Partial< TenantVolumeList > = {}): TenantVolumeList => ({items: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({assignedAt: `${faker.date.past().toISOString().split('.')[0]}Z`, role: faker.helpers.arrayElement(Object.values(TenantVolumeRole)), volume: {bucket: faker.string.alpha({length: {min: 10, max: 20}}), createdAt: `${faker.date.past().toISOString().split('.')[0]}Z`, id: faker.string.uuid(), isDefault: faker.datatype.boolean(), name: faker.string.alpha({length: {min: 10, max: 20}}), prefix: faker.string.alpha({length: {min: 10, max: 20}}), role: faker.helpers.arrayElement(Object.values(VolumeRole)), status: faker.helpers.arrayElement(Object.values(VolumeStatus))}})), ...overrideResponse})
+export const getUnassignPlatformTenantVolumeResponseMock = (overrideResponse: Partial< TenantVolumeList > = {}): TenantVolumeList => ({items: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({assignedAt: `${faker.date.past().toISOString().split('.')[0]}Z`, role: faker.helpers.arrayElement(Object.values(TenantVolumeRole)), volume: {bucket: faker.string.alpha({length: {min: 10, max: 20}}), capacityBytes: faker.helpers.arrayElement([faker.number.float({min: undefined, max: undefined, fractionDigits: 2}),null,]), createdAt: `${faker.date.past().toISOString().split('.')[0]}Z`, id: faker.string.uuid(), isDefault: faker.datatype.boolean(), name: faker.string.alpha({length: {min: 10, max: 20}}), prefix: faker.string.alpha({length: {min: 10, max: 20}}), role: faker.helpers.arrayElement(Object.values(VolumeRole)), status: faker.helpers.arrayElement(Object.values(VolumeStatus))}})), ...overrideResponse})
 
-export const getAssignPlatformTenantVolumeResponseMock = (overrideResponse: Partial< TenantVolumeList > = {}): TenantVolumeList => ({items: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({assignedAt: `${faker.date.past().toISOString().split('.')[0]}Z`, role: faker.helpers.arrayElement(Object.values(TenantVolumeRole)), volume: {bucket: faker.string.alpha({length: {min: 10, max: 20}}), createdAt: `${faker.date.past().toISOString().split('.')[0]}Z`, id: faker.string.uuid(), isDefault: faker.datatype.boolean(), name: faker.string.alpha({length: {min: 10, max: 20}}), prefix: faker.string.alpha({length: {min: 10, max: 20}}), role: faker.helpers.arrayElement(Object.values(VolumeRole)), status: faker.helpers.arrayElement(Object.values(VolumeStatus))}})), ...overrideResponse})
+export const getAssignPlatformTenantVolumeResponseMock = (overrideResponse: Partial< TenantVolumeList > = {}): TenantVolumeList => ({items: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({assignedAt: `${faker.date.past().toISOString().split('.')[0]}Z`, role: faker.helpers.arrayElement(Object.values(TenantVolumeRole)), volume: {bucket: faker.string.alpha({length: {min: 10, max: 20}}), capacityBytes: faker.helpers.arrayElement([faker.number.float({min: undefined, max: undefined, fractionDigits: 2}),null,]), createdAt: `${faker.date.past().toISOString().split('.')[0]}Z`, id: faker.string.uuid(), isDefault: faker.datatype.boolean(), name: faker.string.alpha({length: {min: 10, max: 20}}), prefix: faker.string.alpha({length: {min: 10, max: 20}}), role: faker.helpers.arrayElement(Object.values(VolumeRole)), status: faker.helpers.arrayElement(Object.values(VolumeStatus))}})), ...overrideResponse})
 
 export const getMeterPlatformUsageResponseMock = (overrideResponse: Partial< MeterResultOutput > = {}): MeterResultOutput => ({day: faker.string.alpha({length: {min: 10, max: 20}}), failed: faker.number.int({min: -9007199254740991, max: 9007199254740991}), reported: faker.number.int({min: -9007199254740991, max: 9007199254740991}), tenants: faker.number.int({min: -9007199254740991, max: 9007199254740991}), webhook: faker.datatype.boolean(), ...overrideResponse})
 
-export const getListPlatformVolumesResponseMock = (overrideResponse: Partial< PlatformVolumeList > = {}): PlatformVolumeList => ({items: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({bucket: faker.string.alpha({length: {min: 10, max: 20}}), createdAt: `${faker.date.past().toISOString().split('.')[0]}Z`, id: faker.string.uuid(), isDefault: faker.datatype.boolean(), name: faker.string.alpha({length: {min: 10, max: 20}}), prefix: faker.string.alpha({length: {min: 10, max: 20}}), role: faker.helpers.arrayElement(Object.values(VolumeRole)), status: faker.helpers.arrayElement(Object.values(VolumeStatus)), tenantCount: faker.number.int({min: 0, max: 9007199254740991})})), ...overrideResponse})
+export const getListPlatformVolumesResponseMock = (overrideResponse: Partial< PlatformVolumeList > = {}): PlatformVolumeList => ({items: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({bucket: faker.string.alpha({length: {min: 10, max: 20}}), capacityBytes: faker.helpers.arrayElement([faker.number.float({min: undefined, max: undefined, fractionDigits: 2}),null,]), createdAt: `${faker.date.past().toISOString().split('.')[0]}Z`, id: faker.string.uuid(), isDefault: faker.datatype.boolean(), name: faker.string.alpha({length: {min: 10, max: 20}}), prefix: faker.string.alpha({length: {min: 10, max: 20}}), role: faker.helpers.arrayElement(Object.values(VolumeRole)), status: faker.helpers.arrayElement(Object.values(VolumeStatus)), tenantCount: faker.number.int({min: 0, max: 9007199254740991})})), ...overrideResponse})
 
-export const getCreatePlatformVolumeResponseMock = (overrideResponse: Partial< PlatformVolume > = {}): PlatformVolume => ({bucket: faker.string.alpha({length: {min: 10, max: 20}}), createdAt: `${faker.date.past().toISOString().split('.')[0]}Z`, id: faker.string.uuid(), isDefault: faker.datatype.boolean(), name: faker.string.alpha({length: {min: 10, max: 20}}), prefix: faker.string.alpha({length: {min: 10, max: 20}}), role: faker.helpers.arrayElement(Object.values(VolumeRole)), status: faker.helpers.arrayElement(Object.values(VolumeStatus)), tenantCount: faker.number.int({min: 0, max: 9007199254740991}), ...overrideResponse})
+export const getCreatePlatformVolumeResponseMock = (overrideResponse: Partial< PlatformVolume > = {}): PlatformVolume => ({bucket: faker.string.alpha({length: {min: 10, max: 20}}), capacityBytes: faker.helpers.arrayElement([faker.number.float({min: undefined, max: undefined, fractionDigits: 2}),null,]), createdAt: `${faker.date.past().toISOString().split('.')[0]}Z`, id: faker.string.uuid(), isDefault: faker.datatype.boolean(), name: faker.string.alpha({length: {min: 10, max: 20}}), prefix: faker.string.alpha({length: {min: 10, max: 20}}), role: faker.helpers.arrayElement(Object.values(VolumeRole)), status: faker.helpers.arrayElement(Object.values(VolumeStatus)), tenantCount: faker.number.int({min: 0, max: 9007199254740991}), ...overrideResponse})
 
-export const getUpdatePlatformVolumeResponseMock = (overrideResponse: Partial< PlatformVolume > = {}): PlatformVolume => ({bucket: faker.string.alpha({length: {min: 10, max: 20}}), createdAt: `${faker.date.past().toISOString().split('.')[0]}Z`, id: faker.string.uuid(), isDefault: faker.datatype.boolean(), name: faker.string.alpha({length: {min: 10, max: 20}}), prefix: faker.string.alpha({length: {min: 10, max: 20}}), role: faker.helpers.arrayElement(Object.values(VolumeRole)), status: faker.helpers.arrayElement(Object.values(VolumeStatus)), tenantCount: faker.number.int({min: 0, max: 9007199254740991}), ...overrideResponse})
+export const getGetPlatformVolumeStatsResponseMock = (overrideResponse: Partial< VolumeStatsListOutput > = {}): VolumeStatsListOutput => ({generatedAt: `${faker.date.past().toISOString().split('.')[0]}Z`, items: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({bucket: faker.string.alpha({length: {min: 10, max: 20}}), capacityBytes: faker.helpers.arrayElement([faker.number.float({min: 0, max: undefined, fractionDigits: 2}),null,]), fillRatio: faker.helpers.arrayElement([faker.number.float({min: 0, max: undefined, fractionDigits: 2}),null,]), isDefault: faker.datatype.boolean(), name: faker.string.alpha({length: {min: 10, max: 20}}), objectCount: faker.number.int({min: 0, max: 9007199254740991}), role: faker.helpers.arrayElement(['primary','staging','derived','quarantine','archive'] as const), status: faker.helpers.arrayElement(['active','read_only','draining','retired'] as const), tenants: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({objectCount: faker.number.int({min: 0, max: 9007199254740991}), slug: faker.string.alpha({length: {min: 10, max: 20}}), tenantId: faker.string.uuid(), usedBytes: faker.number.float({min: 0, max: undefined, fractionDigits: 2})})), usedBytes: faker.number.float({min: 0, max: undefined, fractionDigits: 2}), volumeId: faker.string.uuid()})), totals: {objectCount: faker.number.int({min: 0, max: 9007199254740991}), usedBytes: faker.number.float({min: 0, max: undefined, fractionDigits: 2})}, ...overrideResponse})
+
+export const getUpdatePlatformVolumeResponseMock = (overrideResponse: Partial< PlatformVolume > = {}): PlatformVolume => ({bucket: faker.string.alpha({length: {min: 10, max: 20}}), capacityBytes: faker.helpers.arrayElement([faker.number.float({min: undefined, max: undefined, fractionDigits: 2}),null,]), createdAt: `${faker.date.past().toISOString().split('.')[0]}Z`, id: faker.string.uuid(), isDefault: faker.datatype.boolean(), name: faker.string.alpha({length: {min: 10, max: 20}}), prefix: faker.string.alpha({length: {min: 10, max: 20}}), role: faker.helpers.arrayElement(Object.values(VolumeRole)), status: faker.helpers.arrayElement(Object.values(VolumeStatus)), tenantCount: faker.number.int({min: 0, max: 9007199254740991}), ...overrideResponse})
 
 
 export const getListPlatformAuditMockHandler = (overrideResponse?: AuditPage | ((info: Parameters<Parameters<typeof http.get>[1]>[0]) => Promise<AuditPage> | AuditPage), options?: RequestHandlerOptions) => {
@@ -90,6 +101,18 @@ export const getListPlatformAuditMockHandler = (overrideResponse?: AuditPage | (
     return new HttpResponse(JSON.stringify(overrideResponse !== undefined
     ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
     : getListPlatformAuditResponseMock()),
+      { status: 200,
+        headers: { 'Content-Type': 'application/json' }
+      })
+  }, options)
+}
+
+export const getGetPlatformMaintenanceMockHandler = (overrideResponse?: PlatformMaintenanceListOutput | ((info: Parameters<Parameters<typeof http.get>[1]>[0]) => Promise<PlatformMaintenanceListOutput> | PlatformMaintenanceListOutput), options?: RequestHandlerOptions) => {
+  return http.get('*/platform/v1/maintenance', async (info) => {
+  
+    return new HttpResponse(JSON.stringify(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getGetPlatformMaintenanceResponseMock()),
       { status: 200,
         headers: { 'Content-Type': 'application/json' }
       })
@@ -324,6 +347,18 @@ export const getCreatePlatformVolumeMockHandler = (overrideResponse?: PlatformVo
   }, options)
 }
 
+export const getGetPlatformVolumeStatsMockHandler = (overrideResponse?: VolumeStatsListOutput | ((info: Parameters<Parameters<typeof http.get>[1]>[0]) => Promise<VolumeStatsListOutput> | VolumeStatsListOutput), options?: RequestHandlerOptions) => {
+  return http.get('*/platform/v1/volumes/stats', async (info) => {
+  
+    return new HttpResponse(JSON.stringify(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getGetPlatformVolumeStatsResponseMock()),
+      { status: 200,
+        headers: { 'Content-Type': 'application/json' }
+      })
+  }, options)
+}
+
 export const getUpdatePlatformVolumeMockHandler = (overrideResponse?: PlatformVolume | ((info: Parameters<Parameters<typeof http.patch>[1]>[0]) => Promise<PlatformVolume> | PlatformVolume), options?: RequestHandlerOptions) => {
   return http.patch('*/platform/v1/volumes/:id', async (info) => {
   
@@ -337,6 +372,7 @@ export const getUpdatePlatformVolumeMockHandler = (overrideResponse?: PlatformVo
 }
 export const getPlatformMock = () => [
   getListPlatformAuditMockHandler(),
+  getGetPlatformMaintenanceMockHandler(),
   getPlatformMeMockHandler(),
   getListPlansMockHandler(),
   getListSupportGrantsMockHandler(),
@@ -356,5 +392,6 @@ export const getPlatformMock = () => [
   getMeterPlatformUsageMockHandler(),
   getListPlatformVolumesMockHandler(),
   getCreatePlatformVolumeMockHandler(),
+  getGetPlatformVolumeStatsMockHandler(),
   getUpdatePlatformVolumeMockHandler()
 ]

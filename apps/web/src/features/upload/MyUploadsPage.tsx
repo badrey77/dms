@@ -20,6 +20,7 @@ import { PageHeader } from '../../app/PageHeader';
 import { ingestErrorMessage, problemMessage } from '../../lib/problems';
 import { POLL_MS } from '../documents/queries';
 import { documentHref } from '../viewer/paths';
+import { BatchesSection } from './BatchesSection';
 import { StageTimeline } from './StageTimeline';
 
 const FILTERS = ['all', 'running', 'failed', 'completed', 'cancelled'] as const;
@@ -192,6 +193,7 @@ export function MyUploadsPage() {
           getRowClassName={(j) => (j.status === 'cancelled' ? 'text-muted' : undefined)}
         />
       )}
+      <BatchesSection />
     </>
   );
 }

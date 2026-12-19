@@ -25,6 +25,8 @@
     "@types/express": "^5.0.6",
     "@types/node": "^22.13.0",
     "@types/supertest": "^7.2.1",
+    "fflate": "^0.8.4",
+    "pdf-lib": "^1.17.1",
     "supertest": "^7.3.2",
     "tsx": "^4.23.15",
     "unplugin-swc": "^2.0.0"

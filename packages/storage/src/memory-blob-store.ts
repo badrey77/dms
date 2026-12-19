@@ -12,6 +12,7 @@ import {
   type BlobStore,
   type CompletedPart,
   type CopyOptions,
+  type ListedBlob,
   type EncryptionResolver,
   type GetOptions,
   type GetResult,
@@ -25,7 +26,7 @@ import {
   type UploadedPart,
 } from './blob-store.js';
 import { readAll, sha256Hex, toReadable } from './hashing.js';
-import { parseTenantKey } from './keys.js';
+import { InvalidKeyError, parseTenantKey, type TenantKey } from './keys.js';
 
 interface StoredObject {
   data: Buffer;
@@ -166,6 +167,17 @@ export class MemoryBlobStore implements BlobStore {
 
   async delete(loc: BlobLocation): Promise<void> {
     this.objects.delete(this.check(loc));
+  }
+
+  async list(bucket: string, prefix: string, options: { limit?: number } = {}): Promise<ListedBlob[]> {
+    parseTenantKey(`${prefix}x`);
+    if (!prefix.endsWith('/')) throw new InvalidKeyError('list prefix must end with "/"');
+    const head = `${bucket}\u0000${prefix}`;
+    return [...this.objects.entries()]
+      .filter(([k]) => k.startsWith(head))
+      .sort(([a], [b]) => (a < b ? -1 : 1))
+      .slice(0, options.limit ?? 1000)
+      .map(([k, o]) => ({ key: k.slice(bucket.length + 1) as TenantKey, size: o.data.length, lastModified: o.lastModified }));
   }
 
   private grant(g: PresignedGrant, query: Record<string, string>): PresignedRequest {

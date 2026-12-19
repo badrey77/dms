@@ -118,6 +118,12 @@ export interface BlobStore {
   head(loc: BlobLocation): Promise<BlobHead | null>;
   copy(source: BlobLocation, target: BlobLocation, options?: CopyOptions): Promise<void>;
   delete(loc: BlobLocation): Promise<void>;
+  /**
+   * Objects below a tenant prefix (`tenants/<id>/inbox/scanner1/`), in key order. Capture sources (T10.21) use it on the
+   * inbox area of the staging volume only: the S3 policy grants `s3:ListBucket` for `tenants/*\/inbox/*` and nothing else.
+   * `prefix` must be tenant-scoped and end with `/`.
+   */
+  list(bucket: string, prefix: string, options?: { limit?: number }): Promise<ListedBlob[]>;
 
   presignGet(loc: BlobLocation, options: PresignGetOptions): Promise<PresignedRequest>;
   presignPut(loc: BlobLocation, options: PresignPutOptions): Promise<PresignedRequest>;
@@ -134,6 +140,12 @@ export interface BlobStore {
   listParts(loc: BlobLocation, uploadId: string): Promise<UploadedPart[]>;
   completeMultipart(loc: BlobLocation, uploadId: string, parts: CompletedPart[]): Promise<{ etag: string }>;
   abortMultipart(loc: BlobLocation, uploadId: string): Promise<void>;
+}
+
+export interface ListedBlob {
+  key: TenantKey;
+  size: number;
+  lastModified: Date | undefined;
 }
 
 export class BlobNotFoundError extends Error {

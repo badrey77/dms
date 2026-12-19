@@ -100,3 +100,19 @@ test('a failed provisioning can be retried', async ({ page }) => {
   await page.getByRole('button', { name: 'Retry provisioning' }).click();
   await expect(page.getByRole('button', { name: 'Suspend' })).toBeVisible({ timeout: 30_000 });
 });
+
+test('volumes: capacity, bytes and objects per volume and tenant, edit a capacity, last GC and scrub', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Volumes' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Volumes' })).toBeVisible();
+  const grid = page.getByRole('grid', { name: 'Volumes' });
+  await expect(grid.getByRole('row', { name: /primary/ })).toContainText('100 GB');
+  await expect(page.getByRole('grid', { name: 'Usage per tenant' }).getByRole('row', { name: /acme/ }).first()).toBeVisible();
+  await expect(page.getByRole('grid', { name: 'Maintenance runs' }).getByRole('row', { name: /acme/ })).toContainText('deleted');
+  await expectNoAxeViolations(page, 'volumes');
+
+  await page.getByRole('textbox', { name: /^Capacity of renditions/ }).fill('50');
+  await page.getByRole('button', { name: 'Save capacity of renditions' }).click();
+  await expect(grid.getByRole('row', { name: /renditions/ })).toContainText('50 GB');
+});

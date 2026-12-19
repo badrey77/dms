@@ -17,17 +17,24 @@ import type {
   RequestHandlerOptions
 } from 'msw';
 
+import {
+  CaptureSourceKind,
+  MaintenanceKind
+} from '../../model';
 import type {
   AdminFolderTree,
   AdminUser,
   AdminUserPage,
   BulkRetryResultOutput,
+  CaptureSource,
+  CaptureSourceList,
   Group,
   GroupDetail,
   GroupPage,
   IngestJob,
   IngestJobPage,
   Invitation,
+  MaintenanceRunList,
   PermissionList,
   PipelineStats,
   ResourceAcl,
@@ -56,7 +63,21 @@ export const getCancelAdminJobResponseMock = (overrideResponse: Partial< IngestJ
 
 export const getRetryAdminJobResponseMock = (overrideResponse: Partial< IngestJob > = {}): IngestJob => ({cancellable: faker.datatype.boolean(), completedAt: faker.helpers.arrayElement([`${faker.date.past().toISOString().split('.')[0]}Z`,null,]), createdAt: `${faker.date.past().toISOString().split('.')[0]}Z`, documentId: faker.helpers.arrayElement([faker.string.uuid(),null,]), errors: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({at: `${faker.date.past().toISOString().split('.')[0]}Z`, attempt: faker.number.int({min: 1, max: 9007199254740991}), code: faker.helpers.arrayElement(['MALWARE','UNSUPPORTED_TYPE','FILE_TOO_LARGE','QUOTA_EXCEEDED','SIZE_MISMATCH','CHECKSUM_MISMATCH','CORRUPT_FILE','DUPLICATE','UPLOAD_NOT_FOUND','OCR_FAILED','CONVERSION_FAILED','TARGET_NOT_FOUND','DOCUMENT_LOCKED','STAGE_TIMEOUT','MAX_ATTEMPTS','INTERNAL'] as const), message: faker.string.alpha({length: {min: 10, max: 20}}), retryable: faker.datatype.boolean(), stage: faker.helpers.arrayElement([faker.helpers.arrayElement(['scan','register','normalize','cleanup','ocr','classify','extract','validate','file'] as const),null,])})), failure: faker.helpers.arrayElement([{at: `${faker.date.past().toISOString().split('.')[0]}Z`, code: faker.helpers.arrayElement(['MALWARE','UNSUPPORTED_TYPE','FILE_TOO_LARGE','QUOTA_EXCEEDED','SIZE_MISMATCH','CHECKSUM_MISMATCH','CORRUPT_FILE','DUPLICATE','UPLOAD_NOT_FOUND','OCR_FAILED','CONVERSION_FAILED','TARGET_NOT_FOUND','DOCUMENT_LOCKED','STAGE_TIMEOUT','MAX_ATTEMPTS','INTERNAL'] as const), message: faker.string.alpha({length: {min: 10, max: 20}}), stage: faker.helpers.arrayElement([faker.helpers.arrayElement(['scan','register','normalize','cleanup','ocr','classify','extract','validate','file'] as const),null,])},null,]), filename: faker.string.alpha({length: {min: 10, max: 20}}), id: faker.string.uuid(), items: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({filename: faker.string.alpha({length: {min: 10, max: 20}}), mimeType: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), orderNo: faker.number.int({min: 0, max: 9007199254740991}), role: faker.helpers.arrayElement(['primary','attachment','email_body','form_data'] as const), sha256: faker.helpers.arrayElement([faker.helpers.fromRegExp('^[0-9a-f]{64}$'),null,]), uploadId: faker.string.uuid()})), profile: faker.helpers.arrayElement(['minimal','full','new_version','eform'] as const), result: faker.helpers.arrayElement([{duplicateOf: faker.helpers.arrayElement([faker.string.uuid(), undefined])},null,]), retryable: faker.datatype.boolean(), runs: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({attempt: faker.number.int({min: 1, max: 9007199254740991}), error: faker.helpers.arrayElement([{at: `${faker.date.past().toISOString().split('.')[0]}Z`, attempt: faker.number.int({min: 1, max: 9007199254740991}), code: faker.helpers.arrayElement(['MALWARE','UNSUPPORTED_TYPE','FILE_TOO_LARGE','QUOTA_EXCEEDED','SIZE_MISMATCH','CHECKSUM_MISMATCH','CORRUPT_FILE','DUPLICATE','UPLOAD_NOT_FOUND','OCR_FAILED','CONVERSION_FAILED','TARGET_NOT_FOUND','DOCUMENT_LOCKED','STAGE_TIMEOUT','MAX_ATTEMPTS','INTERNAL'] as const), message: faker.string.alpha({length: {min: 10, max: 20}}), retryable: faker.datatype.boolean(), stage: faker.helpers.arrayElement([faker.helpers.arrayElement(['scan','register','normalize','cleanup','ocr','classify','extract','validate','file'] as const),null,])},null,]), finishedAt: faker.helpers.arrayElement([`${faker.date.past().toISOString().split('.')[0]}Z`,null,]), stage: faker.helpers.arrayElement(['scan','register','normalize','cleanup','ocr','classify','extract','validate','file'] as const), startedAt: faker.helpers.arrayElement([`${faker.date.past().toISOString().split('.')[0]}Z`,null,]), status: faker.helpers.arrayElement(['pending','running','done','skipped','failed'] as const)})), source: faker.helpers.arrayElement(['upload','checkin','scan','email','form','bulk','api','mobile'] as const), stage: faker.helpers.arrayElement([faker.helpers.arrayElement(['scan','register','normalize','cleanup','ocr','classify','extract','validate','file'] as const),null,]), stages: faker.helpers.arrayElements(['scan','register','normalize','cleanup','ocr','classify','extract','validate','file'] as const), status: faker.helpers.arrayElement(['queued','running','review','completed','failed','cancelled'] as const), submittedBy: faker.string.uuid(), targetDocumentId: faker.helpers.arrayElement([faker.string.uuid(),null,]), targetFolderId: faker.helpers.arrayElement([faker.string.uuid(),null,]), updatedAt: `${faker.date.past().toISOString().split('.')[0]}Z`, versionNo: faker.helpers.arrayElement([faker.number.int({min: 1, max: 9007199254740991}),null,]), ...overrideResponse})
 
+export const getListMaintenanceRunsResponseMock = (overrideResponse: Partial< MaintenanceRunList > = {}): MaintenanceRunList => ({items: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({error: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), finishedAt: faker.helpers.arrayElement([`${faker.date.past().toISOString().split('.')[0]}Z`,null,]), id: faker.string.uuid(), kind: faker.helpers.arrayElement(Object.values(MaintenanceKind)), startedAt: `${faker.date.past().toISOString().split('.')[0]}Z`, stats: {
+        [faker.string.alphanumeric(5)]: {}
+      }, status: faker.helpers.arrayElement(['running','ok','error'] as const)})), ...overrideResponse})
+
 export const getGetPipelineStatsResponseMock = (overrideResponse: Partial< PipelineStats > = {}): PipelineStats => ({byStage: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({avgSeconds24h: faker.helpers.arrayElement([faker.number.float({min: 0, max: undefined, fractionDigits: 2}),null,]), failed: faker.number.int({min: 0, max: 9007199254740991}), queued: faker.number.int({min: 0, max: 9007199254740991}), running: faker.number.int({min: 0, max: 9007199254740991}), stage: faker.helpers.arrayElement(['scan','register','normalize','cleanup','ocr','classify','extract','validate','file'] as const)})), byStatus: {cancelled: faker.number.int({min: 0, max: 9007199254740991}), completed: faker.number.int({min: 0, max: 9007199254740991}), failed: faker.number.int({min: 0, max: 9007199254740991}), queued: faker.number.int({min: 0, max: 9007199254740991}), review: faker.number.int({min: 0, max: 9007199254740991}), running: faker.number.int({min: 0, max: 9007199254740991})}, completedLastHour: faker.number.int({min: 0, max: 9007199254740991}), failedByCode: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({code: faker.string.alpha({length: {min: 10, max: 20}}), count: faker.number.int({min: 0, max: 9007199254740991})})), failedLast24h: faker.number.int({min: 0, max: 9007199254740991}), generatedAt: `${faker.date.past().toISOString().split('.')[0]}Z`, ocrPagesThisMonth: faker.number.int({min: 0, max: 9007199254740991}), oldestQueuedAt: faker.helpers.arrayElement([`${faker.date.past().toISOString().split('.')[0]}Z`,null,]), ...overrideResponse})
+
+export const getListCaptureSourcesResponseMock = (overrideResponse: Partial< CaptureSourceList > = {}): CaptureSourceList => ({items: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({config: faker.helpers.arrayElement([{kind: "directory", path: faker.string.alpha({length: {min: 1, max: 300}}), separatorBarcode: faker.helpers.arrayElement([faker.string.alpha({length: {min: 1, max: 100}}), undefined])},{kind: "s3_prefix", prefix: faker.string.alpha({length: {min: 1, max: 300}}), separatorBarcode: faker.helpers.arrayElement([faker.string.alpha({length: {min: 1, max: 100}}), undefined])},{host: faker.string.alpha({length: {min: 1, max: 253}}), kind: "imap", mailbox: faker.helpers.arrayElement([faker.string.alpha({length: {min: 1, max: 200}}), undefined]), port: faker.helpers.arrayElement([faker.number.int({min: 1, max: 65535}), undefined]), secure: faker.helpers.arrayElement([faker.datatype.boolean(), undefined]), username: faker.string.alpha({length: {min: 1, max: 200}})},{azureTenantId: faker.string.alpha({length: {min: 1, max: 100}}), baseUrl: faker.helpers.arrayElement([faker.internet.url(), undefined]), clientId: faker.string.alpha({length: {min: 1, max: 100}}), folder: faker.helpers.arrayElement([faker.string.alpha({length: {min: 1, max: 100}}), undefined]), kind: "graph", mailbox: faker.string.alpha({length: {min: 1, max: 320}}), tokenUrl: faker.helpers.arrayElement([faker.internet.url(), undefined])},]), counts: {failed: faker.number.int({min: 0, max: 9007199254740991}), ingested: faker.number.int({min: 0, max: 9007199254740991}), skipped: faker.number.int({min: 0, max: 9007199254740991})}, createdAt: `${faker.date.past().toISOString().split('.')[0]}Z`, enabled: faker.datatype.boolean(), hasSecret: faker.datatype.boolean(), id: faker.string.uuid(), kind: faker.helpers.arrayElement(Object.values(CaptureSourceKind)), lastError: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), lastPollAt: faker.helpers.arrayElement([`${faker.date.past().toISOString().split('.')[0]}Z`,null,]), lastStatus: faker.helpers.arrayElement([faker.helpers.arrayElement(['ok','error'] as const),null,]), name: faker.string.alpha({length: {min: 10, max: 20}}), pollSeconds: faker.number.int({min: -9007199254740991, max: 9007199254740991}), runAsUserId: faker.string.uuid(), targetFolderId: faker.string.uuid(), updatedAt: `${faker.date.past().toISOString().split('.')[0]}Z`})), ...overrideResponse})
+
+export const getCreateCaptureSourceResponseMock = (overrideResponse: Partial< CaptureSource > = {}): CaptureSource => ({config: faker.helpers.arrayElement([{kind: "directory", path: faker.string.alpha({length: {min: 1, max: 300}}), separatorBarcode: faker.helpers.arrayElement([faker.string.alpha({length: {min: 1, max: 100}}), undefined])},{kind: "s3_prefix", prefix: faker.string.alpha({length: {min: 1, max: 300}}), separatorBarcode: faker.helpers.arrayElement([faker.string.alpha({length: {min: 1, max: 100}}), undefined])},{host: faker.string.alpha({length: {min: 1, max: 253}}), kind: "imap", mailbox: faker.helpers.arrayElement([faker.string.alpha({length: {min: 1, max: 200}}), undefined]), port: faker.helpers.arrayElement([faker.number.int({min: 1, max: 65535}), undefined]), secure: faker.helpers.arrayElement([faker.datatype.boolean(), undefined]), username: faker.string.alpha({length: {min: 1, max: 200}})},{azureTenantId: faker.string.alpha({length: {min: 1, max: 100}}), baseUrl: faker.helpers.arrayElement([faker.internet.url(), undefined]), clientId: faker.string.alpha({length: {min: 1, max: 100}}), folder: faker.helpers.arrayElement([faker.string.alpha({length: {min: 1, max: 100}}), undefined]), kind: "graph", mailbox: faker.string.alpha({length: {min: 1, max: 320}}), tokenUrl: faker.helpers.arrayElement([faker.internet.url(), undefined])},]), counts: {failed: faker.number.int({min: 0, max: 9007199254740991}), ingested: faker.number.int({min: 0, max: 9007199254740991}), skipped: faker.number.int({min: 0, max: 9007199254740991})}, createdAt: `${faker.date.past().toISOString().split('.')[0]}Z`, enabled: faker.datatype.boolean(), hasSecret: faker.datatype.boolean(), id: faker.string.uuid(), kind: faker.helpers.arrayElement(Object.values(CaptureSourceKind)), lastError: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), lastPollAt: faker.helpers.arrayElement([`${faker.date.past().toISOString().split('.')[0]}Z`,null,]), lastStatus: faker.helpers.arrayElement([faker.helpers.arrayElement(['ok','error'] as const),null,]), name: faker.string.alpha({length: {min: 10, max: 20}}), pollSeconds: faker.number.int({min: -9007199254740991, max: 9007199254740991}), runAsUserId: faker.string.uuid(), targetFolderId: faker.string.uuid(), updatedAt: `${faker.date.past().toISOString().split('.')[0]}Z`, ...overrideResponse})
+
+export const getGetCaptureSourceResponseMock = (overrideResponse: Partial< CaptureSource > = {}): CaptureSource => ({config: faker.helpers.arrayElement([{kind: "directory", path: faker.string.alpha({length: {min: 1, max: 300}}), separatorBarcode: faker.helpers.arrayElement([faker.string.alpha({length: {min: 1, max: 100}}), undefined])},{kind: "s3_prefix", prefix: faker.string.alpha({length: {min: 1, max: 300}}), separatorBarcode: faker.helpers.arrayElement([faker.string.alpha({length: {min: 1, max: 100}}), undefined])},{host: faker.string.alpha({length: {min: 1, max: 253}}), kind: "imap", mailbox: faker.helpers.arrayElement([faker.string.alpha({length: {min: 1, max: 200}}), undefined]), port: faker.helpers.arrayElement([faker.number.int({min: 1, max: 65535}), undefined]), secure: faker.helpers.arrayElement([faker.datatype.boolean(), undefined]), username: faker.string.alpha({length: {min: 1, max: 200}})},{azureTenantId: faker.string.alpha({length: {min: 1, max: 100}}), baseUrl: faker.helpers.arrayElement([faker.internet.url(), undefined]), clientId: faker.string.alpha({length: {min: 1, max: 100}}), folder: faker.helpers.arrayElement([faker.string.alpha({length: {min: 1, max: 100}}), undefined]), kind: "graph", mailbox: faker.string.alpha({length: {min: 1, max: 320}}), tokenUrl: faker.helpers.arrayElement([faker.internet.url(), undefined])},]), counts: {failed: faker.number.int({min: 0, max: 9007199254740991}), ingested: faker.number.int({min: 0, max: 9007199254740991}), skipped: faker.number.int({min: 0, max: 9007199254740991})}, createdAt: `${faker.date.past().toISOString().split('.')[0]}Z`, enabled: faker.datatype.boolean(), hasSecret: faker.datatype.boolean(), id: faker.string.uuid(), kind: faker.helpers.arrayElement(Object.values(CaptureSourceKind)), lastError: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), lastPollAt: faker.helpers.arrayElement([`${faker.date.past().toISOString().split('.')[0]}Z`,null,]), lastStatus: faker.helpers.arrayElement([faker.helpers.arrayElement(['ok','error'] as const),null,]), name: faker.string.alpha({length: {min: 10, max: 20}}), pollSeconds: faker.number.int({min: -9007199254740991, max: 9007199254740991}), runAsUserId: faker.string.uuid(), targetFolderId: faker.string.uuid(), updatedAt: `${faker.date.past().toISOString().split('.')[0]}Z`, ...overrideResponse})
+
+export const getUpdateCaptureSourceResponseMock = (overrideResponse: Partial< CaptureSource > = {}): CaptureSource => ({config: faker.helpers.arrayElement([{kind: "directory", path: faker.string.alpha({length: {min: 1, max: 300}}), separatorBarcode: faker.helpers.arrayElement([faker.string.alpha({length: {min: 1, max: 100}}), undefined])},{kind: "s3_prefix", prefix: faker.string.alpha({length: {min: 1, max: 300}}), separatorBarcode: faker.helpers.arrayElement([faker.string.alpha({length: {min: 1, max: 100}}), undefined])},{host: faker.string.alpha({length: {min: 1, max: 253}}), kind: "imap", mailbox: faker.helpers.arrayElement([faker.string.alpha({length: {min: 1, max: 200}}), undefined]), port: faker.helpers.arrayElement([faker.number.int({min: 1, max: 65535}), undefined]), secure: faker.helpers.arrayElement([faker.datatype.boolean(), undefined]), username: faker.string.alpha({length: {min: 1, max: 200}})},{azureTenantId: faker.string.alpha({length: {min: 1, max: 100}}), baseUrl: faker.helpers.arrayElement([faker.internet.url(), undefined]), clientId: faker.string.alpha({length: {min: 1, max: 100}}), folder: faker.helpers.arrayElement([faker.string.alpha({length: {min: 1, max: 100}}), undefined]), kind: "graph", mailbox: faker.string.alpha({length: {min: 1, max: 320}}), tokenUrl: faker.helpers.arrayElement([faker.internet.url(), undefined])},]), counts: {failed: faker.number.int({min: 0, max: 9007199254740991}), ingested: faker.number.int({min: 0, max: 9007199254740991}), skipped: faker.number.int({min: 0, max: 9007199254740991})}, createdAt: `${faker.date.past().toISOString().split('.')[0]}Z`, enabled: faker.datatype.boolean(), hasSecret: faker.datatype.boolean(), id: faker.string.uuid(), kind: faker.helpers.arrayElement(Object.values(CaptureSourceKind)), lastError: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), lastPollAt: faker.helpers.arrayElement([`${faker.date.past().toISOString().split('.')[0]}Z`,null,]), lastStatus: faker.helpers.arrayElement([faker.helpers.arrayElement(['ok','error'] as const),null,]), name: faker.string.alpha({length: {min: 10, max: 20}}), pollSeconds: faker.number.int({min: -9007199254740991, max: 9007199254740991}), runAsUserId: faker.string.uuid(), targetFolderId: faker.string.uuid(), updatedAt: `${faker.date.past().toISOString().split('.')[0]}Z`, ...overrideResponse})
+
+export const getPollCaptureSourceResponseMock = (overrideResponse: Partial< CaptureSource > = {}): CaptureSource => ({config: faker.helpers.arrayElement([{kind: "directory", path: faker.string.alpha({length: {min: 1, max: 300}}), separatorBarcode: faker.helpers.arrayElement([faker.string.alpha({length: {min: 1, max: 100}}), undefined])},{kind: "s3_prefix", prefix: faker.string.alpha({length: {min: 1, max: 300}}), separatorBarcode: faker.helpers.arrayElement([faker.string.alpha({length: {min: 1, max: 100}}), undefined])},{host: faker.string.alpha({length: {min: 1, max: 253}}), kind: "imap", mailbox: faker.helpers.arrayElement([faker.string.alpha({length: {min: 1, max: 200}}), undefined]), port: faker.helpers.arrayElement([faker.number.int({min: 1, max: 65535}), undefined]), secure: faker.helpers.arrayElement([faker.datatype.boolean(), undefined]), username: faker.string.alpha({length: {min: 1, max: 200}})},{azureTenantId: faker.string.alpha({length: {min: 1, max: 100}}), baseUrl: faker.helpers.arrayElement([faker.internet.url(), undefined]), clientId: faker.string.alpha({length: {min: 1, max: 100}}), folder: faker.helpers.arrayElement([faker.string.alpha({length: {min: 1, max: 100}}), undefined]), kind: "graph", mailbox: faker.string.alpha({length: {min: 1, max: 320}}), tokenUrl: faker.helpers.arrayElement([faker.internet.url(), undefined])},]), counts: {failed: faker.number.int({min: 0, max: 9007199254740991}), ingested: faker.number.int({min: 0, max: 9007199254740991}), skipped: faker.number.int({min: 0, max: 9007199254740991})}, createdAt: `${faker.date.past().toISOString().split('.')[0]}Z`, enabled: faker.datatype.boolean(), hasSecret: faker.datatype.boolean(), id: faker.string.uuid(), kind: faker.helpers.arrayElement(Object.values(CaptureSourceKind)), lastError: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), lastPollAt: faker.helpers.arrayElement([`${faker.date.past().toISOString().split('.')[0]}Z`,null,]), lastStatus: faker.helpers.arrayElement([faker.helpers.arrayElement(['ok','error'] as const),null,]), name: faker.string.alpha({length: {min: 10, max: 20}}), pollSeconds: faker.number.int({min: -9007199254740991, max: 9007199254740991}), runAsUserId: faker.string.uuid(), targetFolderId: faker.string.uuid(), updatedAt: `${faker.date.past().toISOString().split('.')[0]}Z`, ...overrideResponse})
 
 export const getListGroupsResponseMock = (overrideResponse: Partial< GroupPage > = {}): GroupPage => ({items: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({createdAt: `${faker.date.past().toISOString().split('.')[0]}Z`, description: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), externalId: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), id: faker.string.uuid(), memberCount: faker.number.int({min: -9007199254740991, max: 9007199254740991}), name: faker.string.alpha({length: {min: 10, max: 20}}), rowVersion: faker.number.int({min: -9007199254740991, max: 9007199254740991}), source: faker.helpers.arrayElement(['local','idp','scim'] as const)})), nextCursor: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), ...overrideResponse})
 
@@ -185,6 +206,28 @@ export const getRetryAdminJobMockHandler = (overrideResponse?: IngestJob | ((inf
   }, options)
 }
 
+export const getListMaintenanceRunsMockHandler = (overrideResponse?: MaintenanceRunList | ((info: Parameters<Parameters<typeof http.get>[1]>[0]) => Promise<MaintenanceRunList> | MaintenanceRunList), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v1/admin/maintenance', async (info) => {
+  
+    return new HttpResponse(JSON.stringify(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getListMaintenanceRunsResponseMock()),
+      { status: 200,
+        headers: { 'Content-Type': 'application/json' }
+      })
+  }, options)
+}
+
+export const getRunMaintenanceMockHandler = (overrideResponse?: void | ((info: Parameters<Parameters<typeof http.post>[1]>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
+  return http.post('*/api/v1/admin/maintenance/:kind/run', async (info) => {
+  if (typeof overrideResponse === 'function') {await overrideResponse(info); }
+    return new HttpResponse(null,
+      { status: 202,
+        
+      })
+  }, options)
+}
+
 export const getGetPipelineStatsMockHandler = (overrideResponse?: PipelineStats | ((info: Parameters<Parameters<typeof http.get>[1]>[0]) => Promise<PipelineStats> | PipelineStats), options?: RequestHandlerOptions) => {
   return http.get('*/api/v1/admin/pipeline/stats', async (info) => {
   
@@ -192,6 +235,76 @@ export const getGetPipelineStatsMockHandler = (overrideResponse?: PipelineStats 
     ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
     : getGetPipelineStatsResponseMock()),
       { status: 200,
+        headers: { 'Content-Type': 'application/json' }
+      })
+  }, options)
+}
+
+export const getListCaptureSourcesMockHandler = (overrideResponse?: CaptureSourceList | ((info: Parameters<Parameters<typeof http.get>[1]>[0]) => Promise<CaptureSourceList> | CaptureSourceList), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v1/capture-sources', async (info) => {
+  
+    return new HttpResponse(JSON.stringify(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getListCaptureSourcesResponseMock()),
+      { status: 200,
+        headers: { 'Content-Type': 'application/json' }
+      })
+  }, options)
+}
+
+export const getCreateCaptureSourceMockHandler = (overrideResponse?: CaptureSource | ((info: Parameters<Parameters<typeof http.post>[1]>[0]) => Promise<CaptureSource> | CaptureSource), options?: RequestHandlerOptions) => {
+  return http.post('*/api/v1/capture-sources', async (info) => {
+  
+    return new HttpResponse(JSON.stringify(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getCreateCaptureSourceResponseMock()),
+      { status: 201,
+        headers: { 'Content-Type': 'application/json' }
+      })
+  }, options)
+}
+
+export const getDeleteCaptureSourceMockHandler = (overrideResponse?: void | ((info: Parameters<Parameters<typeof http.delete>[1]>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
+  return http.delete('*/api/v1/capture-sources/:id', async (info) => {
+  if (typeof overrideResponse === 'function') {await overrideResponse(info); }
+    return new HttpResponse(null,
+      { status: 204,
+        
+      })
+  }, options)
+}
+
+export const getGetCaptureSourceMockHandler = (overrideResponse?: CaptureSource | ((info: Parameters<Parameters<typeof http.get>[1]>[0]) => Promise<CaptureSource> | CaptureSource), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v1/capture-sources/:id', async (info) => {
+  
+    return new HttpResponse(JSON.stringify(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getGetCaptureSourceResponseMock()),
+      { status: 200,
+        headers: { 'Content-Type': 'application/json' }
+      })
+  }, options)
+}
+
+export const getUpdateCaptureSourceMockHandler = (overrideResponse?: CaptureSource | ((info: Parameters<Parameters<typeof http.patch>[1]>[0]) => Promise<CaptureSource> | CaptureSource), options?: RequestHandlerOptions) => {
+  return http.patch('*/api/v1/capture-sources/:id', async (info) => {
+  
+    return new HttpResponse(JSON.stringify(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getUpdateCaptureSourceResponseMock()),
+      { status: 200,
+        headers: { 'Content-Type': 'application/json' }
+      })
+  }, options)
+}
+
+export const getPollCaptureSourceMockHandler = (overrideResponse?: CaptureSource | ((info: Parameters<Parameters<typeof http.post>[1]>[0]) => Promise<CaptureSource> | CaptureSource), options?: RequestHandlerOptions) => {
+  return http.post('*/api/v1/capture-sources/:id/poll', async (info) => {
+  
+    return new HttpResponse(JSON.stringify(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getPollCaptureSourceResponseMock()),
+      { status: 202,
         headers: { 'Content-Type': 'application/json' }
       })
   }, options)
@@ -405,7 +518,15 @@ export const getAdminMock = () => [
   getBulkRetryAdminJobsMockHandler(),
   getCancelAdminJobMockHandler(),
   getRetryAdminJobMockHandler(),
+  getListMaintenanceRunsMockHandler(),
+  getRunMaintenanceMockHandler(),
   getGetPipelineStatsMockHandler(),
+  getListCaptureSourcesMockHandler(),
+  getCreateCaptureSourceMockHandler(),
+  getDeleteCaptureSourceMockHandler(),
+  getGetCaptureSourceMockHandler(),
+  getUpdateCaptureSourceMockHandler(),
+  getPollCaptureSourceMockHandler(),
   getListGroupsMockHandler(),
   getCreateGroupMockHandler(),
   getDeleteGroupMockHandler(),

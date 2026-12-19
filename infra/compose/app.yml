@@ -93,6 +93,10 @@ services:
       SERVICE_NAME: dms-worker
       DATABASE_URL: postgres://dms_worker:dms_worker@postgres:5432/dms
       WORKER_HTTP_PORT: '3001'
+      # T10.21: watched folders are read below this root (demo: tools/demo/inbox, scanner1 is the scanner's drop folder).
+      CAPTURE_DIR_ROOT: /inbox
+    volumes:
+      - ../../tools/demo/inbox:/inbox
     depends_on:
       migrate:
         condition: service_completed_successfully

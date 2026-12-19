@@ -161,6 +161,195 @@ export const createIngestJobBody = zod.object({
 })
 
 /**
+ * @summary Bulk batches, newest first. Own batches by default; submittedBy=all needs ingest.read, ingest.admin or admin.pipeline
+ */
+export const listIngestBatchesQueryLimitDefault = 50;
+export const listIngestBatchesQueryLimitMax = 100;
+
+export const listIngestBatchesQueryCursorMax = 512;
+
+
+
+export const listIngestBatchesQueryParams = zod.object({
+  "submittedBy": zod.union([zod.literal("me"),zod.literal("all")]).optional(),
+  "limit": zod.number().min(1).max(listIngestBatchesQueryLimitMax).default(listIngestBatchesQueryLimitDefault),
+  "cursor": zod.string().max(listIngestBatchesQueryCursorMax).optional()
+})
+
+export const listIngestBatchesResponseItemsItemCountsCancelledMin = 0;
+export const listIngestBatchesResponseItemsItemCountsCancelledMax = 9007199254740991;
+
+export const listIngestBatchesResponseItemsItemCountsCompletedMin = 0;
+export const listIngestBatchesResponseItemsItemCountsCompletedMax = 9007199254740991;
+
+export const listIngestBatchesResponseItemsItemCountsFailedMin = 0;
+export const listIngestBatchesResponseItemsItemCountsFailedMax = 9007199254740991;
+
+export const listIngestBatchesResponseItemsItemCountsQueuedMin = 0;
+export const listIngestBatchesResponseItemsItemCountsQueuedMax = 9007199254740991;
+
+export const listIngestBatchesResponseItemsItemCountsReviewMin = 0;
+export const listIngestBatchesResponseItemsItemCountsReviewMax = 9007199254740991;
+
+export const listIngestBatchesResponseItemsItemCountsRunningMin = 0;
+export const listIngestBatchesResponseItemsItemCountsRunningMax = 9007199254740991;
+
+export const listIngestBatchesResponseItemsItemCountsTotalMin = 0;
+export const listIngestBatchesResponseItemsItemCountsTotalMax = 9007199254740991;
+
+export const listIngestBatchesResponseItemsItemCreatedAtRegExp = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$');
+export const listIngestBatchesResponseItemsItemIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const listIngestBatchesResponseItemsItemSubmittedByRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const listIngestBatchesResponseItemsItemUpdatedAtRegExp = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$');
+
+
+export const listIngestBatchesResponse = zod.object({
+  "items": zod.array(zod.object({
+  "counts": zod.object({
+  "cancelled": zod.number().min(listIngestBatchesResponseItemsItemCountsCancelledMin).max(listIngestBatchesResponseItemsItemCountsCancelledMax),
+  "completed": zod.number().min(listIngestBatchesResponseItemsItemCountsCompletedMin).max(listIngestBatchesResponseItemsItemCountsCompletedMax),
+  "failed": zod.number().min(listIngestBatchesResponseItemsItemCountsFailedMin).max(listIngestBatchesResponseItemsItemCountsFailedMax),
+  "queued": zod.number().min(listIngestBatchesResponseItemsItemCountsQueuedMin).max(listIngestBatchesResponseItemsItemCountsQueuedMax),
+  "review": zod.number().min(listIngestBatchesResponseItemsItemCountsReviewMin).max(listIngestBatchesResponseItemsItemCountsReviewMax),
+  "running": zod.number().min(listIngestBatchesResponseItemsItemCountsRunningMin).max(listIngestBatchesResponseItemsItemCountsRunningMax),
+  "total": zod.number().min(listIngestBatchesResponseItemsItemCountsTotalMin).max(listIngestBatchesResponseItemsItemCountsTotalMax)
+}),
+  "createdAt": zod.string().datetime({}).regex(listIngestBatchesResponseItemsItemCreatedAtRegExp),
+  "id": zod.string().uuid().regex(listIngestBatchesResponseItemsItemIdRegExp),
+  "name": zod.string().nullable(),
+  "sourceKind": zod.enum(['zip', 's3_prefix']),
+  "status": zod.enum(['open', 'running', 'completed', 'failed', 'cancelled']),
+  "submittedBy": zod.string().uuid().regex(listIngestBatchesResponseItemsItemSubmittedByRegExp),
+  "updatedAt": zod.string().datetime({}).regex(listIngestBatchesResponseItemsItemUpdatedAtRegExp)
+})),
+  "nextCursor": zod.string().nullable()
+})
+
+/**
+ * @summary Bulk import from a CSV manifest (file, folder, template, then one column per field) and a ZIP `archive` or an inbox `s3Prefix`. `dryRun=true` answers 200 with the row errors by CSV line ("row 57: unknown template 'Invoce'") and creates nothing. Otherwise all rows are valid (400 VALIDATION_FAILED lists the bad ones) and one batch with one ingest job per row is created (202). Idempotency-Key required unless dryRun
+ */
+export const createIngestBatchHeader = zod.object({
+  "Idempotency-Key": zod.string().optional()
+})
+
+export const createIngestBatchBodyDryRunDefault = false;export const createIngestBatchBodyNameMax = 200;
+
+
+
+export const createIngestBatchBody = zod.object({
+  "archive": zod.instanceof(File).optional().describe('ZIP with the files named in the manifest (or send `s3Prefix`)'),
+  "dryRun": zod.boolean().optional(),
+  "manifest": zod.instanceof(File).describe('CSV, UTF-8; header line with `file`, `folder`, `template` and field keys'),
+  "name": zod.string().max(createIngestBatchBodyNameMax).optional(),
+  "s3Prefix": zod.string().optional().describe('Files under tenants\/<tenant>\/inbox\/<s3Prefix>\/ of the staging volume')
+})
+
+/**
+ * @summary A batch with its progress: rows by state
+ */
+export const getIngestBatchPathIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+
+
+export const getIngestBatchParams = zod.object({
+  "id": zod.string().uuid().regex(getIngestBatchPathIdRegExp)
+})
+
+export const getIngestBatchResponseCountsCancelledMin = 0;
+export const getIngestBatchResponseCountsCancelledMax = 9007199254740991;
+
+export const getIngestBatchResponseCountsCompletedMin = 0;
+export const getIngestBatchResponseCountsCompletedMax = 9007199254740991;
+
+export const getIngestBatchResponseCountsFailedMin = 0;
+export const getIngestBatchResponseCountsFailedMax = 9007199254740991;
+
+export const getIngestBatchResponseCountsQueuedMin = 0;
+export const getIngestBatchResponseCountsQueuedMax = 9007199254740991;
+
+export const getIngestBatchResponseCountsReviewMin = 0;
+export const getIngestBatchResponseCountsReviewMax = 9007199254740991;
+
+export const getIngestBatchResponseCountsRunningMin = 0;
+export const getIngestBatchResponseCountsRunningMax = 9007199254740991;
+
+export const getIngestBatchResponseCountsTotalMin = 0;
+export const getIngestBatchResponseCountsTotalMax = 9007199254740991;
+
+export const getIngestBatchResponseCreatedAtRegExp = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$');
+export const getIngestBatchResponseIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const getIngestBatchResponseSubmittedByRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const getIngestBatchResponseUpdatedAtRegExp = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$');
+
+
+export const getIngestBatchResponse = zod.object({
+  "counts": zod.object({
+  "cancelled": zod.number().min(getIngestBatchResponseCountsCancelledMin).max(getIngestBatchResponseCountsCancelledMax),
+  "completed": zod.number().min(getIngestBatchResponseCountsCompletedMin).max(getIngestBatchResponseCountsCompletedMax),
+  "failed": zod.number().min(getIngestBatchResponseCountsFailedMin).max(getIngestBatchResponseCountsFailedMax),
+  "queued": zod.number().min(getIngestBatchResponseCountsQueuedMin).max(getIngestBatchResponseCountsQueuedMax),
+  "review": zod.number().min(getIngestBatchResponseCountsReviewMin).max(getIngestBatchResponseCountsReviewMax),
+  "running": zod.number().min(getIngestBatchResponseCountsRunningMin).max(getIngestBatchResponseCountsRunningMax),
+  "total": zod.number().min(getIngestBatchResponseCountsTotalMin).max(getIngestBatchResponseCountsTotalMax)
+}),
+  "createdAt": zod.string().datetime({}).regex(getIngestBatchResponseCreatedAtRegExp),
+  "id": zod.string().uuid().regex(getIngestBatchResponseIdRegExp),
+  "name": zod.string().nullable(),
+  "sourceKind": zod.enum(['zip', 's3_prefix']),
+  "status": zod.enum(['open', 'running', 'completed', 'failed', 'cancelled']),
+  "submittedBy": zod.string().uuid().regex(getIngestBatchResponseSubmittedByRegExp),
+  "updatedAt": zod.string().datetime({}).regex(getIngestBatchResponseUpdatedAtRegExp)
+})
+
+/**
+ * @summary The rows of a batch with their job state and error, by CSV line; filter with ?state=
+ */
+export const listIngestBatchRowsPathIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+
+
+export const listIngestBatchRowsParams = zod.object({
+  "id": zod.string().uuid().regex(listIngestBatchRowsPathIdRegExp)
+})
+
+export const listIngestBatchRowsQueryLimitDefault = 100;
+export const listIngestBatchRowsQueryLimitMax = 500;
+
+export const listIngestBatchRowsQueryCursorMax = 512;
+
+
+
+export const listIngestBatchRowsQueryParams = zod.object({
+  "state": zod.enum(['queued', 'running', 'review', 'completed', 'failed', 'cancelled']).optional(),
+  "limit": zod.number().min(1).max(listIngestBatchRowsQueryLimitMax).default(listIngestBatchRowsQueryLimitDefault),
+  "cursor": zod.string().max(listIngestBatchRowsQueryCursorMax).optional()
+})
+
+export const listIngestBatchRowsResponseItemsItemDocumentIdRegExpOne = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const listIngestBatchRowsResponseItemsItemJobIdRegExpOne = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const listIngestBatchRowsResponseItemsItemLineNoMin = 2;
+export const listIngestBatchRowsResponseItemsItemLineNoMax = 9007199254740991;
+
+
+
+export const listIngestBatchRowsResponse = zod.object({
+  "items": zod.array(zod.object({
+  "documentId": zod.union([zod.string().uuid().regex(listIngestBatchRowsResponseItemsItemDocumentIdRegExpOne),zod.null()]),
+  "error": zod.union([zod.object({
+  "code": zod.string(),
+  "message": zod.string(),
+  "stage": zod.string().nullable()
+}),zod.null()]),
+  "filePath": zod.string(),
+  "folderPath": zod.string(),
+  "jobId": zod.union([zod.string().uuid().regex(listIngestBatchRowsResponseItemsItemJobIdRegExpOne),zod.null()]),
+  "lineNo": zod.number().min(listIngestBatchRowsResponseItemsItemLineNoMin).max(listIngestBatchRowsResponseItemsItemLineNoMax),
+  "state": zod.enum(['queued', 'running', 'review', 'completed', 'failed', 'cancelled']),
+  "templateKey": zod.string().nullable(),
+  "values": zod.record(zod.string(), zod.unknown())
+})),
+  "nextCursor": zod.string().nullable()
+})
+
+/**
  * @summary An ingest job with its stage runs and errors (submitter, or ingest.read / ingest.admin / admin.pipeline)
  */
 export const getIngestJobPathIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');

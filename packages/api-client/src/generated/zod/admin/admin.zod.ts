@@ -553,6 +553,33 @@ export const retryAdminJobHeader = zod.object({
 })
 
 /**
+ * @summary Latest blob GC and scrub runs of the workspace, newest first (admin.pipeline)
+ */
+export const listMaintenanceRunsResponseItemsItemFinishedAtRegExpOne = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$');
+export const listMaintenanceRunsResponseItemsItemIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const listMaintenanceRunsResponseItemsItemStartedAtRegExp = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$');
+
+
+export const listMaintenanceRunsResponse = zod.object({
+  "items": zod.array(zod.object({
+  "error": zod.string().nullable(),
+  "finishedAt": zod.union([zod.string().datetime({}).regex(listMaintenanceRunsResponseItemsItemFinishedAtRegExpOne),zod.null()]),
+  "id": zod.string().uuid().regex(listMaintenanceRunsResponseItemsItemIdRegExp),
+  "kind": zod.enum(['gc', 'scrub']),
+  "startedAt": zod.string().datetime({}).regex(listMaintenanceRunsResponseItemsItemStartedAtRegExp),
+  "stats": zod.record(zod.string(), zod.unknown()),
+  "status": zod.enum(['running', 'ok', 'error'])
+}))
+})
+
+/**
+ * @summary Queue a GC or scrub run now (the worker also runs both on a schedule)
+ */
+export const runMaintenanceParams = zod.object({
+  "kind": zod.enum(['gc', 'scrub'])
+})
+
+/**
  * @summary Pipeline counters (admin.pipeline): jobs by status and stage, failures by code, throughput, mean stage durations, OCR pages this month
  */
 export const getPipelineStatsResponseByStageItemAvgSeconds24hMinOne = 0;
@@ -625,6 +652,473 @@ export const getPipelineStatsResponse = zod.object({
   "generatedAt": zod.string().datetime({}).regex(getPipelineStatsResponseGeneratedAtRegExp),
   "ocrPagesThisMonth": zod.number().min(getPipelineStatsResponseOcrPagesThisMonthMin).max(getPipelineStatsResponseOcrPagesThisMonthMax),
   "oldestQueuedAt": zod.union([zod.string().datetime({}).regex(getPipelineStatsResponseOldestQueuedAtRegExpOne),zod.null()])
+})
+
+/**
+ * @summary Capture sources with last poll time, status, error and counts
+ */
+export const listCaptureSourcesResponseItemsItemConfigPathMax = 300;
+
+export const listCaptureSourcesResponseItemsItemConfigSeparatorBarcodeMax = 100;
+
+export const listCaptureSourcesResponseItemsItemConfigPrefixMax = 300;
+
+export const listCaptureSourcesResponseItemsItemConfigSeparatorBarcodeMaxOne = 100;
+
+export const listCaptureSourcesResponseItemsItemConfigHostMax = 253;
+
+export const listCaptureSourcesResponseItemsItemConfigMailboxDefault = "INBOX";
+export const listCaptureSourcesResponseItemsItemConfigMailboxMax = 200;
+
+export const listCaptureSourcesResponseItemsItemConfigPortDefault = 993;
+export const listCaptureSourcesResponseItemsItemConfigPortMax = 65535;
+
+export const listCaptureSourcesResponseItemsItemConfigSecureDefault = true;export const listCaptureSourcesResponseItemsItemConfigUsernameMax = 200;
+
+export const listCaptureSourcesResponseItemsItemConfigAzureTenantIdMax = 100;
+
+export const listCaptureSourcesResponseItemsItemConfigClientIdMax = 100;
+
+export const listCaptureSourcesResponseItemsItemConfigFolderDefault = "inbox";
+export const listCaptureSourcesResponseItemsItemConfigFolderMax = 100;
+
+export const listCaptureSourcesResponseItemsItemConfigMailboxMaxOne = 320;
+
+export const listCaptureSourcesResponseItemsItemCountsFailedMin = 0;
+export const listCaptureSourcesResponseItemsItemCountsFailedMax = 9007199254740991;
+
+export const listCaptureSourcesResponseItemsItemCountsIngestedMin = 0;
+export const listCaptureSourcesResponseItemsItemCountsIngestedMax = 9007199254740991;
+
+export const listCaptureSourcesResponseItemsItemCountsSkippedMin = 0;
+export const listCaptureSourcesResponseItemsItemCountsSkippedMax = 9007199254740991;
+
+export const listCaptureSourcesResponseItemsItemCreatedAtRegExp = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$');
+export const listCaptureSourcesResponseItemsItemIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const listCaptureSourcesResponseItemsItemLastPollAtRegExpOne = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$');
+export const listCaptureSourcesResponseItemsItemPollSecondsMin = -9007199254740991;
+export const listCaptureSourcesResponseItemsItemPollSecondsMax = 9007199254740991;
+
+export const listCaptureSourcesResponseItemsItemRunAsUserIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const listCaptureSourcesResponseItemsItemTargetFolderIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const listCaptureSourcesResponseItemsItemUpdatedAtRegExp = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$');
+
+
+export const listCaptureSourcesResponse = zod.object({
+  "items": zod.array(zod.object({
+  "config": zod.union([zod.object({
+  "kind": zod.literal("directory"),
+  "path": zod.string().min(1).max(listCaptureSourcesResponseItemsItemConfigPathMax),
+  "separatorBarcode": zod.string().min(1).max(listCaptureSourcesResponseItemsItemConfigSeparatorBarcodeMax).optional()
+}),zod.object({
+  "kind": zod.literal("s3_prefix"),
+  "prefix": zod.string().min(1).max(listCaptureSourcesResponseItemsItemConfigPrefixMax),
+  "separatorBarcode": zod.string().min(1).max(listCaptureSourcesResponseItemsItemConfigSeparatorBarcodeMaxOne).optional()
+}),zod.object({
+  "host": zod.string().min(1).max(listCaptureSourcesResponseItemsItemConfigHostMax),
+  "kind": zod.literal("imap"),
+  "mailbox": zod.string().min(1).max(listCaptureSourcesResponseItemsItemConfigMailboxMax).default(listCaptureSourcesResponseItemsItemConfigMailboxDefault),
+  "port": zod.number().min(1).max(listCaptureSourcesResponseItemsItemConfigPortMax).default(listCaptureSourcesResponseItemsItemConfigPortDefault),
+  "secure": zod.boolean().default(listCaptureSourcesResponseItemsItemConfigSecureDefault),
+  "username": zod.string().min(1).max(listCaptureSourcesResponseItemsItemConfigUsernameMax)
+}),zod.object({
+  "azureTenantId": zod.string().min(1).max(listCaptureSourcesResponseItemsItemConfigAzureTenantIdMax),
+  "baseUrl": zod.string().url().optional(),
+  "clientId": zod.string().min(1).max(listCaptureSourcesResponseItemsItemConfigClientIdMax),
+  "folder": zod.string().min(1).max(listCaptureSourcesResponseItemsItemConfigFolderMax).default(listCaptureSourcesResponseItemsItemConfigFolderDefault),
+  "kind": zod.literal("graph"),
+  "mailbox": zod.string().min(1).max(listCaptureSourcesResponseItemsItemConfigMailboxMaxOne),
+  "tokenUrl": zod.string().url().optional()
+})]),
+  "counts": zod.object({
+  "failed": zod.number().min(listCaptureSourcesResponseItemsItemCountsFailedMin).max(listCaptureSourcesResponseItemsItemCountsFailedMax),
+  "ingested": zod.number().min(listCaptureSourcesResponseItemsItemCountsIngestedMin).max(listCaptureSourcesResponseItemsItemCountsIngestedMax),
+  "skipped": zod.number().min(listCaptureSourcesResponseItemsItemCountsSkippedMin).max(listCaptureSourcesResponseItemsItemCountsSkippedMax)
+}),
+  "createdAt": zod.string().datetime({}).regex(listCaptureSourcesResponseItemsItemCreatedAtRegExp),
+  "enabled": zod.boolean(),
+  "hasSecret": zod.boolean(),
+  "id": zod.string().uuid().regex(listCaptureSourcesResponseItemsItemIdRegExp),
+  "kind": zod.enum(['s3_prefix', 'directory', 'imap', 'graph']),
+  "lastError": zod.string().nullable(),
+  "lastPollAt": zod.union([zod.string().datetime({}).regex(listCaptureSourcesResponseItemsItemLastPollAtRegExpOne),zod.null()]),
+  "lastStatus": zod.union([zod.enum(['ok', 'error']),zod.null()]),
+  "name": zod.string(),
+  "pollSeconds": zod.number().min(listCaptureSourcesResponseItemsItemPollSecondsMin).max(listCaptureSourcesResponseItemsItemPollSecondsMax),
+  "runAsUserId": zod.string().uuid().regex(listCaptureSourcesResponseItemsItemRunAsUserIdRegExp),
+  "targetFolderId": zod.string().uuid().regex(listCaptureSourcesResponseItemsItemTargetFolderIdRegExp),
+  "updatedAt": zod.string().datetime({}).regex(listCaptureSourcesResponseItemsItemUpdatedAtRegExp)
+}))
+})
+
+/**
+ * @summary Create a watched folder, S3 inbox or mailbox source
+ */
+export const createCaptureSourceBodyConfigPathMax = 300;
+
+export const createCaptureSourceBodyConfigSeparatorBarcodeMax = 100;
+
+export const createCaptureSourceBodyConfigPrefixMax = 300;
+
+export const createCaptureSourceBodyConfigSeparatorBarcodeMaxOne = 100;
+
+export const createCaptureSourceBodyConfigHostMax = 253;
+
+export const createCaptureSourceBodyConfigMailboxDefault = "INBOX";
+export const createCaptureSourceBodyConfigMailboxMax = 200;
+
+export const createCaptureSourceBodyConfigPortDefault = 993;
+export const createCaptureSourceBodyConfigPortMax = 65535;
+
+export const createCaptureSourceBodyConfigSecureDefault = true;export const createCaptureSourceBodyConfigUsernameMax = 200;
+
+export const createCaptureSourceBodyConfigAzureTenantIdMax = 100;
+
+export const createCaptureSourceBodyConfigClientIdMax = 100;
+
+export const createCaptureSourceBodyConfigFolderDefault = "inbox";
+export const createCaptureSourceBodyConfigFolderMax = 100;
+
+export const createCaptureSourceBodyConfigMailboxMaxOne = 320;
+
+export const createCaptureSourceBodyEnabledDefault = true;export const createCaptureSourceBodyNameMax = 100;
+
+export const createCaptureSourceBodyPollSecondsDefault = 10;
+export const createCaptureSourceBodyPollSecondsMin = 5;
+export const createCaptureSourceBodyPollSecondsMax = 86400;
+
+export const createCaptureSourceBodyRunAsUserIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const createCaptureSourceBodySecretMax = 2000;
+
+export const createCaptureSourceBodyTargetFolderIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+
+
+export const createCaptureSourceBody = zod.object({
+  "config": zod.union([zod.object({
+  "kind": zod.literal("directory"),
+  "path": zod.string().min(1).max(createCaptureSourceBodyConfigPathMax),
+  "separatorBarcode": zod.string().min(1).max(createCaptureSourceBodyConfigSeparatorBarcodeMax).optional()
+}),zod.object({
+  "kind": zod.literal("s3_prefix"),
+  "prefix": zod.string().min(1).max(createCaptureSourceBodyConfigPrefixMax),
+  "separatorBarcode": zod.string().min(1).max(createCaptureSourceBodyConfigSeparatorBarcodeMaxOne).optional()
+}),zod.object({
+  "host": zod.string().min(1).max(createCaptureSourceBodyConfigHostMax),
+  "kind": zod.literal("imap"),
+  "mailbox": zod.string().min(1).max(createCaptureSourceBodyConfigMailboxMax).default(createCaptureSourceBodyConfigMailboxDefault),
+  "port": zod.number().min(1).max(createCaptureSourceBodyConfigPortMax).default(createCaptureSourceBodyConfigPortDefault),
+  "secure": zod.boolean().default(createCaptureSourceBodyConfigSecureDefault),
+  "username": zod.string().min(1).max(createCaptureSourceBodyConfigUsernameMax)
+}),zod.object({
+  "azureTenantId": zod.string().min(1).max(createCaptureSourceBodyConfigAzureTenantIdMax),
+  "baseUrl": zod.string().url().optional(),
+  "clientId": zod.string().min(1).max(createCaptureSourceBodyConfigClientIdMax),
+  "folder": zod.string().min(1).max(createCaptureSourceBodyConfigFolderMax).default(createCaptureSourceBodyConfigFolderDefault),
+  "kind": zod.literal("graph"),
+  "mailbox": zod.string().min(1).max(createCaptureSourceBodyConfigMailboxMaxOne),
+  "tokenUrl": zod.string().url().optional()
+})]),
+  "enabled": zod.boolean().default(createCaptureSourceBodyEnabledDefault),
+  "name": zod.string().min(1).max(createCaptureSourceBodyNameMax),
+  "pollSeconds": zod.number().min(createCaptureSourceBodyPollSecondsMin).max(createCaptureSourceBodyPollSecondsMax).default(createCaptureSourceBodyPollSecondsDefault),
+  "runAsUserId": zod.string().uuid().regex(createCaptureSourceBodyRunAsUserIdRegExp).optional(),
+  "secret": zod.string().min(1).max(createCaptureSourceBodySecretMax).optional(),
+  "targetFolderId": zod.string().uuid().regex(createCaptureSourceBodyTargetFolderIdRegExp)
+})
+
+/**
+ * @summary Delete a capture source (documents it already ingested stay)
+ */
+export const deleteCaptureSourcePathIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+
+
+export const deleteCaptureSourceParams = zod.object({
+  "id": zod.string().uuid().regex(deleteCaptureSourcePathIdRegExp)
+})
+
+/**
+ * @summary A capture source
+ */
+export const getCaptureSourcePathIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+
+
+export const getCaptureSourceParams = zod.object({
+  "id": zod.string().uuid().regex(getCaptureSourcePathIdRegExp)
+})
+
+export const getCaptureSourceResponseConfigPathMax = 300;
+
+export const getCaptureSourceResponseConfigSeparatorBarcodeMax = 100;
+
+export const getCaptureSourceResponseConfigPrefixMax = 300;
+
+export const getCaptureSourceResponseConfigSeparatorBarcodeMaxOne = 100;
+
+export const getCaptureSourceResponseConfigHostMax = 253;
+
+export const getCaptureSourceResponseConfigMailboxDefault = "INBOX";
+export const getCaptureSourceResponseConfigMailboxMax = 200;
+
+export const getCaptureSourceResponseConfigPortDefault = 993;
+export const getCaptureSourceResponseConfigPortMax = 65535;
+
+export const getCaptureSourceResponseConfigSecureDefault = true;export const getCaptureSourceResponseConfigUsernameMax = 200;
+
+export const getCaptureSourceResponseConfigAzureTenantIdMax = 100;
+
+export const getCaptureSourceResponseConfigClientIdMax = 100;
+
+export const getCaptureSourceResponseConfigFolderDefault = "inbox";
+export const getCaptureSourceResponseConfigFolderMax = 100;
+
+export const getCaptureSourceResponseConfigMailboxMaxOne = 320;
+
+export const getCaptureSourceResponseCountsFailedMin = 0;
+export const getCaptureSourceResponseCountsFailedMax = 9007199254740991;
+
+export const getCaptureSourceResponseCountsIngestedMin = 0;
+export const getCaptureSourceResponseCountsIngestedMax = 9007199254740991;
+
+export const getCaptureSourceResponseCountsSkippedMin = 0;
+export const getCaptureSourceResponseCountsSkippedMax = 9007199254740991;
+
+export const getCaptureSourceResponseCreatedAtRegExp = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$');
+export const getCaptureSourceResponseIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const getCaptureSourceResponseLastPollAtRegExpOne = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$');
+export const getCaptureSourceResponsePollSecondsMin = -9007199254740991;
+export const getCaptureSourceResponsePollSecondsMax = 9007199254740991;
+
+export const getCaptureSourceResponseRunAsUserIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const getCaptureSourceResponseTargetFolderIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const getCaptureSourceResponseUpdatedAtRegExp = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$');
+
+
+export const getCaptureSourceResponse = zod.object({
+  "config": zod.union([zod.object({
+  "kind": zod.literal("directory"),
+  "path": zod.string().min(1).max(getCaptureSourceResponseConfigPathMax),
+  "separatorBarcode": zod.string().min(1).max(getCaptureSourceResponseConfigSeparatorBarcodeMax).optional()
+}),zod.object({
+  "kind": zod.literal("s3_prefix"),
+  "prefix": zod.string().min(1).max(getCaptureSourceResponseConfigPrefixMax),
+  "separatorBarcode": zod.string().min(1).max(getCaptureSourceResponseConfigSeparatorBarcodeMaxOne).optional()
+}),zod.object({
+  "host": zod.string().min(1).max(getCaptureSourceResponseConfigHostMax),
+  "kind": zod.literal("imap"),
+  "mailbox": zod.string().min(1).max(getCaptureSourceResponseConfigMailboxMax).default(getCaptureSourceResponseConfigMailboxDefault),
+  "port": zod.number().min(1).max(getCaptureSourceResponseConfigPortMax).default(getCaptureSourceResponseConfigPortDefault),
+  "secure": zod.boolean().default(getCaptureSourceResponseConfigSecureDefault),
+  "username": zod.string().min(1).max(getCaptureSourceResponseConfigUsernameMax)
+}),zod.object({
+  "azureTenantId": zod.string().min(1).max(getCaptureSourceResponseConfigAzureTenantIdMax),
+  "baseUrl": zod.string().url().optional(),
+  "clientId": zod.string().min(1).max(getCaptureSourceResponseConfigClientIdMax),
+  "folder": zod.string().min(1).max(getCaptureSourceResponseConfigFolderMax).default(getCaptureSourceResponseConfigFolderDefault),
+  "kind": zod.literal("graph"),
+  "mailbox": zod.string().min(1).max(getCaptureSourceResponseConfigMailboxMaxOne),
+  "tokenUrl": zod.string().url().optional()
+})]),
+  "counts": zod.object({
+  "failed": zod.number().min(getCaptureSourceResponseCountsFailedMin).max(getCaptureSourceResponseCountsFailedMax),
+  "ingested": zod.number().min(getCaptureSourceResponseCountsIngestedMin).max(getCaptureSourceResponseCountsIngestedMax),
+  "skipped": zod.number().min(getCaptureSourceResponseCountsSkippedMin).max(getCaptureSourceResponseCountsSkippedMax)
+}),
+  "createdAt": zod.string().datetime({}).regex(getCaptureSourceResponseCreatedAtRegExp),
+  "enabled": zod.boolean(),
+  "hasSecret": zod.boolean(),
+  "id": zod.string().uuid().regex(getCaptureSourceResponseIdRegExp),
+  "kind": zod.enum(['s3_prefix', 'directory', 'imap', 'graph']),
+  "lastError": zod.string().nullable(),
+  "lastPollAt": zod.union([zod.string().datetime({}).regex(getCaptureSourceResponseLastPollAtRegExpOne),zod.null()]),
+  "lastStatus": zod.union([zod.enum(['ok', 'error']),zod.null()]),
+  "name": zod.string(),
+  "pollSeconds": zod.number().min(getCaptureSourceResponsePollSecondsMin).max(getCaptureSourceResponsePollSecondsMax),
+  "runAsUserId": zod.string().uuid().regex(getCaptureSourceResponseRunAsUserIdRegExp),
+  "targetFolderId": zod.string().uuid().regex(getCaptureSourceResponseTargetFolderIdRegExp),
+  "updatedAt": zod.string().datetime({}).regex(getCaptureSourceResponseUpdatedAtRegExp)
+})
+
+/**
+ * @summary Change a capture source (the kind is fixed; `secret: null` removes the stored secret)
+ */
+export const updateCaptureSourcePathIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+
+
+export const updateCaptureSourceParams = zod.object({
+  "id": zod.string().uuid().regex(updateCaptureSourcePathIdRegExp)
+})
+
+export const updateCaptureSourceBodyConfigPathMax = 300;
+
+export const updateCaptureSourceBodyConfigSeparatorBarcodeMax = 100;
+
+export const updateCaptureSourceBodyConfigPrefixMax = 300;
+
+export const updateCaptureSourceBodyConfigSeparatorBarcodeMaxOne = 100;
+
+export const updateCaptureSourceBodyConfigHostMax = 253;
+
+export const updateCaptureSourceBodyConfigMailboxDefault = "INBOX";
+export const updateCaptureSourceBodyConfigMailboxMax = 200;
+
+export const updateCaptureSourceBodyConfigPortDefault = 993;
+export const updateCaptureSourceBodyConfigPortMax = 65535;
+
+export const updateCaptureSourceBodyConfigSecureDefault = true;export const updateCaptureSourceBodyConfigUsernameMax = 200;
+
+export const updateCaptureSourceBodyConfigAzureTenantIdMax = 100;
+
+export const updateCaptureSourceBodyConfigClientIdMax = 100;
+
+export const updateCaptureSourceBodyConfigFolderDefault = "inbox";
+export const updateCaptureSourceBodyConfigFolderMax = 100;
+
+export const updateCaptureSourceBodyConfigMailboxMaxOne = 320;
+
+export const updateCaptureSourceBodyNameMax = 100;
+
+export const updateCaptureSourceBodyPollSecondsMin = 5;
+export const updateCaptureSourceBodyPollSecondsMax = 86400;
+
+export const updateCaptureSourceBodyRunAsUserIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const updateCaptureSourceBodySecretMaxOne = 2000;
+
+export const updateCaptureSourceBodyTargetFolderIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+
+
+export const updateCaptureSourceBody = zod.object({
+  "config": zod.union([zod.object({
+  "kind": zod.literal("directory"),
+  "path": zod.string().min(1).max(updateCaptureSourceBodyConfigPathMax),
+  "separatorBarcode": zod.string().min(1).max(updateCaptureSourceBodyConfigSeparatorBarcodeMax).optional()
+}),zod.object({
+  "kind": zod.literal("s3_prefix"),
+  "prefix": zod.string().min(1).max(updateCaptureSourceBodyConfigPrefixMax),
+  "separatorBarcode": zod.string().min(1).max(updateCaptureSourceBodyConfigSeparatorBarcodeMaxOne).optional()
+}),zod.object({
+  "host": zod.string().min(1).max(updateCaptureSourceBodyConfigHostMax),
+  "kind": zod.literal("imap"),
+  "mailbox": zod.string().min(1).max(updateCaptureSourceBodyConfigMailboxMax).default(updateCaptureSourceBodyConfigMailboxDefault),
+  "port": zod.number().min(1).max(updateCaptureSourceBodyConfigPortMax).default(updateCaptureSourceBodyConfigPortDefault),
+  "secure": zod.boolean().default(updateCaptureSourceBodyConfigSecureDefault),
+  "username": zod.string().min(1).max(updateCaptureSourceBodyConfigUsernameMax)
+}),zod.object({
+  "azureTenantId": zod.string().min(1).max(updateCaptureSourceBodyConfigAzureTenantIdMax),
+  "baseUrl": zod.string().url().optional(),
+  "clientId": zod.string().min(1).max(updateCaptureSourceBodyConfigClientIdMax),
+  "folder": zod.string().min(1).max(updateCaptureSourceBodyConfigFolderMax).default(updateCaptureSourceBodyConfigFolderDefault),
+  "kind": zod.literal("graph"),
+  "mailbox": zod.string().min(1).max(updateCaptureSourceBodyConfigMailboxMaxOne),
+  "tokenUrl": zod.string().url().optional()
+})]).optional(),
+  "enabled": zod.boolean().optional(),
+  "name": zod.string().min(1).max(updateCaptureSourceBodyNameMax).optional(),
+  "pollSeconds": zod.number().min(updateCaptureSourceBodyPollSecondsMin).max(updateCaptureSourceBodyPollSecondsMax).optional(),
+  "runAsUserId": zod.string().uuid().regex(updateCaptureSourceBodyRunAsUserIdRegExp).optional(),
+  "secret": zod.union([zod.string().min(1).max(updateCaptureSourceBodySecretMaxOne),zod.null()]).optional(),
+  "targetFolderId": zod.string().uuid().regex(updateCaptureSourceBodyTargetFolderIdRegExp).optional()
+})
+
+export const updateCaptureSourceResponseConfigPathMax = 300;
+
+export const updateCaptureSourceResponseConfigSeparatorBarcodeMax = 100;
+
+export const updateCaptureSourceResponseConfigPrefixMax = 300;
+
+export const updateCaptureSourceResponseConfigSeparatorBarcodeMaxOne = 100;
+
+export const updateCaptureSourceResponseConfigHostMax = 253;
+
+export const updateCaptureSourceResponseConfigMailboxDefault = "INBOX";
+export const updateCaptureSourceResponseConfigMailboxMax = 200;
+
+export const updateCaptureSourceResponseConfigPortDefault = 993;
+export const updateCaptureSourceResponseConfigPortMax = 65535;
+
+export const updateCaptureSourceResponseConfigSecureDefault = true;export const updateCaptureSourceResponseConfigUsernameMax = 200;
+
+export const updateCaptureSourceResponseConfigAzureTenantIdMax = 100;
+
+export const updateCaptureSourceResponseConfigClientIdMax = 100;
+
+export const updateCaptureSourceResponseConfigFolderDefault = "inbox";
+export const updateCaptureSourceResponseConfigFolderMax = 100;
+
+export const updateCaptureSourceResponseConfigMailboxMaxOne = 320;
+
+export const updateCaptureSourceResponseCountsFailedMin = 0;
+export const updateCaptureSourceResponseCountsFailedMax = 9007199254740991;
+
+export const updateCaptureSourceResponseCountsIngestedMin = 0;
+export const updateCaptureSourceResponseCountsIngestedMax = 9007199254740991;
+
+export const updateCaptureSourceResponseCountsSkippedMin = 0;
+export const updateCaptureSourceResponseCountsSkippedMax = 9007199254740991;
+
+export const updateCaptureSourceResponseCreatedAtRegExp = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$');
+export const updateCaptureSourceResponseIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const updateCaptureSourceResponseLastPollAtRegExpOne = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$');
+export const updateCaptureSourceResponsePollSecondsMin = -9007199254740991;
+export const updateCaptureSourceResponsePollSecondsMax = 9007199254740991;
+
+export const updateCaptureSourceResponseRunAsUserIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const updateCaptureSourceResponseTargetFolderIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const updateCaptureSourceResponseUpdatedAtRegExp = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$');
+
+
+export const updateCaptureSourceResponse = zod.object({
+  "config": zod.union([zod.object({
+  "kind": zod.literal("directory"),
+  "path": zod.string().min(1).max(updateCaptureSourceResponseConfigPathMax),
+  "separatorBarcode": zod.string().min(1).max(updateCaptureSourceResponseConfigSeparatorBarcodeMax).optional()
+}),zod.object({
+  "kind": zod.literal("s3_prefix"),
+  "prefix": zod.string().min(1).max(updateCaptureSourceResponseConfigPrefixMax),
+  "separatorBarcode": zod.string().min(1).max(updateCaptureSourceResponseConfigSeparatorBarcodeMaxOne).optional()
+}),zod.object({
+  "host": zod.string().min(1).max(updateCaptureSourceResponseConfigHostMax),
+  "kind": zod.literal("imap"),
+  "mailbox": zod.string().min(1).max(updateCaptureSourceResponseConfigMailboxMax).default(updateCaptureSourceResponseConfigMailboxDefault),
+  "port": zod.number().min(1).max(updateCaptureSourceResponseConfigPortMax).default(updateCaptureSourceResponseConfigPortDefault),
+  "secure": zod.boolean().default(updateCaptureSourceResponseConfigSecureDefault),
+  "username": zod.string().min(1).max(updateCaptureSourceResponseConfigUsernameMax)
+}),zod.object({
+  "azureTenantId": zod.string().min(1).max(updateCaptureSourceResponseConfigAzureTenantIdMax),
+  "baseUrl": zod.string().url().optional(),
+  "clientId": zod.string().min(1).max(updateCaptureSourceResponseConfigClientIdMax),
+  "folder": zod.string().min(1).max(updateCaptureSourceResponseConfigFolderMax).default(updateCaptureSourceResponseConfigFolderDefault),
+  "kind": zod.literal("graph"),
+  "mailbox": zod.string().min(1).max(updateCaptureSourceResponseConfigMailboxMaxOne),
+  "tokenUrl": zod.string().url().optional()
+})]),
+  "counts": zod.object({
+  "failed": zod.number().min(updateCaptureSourceResponseCountsFailedMin).max(updateCaptureSourceResponseCountsFailedMax),
+  "ingested": zod.number().min(updateCaptureSourceResponseCountsIngestedMin).max(updateCaptureSourceResponseCountsIngestedMax),
+  "skipped": zod.number().min(updateCaptureSourceResponseCountsSkippedMin).max(updateCaptureSourceResponseCountsSkippedMax)
+}),
+  "createdAt": zod.string().datetime({}).regex(updateCaptureSourceResponseCreatedAtRegExp),
+  "enabled": zod.boolean(),
+  "hasSecret": zod.boolean(),
+  "id": zod.string().uuid().regex(updateCaptureSourceResponseIdRegExp),
+  "kind": zod.enum(['s3_prefix', 'directory', 'imap', 'graph']),
+  "lastError": zod.string().nullable(),
+  "lastPollAt": zod.union([zod.string().datetime({}).regex(updateCaptureSourceResponseLastPollAtRegExpOne),zod.null()]),
+  "lastStatus": zod.union([zod.enum(['ok', 'error']),zod.null()]),
+  "name": zod.string(),
+  "pollSeconds": zod.number().min(updateCaptureSourceResponsePollSecondsMin).max(updateCaptureSourceResponsePollSecondsMax),
+  "runAsUserId": zod.string().uuid().regex(updateCaptureSourceResponseRunAsUserIdRegExp),
+  "targetFolderId": zod.string().uuid().regex(updateCaptureSourceResponseTargetFolderIdRegExp),
+  "updatedAt": zod.string().datetime({}).regex(updateCaptureSourceResponseUpdatedAtRegExp)
+})
+
+/**
+ * @summary Ask the worker to poll this source now
+ */
+export const pollCaptureSourcePathIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+
+
+export const pollCaptureSourceParams = zod.object({
+  "id": zod.string().uuid().regex(pollCaptureSourcePathIdRegExp)
 })
 
 /**

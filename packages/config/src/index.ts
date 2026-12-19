@@ -118,6 +118,18 @@ export const envSchema = z.object({
   /** Tesseract language `auto` falls back to for non-Arabic scripts. */
   OCR_FALLBACK_LANGUAGE: z.string().regex(/^[a-z]{3}(\+[a-z]{3})*$/).default('eng'),
 
+  /** Watched folders (T10.21): the directory the worker sees as the root of `directory` capture sources (compose mounts tools/demo/inbox here). */
+  CAPTURE_DIR_ROOT: z.string().default('/inbox'),
+  /** How often the worker looks for capture sources that are due (a source's own `pollSeconds` still applies). */
+  CAPTURE_TICK_MS: z.coerce.number().int().min(1000).default(10_000),
+  /** Blobs unreferenced for this long are deleted by the GC job (T10.25). */
+  BLOB_GC_GRACE_HOURS: z.coerce.number().min(0).default(24),
+  /** Blobs re-hashed per scrub run (T10.25). */
+  BLOB_SCRUB_SAMPLE: z.coerce.number().int().min(1).default(50),
+  /** Pages OCR'd in parallel by one `ocr` stage run, and pages per sidecar call (T10.26). */
+  OCR_PAGE_CONCURRENCY: z.coerce.number().int().min(1).max(16).default(4),
+  OCR_PAGES_PER_CALL: z.coerce.number().int().min(1).max(20).default(2),
+
   /** Observability (D-30). */
   OTEL_EXPORTER_OTLP_ENDPOINT: z.string().url().optional(),
   METRICS_ENABLED: bool.default(true),

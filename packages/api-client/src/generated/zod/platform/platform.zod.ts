@@ -66,6 +66,43 @@ export const listPlatformAuditResponse = zod.object({
 })
 
 /**
+ * @summary Last blob GC and scrub run of every tenant (T10.25)
+ */
+export const getPlatformMaintenanceResponseItemsItemGcFinishedAtRegExpOne = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$');
+export const getPlatformMaintenanceResponseItemsItemGcIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const getPlatformMaintenanceResponseItemsItemGcStartedAtRegExp = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$');
+export const getPlatformMaintenanceResponseItemsItemScrubFinishedAtRegExpOne = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$');
+export const getPlatformMaintenanceResponseItemsItemScrubIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const getPlatformMaintenanceResponseItemsItemScrubStartedAtRegExp = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$');
+export const getPlatformMaintenanceResponseItemsItemTenantIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+
+
+export const getPlatformMaintenanceResponse = zod.object({
+  "items": zod.array(zod.object({
+  "gc": zod.union([zod.object({
+  "error": zod.string().nullable(),
+  "finishedAt": zod.union([zod.string().datetime({}).regex(getPlatformMaintenanceResponseItemsItemGcFinishedAtRegExpOne),zod.null()]),
+  "id": zod.string().uuid().regex(getPlatformMaintenanceResponseItemsItemGcIdRegExp),
+  "kind": zod.enum(['gc', 'scrub']),
+  "startedAt": zod.string().datetime({}).regex(getPlatformMaintenanceResponseItemsItemGcStartedAtRegExp),
+  "stats": zod.record(zod.string(), zod.unknown()),
+  "status": zod.enum(['running', 'ok', 'error'])
+}),zod.null()]),
+  "scrub": zod.union([zod.object({
+  "error": zod.string().nullable(),
+  "finishedAt": zod.union([zod.string().datetime({}).regex(getPlatformMaintenanceResponseItemsItemScrubFinishedAtRegExpOne),zod.null()]),
+  "id": zod.string().uuid().regex(getPlatformMaintenanceResponseItemsItemScrubIdRegExp),
+  "kind": zod.enum(['gc', 'scrub']),
+  "startedAt": zod.string().datetime({}).regex(getPlatformMaintenanceResponseItemsItemScrubStartedAtRegExp),
+  "stats": zod.record(zod.string(), zod.unknown()),
+  "status": zod.enum(['running', 'ok', 'error'])
+}),zod.null()]),
+  "slug": zod.string(),
+  "tenantId": zod.string().uuid().regex(getPlatformMaintenanceResponseItemsItemTenantIdRegExp)
+}))
+})
+
+/**
  * @summary The authenticated platform operator
  */
 export const platformMeResponse = zod.object({
@@ -770,6 +807,7 @@ export const listPlatformTenantVolumesResponse = zod.object({
   "role": zod.enum(['primary', 'derived', 'quarantine', 'archive']),
   "volume": zod.object({
   "bucket": zod.string(),
+  "capacityBytes": zod.number().nullable(),
   "createdAt": zod.string().datetime({}).regex(listPlatformTenantVolumesResponseItemsItemVolumeCreatedAtRegExp),
   "id": zod.string().uuid().regex(listPlatformTenantVolumesResponseItemsItemVolumeIdRegExp),
   "isDefault": zod.boolean(),
@@ -803,6 +841,7 @@ export const unassignPlatformTenantVolumeResponse = zod.object({
   "role": zod.enum(['primary', 'derived', 'quarantine', 'archive']),
   "volume": zod.object({
   "bucket": zod.string(),
+  "capacityBytes": zod.number().nullable(),
   "createdAt": zod.string().datetime({}).regex(unassignPlatformTenantVolumeResponseItemsItemVolumeCreatedAtRegExp),
   "id": zod.string().uuid().regex(unassignPlatformTenantVolumeResponseItemsItemVolumeIdRegExp),
   "isDefault": zod.boolean(),
@@ -843,6 +882,7 @@ export const assignPlatformTenantVolumeResponse = zod.object({
   "role": zod.enum(['primary', 'derived', 'quarantine', 'archive']),
   "volume": zod.object({
   "bucket": zod.string(),
+  "capacityBytes": zod.number().nullable(),
   "createdAt": zod.string().datetime({}).regex(assignPlatformTenantVolumeResponseItemsItemVolumeCreatedAtRegExp),
   "id": zod.string().uuid().regex(assignPlatformTenantVolumeResponseItemsItemVolumeIdRegExp),
   "isDefault": zod.boolean(),
@@ -896,6 +936,7 @@ export const listPlatformVolumesResponseItemsItemTenantCountMax = 90071992547409
 export const listPlatformVolumesResponse = zod.object({
   "items": zod.array(zod.object({
   "bucket": zod.string(),
+  "capacityBytes": zod.number().nullable(),
   "createdAt": zod.string().datetime({}).regex(listPlatformVolumesResponseItemsItemCreatedAtRegExp),
   "id": zod.string().uuid().regex(listPlatformVolumesResponseItemsItemIdRegExp),
   "isDefault": zod.boolean(),
@@ -927,7 +968,60 @@ export const createPlatformVolumeBody = zod.object({
 })
 
 /**
- * @summary Change a volume status (active, read_only, draining, retired)
+ * @summary Capacity, used bytes and object count per volume, with the split per tenant (T10.24; operators only)
+ */
+export const getPlatformVolumeStatsResponseGeneratedAtRegExp = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$');
+export const getPlatformVolumeStatsResponseItemsItemCapacityBytesMinOne = 0;
+
+export const getPlatformVolumeStatsResponseItemsItemFillRatioMinOne = 0;
+
+export const getPlatformVolumeStatsResponseItemsItemObjectCountMin = 0;
+export const getPlatformVolumeStatsResponseItemsItemObjectCountMax = 9007199254740991;
+
+export const getPlatformVolumeStatsResponseItemsItemTenantsItemObjectCountMin = 0;
+export const getPlatformVolumeStatsResponseItemsItemTenantsItemObjectCountMax = 9007199254740991;
+
+export const getPlatformVolumeStatsResponseItemsItemTenantsItemTenantIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const getPlatformVolumeStatsResponseItemsItemTenantsItemUsedBytesMin = 0;
+
+export const getPlatformVolumeStatsResponseItemsItemUsedBytesMin = 0;
+
+export const getPlatformVolumeStatsResponseItemsItemVolumeIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const getPlatformVolumeStatsResponseTotalsObjectCountMin = 0;
+export const getPlatformVolumeStatsResponseTotalsObjectCountMax = 9007199254740991;
+
+export const getPlatformVolumeStatsResponseTotalsUsedBytesMin = 0;
+
+
+
+export const getPlatformVolumeStatsResponse = zod.object({
+  "generatedAt": zod.string().datetime({}).regex(getPlatformVolumeStatsResponseGeneratedAtRegExp),
+  "items": zod.array(zod.object({
+  "bucket": zod.string(),
+  "capacityBytes": zod.union([zod.number().min(getPlatformVolumeStatsResponseItemsItemCapacityBytesMinOne),zod.null()]),
+  "fillRatio": zod.union([zod.number().min(getPlatformVolumeStatsResponseItemsItemFillRatioMinOne),zod.null()]),
+  "isDefault": zod.boolean(),
+  "name": zod.string(),
+  "objectCount": zod.number().min(getPlatformVolumeStatsResponseItemsItemObjectCountMin).max(getPlatformVolumeStatsResponseItemsItemObjectCountMax),
+  "role": zod.enum(['primary', 'staging', 'derived', 'quarantine', 'archive']),
+  "status": zod.enum(['active', 'read_only', 'draining', 'retired']),
+  "tenants": zod.array(zod.object({
+  "objectCount": zod.number().min(getPlatformVolumeStatsResponseItemsItemTenantsItemObjectCountMin).max(getPlatformVolumeStatsResponseItemsItemTenantsItemObjectCountMax),
+  "slug": zod.string(),
+  "tenantId": zod.string().uuid().regex(getPlatformVolumeStatsResponseItemsItemTenantsItemTenantIdRegExp),
+  "usedBytes": zod.number().min(getPlatformVolumeStatsResponseItemsItemTenantsItemUsedBytesMin)
+})),
+  "usedBytes": zod.number().min(getPlatformVolumeStatsResponseItemsItemUsedBytesMin),
+  "volumeId": zod.string().uuid().regex(getPlatformVolumeStatsResponseItemsItemVolumeIdRegExp)
+})),
+  "totals": zod.object({
+  "objectCount": zod.number().min(getPlatformVolumeStatsResponseTotalsObjectCountMin).max(getPlatformVolumeStatsResponseTotalsObjectCountMax),
+  "usedBytes": zod.number().min(getPlatformVolumeStatsResponseTotalsUsedBytesMin)
+})
+})
+
+/**
+ * @summary Change a volume status (active, read_only, draining, retired) and/or its capacity in bytes
  */
 export const updatePlatformVolumePathIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 
@@ -936,8 +1030,13 @@ export const updatePlatformVolumeParams = zod.object({
   "id": zod.string().uuid().regex(updatePlatformVolumePathIdRegExp)
 })
 
+export const updatePlatformVolumeBodyCapacityBytesMaxOne = 9007199254740991;
+
+
+
 export const updatePlatformVolumeBody = zod.object({
-  "status": zod.enum(['active', 'read_only', 'draining', 'retired'])
+  "capacityBytes": zod.union([zod.number().max(updatePlatformVolumeBodyCapacityBytesMaxOne),zod.null()]).optional(),
+  "status": zod.enum(['active', 'read_only', 'draining', 'retired']).optional()
 })
 
 export const updatePlatformVolumeResponseCreatedAtRegExp = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$');
@@ -949,6 +1048,7 @@ export const updatePlatformVolumeResponseTenantCountMax = 9007199254740991;
 
 export const updatePlatformVolumeResponse = zod.object({
   "bucket": zod.string(),
+  "capacityBytes": zod.number().nullable(),
   "createdAt": zod.string().datetime({}).regex(updatePlatformVolumeResponseCreatedAtRegExp),
   "id": zod.string().uuid().regex(updatePlatformVolumeResponseIdRegExp),
   "isDefault": zod.boolean(),

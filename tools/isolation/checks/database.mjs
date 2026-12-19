@@ -46,12 +46,13 @@ export default {
     const [jt, jmissing, junknown] = jobs.split(' ');
     ctx.check('jobs: every tenant job has a tenantId (of an existing tenant)', jmissing === '0' && junknown === '0', `${jt} jobs, ${jmissing} without tenant, ${junknown} unknown tenant`);
 
-    // Object keys are prefixed with the owning tenant (D-36): every *_key column of a tenant table.
+    // Object keys are prefixed with the owning tenant (D-36): every *_key column of a tenant table. Not object keys: a template's key
+    // (ingest_batch_row.template_key) and a capture source's dedup key (capture_seen.item_key: `msg:<Message-ID>` or a file name).
     const cols = ctx.psql(
       'postgres',
       `select c.table_name || '.' || c.column_name from information_schema.columns c
          join information_schema.columns t on t.table_schema = c.table_schema and t.table_name = c.table_name and t.column_name = 'tenant_id'
-        where c.table_schema = 'public' and c.column_name like '%key' and c.column_name not in ('idempotency_key', 'singleton_key', 'key')
+        where c.table_schema = 'public' and c.column_name like '%key' and c.column_name not in ('idempotency_key', 'singleton_key', 'key', 'template_key', 'item_key')
           and c.data_type in ('text', 'character varying')`,
     );
     for (const col of cols) {

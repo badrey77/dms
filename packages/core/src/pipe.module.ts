@@ -9,6 +9,16 @@ import type { Env } from '@dms/config';
 import { PgBossJobQueue, type JobQueue, type QueueDefinition, type SendOptions } from '@dms/queue';
 import { S3BlobStore, createS3Client, type BlobStore } from '@dms/storage';
 import { IngestSubmissionAdapter } from './capture/ingest-submission.adapter.js';
+import { BulkImportService } from './capture/bulk-import.service.js';
+import { DirectoryAdapter } from './capture/adapters/directory.adapter.js';
+import { GraphAdapter } from './capture/adapters/graph.adapter.js';
+import { ImapAdapter } from './capture/adapters/imap.adapter.js';
+import { S3PrefixAdapter } from './capture/adapters/s3-prefix.adapter.js';
+import { CaptureIngestService } from './capture/capture-ingest.service.js';
+import { CapturePoller } from './capture/capture-poller.js';
+import { CaptureSourcesService } from './capture/capture-sources.service.js';
+import { BLOB_GC, BLOB_SCRUB, CAPTURE_POLL } from './capture/queues.js';
+import { BlobMaintenanceService, MaintenanceAdminService } from './content/blob-maintenance.service.js';
 import { IngestService } from './capture/ingest.service.js';
 import { INGEST_SUBMISSION_PORT, type IngestSubmissionPort } from './repository/ingest-submission.port.js';
 import { ContentReadService } from './content/content-read.service.js';
@@ -37,6 +47,7 @@ import { ScanStage } from './pipeline/stages/scan.stage.js';
 import { AutoFileService, LOOKUP_PORT, NOOP_LOOKUP } from './pipeline/autofile/autofile.service.js';
 import { ClassificationAdminService } from './pipeline/autofile/classification-admin.service.js';
 import { ReviewService } from './pipeline/autofile/review.service.js';
+import { BarcodeService } from './pipeline/barcode.service.js';
 import { ClassifyStage, ExtractStage, ValidateStage } from './pipeline/stages/autofile.stages.js';
 import { DatabaseService } from './platform/database.js';
 import { CORE_INGEST_PORT, type CoreIngestPort } from './repository/core-ingest.port.js';
@@ -47,6 +58,9 @@ export const PIPE_QUEUES: readonly QueueDefinition[] = [
   INGEST_DLQ,
   ...Object.values(STAGE_QUEUES),
   UPLOAD_EXPIRE,
+  CAPTURE_POLL,
+  BLOB_GC,
+  BLOB_SCRUB,
 ];
 
 type PortProvider<T> =
@@ -213,6 +227,16 @@ export class PipeModule {
       ContentReadService,
       UploadExpiry,
       IngestService,
+      BulkImportService,
+      CaptureIngestService,
+      CaptureSourcesService,
+      CapturePoller,
+      DirectoryAdapter,
+      S3PrefixAdapter,
+      ImapAdapter,
+      GraphAdapter,
+      BlobMaintenanceService,
+      MaintenanceAdminService,
       // CORE's check-in (T1.09) submits through this port; PipeModule is global, so CORE resolves it.
       opts.ingestSubmission
         ? { provide: INGEST_SUBMISSION_PORT, useValue: opts.ingestSubmission }
@@ -227,6 +251,7 @@ export class PipeModule {
       AutoFileService,
       ClassificationAdminService,
       ReviewService,
+      BarcodeService,
       ClassifyStage,
       ExtractStage,
       ValidateStage,

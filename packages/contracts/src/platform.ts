@@ -325,6 +325,8 @@ export const PlatformVolumeSchema = z
     prefix: z.string(),
     isDefault: z.boolean(),
     status: VolumeStatusSchema,
+    /** Capacity set by the operator (volume stats compare usage with it); null = unknown. */
+    capacityBytes: z.number().nullable(),
     tenantCount: z.number().int().nonnegative(),
     createdAt: iso,
   })
@@ -344,7 +346,10 @@ export const CreatePlatformVolumeSchema = z
   .meta({ id: 'CreatePlatformVolume' });
 export type CreatePlatformVolume = z.infer<typeof CreatePlatformVolumeSchema>;
 
-export const UpdatePlatformVolumeSchema = z.object({ status: VolumeStatusSchema }).meta({ id: 'UpdatePlatformVolume' });
+export const UpdatePlatformVolumeSchema = z
+  .object({ status: VolumeStatusSchema.optional(), capacityBytes: z.number().int().positive().nullable().optional() })
+  .refine((v) => v.status !== undefined || v.capacityBytes !== undefined, 'status or capacityBytes is required')
+  .meta({ id: 'UpdatePlatformVolume' });
 
 export const TenantVolumeAssignmentSchema = z
   .object({ role: TenantVolumeRoleSchema, volume: PlatformVolumeSchema.omit({ tenantCount: true }), assignedAt: iso })

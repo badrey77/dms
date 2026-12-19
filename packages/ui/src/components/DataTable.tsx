@@ -244,7 +244,9 @@ export function DataTable<T>(props: DataTableProps<T>) {
                   getRowClassName?.(row),
                 )
               }
-              style={isVirtualized ? undefined : { height: 'var(--row-h)' }}
+              // Virtualized: the layout sizes a wrapper and positions the cells absolutely, so the row must fill the wrapper or it collapses
+              // to 0 px (no selection or hover background, and the row counts as hidden).
+              style={isVirtualized ? { height: '100%' } : { height: 'var(--row-h)' }}
             >
               {withCheckboxes && (
                 <Cell className="px-3 border-b border-subtle">

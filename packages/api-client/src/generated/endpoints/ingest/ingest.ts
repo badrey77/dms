@@ -25,10 +25,17 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  BatchRowPage,
+  BatchSubmitResult,
+  CreateIngestBatchBody,
   CreateIngestJobBodyTwo,
   CreateIngestRequest,
+  IngestBatch,
+  IngestBatchPage,
   IngestJob,
   IngestJobPage,
+  ListIngestBatchRowsParams,
+  ListIngestBatchesParams,
   ListIngestJobsParams,
   Problem,
   RetryIngestJobParams
@@ -203,6 +210,369 @@ export const useCreateIngestJob = <TError = ErrorType<Problem>,
       return useMutation(mutationOptions, queryClient);
     }
     /**
+ * @summary Bulk batches, newest first. Own batches by default; submittedBy=all needs ingest.read, ingest.admin or admin.pipeline
+ */
+export const listIngestBatches = (
+    params?: ListIngestBatchesParams,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+      
+      
+      return apiFetch<IngestBatchPage>(
+      {url: `/api/v1/ingest/batches`, method: 'GET',
+        params, signal
+    },
+      options);
+    }
+  
+
+
+
+export const getListIngestBatchesQueryKey = (params?: ListIngestBatchesParams,) => {
+    return [
+    `/api/v1/ingest/batches`, ...(params ? [params]: [])
+    ] as const;
+    }
+
+    
+export const getListIngestBatchesQueryOptions = <TData = Awaited<ReturnType<typeof listIngestBatches>>, TError = ErrorType<Problem>>(params?: ListIngestBatchesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listIngestBatches>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListIngestBatchesQueryKey(params);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listIngestBatches>>> = ({ signal }) => listIngestBatches(params, requestOptions, signal);
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listIngestBatches>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListIngestBatchesQueryResult = NonNullable<Awaited<ReturnType<typeof listIngestBatches>>>
+export type ListIngestBatchesQueryError = ErrorType<Problem>
+
+
+export function useListIngestBatches<TData = Awaited<ReturnType<typeof listIngestBatches>>, TError = ErrorType<Problem>>(
+ params: undefined |  ListIngestBatchesParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listIngestBatches>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listIngestBatches>>,
+          TError,
+          Awaited<ReturnType<typeof listIngestBatches>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListIngestBatches<TData = Awaited<ReturnType<typeof listIngestBatches>>, TError = ErrorType<Problem>>(
+ params?: ListIngestBatchesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listIngestBatches>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listIngestBatches>>,
+          TError,
+          Awaited<ReturnType<typeof listIngestBatches>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListIngestBatches<TData = Awaited<ReturnType<typeof listIngestBatches>>, TError = ErrorType<Problem>>(
+ params?: ListIngestBatchesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listIngestBatches>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Bulk batches, newest first. Own batches by default; submittedBy=all needs ingest.read, ingest.admin or admin.pipeline
+ */
+
+export function useListIngestBatches<TData = Awaited<ReturnType<typeof listIngestBatches>>, TError = ErrorType<Problem>>(
+ params?: ListIngestBatchesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listIngestBatches>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListIngestBatchesQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * @summary Bulk import from a CSV manifest (file, folder, template, then one column per field) and a ZIP `archive` or an inbox `s3Prefix`. `dryRun=true` answers 200 with the row errors by CSV line ("row 57: unknown template 'Invoce'") and creates nothing. Otherwise all rows are valid (400 VALIDATION_FAILED lists the bad ones) and one batch with one ingest job per row is created (202). Idempotency-Key required unless dryRun
+ */
+export const createIngestBatch = (
+    createIngestBatchBody: BodyType<CreateIngestBatchBody>,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+      
+      const formData = new FormData();
+if(createIngestBatchBody.archive !== undefined) {
+ formData.append(`archive`, createIngestBatchBody.archive)
+ }
+if(createIngestBatchBody.dryRun !== undefined) {
+ formData.append(`dryRun`, createIngestBatchBody.dryRun.toString())
+ }
+formData.append(`manifest`, createIngestBatchBody.manifest)
+if(createIngestBatchBody.name !== undefined) {
+ formData.append(`name`, createIngestBatchBody.name)
+ }
+if(createIngestBatchBody.s3Prefix !== undefined) {
+ formData.append(`s3Prefix`, createIngestBatchBody.s3Prefix)
+ }
+
+      return apiFetch<BatchSubmitResult>(
+      {url: `/api/v1/ingest/batches`, method: 'POST',
+      headers: {'Content-Type': 'multipart/form-data', },
+       data: formData, signal
+    },
+      options);
+    }
+  
+
+
+export const getCreateIngestBatchMutationOptions = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createIngestBatch>>, TError,{data: BodyType<CreateIngestBatchBody>}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createIngestBatch>>, TError,{data: BodyType<CreateIngestBatchBody>}, TContext> => {
+
+const mutationKey = ['createIngestBatch'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createIngestBatch>>, {data: BodyType<CreateIngestBatchBody>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  createIngestBatch(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateIngestBatchMutationResult = NonNullable<Awaited<ReturnType<typeof createIngestBatch>>>
+    export type CreateIngestBatchMutationBody = BodyType<CreateIngestBatchBody>
+    export type CreateIngestBatchMutationError = ErrorType<Problem>
+
+    /**
+ * @summary Bulk import from a CSV manifest (file, folder, template, then one column per field) and a ZIP `archive` or an inbox `s3Prefix`. `dryRun=true` answers 200 with the row errors by CSV line ("row 57: unknown template 'Invoce'") and creates nothing. Otherwise all rows are valid (400 VALIDATION_FAILED lists the bad ones) and one batch with one ingest job per row is created (202). Idempotency-Key required unless dryRun
+ */
+export const useCreateIngestBatch = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createIngestBatch>>, TError,{data: BodyType<CreateIngestBatchBody>}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createIngestBatch>>,
+        TError,
+        {data: BodyType<CreateIngestBatchBody>},
+        TContext
+      > => {
+
+      const mutationOptions = getCreateIngestBatchMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * @summary A batch with its progress: rows by state
+ */
+export const getIngestBatch = (
+    id: string,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+      
+      
+      return apiFetch<IngestBatch>(
+      {url: `/api/v1/ingest/batches/${id}`, method: 'GET', signal
+    },
+      options);
+    }
+  
+
+
+
+export const getGetIngestBatchQueryKey = (id?: string,) => {
+    return [
+    `/api/v1/ingest/batches/${id}`
+    ] as const;
+    }
+
+    
+export const getGetIngestBatchQueryOptions = <TData = Awaited<ReturnType<typeof getIngestBatch>>, TError = ErrorType<Problem>>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getIngestBatch>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetIngestBatchQueryKey(id);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getIngestBatch>>> = ({ signal }) => getIngestBatch(id, requestOptions, signal);
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(id), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getIngestBatch>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetIngestBatchQueryResult = NonNullable<Awaited<ReturnType<typeof getIngestBatch>>>
+export type GetIngestBatchQueryError = ErrorType<Problem>
+
+
+export function useGetIngestBatch<TData = Awaited<ReturnType<typeof getIngestBatch>>, TError = ErrorType<Problem>>(
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getIngestBatch>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getIngestBatch>>,
+          TError,
+          Awaited<ReturnType<typeof getIngestBatch>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetIngestBatch<TData = Awaited<ReturnType<typeof getIngestBatch>>, TError = ErrorType<Problem>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getIngestBatch>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getIngestBatch>>,
+          TError,
+          Awaited<ReturnType<typeof getIngestBatch>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetIngestBatch<TData = Awaited<ReturnType<typeof getIngestBatch>>, TError = ErrorType<Problem>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getIngestBatch>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary A batch with its progress: rows by state
+ */
+
+export function useGetIngestBatch<TData = Awaited<ReturnType<typeof getIngestBatch>>, TError = ErrorType<Problem>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getIngestBatch>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetIngestBatchQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * @summary The rows of a batch with their job state and error, by CSV line; filter with ?state=
+ */
+export const listIngestBatchRows = (
+    id: string,
+    params?: ListIngestBatchRowsParams,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+      
+      
+      return apiFetch<BatchRowPage>(
+      {url: `/api/v1/ingest/batches/${id}/rows`, method: 'GET',
+        params, signal
+    },
+      options);
+    }
+  
+
+
+
+export const getListIngestBatchRowsQueryKey = (id?: string,
+    params?: ListIngestBatchRowsParams,) => {
+    return [
+    `/api/v1/ingest/batches/${id}/rows`, ...(params ? [params]: [])
+    ] as const;
+    }
+
+    
+export const getListIngestBatchRowsQueryOptions = <TData = Awaited<ReturnType<typeof listIngestBatchRows>>, TError = ErrorType<Problem>>(id: string,
+    params?: ListIngestBatchRowsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listIngestBatchRows>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListIngestBatchRowsQueryKey(id,params);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listIngestBatchRows>>> = ({ signal }) => listIngestBatchRows(id,params, requestOptions, signal);
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(id), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listIngestBatchRows>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListIngestBatchRowsQueryResult = NonNullable<Awaited<ReturnType<typeof listIngestBatchRows>>>
+export type ListIngestBatchRowsQueryError = ErrorType<Problem>
+
+
+export function useListIngestBatchRows<TData = Awaited<ReturnType<typeof listIngestBatchRows>>, TError = ErrorType<Problem>>(
+ id: string,
+    params: undefined |  ListIngestBatchRowsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listIngestBatchRows>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listIngestBatchRows>>,
+          TError,
+          Awaited<ReturnType<typeof listIngestBatchRows>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListIngestBatchRows<TData = Awaited<ReturnType<typeof listIngestBatchRows>>, TError = ErrorType<Problem>>(
+ id: string,
+    params?: ListIngestBatchRowsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listIngestBatchRows>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listIngestBatchRows>>,
+          TError,
+          Awaited<ReturnType<typeof listIngestBatchRows>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListIngestBatchRows<TData = Awaited<ReturnType<typeof listIngestBatchRows>>, TError = ErrorType<Problem>>(
+ id: string,
+    params?: ListIngestBatchRowsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listIngestBatchRows>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary The rows of a batch with their job state and error, by CSV line; filter with ?state=
+ */
+
+export function useListIngestBatchRows<TData = Awaited<ReturnType<typeof listIngestBatchRows>>, TError = ErrorType<Problem>>(
+ id: string,
+    params?: ListIngestBatchRowsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listIngestBatchRows>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListIngestBatchRowsQueryOptions(id,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
  * @summary An ingest job with its stage runs and errors (submitter, or ingest.read / ingest.admin / admin.pipeline)
  */
 export const getIngestJob = (

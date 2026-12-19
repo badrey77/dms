@@ -15,12 +15,18 @@
  * outbox events, acme ids answered 404/401 on the globex host).
  */
 import { createHash, randomUUID } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import type { INestApplication } from '@nestjs/common';
+import { PDFDocument } from 'pdf-lib';
+import { zipSync } from 'fflate';
 import request from 'supertest';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { loadConfig } from '@dms/config';
 import type {
+  BarcodesRequest,
+  BarcodesResponse,
   CleanupRequest,
   CleanupResponse,
   EventEnvelope,
@@ -44,6 +50,11 @@ import {
   CorePipeEventsAdapter,
   DocumentAccessService,
   AuthorizationService,
+  BlobMaintenanceService,
+  CaptureIngestService,
+  CapturePoller,
+  PlatformVolumesService,
+  parseEmail,
   ContentService,
   EAGER_PAGES,
   NormalizeStage,
@@ -99,6 +110,9 @@ const EICAR = Buffer.from(
   ['X5O!P%@AP[4\\PZX54(P^)7CC)7}$', 'EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*'].join(''),
 );
 
+/** Root of the watched folders in these tests (`CAPTURE_DIR_ROOT`). */
+const CAPTURE_ROOT = mkdtempSync(join(tmpdir(), 'dms-capture-'));
+
 const sha = (b: Uint8Array | string) => createHash('sha256').update(b).digest('hex');
 
 // ---------------------------------------------------------------------------------------------- fakes
@@ -132,6 +146,10 @@ class FakeImaging implements ImagingPort {
   calls = { inspect: 0, render: 0, toPdf: 0, textLayer: 0, cleanup: 0, ocr: 0 };
   /** Last `/ocr` request, and an error to throw on the next `/ocr` call. */
   lastOcr: OcrRequest | undefined;
+  /** Phase 10 (T10.26): `/ocr` calls in flight at once, and the largest number seen. */
+  ocrDelayMs = 0;
+  ocrInflight = 0;
+  ocrMaxInflight = 0;
   ocrFail: Error | undefined;
   failNext: { op: 'inspect' | 'render' | 'textLayer'; error: Error } | undefined;
   /** Slows `render` down (single-flight tests). */
@@ -238,10 +256,33 @@ class FakeImaging implements ImagingPort {
       engine: { name: 'fake', version: '1' },
     };
   }
+  /** Barcodes by page for sources that carry `BARCODES=<json>` (Phase 10). */
+  async barcodes(req: BarcodesRequest): Promise<BarcodesResponse> {
+    const src = await this.source(req);
+    const n = this.pagesOf(src);
+    const m = /BARCODES=(\{[^}]*\})/.exec(src.toString('latin1'));
+    const byPage = (m ? JSON.parse(m[1]!) : {}) as Record<string, string[]>;
+    return {
+      format: 'pdf',
+      pageCount: n,
+      pages: Array.from({ length: n }, (_, i) => ({ pageNo: i + 1, barcodes: (byPage[String(i + 1)] ?? []).map((text) => ({ text, format: 'Code128' })) })),
+      engine: { name: 'fake', version: '1' },
+    };
+  }
   /** Scans read "Scanned contract" (ltr); a source marked ARABIC reads two rtl words. Confidence 0.9, language as asked. */
   async ocr(req: OcrRequest): Promise<OcrResponse> {
     this.calls.ocr++;
     this.lastOcr = req;
+    this.ocrInflight++;
+    this.ocrMaxInflight = Math.max(this.ocrMaxInflight, this.ocrInflight);
+    try {
+      if (this.ocrDelayMs) await new Promise((r) => setTimeout(r, this.ocrDelayMs));
+      return await this.ocrNow(req);
+    } finally {
+      this.ocrInflight--;
+    }
+  }
+  private async ocrNow(req: OcrRequest): Promise<OcrResponse> {
     if (this.ocrFail) {
       const e = this.ocrFail;
       this.ocrFail = undefined;
@@ -479,6 +520,7 @@ beforeAll(async () => {
     KEYCLOAK_PUBLIC_URL: issuer.baseUrl,
     KEYCLOAK_INTERNAL_URL: issuer.baseUrl,
     SECRETS_KEY,
+    CAPTURE_DIR_ROOT: CAPTURE_ROOT,
   });
   app = await createApp({
     env,
@@ -2226,5 +2268,297 @@ describe('Phase 9: auto-filing and review', () => {
     const page = (await ivan.get('/api/v1/review-items?limit=50').expect(200)).body;
     expect(page.items).toHaveLength(50);
     expect(page.count).toBe(3000);
+  });
+});
+
+describe('Phase 10: bulk import, capture sources, e-mail, volumes, GC and scrub, OCR fan-out', () => {
+  let carol: ReturnType<typeof as>;
+  let carolId = '';
+  let gina: ReturnType<typeof as>;
+  let inbox = '';
+  const pdfOf = (tag: string) => Buffer.concat([fixture('text-2p.pdf'), Buffer.from(`\n%${tag}`)]);
+  const zipOf = (files: Record<string, Buffer>) => Buffer.from(zipSync(Object.fromEntries(Object.entries(files).map(([k, v]) => [k, new Uint8Array(v)]))));
+  const submit = (who: ReturnType<typeof as>, csv: string, zip: Buffer | undefined, extra: { dryRun?: boolean; key?: string | null; s3Prefix?: string } = {}) => {
+    let r = who.post('/api/v1/ingest/batches').attach('manifest', Buffer.from(csv), { filename: 'manifest.csv', contentType: 'text/csv' });
+    if (zip) r = r.attach('archive', zip, { filename: 'bulk.zip', contentType: 'application/zip' });
+    if (extra.s3Prefix) r = r.field('s3Prefix', extra.s3Prefix);
+    if (extra.dryRun) r = r.field('dryRun', 'true');
+    if (extra.key !== null && !extra.dryRun) r = r.set('Idempotency-Key', extra.key ?? randomUUID());
+    return r;
+  };
+
+  beforeAll(async () => {
+    const token = await issuer.accessToken('t-acme', { subject: 'carol-p10', name: 'Carol P10' });
+    carolId = (await as(acme, token).get('/api/v1/me').expect(200)).body.user.id as string;
+    await acme.assignRole(carolId, 'admin');
+    carol = as(acme, token);
+    const g = await issuer.accessToken('t-globex', { subject: 'gina-p10', name: 'Gina P10' });
+    gina = as(globex, g);
+    await gina.get('/api/v1/me').expect(200);
+    inbox = (await alice().post('/api/v1/folders').send({ parentId: acme.rootFolderId, name: 'Inbox P10' }).expect(201)).body.id;
+    await carol
+      .post('/api/v1/templates')
+      .send({ key: 'invoice_p10', name: 'Invoice P10', fields: [{ key: 'invoice_no', label: 'Invoice no', type: 'text' }, { key: 'vendor', label: 'Vendor', type: 'text' }] })
+      .expect(201);
+  });
+
+  describe('T10.20 bulk import', () => {
+    const csv = (rows: string[]) => ['file,folder,template,invoice_no,vendor', ...rows].join('\n');
+    let batchId = '';
+    const files = { 'a/one.pdf': pdfOf('p10-one'), 'a/two.pdf': pdfOf('p10-two'), 'three.pdf': pdfOf('p10-three') };
+
+    it('a dry run reports every bad row by CSV line and creates nothing', async () => {
+      const count = async () => Number((await acme.withTenant((trx) => trx.selectFrom('ingest_job').select((eb) => eb.fn.countAll<string>().as('n')).executeTakeFirstOrThrow())).n);
+      const before = await count();
+      const bad = csv([
+        'a/one.pdf,/Inbox P10,invoice_p10,INV-1,Globex',
+        'a/two.pdf,/Inbox P10,Invoce,INV-2,Globex',
+        'missing.pdf,/Inbox P10,,,',
+        'three.pdf,/Nowhere,,,',
+      ]);
+      const r = await submit(alice(), bad, zipOf(files), { dryRun: true }).expect(200);
+      expect(r.body).toMatchObject({ dryRun: true, ok: false, rowCount: 4, batch: null });
+      const texts = r.body.errors.map((e: { text: string }) => e.text);
+      expect(texts[0]).toBe("row 3: unknown template 'Invoce'");
+      expect(texts).toHaveLength(3);
+      expect(r.body.errors.map((e: { line: number }) => e.line)).toEqual([3, 4, 5]);
+      expect(await count()).toBe(before);
+    });
+
+    it('a real run with bad rows is refused as a whole (400 with the row errors)', async () => {
+      const r = await submit(alice(), csv(['a/one.pdf,/Inbox P10,Invoce,,']), zipOf(files)).expect(400);
+      expect(r.body.code).toBe('VALIDATION_FAILED');
+      expect(r.body.errors[0].path).toBe('row 2');
+      expect((await alice().get('/api/v1/ingest/batches').expect(200)).body.items).toHaveLength(0);
+    });
+
+    it('the fixed manifest creates a batch with one job per row; template and values reach the documents', async () => {
+      const good = csv(['a/one.pdf,/Inbox P10,invoice_p10,INV-1,Globex', 'a/two.pdf,/Inbox P10,invoice_p10,INV-2,Acme', 'three.pdf,/Inbox P10,,,']);
+      const key = randomUUID();
+      const r = await submit(alice(), good, zipOf(files), { key }).expect(202);
+      batchId = r.body.batch.id as string;
+      expect(r.headers.location).toBe(`/api/v1/ingest/batches/${batchId}`);
+      expect(r.body).toMatchObject({ dryRun: false, ok: true, rowCount: 3, errors: [], batch: { sourceKind: 'zip', counts: { total: 3 } } });
+      const again = await submit(alice(), good, zipOf(files), { key }).expect(202);
+      expect(again.body.batch.id).toBe(batchId);
+      await queue.drain();
+      const b = (await alice().get(`/api/v1/ingest/batches/${batchId}`).expect(200)).body;
+      expect(b).toMatchObject({ status: 'completed', counts: { total: 3, completed: 3, failed: 0 } });
+      const rows = (await alice().get(`/api/v1/ingest/batches/${batchId}/rows`).expect(200)).body;
+      expect(rows.items.map((x: { lineNo: number; state: string }) => `${x.lineNo}:${x.state}`)).toEqual(['2:completed', '3:completed', '4:completed']);
+      const md = (await alice().get(`/api/v1/documents/${rows.items[0].documentId}/metadata`).expect(200)).body;
+      expect(md.template.key).toBe('invoice_p10');
+      expect(md.values).toMatchObject({ invoice_no: 'INV-1', vendor: 'Globex' });
+      expect((await alice().get(`/api/v1/ingest/batches/${batchId}/rows?state=failed`).expect(200)).body.items).toHaveLength(0);
+      const statuses = core.events.filter((e) => e.type === 'batch.updated' && (e.payload as { batchId: string }).batchId === batchId).map((e) => (e.payload as { status: string }).status);
+      expect(statuses[0]).toBe('running');
+      expect(statuses.at(-1)).toBe('completed');
+      expect(core.audit.some((a) => a.resourceType === 'ingest_batch' && a.resourceId === batchId)).toBe(true);
+    });
+
+    it('rows from an inbox prefix of the staging volume', async () => {
+      await store.put({ bucket: 'dms-staging', key: `tenants/${acme.id}/inbox/drop1/p.pdf` } as never, pdfOf('p10-s3'));
+      const r = await submit(alice(), csv(['p.pdf,/Inbox P10,,,']), undefined, { s3Prefix: 'drop1' }).expect(202);
+      expect(r.body.batch).toMatchObject({ sourceKind: 's3_prefix', counts: { total: 1 } });
+      await queue.drain();
+      expect((await alice().get(`/api/v1/ingest/batches/${r.body.batch.id}`).expect(200)).body.status).toBe('completed');
+    });
+
+    it('other users and workspaces see nothing of the batch', async () => {
+      await as(acme, bobToken).get(`/api/v1/ingest/batches/${batchId}`).expect(404);
+      await as(acme, bobToken).get(`/api/v1/ingest/batches/${batchId}/rows`).expect(404);
+      await gina.get(`/api/v1/ingest/batches/${batchId}`).expect(404);
+      await gina.get(`/api/v1/ingest/batches/${batchId}/rows`).expect(404);
+      await carol.get(`/api/v1/ingest/batches/${batchId}`).expect(200);
+    });
+  });
+
+  describe('T10.21 capture sources, watched folders and separator sheets', () => {
+    const dir = join(CAPTURE_ROOT, 'scanner1');
+    let sourceId = '';
+    const separatorPdf = async (tag: string) => {
+      const doc = await PDFDocument.create();
+      for (let i = 0; i < 5; i++) doc.addPage([200, 200]);
+      // The fake sidecar reads its marker from the bytes (a comment after %%EOF, which PDF readers ignore).
+      return Buffer.concat([Buffer.from(await doc.save({ useObjectStreams: false })), Buffer.from(`\n%${tag} PAGES=5 BARCODES={"2":["DMS-SEPARATOR"],"4":["DMS-SEPARATOR"]}\n`)]);
+    };
+    const age = (p: string) => utimesSync(p, new Date(Date.now() - 60_000), new Date(Date.now() - 60_000));
+
+    it('CRUD needs the pipeline admin right; secrets are never returned', async () => {
+      mkdirSync(dir, { recursive: true });
+      await alice().get('/api/v1/capture-sources').expect(403);
+      await carol.post('/api/v1/capture-sources').send({ name: 'bad', config: { kind: 'directory', path: '../etc' }, targetFolderId: inbox }).expect(400);
+      await carol.post('/api/v1/capture-sources').send({ name: 'ghost', config: { kind: 'directory', path: 'scanner1' }, targetFolderId: randomUUID() }).expect(400);
+      const r = await carol.post('/api/v1/capture-sources').send({ name: 'Scanner 1', config: { kind: 'directory', path: 'scanner1' }, targetFolderId: inbox, pollSeconds: 5 }).expect(201);
+      sourceId = r.body.id as string;
+      expect(r.body).toMatchObject({ kind: 'directory', enabled: true, lastPollAt: null });
+      const m = await carol
+        .post('/api/v1/capture-sources')
+        .send({ name: 'Mailbox', config: { kind: 'imap', host: 'greenmail', port: 3143, secure: false, username: 'demo', mailbox: 'INBOX' }, secret: 'demo-secret', targetFolderId: inbox, enabled: false })
+        .expect(201);
+      expect(JSON.stringify(m.body)).not.toContain('demo-secret');
+      const stored = await acme.withTenant((trx) => trx.selectFrom('capture_source').select('secret_ref').where('id', '=', m.body.id).executeTakeFirstOrThrow());
+      expect(stored.secret_ref).not.toContain('demo-secret');
+      expect((await carol.get('/api/v1/capture-sources').expect(200)).body.items).toHaveLength(2);
+      await gina.get(`/api/v1/capture-sources/${sourceId}`).expect(403);
+      expect(core.audit.filter((a) => a.resourceType === 'capture_source').length).toBeGreaterThanOrEqual(2);
+    });
+
+    it('a scanned PDF with two separator sheets becomes three documents; the file is moved and never ingested twice', async () => {
+      const pdf = await separatorPdf('p10-batch');
+      writeFileSync(join(dir, 'batch.pdf'), pdf);
+      let reports = await app.get(CapturePoller).pollTenant(acme.id, { sourceId });
+      expect(JSON.stringify(reports)).not.toContain('"ingested":1');
+      age(join(dir, 'batch.pdf'));
+      reports = await app.get(CapturePoller).pollTenant(acme.id, { sourceId });
+      expect(JSON.stringify(reports)).toContain('"ingested":1');
+      expect(readdirSync(dir)).toEqual(['processed']);
+      await queue.drain();
+      const s = (await carol.get(`/api/v1/capture-sources/${sourceId}`).expect(200)).body;
+      expect(s).toMatchObject({ lastStatus: 'ok', lastError: null });
+      const jobs = await acme.withTenant((trx) => trx.selectFrom('ingest_job').select(['status', 'source']).where('source', '=', 'scan').execute());
+      expect(jobs).toHaveLength(3);
+      expect(jobs.every((j) => j.status === 'completed')).toBe(true);
+      // Nothing left to ingest: a second poll finds no new item.
+      await app.get(CapturePoller).pollTenant(acme.id, { sourceId });
+      expect((await acme.withTenant((trx) => trx.selectFrom('ingest_job').select('id').where('source', '=', 'scan').execute())).length).toBe(3);
+    });
+  });
+
+  describe('T10.22 e-mail: the message, its body and its attachments', () => {
+    const mime = (messageId: string) =>
+      [
+        `Message-ID: <${messageId}>`,
+        'From: Supplier <supplier@globex.example>',
+        'To: demo@acme.test',
+        'Subject: Invoice March',
+        'Date: Mon, 02 Mar 2026 10:00:00 +0000',
+        'MIME-Version: 1.0',
+        'Content-Type: multipart/mixed; boundary="b1"',
+        '',
+        '--b1',
+        'Content-Type: text/plain; charset=utf-8',
+        '',
+        'Please find the invoice and the delivery note attached.',
+        '--b1',
+        'Content-Type: application/pdf; name="invoice.pdf"',
+        'Content-Disposition: attachment; filename="invoice.pdf"',
+        'Content-Transfer-Encoding: base64',
+        '',
+        pdfOf(`p10-mail-invoice-${messageId}`).toString('base64'),
+        '--b1',
+        'Content-Type: application/pdf; name="delivery.pdf"',
+        'Content-Disposition: attachment; filename="delivery.pdf"',
+        'Content-Transfer-Encoding: base64',
+        '',
+        pdfOf(`p10-mail-delivery-${messageId}`).toString('base64'),
+        '--b1--',
+        '',
+      ].join('\r\n');
+
+    it('stores the .eml and each attachment as its own document linked attachment_of; replays are skipped by Message-ID', async () => {
+      const r = await carol.post('/api/v1/capture-sources').send({ name: 'Mail P10', config: { kind: 'imap', host: 'localhost', port: 3143, secure: false, username: 'demo', mailbox: 'INBOX' }, secret: 's', targetFolderId: inbox, enabled: false }).expect(201);
+      const src = { id: r.body.id, tenantId: acme.id, name: 'Mail P10', kind: 'imap', config: r.body.config, secretRef: null, targetFolderId: inbox, runAsUserId: carolId, pollSeconds: 10 } as never;
+      const mail = await parseEmail(Buffer.from(mime('m1@example')));
+      expect(mail.attachments.map((a) => a.filename)).toEqual(['invoice.pdf', 'delivery.pdf']);
+      const ingest = app.get(CaptureIngestService);
+      const res = await ingest.ingestEmail(src, mail);
+      expect(JSON.stringify(res)).toContain('ingested');
+      await queue.drain();
+      const links = await acme.withTenant((trx) => trx.selectFrom('document_link').select(['from_document_id', 'to_document_id', 'link_type']).where('link_type', '=', 'attachment_of').execute());
+      expect(links).toHaveLength(2);
+      expect(new Set(links.map((l) => l.to_document_id)).size).toBe(1);
+      // The message itself is not classified (its body lists "invoice.pdf"); the attachments are.
+      const classify = await acme.withTenant((trx) =>
+        trx
+          .selectFrom('ingest_stage_run as s')
+          .innerJoin('ingest_job as j', 'j.id', 's.job_id')
+          .select(['s.status', 's.output', kSql<boolean>`j.options -> 'link' is null`.as('isMessage')])
+          .where('j.source', '=', 'email')
+          .where('s.stage', '=', 'classify')
+          .execute(),
+      );
+      const message = classify.filter((c) => c.isMessage);
+      expect(message).toHaveLength(1);
+      expect(message[0]!.status).toBe('skipped');
+      expect(JSON.stringify(message[0]!.output)).toContain('e-mail message is not classified');
+      expect(JSON.stringify(await ingest.ingestEmail(src, mail))).toContain('skipped');
+      const mails = await acme.withTenant((trx) => trx.selectFrom('ingest_job').select('id').where('source', '=', 'email').execute());
+      expect(mails).toHaveLength(3);
+    });
+  });
+
+  describe('T10.24 volume stats, T10.25 GC and scrub', () => {
+    it('volume stats: bytes and objects per volume and tenant; capacity gives a fill ratio', async () => {
+      const svc = app.get(PlatformVolumesService);
+      const stats = await svc.stats();
+      const vol = stats.items.find((v) => v.objectCount > 0)!;
+      expect(vol.usedBytes).toBeGreaterThan(0);
+      expect(vol.tenants.find((x) => x.slug === 'acme')!.objectCount).toBeGreaterThan(0);
+      expect(vol.tenants.reduce((a, x) => a + x.usedBytes, 0)).toBe(vol.usedBytes);
+      expect(vol.capacityBytes).toBeNull();
+      const updated = await svc.update(vol.volumeId, { capacityBytes: 1_000_000 });
+      expect(updated.capacityBytes).toBe(1_000_000);
+      expect((await svc.stats()).items.find((v) => v.volumeId === vol.volumeId)!.fillRatio).toBeGreaterThan(0);
+    });
+
+    it('GC deletes unreferenced blobs after the grace period; scrub finds a damaged object', async () => {
+      const m = app.get(BlobMaintenanceService);
+      const vol = await acme.withTenant((trx) => trx.selectFrom('file_blob').select(['volume_id', 'storage_key']).limit(1).executeTakeFirstOrThrow());
+      const volume = await acme.withTenant((trx) => kSql<{ bucket: string }>`select bucket from volume_info where id = ${vol.volume_id}::uuid`.execute(trx));
+      const bucket = volume.rows[0]!.bucket;
+      const orphan = async (tag: string, ageHours: number) => {
+        const data = Buffer.from(`orphan ${tag}`);
+        const hash = sha(data);
+        const key = `tenants/${acme.id}/blobs/${hash.slice(0, 2)}/${hash}`;
+        await store.put({ bucket, key } as never, data);
+        await acme.withTenant((trx) =>
+          kSql`insert into file_blob (tenant_id, sha256, volume_id, storage_key, size_bytes, mime, scan_status, created_at)
+               values (${acme.id}::uuid, ${hash}, ${vol.volume_id}::uuid, ${key}, ${data.length}, 'text/plain', 'not_scanned', now() - make_interval(hours => ${ageHours}))`.execute(trx),
+        );
+        return { hash, key };
+      };
+      const old = await orphan('old', 48);
+      const fresh = await orphan('fresh', 1);
+      const run = await m.runGc(acme.id, { graceHours: 24 });
+      expect(run.status).toBe('ok');
+      expect(JSON.stringify(run.stats)).toContain('"deleted":1');
+      expect(await store.head({ bucket, key: old.key } as never)).toBeNull();
+      expect(await store.head({ bucket, key: fresh.key } as never)).not.toBeNull();
+      await store.put({ bucket, key: fresh.key } as never, Buffer.from('bit rot'));
+      const scrub = await m.runScrub(acme.id, { sample: 10_000 });
+      expect(scrub.status).toBe('error');
+      expect(JSON.stringify(scrub.stats)).toContain(fresh.hash);
+    });
+
+    it('tenant admins see the runs; others are refused; platform sees the last run of each tenant', async () => {
+      const runs = (await carol.get('/api/v1/admin/maintenance').expect(200)).body.items as { kind: string }[];
+      expect(runs.map((r) => r.kind)).toEqual(expect.arrayContaining(['gc', 'scrub']));
+      await alice().get('/api/v1/admin/maintenance').expect(403);
+      await carol.post('/api/v1/admin/maintenance/gc/run').expect(202);
+      await carol.post('/api/v1/admin/maintenance/vacuum/run').expect(400);
+      const last = (await app.get(PlatformVolumesService).maintenance()).items.find((t) => t.slug === 'acme')!;
+      expect(last.gc?.kind).toBe('gc');
+      expect(last.scrub?.kind).toBe('scrub');
+    });
+  });
+
+  describe('T10.26 OCR fan-out', () => {
+    it('the pages of a scan are read in parallel chunks and joined before the next stage', async () => {
+      imaging.ocrDelayMs = 40;
+      imaging.ocrMaxInflight = 0;
+      const callsBefore = imaging.calls.ocr;
+      const created = await ingestWith(await upload(Buffer.concat([fixture('scan.png'), Buffer.from('\nNOTEXT PAGES=8 %p10-ocr')]), 'eight.png', 'image/png'));
+      await queue.drain();
+      imaging.ocrDelayMs = 0;
+      const j = await job(created.id);
+      expect(j.status).toBe('completed');
+      expect(imaging.calls.ocr - callsBefore).toBe(4);
+      expect(imaging.ocrMaxInflight).toBeGreaterThan(1);
+    });
+  });
+
+  it('cleanup of the temporary capture root', () => {
+    if (existsSync(CAPTURE_ROOT)) rmSync(CAPTURE_ROOT, { recursive: true, force: true });
   });
 });
