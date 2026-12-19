@@ -235,6 +235,32 @@ class OcrResponse(_Model):
     engine: EngineInfo
 
 
+class BarcodesRequest(_Model):
+    """Decode every 1D/2D barcode of the requested pages (T10.21: separator sheets, classification and extraction hints)."""
+
+    source: ObjectRef
+    #: 1-based page numbers; omitted = all pages (bounded by settings).
+    pages: list[Annotated[int, Field(ge=1)]] | None = Field(default=None, max_length=5000)
+
+
+class DecodedBarcode(_Model):
+    text: str
+    #: Symbology as zxing names it (`Code128`, `QRCode`, `EAN13`, ...).
+    format: str
+
+
+class BarcodePage(_Model):
+    pageNo: Annotated[int, Field(ge=1)]
+    barcodes: list[DecodedBarcode]
+
+
+class BarcodesResponse(_Model):
+    format: Literal["pdf", "tiff", "jpeg", "png"]
+    pageCount: Annotated[int, Field(ge=0)]
+    pages: list[BarcodePage]
+    engine: EngineInfo
+
+
 #: Models with a committed JSON Schema in `schemas/` (file stem -> model).
 CONTRACT_MODELS: dict[str, type[BaseModel]] = {
     "inspect-request": InspectRequest,
@@ -249,4 +275,6 @@ CONTRACT_MODELS: dict[str, type[BaseModel]] = {
     "cleanup-response": CleanupResponse,
     "ocr-request": OcrRequest,
     "ocr-response": OcrResponse,
+    "barcodes-request": BarcodesRequest,
+    "barcodes-response": BarcodesResponse,
 }

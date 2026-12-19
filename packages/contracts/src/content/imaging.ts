@@ -206,22 +206,6 @@ export const OcrResponse = z.object({
 });
 export type OcrResponse = z.infer<typeof OcrResponse>;
 
-/** Contract models by committed schema file stem (`<stem>.schema.json`). */
-export const IMAGING_CONTRACT = {
-  'inspect-request': InspectRequest,
-  'inspect-response': InspectResponse,
-  'render-request': RenderRequest,
-  'render-response': RenderResponse,
-  'to-pdf-request': ToPdfRequest,
-  'to-pdf-response': ToPdfResponse,
-  'text-layer-request': TextLayerRequest,
-  'text-layer-response': TextLayerResponse,
-  'cleanup-request': CleanupRequest,
-  'cleanup-response': CleanupResponse,
-  'ocr-request': OcrRequest,
-  'ocr-response': OcrResponse,
-} as const;
-
 /**
  * Barcodes (T10.21): every 1D/2D code found on the requested pages (default: all, bounded by the sidecar), decoded from a
  * raster of the page. Used for separator sheets and for classification and extraction hints (Phase 9 gap).
@@ -249,3 +233,22 @@ export const BarcodesResponse = z.object({
   engine: ImagingEngine,
 });
 export type BarcodesResponse = z.infer<typeof BarcodesResponse>;
+
+/** Contract models by committed schema file stem (`<stem>.schema.json`). */
+export const IMAGING_CONTRACT = {
+  'inspect-request': InspectRequest,
+  'inspect-response': InspectResponse,
+  'render-request': RenderRequest,
+  'render-response': RenderResponse,
+  'to-pdf-request': ToPdfRequest,
+  'to-pdf-response': ToPdfResponse,
+  'text-layer-request': TextLayerRequest,
+  'text-layer-response': TextLayerResponse,
+  'cleanup-request': CleanupRequest,
+  'cleanup-response': CleanupResponse,
+  'ocr-request': OcrRequest,
+  'ocr-response': OcrResponse,
+  'barcodes-request': BarcodesRequest,
+  'barcodes-response': BarcodesResponse,
+} as const;
+

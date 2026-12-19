@@ -1,0 +1,103 @@
+{
+  "$defs": {
+    "BarcodePage": {
+      "additionalProperties": false,
+      "properties": {
+        "barcodes": {
+          "items": {
+            "$ref": "#/$defs/DecodedBarcode"
+          },
+          "title": "Barcodes",
+          "type": "array"
+        },
+        "pageNo": {
+          "minimum": 1,
+          "title": "Pageno",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "pageNo",
+        "barcodes"
+      ],
+      "title": "BarcodePage",
+      "type": "object"
+    },
+    "DecodedBarcode": {
+      "additionalProperties": false,
+      "properties": {
+        "format": {
+          "title": "Format",
+          "type": "string"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "text",
+        "format"
+      ],
+      "title": "DecodedBarcode",
+      "type": "object"
+    },
+    "EngineInfo": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "version": {
+          "title": "Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "version"
+      ],
+      "title": "EngineInfo",
+      "type": "object"
+    }
+  },
+  "$id": "https://dms.local/schemas/imaging/barcodes-response.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "engine": {
+      "$ref": "#/$defs/EngineInfo"
+    },
+    "format": {
+      "enum": [
+        "pdf",
+        "tiff",
+        "jpeg",
+        "png"
+      ],
+      "title": "Format",
+      "type": "string"
+    },
+    "pageCount": {
+      "minimum": 0,
+      "title": "Pagecount",
+      "type": "integer"
+    },
+    "pages": {
+      "items": {
+        "$ref": "#/$defs/BarcodePage"
+      },
+      "title": "Pages",
+      "type": "array"
+    }
+  },
+  "required": [
+    "format",
+    "pageCount",
+    "pages",
+    "engine"
+  ],
+  "title": "BarcodesResponse",
+  "type": "object"
+}
