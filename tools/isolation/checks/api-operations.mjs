@@ -27,6 +27,7 @@ function pick(ids) {
     'saved-searches': ids.savedSearches?.[0] ?? randomUUID(),
     stamps: ids.stamps?.[0] ?? randomUUID(),
     operations: ids.operations?.[0] ?? randomUUID(),
+    'review-items': ids.reviewItems?.[0] ?? randomUUID(),
   };
 }
 
@@ -70,6 +71,13 @@ function bodyFor(opId, ids) {
     createAnnotation: { type: 'rectangle', geometry: { page: 1, x: 0.1, y: 0.1, w: 0.2, h: 0.2 } },
     updateAnnotation: { color: '#000000' },
     updateStamp: { label: 'probe' },
+    // Phase 9 (T9.20-T9.23)
+    testClassificationRules: { documentId: ids.documents[0] },
+    saveReviewDraft: { values: {} },
+    reclassifyReviewItem: { templateId: ids.templates?.[0] ?? randomUUID() },
+    captureReviewValue: { fieldKey: 'probe', page: 1, x: 0.1, y: 0.1 },
+    submitReviewItem: {},
+    rejectReviewItem: { reason: 'tenant isolation probe' },
     createNamedAcl: { name: `probe-${randomUUID().slice(0, 8)}`, entries: [{ principalType: 'user', principalId: user, rights: ['readMeta'] }] },
   };
   return b[opId];

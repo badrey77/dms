@@ -34,7 +34,7 @@ function psql(user, ...statements) {
   const out = execFileSync(
     'docker',
     [...COMPOSE, 'exec', '-T', 'postgres', 'psql', `postgresql://${user}:${pw}@localhost:5432/dms`, '-v', 'ON_ERROR_STOP=1', '-tAq', ...statements.flatMap((x) => ['-c', x])],
-    { encoding: 'utf8' },
+    { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 },
   );
   return out.trim().split(/\r?\n/).filter(Boolean);
 }
@@ -90,6 +90,9 @@ async function collectIds(admin) {
       break;
     }
   }
+  // Phase 9: review items (the admin role holds review.process); an empty queue falls back to a random id.
+  const review = await raw(admin, 'GET', '/api/v1/review-items?status=all&limit=5');
+  ids.reviewItems = review.status === 200 ? review.json.items.map((i) => i.id) : [];
   return ids;
 }
 

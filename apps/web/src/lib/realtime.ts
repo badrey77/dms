@@ -1,6 +1,9 @@
 import { REALTIME_STREAM_URL, getGetPipelineStatsQueryKey, getIngestJobQueryKey, type IngestJob } from '@dms/api-client';
 import type { QueryClient } from '@tanstack/react-query';
+import { invalidateReview } from '../features/review/queries';
 import { invalidateDocument, invalidateFolder } from '../features/documents/queries';
+
+/** `review.updated {reviewItemId, documentId, kind, status}` (docs/planning/phase9-interfaces.md ง4): refreshes the review queue, the badge and an open item. */
 
 /** `GET /me/stream` messages (docs/planning/phase8-interfaces.md ยง8). Ids only: the client re-reads what changed. */
 interface IngestUpdated {
@@ -75,6 +78,7 @@ export function startRealtime(qc: QueryClient, opts: RealtimeOptions = {}): () =
     void qc.invalidateQueries({ queryKey: getGetPipelineStatsQueryKey() });
     if (m.documentId) void invalidateDocument(qc, m.documentId);
   };
+  const onReview: Listener = () => void invalidateReview(qc);
   const onDocument: Listener = (e) => {
     const m = parse<DocumentChanged>(e);
     if (!m) return;
@@ -92,6 +96,7 @@ export function startRealtime(qc: QueryClient, opts: RealtimeOptions = {}): () =
     const es = create(url);
     source = es;
     es.addEventListener('ingest.updated', onIngest);
+    es.addEventListener('review.updated', onReview);
     es.addEventListener('document.changed', onDocument);
     es.addEventListener('folder.changed', onFolder);
     es.addEventListener('resync', refreshActive);

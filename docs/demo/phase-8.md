@@ -28,8 +28,6 @@ bytes, git-ignored; `--skip-big` skips it). Fixtures in `tools/demo/fixtures/`: 
    area. Expected: the upload drawer opens with the current folder as destination; the OCR language reads "Inherited" (pick another to override).
    Choose **Upload 2 files**. While files are being sent the drawer's button reads **Stop and close** (it cancels the transfers);
    once they are sent it reads **Close**, and the jobs go on without the drawer.
-   Choose **Upload 2 files**. While files are being sent the drawer's button reads **Stop and close** (it cancels the transfers);
-   once they are sent it reads **Close**, and the jobs go on without the drawer.
 2. Open **My imports**. Expected: each job shows its stages live (scan, register, normalize, cleanup, ocr, ...) without
    reloading. Behind it, `GET /api/v1/me/stream` is a server-sent event stream (`ingest.updated`, `document.changed`,
    `folder.changed`); only the submitter and pipeline admins see an import.

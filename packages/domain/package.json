@@ -37,6 +37,11 @@
       "types": "./dist/metadata.d.ts",
       "default": "./dist/metadata.js"
     },
+    "./autofile": {
+      "@dms/source": "./src/autofile.ts",
+      "types": "./dist/autofile.d.ts",
+      "default": "./dist/autofile.js"
+    },
     "./search-query": {
       "@dms/source": "./src/search-query.ts",
       "types": "./dist/search-query.d.ts",

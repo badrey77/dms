@@ -176,6 +176,7 @@ async function view(r: WithEtag<DocumentMetadata>, signal?: AbortSignal): Promis
       documentId: m.documentId,
       template: m.template && template ? { ...m.template, fields } : null,
       values: toFormValues(fields, m.values, m.users),
+      provenance: m.provenance ?? {},
       tags: m.tags,
       metadataVersion: m.metadataVersion,
       updatedAt: m.updatedAt ?? null,

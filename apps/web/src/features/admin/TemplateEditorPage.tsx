@@ -22,6 +22,7 @@ import {
   Icon,
   IconButton,
   Link,
+  LinkButton,
   Option,
   Select,
   Spinner,
@@ -559,6 +560,12 @@ function Editor({ loaded }: { loaded: WithEtag<FormTemplate> | null }) {
         }
         actions={
           <>
+            {!isNew && loaded && (
+              <LinkButton href={`/admin/templates/${encodeURIComponent(loaded.data.id)}/autofile`}>
+                <Icon name="activity" />
+                {t('rules.open')}
+              </LinkButton>
+            )}
             <Button onPress={() => setPreview(true)}>
               <Icon name="search" />
               {t('templates.preview')}

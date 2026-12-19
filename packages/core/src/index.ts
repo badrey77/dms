@@ -226,3 +226,9 @@ export { SearchIndexer, SEARCH_REINDEX, SEARCH_EVENT_TYPES, projectFields } from
 export { SearchCompiler, type SearchCatalog, type CompiledSearch } from './search/search-compiler.js';
 export { SEARCH_PROVIDER } from './search/tokens.js';
 export { DocumentLinksService } from './repository/links.service.js';
+
+// Auto-filing and review (Phase 9)
+export { AutoFileService, LOOKUP_PORT, NOOP_LOOKUP, type LookupPort, type TemplateBundle, type FieldBundle } from './pipeline/autofile/autofile.service.js';
+export { ReviewService, REVIEW_PERMISSION, type ReviewResult } from './pipeline/autofile/review.service.js';
+export { ClassificationAdminService } from './pipeline/autofile/classification-admin.service.js';
+export { ClassifyStage, ExtractStage, ValidateStage, type ClassifyOutput, type ExtractOutput, type ProposedPayload } from './pipeline/stages/autofile.stages.js';

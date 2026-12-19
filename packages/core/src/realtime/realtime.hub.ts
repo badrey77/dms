@@ -10,6 +10,7 @@ import { REALTIME_CHANNEL, type RealtimeNotice } from './realtime.notifier.js';
 /** What a stream client receives (SSE `event:` name and JSON `data:`). Thin: ids only, the client re-reads. */
 export type RealtimeMessage =
   | { event: 'ingest.updated'; data: { jobId: string; kind: 'stage_changed' | 'completed' | 'failed'; stage: string | null; status: string | null; documentId: string | null } }
+  | { event: 'review.updated'; data: { reviewItemId: string; documentId: string; kind: string; status: string } }
   | { event: 'document.changed'; data: { documentId: string; folderIds: string[]; type: string } }
   | { event: 'folder.changed'; data: { folderId: string; parentIds: string[]; type: string } }
   | { event: 'resync'; data: { reason: string } };
@@ -124,10 +125,12 @@ export class RealtimeHub implements OnApplicationShutdown {
     }
     const set = this.#byTenant.get(n.t);
     if (!set) return;
-    const key = n.k === 'ingest' ? `i:${n.j}` : n.k === 'document' ? `d:${n.d}` : `f:${n.f}`;
+    const key = n.k === 'ingest' ? `i:${n.j}` : n.k === 'document' ? `d:${n.d}` : n.k === 'review' ? `r:${n.r}` : `f:${n.f}`;
     for (const e of set) {
       // Cheap, DB-free checks first: an ingest update is for the submitter and pipeline admins only.
       if (n.k === 'ingest' && n.u !== e.sub.principal.userId && !canSeeAllIngest(e.sub.principal)) continue;
+      // Review updates go to reviewers only (the ACL check follows at flush).
+      if (n.k === 'review' && !e.sub.principal.permissions.includes('review.process')) continue;
       if (e.pending.size >= MAX_PENDING) {
         e.pending.clear();
         e.sub.send({ event: 'resync', data: { reason: 'too many changes' } });
@@ -162,6 +165,8 @@ export class RealtimeHub implements OnApplicationShutdown {
     for (const n of notices) {
       if (n.k === 'ingest') {
         e.sub.send({ event: 'ingest.updated', data: { jobId: n.j, kind: n.e, stage: n.s ?? null, status: n.st ?? n.e, documentId: n.d ?? null } });
+      } else if (n.k === 'review') {
+        if (readable?.has(n.a)) e.sub.send({ event: 'review.updated', data: { reviewItemId: n.r, documentId: n.d, kind: n.e, status: n.st } });
       } else if (readable?.has(n.a)) {
         e.sub.send(
           n.k === 'document'

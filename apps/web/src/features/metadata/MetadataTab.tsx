@@ -128,6 +128,15 @@ function Details({ doc, meta }: { doc: Document; meta: WithEtag<MetadataView> })
   const [changingTo, setChangingTo] = useState<string | null>(null);
   const templates = useTemplates();
   const template = meta.data.template;
+  // Where a value came from, as text (values typed in this form carry no note).
+  const annotations: Record<string, string> = {};
+  for (const [key, p] of Object.entries(meta.data.provenance)) {
+    if (p.source === 'user') continue;
+    annotations[key] =
+      p.source === 'extraction' && p.confidence !== null
+        ? t('metadata.source.extractionConfidence', { percent: Math.round(p.confidence * 100) })
+        : t(`metadata.source.${p.source}`);
+  }
 
   const change = useMutation({
     mutationFn: ({ templateId, mapping }: { templateId: string; mapping: Record<string, string> }) =>
@@ -196,7 +205,7 @@ function Details({ doc, meta }: { doc: Document; meta: WithEtag<MetadataView> })
           <FieldsEditor key={`${template.id}:${meta.data.metadataVersion}`} documentId={doc.id} meta={meta} onDone={() => setEditing(false)} />
         ) : (
           <>
-            <DynamicFieldsView fields={template.fields} values={meta.data.values} locale={i18n.language} messages={messages} />
+            <DynamicFieldsView fields={template.fields} values={meta.data.values} locale={i18n.language} messages={messages} annotations={annotations} />
             {canEdit && (
               <Button className="self-start" onPress={() => setEditing(true)}>
                 <Icon name="pencil" />

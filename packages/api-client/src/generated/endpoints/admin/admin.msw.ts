@@ -32,9 +32,17 @@ import type {
   PipelineStats,
   ResourceAcl,
   Role,
-  RoleList
+  RoleList,
+  RuleSetPage,
+  RuleTestResult
 } from '../../model';
 
+
+export const getListClassificationRulesResponseMock = (overrideResponse: Partial< RuleSetPage > = {}): RuleSetPage => ({items: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({classificationRules: faker.helpers.arrayElement([{barcodes: faker.helpers.arrayElement([Array.from({ length: faker.number.int({ min: 1, max: 20 }) }, (_, i) => i + 1).map(() => ({confidence: faker.helpers.arrayElement([faker.number.float({min: 0, max: 1, fractionDigits: 2}), undefined]), pattern: faker.string.alpha({length: {min: 1, max: 200}})})), undefined]), keywords: faker.helpers.arrayElement([Array.from({ length: faker.number.int({ min: 1, max: 100 }) }, (_, i) => i + 1).map(() => ({kind: faker.helpers.arrayElement([faker.helpers.arrayElement(['keyword','regex'] as const), undefined]), pages: faker.helpers.arrayElement([Array.from({ length: faker.number.int({ min: 1, max: 50 }) }, (_, i) => i + 1).map(() => (faker.number.int({min: 1, max: 9007199254740991}))), undefined]), pattern: faker.string.alpha({length: {min: 1, max: 200}}), weight: faker.helpers.arrayElement([faker.number.float({min: 0.01, max: 100, fractionDigits: 2}), undefined])})), undefined]), sources: faker.helpers.arrayElement([Array.from({ length: faker.number.int({ min: 1, max: 50 }) }, (_, i) => i + 1).map(() => ({confidence: faker.helpers.arrayElement([faker.number.float({min: 0, max: 1, fractionDigits: 2}), undefined]), folderId: faker.helpers.arrayElement([faker.string.uuid(), undefined]), origin: faker.helpers.arrayElement([faker.helpers.arrayElement(['upload','scan','email','form','bulk','api','mobile'] as const), undefined])})), undefined]), target: faker.helpers.arrayElement([faker.number.float({min: 0.01, max: 10000, fractionDigits: 2}), undefined]), threshold: faker.helpers.arrayElement([faker.number.float({min: 0, max: 1, fractionDigits: 2}), undefined])},null,]), extractionHints: faker.helpers.arrayElement([{duplicateKey: faker.helpers.arrayElement([Array.from({ length: faker.number.int({ min: 1, max: 5 }) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 1, max: 63}}))), undefined]), minConfidence: faker.helpers.arrayElement([faker.number.float({min: 0, max: 1, fractionDigits: 2}), undefined])},null,]), key: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.string.alpha({length: {min: 10, max: 20}}), status: faker.helpers.arrayElement(['draft','active','retired'] as const), templateId: faker.string.uuid()})), ...overrideResponse})
+
+export const getTestClassificationRulesResponseMock = (overrideResponse: Partial< RuleTestResult > = {}): RuleTestResult => ({best: faker.helpers.arrayElement([{confidence: faker.number.float({min: 0, max: 1, fractionDigits: 2}), key: faker.string.alpha({length: {min: 10, max: 20}}), matches: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({kind: faker.helpers.arrayElement(['keyword','regex','source','barcode'] as const), page: faker.helpers.arrayElement([faker.number.int({min: -9007199254740991, max: 9007199254740991}), undefined]), rule: faker.string.alpha({length: {min: 10, max: 20}}), weight: faker.number.float({min: undefined, max: undefined, fractionDigits: 2})})), name: faker.string.alpha({length: {min: 10, max: 20}}), templateId: faker.string.uuid(), threshold: faker.number.float({min: 0, max: 1, fractionDigits: 2})},null,]), candidates: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({confidence: faker.number.float({min: 0, max: 1, fractionDigits: 2}), key: faker.string.alpha({length: {min: 10, max: 20}}), matches: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({kind: faker.helpers.arrayElement(['keyword','regex','source','barcode'] as const), page: faker.helpers.arrayElement([faker.number.int({min: -9007199254740991, max: 9007199254740991}), undefined]), rule: faker.string.alpha({length: {min: 10, max: 20}}), weight: faker.number.float({min: undefined, max: undefined, fractionDigits: 2})})), name: faker.string.alpha({length: {min: 10, max: 20}}), templateId: faker.string.uuid(), threshold: faker.number.float({min: 0, max: 1, fractionDigits: 2})})), documentId: faker.string.uuid(), templateId: faker.helpers.arrayElement([faker.string.uuid(),null,]), values: faker.helpers.arrayElement([{
+        [faker.string.alphanumeric(5)]: {bbox: faker.helpers.arrayElement([{h: faker.number.float({min: 0, max: 1, fractionDigits: 2}), page: faker.number.int({min: 1, max: 9007199254740991}), w: faker.number.float({min: 0, max: 1, fractionDigits: 2}), x: faker.number.float({min: 0, max: 1, fractionDigits: 2}), y: faker.number.float({min: 0, max: 1, fractionDigits: 2})},null,]), confidence: faker.number.float({min: 0, max: 1, fractionDigits: 2}), error: faker.helpers.arrayElement([faker.helpers.arrayElement([{code: faker.string.alpha({length: {min: 10, max: 20}}), message: faker.string.alpha({length: {min: 10, max: 20}})},null,]), undefined]), raw: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), source: faker.helpers.arrayElement(['extraction','review','manifest'] as const), value: faker.helpers.arrayElement([null,])}
+      },null,]), ...overrideResponse})
 
 export const getListAdminFoldersResponseMock = (overrideResponse: Partial< AdminFolderTree > = {}): AdminFolderTree => ({items: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({aclId: faker.string.uuid(), aclName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), adminCanRead: faker.datatype.boolean(), callerRights: faker.helpers.arrayElements(['readMeta','readContent','download','annotate','editMeta','editContent','create','delete','manageAcl','viewUnredacted','redact','startWorkflow','manageRecords'] as const), depth: faker.number.int({min: -9007199254740991, max: 9007199254740991}), entries: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({preset: faker.helpers.arrayElement([faker.helpers.arrayElement(['viewer','reader','contributor','editor','owner'] as const),null,]), principal: {displayName: faker.string.alpha({length: {min: 10, max: 20}}), id: faker.helpers.arrayElement([faker.string.uuid(),null,]), secondary: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), status: faker.helpers.arrayElement([faker.helpers.arrayElement(['active','disabled'] as const),null,]), type: faker.helpers.arrayElement(['user','group','role','everyone'] as const)}, rights: faker.helpers.arrayElements(['readMeta','readContent','download','annotate','editMeta','editContent','create','delete','manageAcl','viewUnredacted','redact','startWorkflow','manageRecords'] as const)})), id: faker.string.uuid(), inherited: faker.datatype.boolean(), name: faker.string.alpha({length: {min: 10, max: 20}}), parentId: faker.helpers.arrayElement([faker.string.uuid(),null,]), path: faker.string.alpha({length: {min: 10, max: 20}})})), truncated: faker.datatype.boolean(), ...overrideResponse})
 
@@ -80,6 +88,30 @@ export const getUpdateUserResponseMock = (overrideResponse: Partial< AdminUser >
 
 export const getSetUserRolesResponseMock = (overrideResponse: Partial< AdminUser > = {}): AdminUser => ({createdAt: `${faker.date.past().toISOString().split('.')[0]}Z`, deactivatedAt: faker.helpers.arrayElement([`${faker.date.past().toISOString().split('.')[0]}Z`,null,]), displayName: faker.string.alpha({length: {min: 10, max: 20}}), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), groups: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), name: faker.string.alpha({length: {min: 10, max: 20}}), source: faker.helpers.arrayElement(['local','idp','scim'] as const)})), id: faker.string.uuid(), lastLoginAt: faker.helpers.arrayElement([`${faker.date.past().toISOString().split('.')[0]}Z`,null,]), permissions: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), roles: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), key: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.string.alpha({length: {min: 10, max: 20}})})), rowVersion: faker.number.int({min: -9007199254740991, max: 9007199254740991}), status: faker.helpers.arrayElement(['active','disabled'] as const), ...overrideResponse})
 
+
+export const getListClassificationRulesMockHandler = (overrideResponse?: RuleSetPage | ((info: Parameters<Parameters<typeof http.get>[1]>[0]) => Promise<RuleSetPage> | RuleSetPage), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v1/admin/classification/rules', async (info) => {
+  
+    return new HttpResponse(JSON.stringify(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getListClassificationRulesResponseMock()),
+      { status: 200,
+        headers: { 'Content-Type': 'application/json' }
+      })
+  }, options)
+}
+
+export const getTestClassificationRulesMockHandler = (overrideResponse?: RuleTestResult | ((info: Parameters<Parameters<typeof http.post>[1]>[0]) => Promise<RuleTestResult> | RuleTestResult), options?: RequestHandlerOptions) => {
+  return http.post('*/api/v1/admin/classification/test', async (info) => {
+  
+    return new HttpResponse(JSON.stringify(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getTestClassificationRulesResponseMock()),
+      { status: 200,
+        headers: { 'Content-Type': 'application/json' }
+      })
+  }, options)
+}
 
 export const getListAdminFoldersMockHandler = (overrideResponse?: AdminFolderTree | ((info: Parameters<Parameters<typeof http.get>[1]>[0]) => Promise<AdminFolderTree> | AdminFolderTree), options?: RequestHandlerOptions) => {
   return http.get('*/api/v1/admin/folders', async (info) => {
@@ -365,6 +397,8 @@ export const getSetUserRolesMockHandler = (overrideResponse?: AdminUser | ((info
   }, options)
 }
 export const getAdminMock = () => [
+  getListClassificationRulesMockHandler(),
+  getTestClassificationRulesMockHandler(),
   getListAdminFoldersMockHandler(),
   getTakeFolderOwnershipMockHandler(),
   getListAdminJobsMockHandler(),

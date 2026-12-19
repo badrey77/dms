@@ -126,6 +126,15 @@ export const OcrLanguage = z
 /** Languages the pickers offer (the field accepts any Tesseract spec the sidecar has data for). */
 export const OCR_LANGUAGE_CHOICES = ['auto', 'eng', 'ara', 'ara+eng', 'fra', 'fas', 'urd'] as const;
 
+export const IngestManifest = z
+  .object({
+    templateKey: z.string().max(63).optional(),
+    values: z.record(z.string().max(100), z.union([z.string().max(2000), z.number(), z.boolean()])).optional(),
+    hold: z.boolean().optional(),
+  })
+  .meta({ id: 'IngestManifest' });
+export type IngestManifest = z.infer<typeof IngestManifest>;
+
 export const CreateIngestRequest = z
   .object({
     uploadIds: z.array(Uuid).min(1).max(MAX_UPLOADS_PER_INGEST),
@@ -141,6 +150,11 @@ export const CreateIngestRequest = z
      * the tenant default, then `auto`.
      */
     ocrLanguage: OcrLanguage.optional(),
+    /**
+     * Capture manifest (T9.21): what the sender already knows. `templateKey` skips classification, `values` feed the
+     * fields whose extraction hints name a `manifestKey`, `hold` sends the document to review whatever the confidence.
+     */
+    manifest: IngestManifest.optional(),
   })
   .strict()
   .refine((r) => (r.targetFolderId === undefined) !== (r.targetDocumentId === undefined), {

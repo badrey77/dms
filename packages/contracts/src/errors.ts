@@ -58,6 +58,10 @@ export const ERROR_CODES = {
   FILE_TOO_LARGE: { status: 413, title: 'File too large' },
   INGEST_NOT_RETRYABLE: { status: 409, title: 'This ingest job cannot be retried' },
   INGEST_NOT_CANCELLABLE: { status: 409, title: 'This ingest job cannot be cancelled' },
+  // Phase 9: review queue (D-20).
+  REVIEW_CLAIMED: { status: 409, title: 'The review item is claimed by someone else' },
+  REVIEW_NOT_CLAIMED: { status: 409, title: 'Claim the review item first (the claim may have expired)' },
+  REVIEW_CLOSED: { status: 409, title: 'The review item is already resolved or rejected' },
 } as const satisfies Record<string, { status: number; title: string }>;
 
 export type ErrorCode = keyof typeof ERROR_CODES;

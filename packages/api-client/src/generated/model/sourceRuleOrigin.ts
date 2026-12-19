@@ -6,4 +6,19 @@
  * OpenAPI spec version: 0.1.0
  */
 
-export type TemplateExtractionHintsAnyOf = {[key: string]: unknown};
+/**
+ * The ingest source
+ */
+export type SourceRuleOrigin = typeof SourceRuleOrigin[keyof typeof SourceRuleOrigin];
+
+
+// eslint-disable-next-line @typescript-eslint/no-redeclare
+export const SourceRuleOrigin = {
+  upload: 'upload',
+  scan: 'scan',
+  email: 'email',
+  form: 'form',
+  bulk: 'bulk',
+  api: 'api',
+  mobile: 'mobile',
+} as const;

@@ -186,6 +186,7 @@ export interface DocumentVersion {
 }
 
 export interface FieldValue {
+  bbox: Json | null;
   confidence: number | null;
   created_at: Generated<Timestamp>;
   document_id: string;
@@ -447,6 +448,30 @@ export interface RenditionClaim {
   params_hash: string;
   tenant_id: string;
   version_id: string;
+}
+
+export interface ReviewItem {
+  claimed_at: Timestamp | null;
+  claimed_by: string | null;
+  created_at: Generated<Timestamp>;
+  decision: Json | null;
+  document_id: string;
+  draft: Json | null;
+  folder_id: string | null;
+  id: string;
+  job_id: string;
+  lease_until: Timestamp | null;
+  proposed: Generated<Json>;
+  reason_codes: Generated<string[]>;
+  reasons: Generated<Json>;
+  resolved_at: Timestamp | null;
+  resolved_by: string | null;
+  row_version: Generated<number>;
+  status: Generated<string>;
+  template_id: string | null;
+  tenant_id: string;
+  updated_at: Generated<Timestamp>;
+  version_id: string | null;
 }
 
 export interface Role {
@@ -822,6 +847,7 @@ export interface DB {
   recent_document: RecentDocument;
   rendition: Rendition;
   rendition_claim: RenditionClaim;
+  review_item: ReviewItem;
   role: Role;
   saved_search: SavedSearch;
   saved_search_share: SavedSearchShare;

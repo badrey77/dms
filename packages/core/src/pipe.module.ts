@@ -34,6 +34,10 @@ import { CoreOcrSettings } from './pipeline/core-ocr-settings.js';
 import { OCR_SETTINGS_PORT } from './pipeline/ocr-language.js';
 import { OcrStage } from './pipeline/stages/ocr.stage.js';
 import { ScanStage } from './pipeline/stages/scan.stage.js';
+import { AutoFileService, LOOKUP_PORT, NOOP_LOOKUP } from './pipeline/autofile/autofile.service.js';
+import { ClassificationAdminService } from './pipeline/autofile/classification-admin.service.js';
+import { ReviewService } from './pipeline/autofile/review.service.js';
+import { ClassifyStage, ExtractStage, ValidateStage } from './pipeline/stages/autofile.stages.js';
 import { DatabaseService } from './platform/database.js';
 import { CORE_INGEST_PORT, type CoreIngestPort } from './repository/core-ingest.port.js';
 import type { PipeAccessPort, PipeAuditPort, PipeEventsPort } from './content/ports.js';
@@ -219,6 +223,13 @@ export class PipeModule {
       CleanupStage,
       OcrStage,
       FileStage,
+      { provide: LOOKUP_PORT, useValue: NOOP_LOOKUP },
+      AutoFileService,
+      ClassificationAdminService,
+      ReviewService,
+      ClassifyStage,
+      ExtractStage,
+      ValidateStage,
       {
         provide: PipelineOrchestrator,
         useFactory: (
@@ -233,6 +244,9 @@ export class PipeModule {
           cleanup: CleanupStage,
           ocr: OcrStage,
           file: FileStage,
+          classify: ClassifyStage,
+          extract: ExtractStage,
+          validate: ValidateStage,
         ) =>
           new PipelineOrchestrator(database.db, queue, core, events, audit, [
             scan,
@@ -240,6 +254,9 @@ export class PipeModule {
             normalize,
             cleanup,
             ocr,
+            classify,
+            extract,
+            validate,
             file,
           ]),
         inject: [
@@ -254,6 +271,9 @@ export class PipeModule {
           CleanupStage,
           OcrStage,
           FileStage,
+          ClassifyStage,
+          ExtractStage,
+          ValidateStage,
         ],
       },
     ];

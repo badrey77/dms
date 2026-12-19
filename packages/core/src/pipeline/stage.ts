@@ -26,6 +26,11 @@ export interface StageOutcome {
   skipped?: boolean;
   commit?: (trx: Tx) => Promise<Record<string, unknown> | void>;
   fail?: StageError;
+  /**
+   * The stage needs a person (T9.22): its `commit` created the review item. The job stays at this stage with status
+   * `review` and the document moves to `review`; the review submit queues the stage again (D-20).
+   */
+  hold?: boolean;
   afterCommit?: () => Promise<void>;
 }
 
@@ -35,7 +40,7 @@ export interface StageHandler {
   run(ctx: StageContext): Promise<StageOutcome>;
 }
 
-/** Stages of a profile without a handler (classify, extract, validate until Phase 9) pass through as skipped. */
+/** Stages of a profile without a handler pass through as skipped. */
 export class NotYetAvailableStage implements StageHandler {
   constructor(readonly stage: StageName) {}
 

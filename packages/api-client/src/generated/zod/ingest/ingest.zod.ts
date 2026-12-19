@@ -130,6 +130,10 @@ export const createIngestJobHeader = zod.object({
 
 export const createIngestJobBodyCommentMax = 2000;
 
+export const createIngestJobBodyManifestTemplateKeyMax = 63;
+
+export const createIngestJobBodyManifestValuesMaxTwo = 2000;
+
 export const createIngestJobBodyOcrLanguageMax = 40;
 
 
@@ -144,6 +148,11 @@ export const createIngestJobBodyUploadIdsMax = 500;
 export const createIngestJobBody = zod.object({
   "comment": zod.string().max(createIngestJobBodyCommentMax).optional(),
   "duplicatePolicy": zod.enum(['allow', 'link', 'reject']).optional(),
+  "manifest": zod.object({
+  "hold": zod.boolean().optional(),
+  "templateKey": zod.string().max(createIngestJobBodyManifestTemplateKeyMax).optional(),
+  "values": zod.record(zod.string(), zod.union([zod.string().max(createIngestJobBodyManifestValuesMaxTwo),zod.number(),zod.boolean()])).optional()
+}).optional(),
   "ocrLanguage": zod.string().max(createIngestJobBodyOcrLanguageMax).regex(createIngestJobBodyOcrLanguageRegExp).optional(),
   "profile": zod.enum(['minimal', 'full', 'new_version', 'eform']).optional(),
   "targetDocumentId": zod.string().uuid().regex(createIngestJobBodyTargetDocumentIdRegExp).optional(),

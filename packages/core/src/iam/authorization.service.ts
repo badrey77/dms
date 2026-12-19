@@ -77,6 +77,8 @@ export class AuthorizationService {
 
   /** System permission (D-16) of a principal; roles are already resolved on the principal. */
   hasPermission(principal: Pick<Principal, 'permissions'>, permission: Permission): boolean {
+    // Reviewers (Phase 9) must see the documents waiting in review, which sit in a capture status.
+    if (permission === 'capture.review' && principal.permissions.includes('review.process')) return true;
     return principal.permissions.includes(permission);
   }
 

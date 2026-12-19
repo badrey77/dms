@@ -1,4 +1,4 @@
-import type { ActivityEntry, Annotation, Document, DocumentVersion, IngestJob, Stamp, Upload, UserSummary } from '../generated/model';
+import type { ActivityEntry, Annotation, ReviewItem, Document, DocumentVersion, IngestJob, Stamp, Upload, UserSummary } from '../generated/model';
 import type { FolderChildItem, IngestErrorCode, StageName } from '../phase1/types';
 import { RIGHT_PRESETS, type Right } from '../phase2/types';
 import type { Preferences } from '../generated/model';
@@ -108,6 +108,8 @@ export interface MockWorld {
   stamps?: Stamp[];
   annotations?: Map<string, Annotation>;
   operations?: Map<string, MockOperation>;
+  /** Phase 9: review items by id (wire shape). */
+  reviews?: Map<string, ReviewItem>;
 }
 
 /** Phase 6: a bulk operation as stored; the wire shape is derived on each poll. */
@@ -139,6 +141,8 @@ export interface MockSavedSearch {
 export interface MockMetadata {
   templateId: string | null;
   values: Record<string, FieldValue>;
+  /** Where each value came from (an absent key = typed by a user). */
+  provenance?: Record<string, { source: 'user' | 'extraction' | 'import' | 'lookup' | 'review'; confidence: number | null }>;
   /** The metadata ETag (`W/"<metadataVersion>"`), separate from the document row version. */
   metadataVersion: number;
   updatedAt: string | null;
@@ -547,7 +551,7 @@ function tenantIdOffset(slug: string): number {
   return (h + 1) * 0x10000000;
 }
 
-export type MockSample = boolean | 'phase2' | 'phase3' | 'phase4' | 'phase5' | 'phase6' | 'phase8';
+export type MockSample = boolean | 'phase2' | 'phase3' | 'phase4' | 'phase5' | 'phase6' | 'phase8' | 'phase9';
 
 export function createWorld(tenant: MockTenant, folders: Map<string, MockFolderNode>, sample: MockSample): MockWorld {
   const world: MockWorld = {
@@ -566,13 +570,13 @@ export function createWorld(tenant: MockTenant, folders: Map<string, MockFolderN
     aclVersions: new Map(),
     aclIds: new Map(),
   };
-  if (sample === 'phase2' || sample === 'phase3' || sample === 'phase4' || sample === 'phase5' || sample === 'phase6' || sample === 'phase8') {
+  if (sample === 'phase2' || sample === 'phase3' || sample === 'phase4' || sample === 'phase5' || sample === 'phase6' || sample === 'phase8' || sample === 'phase9') {
     seedPhase2(world);
     if (sample !== 'phase2') seedPhase3(world);
-    if (sample === 'phase4' || sample === 'phase5' || sample === 'phase6' || sample === 'phase8') seedPhase4(world);
-    if (sample === 'phase5' || sample === 'phase6' || sample === 'phase8') seedPhase5(world);
-    if (sample === 'phase6' || sample === 'phase8') seedPhase6(world);
-    if (sample === 'phase8') seedPhase8(world);
+    if (sample === 'phase4' || sample === 'phase5' || sample === 'phase6' || sample === 'phase8' || sample === 'phase9') seedPhase4(world);
+    if (sample === 'phase5' || sample === 'phase6' || sample === 'phase8' || sample === 'phase9') seedPhase5(world);
+    if (sample === 'phase6' || sample === 'phase8' || sample === 'phase9') seedPhase6(world);
+    if (sample === 'phase8' || sample === 'phase9') seedPhase8(world);
     return world;
   }
   // Phase 1 seed (D-31): "everyone: Owner" on the root.
@@ -991,6 +995,12 @@ function seedPhase6(world: MockWorld) {
     world.metadata!.set(inv.doc.id, {
       templateId: template.id,
       values: { invoice_no: 'INV-4471', vendor: 'Acme SA', amount: { amount: 1488, currency: 'EUR' }, date: '2026-11-02' },
+      provenance: {
+        invoice_no: { source: 'extraction', confidence: 0.96 },
+        vendor: { source: 'extraction', confidence: 0.91 },
+        amount: { source: 'extraction', confidence: 0.94 },
+        date: { source: 'user', confidence: null },
+      },
       metadataVersion: 2,
       updatedAt: inv.doc.updatedAt,
       updatedBy: alice,
