@@ -136,6 +136,20 @@ services:
       start_period: 15s
     restart: unless-stopped
 
+  # T10.22 demo mailbox: GreenMail (SMTP 3025, IMAP 3143). The account demo / demo (address demo@acme.test) is created on first
+  # mail. `pnpm demo:send-mail` sends to it, the "Demo mailbox" capture source reads it.
+  greenmail:
+    image: greenmail/standalone:2.1.3
+    profiles: [app]
+    environment:
+      GREENMAIL_OPTS: >-
+        -Dgreenmail.setup.test.smtp -Dgreenmail.setup.test.imap -Dgreenmail.hostname=0.0.0.0
+        -Dgreenmail.users=demo:demo@acme.test -Dgreenmail.auth.disabled=false
+    ports:
+      - "127.0.0.1:3025:3025"
+      - "127.0.0.1:3143:3143"
+    restart: unless-stopped
+
 volumes:
   minio-data:
   clamav-db:

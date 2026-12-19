@@ -45,6 +45,9 @@ const probes = {
   // Phase 9: isolation (review routes and classification admin), then rules, five invoices (4 filed, 1 in review), the queue,
   // lease, submit-resume and search (tools/demo/phase9-probe.mjs). The browser script is the UI stream's phase9.demo.ts.
   9: ['tools/demo/cross-tenant-probe.mjs', 'tools/isolation/run.mjs', 'tools/demo/phase9-probe.mjs'],
+  // Phase 10: isolation (batches, capture sources, maintenance, platform volume stats), then bulk import, watched folder with
+  // separator sheets, mailbox, source status and platform stats (tools/demo/phase10-probe.mjs). Browser script: the UI stream's phase10.demo.ts.
+  10: ['tools/demo/cross-tenant-probe.mjs', 'tools/isolation/run.mjs', 'tools/demo/phase10-probe.mjs'],
 };
 for (const probe of probes[phase] ?? []) {
   console.log(`\n== Phase ${phase}: ${probe}`);

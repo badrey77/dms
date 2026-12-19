@@ -19,3 +19,7 @@ test-results-demo/
 .tmp/
 tools/demo/fixtures/big-25mb.pdf
 tools/demo/fixtures/big-1gb.pdf
+
+# Phase 10: files dropped by the demo and moved to processed/
+tools/demo/inbox/*/*
+!tools/demo/inbox/*/.gitkeep
