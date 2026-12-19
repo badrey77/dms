@@ -35,7 +35,7 @@ export class MeController {
   @ApiOperation({
     operationId: 'streamMyEvents',
     summary:
-      'Server-sent events for the signed-in user (T8.01): `ingest.updated` (own imports; every import for pipeline admins), ' +
+      'Server-sent events for the signed-in user (T8.01): `ingest.updated` (own imports; every import for pipeline admins), `batch.updated` (bulk batches, same visibility), ' +
       '`document.changed` and `folder.changed` (invalidation hints for what the user may read), `resync` (refetch everything), `ready`. ' +
       'Cookie session. Heartbeat comment every 25 s; the server closes the stream every 15 minutes (EventSource reconnects; a request with Last-Event-ID gets `resync`).',
   })

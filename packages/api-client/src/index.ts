@@ -37,6 +37,8 @@ export * from './phase5/wire';
 export * from './phase8/api';
 // Phase 9 adapter (review queue and workbench, classification admin, template rules save), see docs/planning/phase9-interfaces.md.
 export * from './phase9/api';
+// Phase 10 adapter (bulk import with a manifest, batches, capture sources, tenant maintenance), see docs/planning/phase10-interfaces.md.
+export * from './phase10/api';
 export * as schemas from './schemas';
 export {
   ApiError,

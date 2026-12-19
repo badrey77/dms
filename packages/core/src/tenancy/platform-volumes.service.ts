@@ -1,12 +1,12 @@
 import { Injectable } from '@nestjs/common';
-import type { CreatePlatformVolume, PlatformVolume } from '@dms/contracts';
+import type { CreatePlatformVolume, MaintenanceRun, PlatformVolume, VolumeStatsList } from '@dms/contracts';
 import { newId } from '@dms/contracts';
 import { sql } from '@dms/db';
 import { AppError } from '../platform/errors.js';
 import { PlatformAuditService } from './platform-audit.service.js';
 import { PlatformDbService } from './platform-db.js';
 
-type VolumeRow = { id: string; name: string; role: string; bucket: string; prefix: string; is_default: boolean; status: string; created_at: Date };
+type VolumeRow = { id: string; name: string; role: string; bucket: string; prefix: string; is_default: boolean; status: string; capacity_bytes?: string | number | null; created_at: Date };
 type TenantRole = 'primary' | 'derived' | 'quarantine' | 'archive';
 
 const toVolume = (r: VolumeRow, tenantCount = 0): PlatformVolume => ({
@@ -17,6 +17,7 @@ const toVolume = (r: VolumeRow, tenantCount = 0): PlatformVolume => ({
   prefix: r.prefix,
   isDefault: r.is_default,
   status: r.status as PlatformVolume['status'],
+  capacityBytes: r.capacity_bytes == null ? null : Number(r.capacity_bytes),
   tenantCount,
   createdAt: r.created_at.toISOString(),
 });
@@ -72,6 +73,84 @@ export class PlatformVolumesService {
       await this.audit.record(trx, { action: 'volume.status_changed', targetType: 'volume', targetId: id, details: { from: cur.status, to: status } });
     });
     return this.get(id);
+  }
+
+  /** Status and/or capacity of a volume (T10.24). The status rules of `setStatus` apply. */
+  async update(id: string, patch: { status?: PlatformVolume['status'] | undefined; capacityBytes?: number | null | undefined }): Promise<PlatformVolume> {
+    if (patch.status !== undefined) await this.setStatus(id, patch.status);
+    if (patch.capacityBytes !== undefined) {
+      await this.platform.platformTx(async (trx) => {
+        const cur = await trx.selectFrom('volume').select('capacity_bytes').where('id', '=', id).executeTakeFirst();
+        if (!cur) throw new AppError('NOT_FOUND', 'Volume not found');
+        await trx.updateTable('volume').set({ capacity_bytes: patch.capacityBytes === null ? null : String(patch.capacityBytes) }).where('id', '=', id).execute();
+        await this.audit.record(trx, { action: 'volume.capacity_changed', targetType: 'volume', targetId: id, details: { from: cur.capacity_bytes == null ? null : Number(cur.capacity_bytes), to: patch.capacityBytes } });
+      });
+    }
+    return this.get(id);
+  }
+
+  /**
+   * `GET /platform/v1/volumes/stats` (T10.24): bytes and objects (file_blob rows) per volume and, inside each, per tenant.
+   * The platform role bypasses RLS, so one aggregate sees every tenant; no tenant row is returned, only sums.
+   */
+  async stats(): Promise<VolumeStatsList> {
+    return this.platform.platformTx(async (trx) => {
+      const [volumes, usage] = await Promise.all([
+        trx.selectFrom('volume').selectAll().orderBy('role').orderBy('name').execute(),
+        sql<{ volume_id: string; tenant_id: string; slug: string; bytes: string; n: string }>`
+          select b.volume_id, b.tenant_id, t.slug, coalesce(sum(b.size_bytes), 0)::text as bytes, count(*)::text as n
+            from file_blob b join tenant t on t.id = b.tenant_id
+           group by b.volume_id, b.tenant_id, t.slug`.execute(trx),
+      ]);
+      const byVolume = new Map<string, typeof usage.rows>();
+      for (const r of usage.rows) byVolume.set(r.volume_id, [...(byVolume.get(r.volume_id) ?? []), r]);
+      let totalBytes = 0;
+      let totalObjects = 0;
+      const items = volumes.map((v) => {
+        const tenants = (byVolume.get(v.id) ?? [])
+          .map((r) => ({ tenantId: r.tenant_id, slug: r.slug, usedBytes: Number(r.bytes), objectCount: Number(r.n) }))
+          .sort((a, b) => b.usedBytes - a.usedBytes || a.slug.localeCompare(b.slug));
+        const usedBytes = tenants.reduce((a, t) => a + t.usedBytes, 0);
+        const objectCount = tenants.reduce((a, t) => a + t.objectCount, 0);
+        totalBytes += usedBytes;
+        totalObjects += objectCount;
+        const capacity = v.capacity_bytes == null ? null : Number(v.capacity_bytes);
+        return {
+          volumeId: v.id,
+          name: v.name,
+          role: v.role as PlatformVolume['role'],
+          bucket: v.bucket,
+          status: v.status as PlatformVolume['status'],
+          isDefault: v.is_default,
+          capacityBytes: capacity,
+          usedBytes,
+          objectCount,
+          fillRatio: capacity ? Math.round((usedBytes / capacity) * 10000) / 10000 : null,
+          tenants,
+        };
+      });
+      return { items, totals: { usedBytes: totalBytes, objectCount: totalObjects }, generatedAt: new Date().toISOString() };
+    });
+  }
+
+  /** `GET /platform/v1/maintenance`: the latest GC and scrub run of every tenant. */
+  async maintenance() {
+    return this.platform.platformTx(async (trx) => {
+      const tenants = await trx.selectFrom('tenant').select(['id', 'slug']).orderBy('slug').execute();
+      const runs = await sql<{ tenant_id: string; id: string; kind: string; status: string; stats: Record<string, unknown>; error: string | null; started_at: Date; finished_at: Date | null }>`
+        select distinct on (tenant_id, kind) tenant_id, id, kind, status, stats, error, started_at, finished_at
+          from maintenance_run order by tenant_id, kind, started_at desc`.execute(trx);
+      const toRun = (r: (typeof runs.rows)[number] | undefined): MaintenanceRun | null =>
+        r ? { id: r.id, kind: r.kind as MaintenanceRun['kind'], status: r.status as MaintenanceRun['status'], stats: r.stats ?? {}, error: r.error, startedAt: r.started_at.toISOString(), finishedAt: r.finished_at?.toISOString() ?? null } : null;
+      return {
+        items: tenants.map((t) => ({
+          tenantId: t.id,
+          slug: t.slug,
+          gc: toRun(runs.rows.find((r) => r.tenant_id === t.id && r.kind === 'gc')),
+          scrub: toRun(runs.rows.find((r) => r.tenant_id === t.id && r.kind === 'scrub')),
+        })),
+      };
+    });
   }
 
   async tenantVolumes(tenantId: string) {

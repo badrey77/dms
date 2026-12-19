@@ -197,9 +197,21 @@ export class UploadsService {
     trx: Tx,
     file: { filename: string; contentType: string; data: Uint8Array },
   ): Promise<string> {
-    const user = this.ctx.requirePrincipal().userId;
-    const tenantId = this.ctx.requireTenant().id;
-    await this.assertSizeAllowed(trx, file.data.byteLength);
+    return this.stageFor(trx, this.ctx.requireTenant().id, this.ctx.requirePrincipal().userId, file);
+  }
+
+  /**
+   * Same as `createDirect` for callers without a request (bulk import, capture sources, e-mail): the tenant and the
+   * user the upload belongs to are given. Runs in the caller's tenant transaction; the object is written first.
+   */
+  async stageFor(
+    trx: Tx,
+    tenantId: string,
+    user: string,
+    file: { filename: string; contentType: string; data: Uint8Array },
+    opts: { skipQuota?: boolean } = {},
+  ): Promise<string> {
+    if (!opts.skipQuota) await this.assertSizeAllowed(trx, file.data.byteLength);
     const staging = await this.volumes.forRole(trx, 'staging');
     const id = newId();
     const key = this.volumes.keys(staging, tenantId).staging(id);

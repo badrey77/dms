@@ -28,6 +28,7 @@ import { phase6Handlers } from './phase6';
 import { phase7Handlers } from './phase7';
 import { phase8Handlers } from './phase8';
 import { phase9Handlers } from './phase9';
+import { phase10Handlers } from './phase10';
 import { childrenOf, etagOf, rightsFor } from './world';
 
 /**
@@ -159,4 +160,4 @@ function persisting(handler: HttpHandler): HttpHandler {
 
 // Phase 4 then Phase 3 first: they extend `GET /documents` (`?q=`, `?checkedOutBy=me`) and Phase 3 overrides Phase 1's
 // `content` for PDFs (fall through otherwise).
-export const handlers: HttpHandler[] = [...phase9Handlers, ...phase8Handlers, ...phase7Handlers, ...phase6Handlers, ...phase5Handlers, ...phase4Handlers, ...phase3Handlers, ...phase0Handlers, ...phase2Handlers, ...phase1Handlers].map(persisting);
+export const handlers: HttpHandler[] = [...phase10Handlers, ...phase9Handlers, ...phase8Handlers, ...phase7Handlers, ...phase6Handlers, ...phase5Handlers, ...phase4Handlers, ...phase3Handlers, ...phase0Handlers, ...phase2Handlers, ...phase1Handlers].map(persisting);

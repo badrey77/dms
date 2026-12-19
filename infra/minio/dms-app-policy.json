@@ -20,6 +20,13 @@
       ]
     },
     {
+      "Sid": "DmsInboxListing",
+      "Effect": "Allow",
+      "Action": ["s3:ListBucket"],
+      "Resource": ["arn:aws:s3:::dms-staging"],
+      "Condition": { "StringLike": { "s3:prefix": ["tenants/*/inbox/*"] } }
+    },
+    {
       "Sid": "DmsBucketLocation",
       "Effect": "Allow",
       "Action": ["s3:GetBucketLocation"],

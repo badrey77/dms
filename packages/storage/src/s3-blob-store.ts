@@ -6,6 +6,7 @@ import {
   CopyObjectCommand,
   CreateMultipartUploadCommand,
   DeleteObjectCommand,
+  ListObjectsV2Command,
   GetObjectCommand,
   HeadObjectCommand,
   ListPartsCommand,
@@ -28,6 +29,7 @@ import {
   type BlobStore,
   type CompletedPart,
   type CopyOptions,
+  type ListedBlob,
   type AsyncEncryptionResolver,
   type EncryptionResolver,
   type GetOptions,
@@ -41,7 +43,7 @@ import {
   type UploadedPart,
 } from './blob-store.js';
 import { HashingStream, toReadable } from './hashing.js';
-import { parseTenantKey } from './keys.js';
+import { InvalidKeyError, parseTenantKey, type TenantKey } from './keys.js';
 
 export interface S3BlobStoreOptions {
   client: S3Client;
@@ -234,6 +236,20 @@ export class S3BlobStore implements BlobStore {
       if (this.isMissing(err)) return null;
       throw err;
     }
+  }
+
+  async list(bucket: string, prefix: string, options: { limit?: number } = {}): Promise<ListedBlob[]> {
+    parseTenantKey(`${prefix}x`);
+    if (!prefix.endsWith('/')) throw new InvalidKeyError('list prefix must end with "/"');
+    const limit = options.limit ?? 1000;
+    const out: ListedBlob[] = [];
+    let token: string | undefined;
+    do {
+      const res = await this.client.send(new ListObjectsV2Command({ Bucket: bucket, Prefix: prefix, MaxKeys: Math.min(limit - out.length, 1000), ContinuationToken: token }));
+      for (const o of res.Contents ?? []) if (o.Key) out.push({ key: o.Key as TenantKey, size: o.Size ?? 0, lastModified: o.LastModified });
+      token = res.IsTruncated ? res.NextContinuationToken : undefined;
+    } while (token && out.length < limit);
+    return out;
   }
 
   async copy(source: BlobLocation, target: BlobLocation, options: CopyOptions = {}): Promise<void> {

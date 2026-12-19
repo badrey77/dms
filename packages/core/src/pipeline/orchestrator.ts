@@ -3,6 +3,7 @@ import { PROFILE_STAGES, newId, type IngestError, type StageName } from '@dms/co
 import { IngestCompleted, IngestFailed, IngestStageChanged, createEvent } from '@dms/contracts/events';
 import type { TenantContext, Tx } from '@dms/db';
 import type { JobQueue } from '@dms/queue';
+import { refreshBatch } from '../capture/batch-progress.js';
 import { MAX_JOB_ATTEMPTS, loadJob, type IngestJobRow } from '../capture/ingest-jobs.js';
 import type { PipeAuditPort, PipeEventsPort } from '../content/ports.js';
 import type { CoreIngestPort } from '../repository/core-ingest.port.js';
@@ -336,6 +337,7 @@ export class PipelineOrchestrator {
           },
         }),
       );
+      if (fresh.batchId) await refreshBatch(trx, this.events, tenantId, fresh.batchId);
       return 'completed';
     });
   }
@@ -449,6 +451,7 @@ export class PipelineOrchestrator {
         },
       }),
     );
+    if (job.batchId) await refreshBatch(trx, this.events, tenantId, job.batchId);
   }
 }
 

@@ -97,4 +97,18 @@ export const ReviewUpdated = defineEvent({
   }),
 });
 
-export const PIPE_EVENTS = [IngestCompleted, IngestFailed, IngestStageChanged, RenditionCreated, DocumentTextExtracted, ReviewUpdated] as const;
+/**
+ * The progress of a bulk batch changed (T10.20): a row's job reached a terminal state, or the batch was created or cancelled.
+ * Thin: the consumer re-reads `GET /ingest/batches/{id}`. Drives the batch view (SSE `batch.updated`).
+ */
+export const BatchUpdated = defineEvent({
+  type: 'batch.updated',
+  version: 1,
+  aggregateType: 'ingest_batch',
+  payload: z.object({
+    batchId: z.uuid(),
+    status: z.enum(['open', 'running', 'completed', 'failed', 'cancelled']),
+  }),
+});
+
+export const PIPE_EVENTS = [IngestCompleted, IngestFailed, IngestStageChanged, RenditionCreated, DocumentTextExtracted, ReviewUpdated, BatchUpdated] as const;

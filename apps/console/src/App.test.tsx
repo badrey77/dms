@@ -84,4 +84,27 @@ describe('platform console', () => {
     const audit = await screen.findByRole('grid', { name: 'Platform audit' });
     expect(within(audit).getByText('support_access.requested')).toBeInTheDocument();
   }, 30_000);
+
+  it('shows capacity, bytes and objects per volume and tenant, edits a capacity, and lists the last GC and scrub', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(await screen.findByRole('link', { name: 'Volumes' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Volumes' })).toBeInTheDocument();
+    const grid = await screen.findByRole('grid', { name: 'Volumes' });
+    const primary = within(grid).getByRole('row', { name: /primary/ });
+    expect(primary).toHaveTextContent('100 GB');
+    expect(primary).toHaveTextContent(/% full/);
+    expect(within(grid).getByRole('row', { name: /renditions/ })).toHaveTextContent('No limit');
+    const perTenant = await screen.findByRole('grid', { name: 'Usage per tenant' });
+    expect(within(perTenant).getAllByRole('row', { name: /acme/ }).length).toBeGreaterThan(0);
+
+    const field = screen.getByRole('textbox', { name: /^Capacity of renditions/ });
+    await user.type(field, '50');
+    await user.click(screen.getByRole('button', { name: 'Save capacity of renditions' }));
+    await waitFor(() => expect(within(screen.getByRole('grid', { name: 'Volumes' })).getByRole('row', { name: /renditions/ })).toHaveTextContent('50 GB'));
+
+    const maint = await screen.findByRole('grid', { name: 'Maintenance runs' });
+    expect(within(maint).getByRole('row', { name: /acme/ })).toHaveTextContent(/OK .*, 12 deleted/);
+    expect(within(maint).getByRole('row', { name: /globex/ })).toHaveTextContent('Never run');
+  }, 30_000);
 });

@@ -132,6 +132,8 @@ export async function apiFetch<T>(config: RequestConfig, options?: RequestInit, 
   if (config.data !== undefined) {
     if (config.data instanceof FormData || config.data instanceof Blob) {
       body = config.data;
+      // The browser adds `multipart/form-data; boundary=...` itself; the generated `multipart/form-data` header has no boundary.
+      if (config.data instanceof FormData) headers.delete('Content-Type');
     } else {
       body = JSON.stringify(config.data);
       headers.set('Content-Type', 'application/json');

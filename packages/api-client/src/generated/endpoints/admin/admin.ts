@@ -30,6 +30,9 @@ import type {
   AdminUserPage,
   BulkRetryRequest,
   BulkRetryResultOutput,
+  CaptureSource,
+  CaptureSourceList,
+  CreateCaptureSource,
   CreateGroup,
   CreateRole,
   Group,
@@ -42,6 +45,8 @@ import type {
   ListAdminJobsParams,
   ListGroupsParams,
   ListUsersParams,
+  MaintenanceKind,
+  MaintenanceRunList,
   PermissionList,
   PipelineStats,
   Problem,
@@ -55,6 +60,7 @@ import type {
   SetGroupMembers,
   SetUserRoles,
   TakeOwnership,
+  UpdateCaptureSource,
   UpdateGroup,
   UpdateRole,
   UpdateUser
@@ -669,6 +675,160 @@ export const useRetryAdminJob = <TError = ErrorType<Problem>,
       return useMutation(mutationOptions, queryClient);
     }
     /**
+ * @summary Latest blob GC and scrub runs of the workspace, newest first (admin.pipeline)
+ */
+export const listMaintenanceRuns = (
+    
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+      
+      
+      return apiFetch<MaintenanceRunList>(
+      {url: `/api/v1/admin/maintenance`, method: 'GET', signal
+    },
+      options);
+    }
+  
+
+
+
+export const getListMaintenanceRunsQueryKey = () => {
+    return [
+    `/api/v1/admin/maintenance`
+    ] as const;
+    }
+
+    
+export const getListMaintenanceRunsQueryOptions = <TData = Awaited<ReturnType<typeof listMaintenanceRuns>>, TError = ErrorType<Problem>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMaintenanceRuns>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListMaintenanceRunsQueryKey();
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listMaintenanceRuns>>> = ({ signal }) => listMaintenanceRuns(requestOptions, signal);
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listMaintenanceRuns>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListMaintenanceRunsQueryResult = NonNullable<Awaited<ReturnType<typeof listMaintenanceRuns>>>
+export type ListMaintenanceRunsQueryError = ErrorType<Problem>
+
+
+export function useListMaintenanceRuns<TData = Awaited<ReturnType<typeof listMaintenanceRuns>>, TError = ErrorType<Problem>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMaintenanceRuns>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listMaintenanceRuns>>,
+          TError,
+          Awaited<ReturnType<typeof listMaintenanceRuns>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListMaintenanceRuns<TData = Awaited<ReturnType<typeof listMaintenanceRuns>>, TError = ErrorType<Problem>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMaintenanceRuns>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listMaintenanceRuns>>,
+          TError,
+          Awaited<ReturnType<typeof listMaintenanceRuns>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListMaintenanceRuns<TData = Awaited<ReturnType<typeof listMaintenanceRuns>>, TError = ErrorType<Problem>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMaintenanceRuns>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Latest blob GC and scrub runs of the workspace, newest first (admin.pipeline)
+ */
+
+export function useListMaintenanceRuns<TData = Awaited<ReturnType<typeof listMaintenanceRuns>>, TError = ErrorType<Problem>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMaintenanceRuns>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListMaintenanceRunsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * @summary Queue a GC or scrub run now (the worker also runs both on a schedule)
+ */
+export const runMaintenance = (
+    kind: MaintenanceKind,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+      
+      
+      return apiFetch<void>(
+      {url: `/api/v1/admin/maintenance/${kind}/run`, method: 'POST', signal
+    },
+      options);
+    }
+  
+
+
+export const getRunMaintenanceMutationOptions = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof runMaintenance>>, TError,{kind: MaintenanceKind}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof runMaintenance>>, TError,{kind: MaintenanceKind}, TContext> => {
+
+const mutationKey = ['runMaintenance'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof runMaintenance>>, {kind: MaintenanceKind}> = (props) => {
+          const {kind} = props ?? {};
+
+          return  runMaintenance(kind,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RunMaintenanceMutationResult = NonNullable<Awaited<ReturnType<typeof runMaintenance>>>
+    
+    export type RunMaintenanceMutationError = ErrorType<Problem>
+
+    /**
+ * @summary Queue a GC or scrub run now (the worker also runs both on a schedule)
+ */
+export const useRunMaintenance = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof runMaintenance>>, TError,{kind: MaintenanceKind}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof runMaintenance>>,
+        TError,
+        {kind: MaintenanceKind},
+        TContext
+      > => {
+
+      const mutationOptions = getRunMaintenanceMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * @summary Pipeline counters (admin.pipeline): jobs by status and stage, failures by code, throughput, mean stage durations, OCR pages this month
  */
 export const getPipelineStats = (
@@ -761,6 +921,441 @@ export function useGetPipelineStats<TData = Awaited<ReturnType<typeof getPipelin
 
 
 /**
+ * @summary Capture sources with last poll time, status, error and counts
+ */
+export const listCaptureSources = (
+    
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+      
+      
+      return apiFetch<CaptureSourceList>(
+      {url: `/api/v1/capture-sources`, method: 'GET', signal
+    },
+      options);
+    }
+  
+
+
+
+export const getListCaptureSourcesQueryKey = () => {
+    return [
+    `/api/v1/capture-sources`
+    ] as const;
+    }
+
+    
+export const getListCaptureSourcesQueryOptions = <TData = Awaited<ReturnType<typeof listCaptureSources>>, TError = ErrorType<Problem>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCaptureSources>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListCaptureSourcesQueryKey();
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listCaptureSources>>> = ({ signal }) => listCaptureSources(requestOptions, signal);
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listCaptureSources>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListCaptureSourcesQueryResult = NonNullable<Awaited<ReturnType<typeof listCaptureSources>>>
+export type ListCaptureSourcesQueryError = ErrorType<Problem>
+
+
+export function useListCaptureSources<TData = Awaited<ReturnType<typeof listCaptureSources>>, TError = ErrorType<Problem>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCaptureSources>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listCaptureSources>>,
+          TError,
+          Awaited<ReturnType<typeof listCaptureSources>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListCaptureSources<TData = Awaited<ReturnType<typeof listCaptureSources>>, TError = ErrorType<Problem>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCaptureSources>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listCaptureSources>>,
+          TError,
+          Awaited<ReturnType<typeof listCaptureSources>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListCaptureSources<TData = Awaited<ReturnType<typeof listCaptureSources>>, TError = ErrorType<Problem>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCaptureSources>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Capture sources with last poll time, status, error and counts
+ */
+
+export function useListCaptureSources<TData = Awaited<ReturnType<typeof listCaptureSources>>, TError = ErrorType<Problem>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCaptureSources>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListCaptureSourcesQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * @summary Create a watched folder, S3 inbox or mailbox source
+ */
+export const createCaptureSource = (
+    createCaptureSource: BodyType<CreateCaptureSource>,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+      
+      
+      return apiFetch<CaptureSource>(
+      {url: `/api/v1/capture-sources`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: createCaptureSource, signal
+    },
+      options);
+    }
+  
+
+
+export const getCreateCaptureSourceMutationOptions = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createCaptureSource>>, TError,{data: BodyType<CreateCaptureSource>}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createCaptureSource>>, TError,{data: BodyType<CreateCaptureSource>}, TContext> => {
+
+const mutationKey = ['createCaptureSource'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createCaptureSource>>, {data: BodyType<CreateCaptureSource>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  createCaptureSource(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateCaptureSourceMutationResult = NonNullable<Awaited<ReturnType<typeof createCaptureSource>>>
+    export type CreateCaptureSourceMutationBody = BodyType<CreateCaptureSource>
+    export type CreateCaptureSourceMutationError = ErrorType<Problem>
+
+    /**
+ * @summary Create a watched folder, S3 inbox or mailbox source
+ */
+export const useCreateCaptureSource = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createCaptureSource>>, TError,{data: BodyType<CreateCaptureSource>}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createCaptureSource>>,
+        TError,
+        {data: BodyType<CreateCaptureSource>},
+        TContext
+      > => {
+
+      const mutationOptions = getCreateCaptureSourceMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * @summary Delete a capture source (documents it already ingested stay)
+ */
+export const deleteCaptureSource = (
+    id: string,
+ options?: SecondParameter<typeof apiFetch>,) => {
+      
+      
+      return apiFetch<void>(
+      {url: `/api/v1/capture-sources/${id}`, method: 'DELETE'
+    },
+      options);
+    }
+  
+
+
+export const getDeleteCaptureSourceMutationOptions = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteCaptureSource>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteCaptureSource>>, TError,{id: string}, TContext> => {
+
+const mutationKey = ['deleteCaptureSource'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteCaptureSource>>, {id: string}> = (props) => {
+          const {id} = props ?? {};
+
+          return  deleteCaptureSource(id,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteCaptureSourceMutationResult = NonNullable<Awaited<ReturnType<typeof deleteCaptureSource>>>
+    
+    export type DeleteCaptureSourceMutationError = ErrorType<Problem>
+
+    /**
+ * @summary Delete a capture source (documents it already ingested stay)
+ */
+export const useDeleteCaptureSource = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteCaptureSource>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteCaptureSource>>,
+        TError,
+        {id: string},
+        TContext
+      > => {
+
+      const mutationOptions = getDeleteCaptureSourceMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * @summary A capture source
+ */
+export const getCaptureSource = (
+    id: string,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+      
+      
+      return apiFetch<CaptureSource>(
+      {url: `/api/v1/capture-sources/${id}`, method: 'GET', signal
+    },
+      options);
+    }
+  
+
+
+
+export const getGetCaptureSourceQueryKey = (id?: string,) => {
+    return [
+    `/api/v1/capture-sources/${id}`
+    ] as const;
+    }
+
+    
+export const getGetCaptureSourceQueryOptions = <TData = Awaited<ReturnType<typeof getCaptureSource>>, TError = ErrorType<Problem>>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCaptureSource>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetCaptureSourceQueryKey(id);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getCaptureSource>>> = ({ signal }) => getCaptureSource(id, requestOptions, signal);
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(id), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCaptureSource>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetCaptureSourceQueryResult = NonNullable<Awaited<ReturnType<typeof getCaptureSource>>>
+export type GetCaptureSourceQueryError = ErrorType<Problem>
+
+
+export function useGetCaptureSource<TData = Awaited<ReturnType<typeof getCaptureSource>>, TError = ErrorType<Problem>>(
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCaptureSource>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getCaptureSource>>,
+          TError,
+          Awaited<ReturnType<typeof getCaptureSource>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetCaptureSource<TData = Awaited<ReturnType<typeof getCaptureSource>>, TError = ErrorType<Problem>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCaptureSource>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getCaptureSource>>,
+          TError,
+          Awaited<ReturnType<typeof getCaptureSource>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetCaptureSource<TData = Awaited<ReturnType<typeof getCaptureSource>>, TError = ErrorType<Problem>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCaptureSource>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary A capture source
+ */
+
+export function useGetCaptureSource<TData = Awaited<ReturnType<typeof getCaptureSource>>, TError = ErrorType<Problem>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCaptureSource>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetCaptureSourceQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * @summary Change a capture source (the kind is fixed; `secret: null` removes the stored secret)
+ */
+export const updateCaptureSource = (
+    id: string,
+    updateCaptureSource: BodyType<UpdateCaptureSource>,
+ options?: SecondParameter<typeof apiFetch>,) => {
+      
+      
+      return apiFetch<CaptureSource>(
+      {url: `/api/v1/capture-sources/${id}`, method: 'PATCH',
+      headers: {'Content-Type': 'application/json', },
+      data: updateCaptureSource
+    },
+      options);
+    }
+  
+
+
+export const getUpdateCaptureSourceMutationOptions = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCaptureSource>>, TError,{id: string;data: BodyType<UpdateCaptureSource>}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateCaptureSource>>, TError,{id: string;data: BodyType<UpdateCaptureSource>}, TContext> => {
+
+const mutationKey = ['updateCaptureSource'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateCaptureSource>>, {id: string;data: BodyType<UpdateCaptureSource>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateCaptureSource(id,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateCaptureSourceMutationResult = NonNullable<Awaited<ReturnType<typeof updateCaptureSource>>>
+    export type UpdateCaptureSourceMutationBody = BodyType<UpdateCaptureSource>
+    export type UpdateCaptureSourceMutationError = ErrorType<Problem>
+
+    /**
+ * @summary Change a capture source (the kind is fixed; `secret: null` removes the stored secret)
+ */
+export const useUpdateCaptureSource = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCaptureSource>>, TError,{id: string;data: BodyType<UpdateCaptureSource>}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateCaptureSource>>,
+        TError,
+        {id: string;data: BodyType<UpdateCaptureSource>},
+        TContext
+      > => {
+
+      const mutationOptions = getUpdateCaptureSourceMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * @summary Ask the worker to poll this source now
+ */
+export const pollCaptureSource = (
+    id: string,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+      
+      
+      return apiFetch<CaptureSource>(
+      {url: `/api/v1/capture-sources/${id}/poll`, method: 'POST', signal
+    },
+      options);
+    }
+  
+
+
+export const getPollCaptureSourceMutationOptions = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof pollCaptureSource>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof pollCaptureSource>>, TError,{id: string}, TContext> => {
+
+const mutationKey = ['pollCaptureSource'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof pollCaptureSource>>, {id: string}> = (props) => {
+          const {id} = props ?? {};
+
+          return  pollCaptureSource(id,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PollCaptureSourceMutationResult = NonNullable<Awaited<ReturnType<typeof pollCaptureSource>>>
+    
+    export type PollCaptureSourceMutationError = ErrorType<Problem>
+
+    /**
+ * @summary Ask the worker to poll this source now
+ */
+export const usePollCaptureSource = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof pollCaptureSource>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof pollCaptureSource>>,
+        TError,
+        {id: string},
+        TContext
+      > => {
+
+      const mutationOptions = getPollCaptureSourceMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * @summary Groups (local and from the identity provider) with member counts (admin.users)
  */
 export const listGroups = (

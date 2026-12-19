@@ -128,8 +128,8 @@ function seed(): State {
     ],
     audit: [],
     volumes: [
-      { id: id(800), name: 'primary', role: 'primary', bucket: 'dms-primary', prefix: '', isDefault: true, status: 'active', tenantCount: 2, createdAt: '2026-09-01T08:00:00.000Z' },
-      { id: id(801), name: 'renditions', role: 'rendition', bucket: 'dms-renditions', prefix: '', isDefault: true, status: 'active', tenantCount: 2, createdAt: '2026-09-01T08:00:00.000Z' },
+      { id: id(800), name: 'primary', role: 'primary', bucket: 'dms-primary', prefix: '', isDefault: true, status: 'active', tenantCount: 2, capacityBytes: 100 * GB, createdAt: '2026-09-01T08:00:00.000Z' },
+      { id: id(801), name: 'renditions', role: 'derived', bucket: 'dms-renditions', prefix: '', isDefault: true, status: 'active', tenantCount: 2, capacityBytes: null, createdAt: '2026-09-01T08:00:00.000Z' },
     ] as PlatformVolume[],
     seq: 100,
   };
@@ -632,6 +632,41 @@ const platformHandlers: HttpHandler[] = [
     });
   }),
   http.get(`${P}/volumes`, ({ request }) => operator(request) ?? HttpResponse.json({ items: load().volumes })),
+  // Phase 10 (T10.24, T10.25): numbers per volume and tenant, editable capacity, last GC and scrub run per workspace.
+  http.get(`${P}/volumes/stats`, ({ request }) => {
+    const denied = operator(request);
+    if (denied) return denied;
+    const s = load();
+    const items = s.volumes.map((v, i) => {
+      const tenants = s.tenants.map((t, j) => ({ tenantId: t.id, slug: t.slug, usedBytes: Math.round(t.storageUsedBytes * (i === 0 ? 1 : 0.15)), objectCount: t.documents * (i === 0 ? 3 : 4) + j }));
+      const usedBytes = tenants.reduce((a, t) => a + t.usedBytes, 0);
+      const cap = v.capacityBytes ?? null;
+      return { volumeId: v.id, name: v.name, role: v.role, bucket: v.bucket, status: v.status, isDefault: v.isDefault, capacityBytes: cap, usedBytes, objectCount: tenants.reduce((a, t) => a + t.objectCount, 0), fillRatio: cap ? usedBytes / cap : null, tenants };
+    });
+    return HttpResponse.json({ items, totals: { usedBytes: items.reduce((a, v) => a + v.usedBytes, 0), objectCount: items.reduce((a, v) => a + v.objectCount, 0) }, generatedAt: iso() });
+  }),
+  http.patch(`${P}/volumes/:vid`, async ({ request, params }) => {
+    const denied = operator(request);
+    if (denied) return denied;
+    const v = load().volumes.find((x) => x.id === params.vid);
+    if (!v) return notFound('Volume');
+    const body = (await request.json()) as { status?: PlatformVolume['status']; capacityBytes?: number | null };
+    if (body.status === undefined && body.capacityBytes === undefined) return problem(400, 'VALIDATION_FAILED', 'The request is invalid', 'Give a status or a capacity.');
+    if (body.capacityBytes !== undefined && body.capacityBytes !== null && (!Number.isInteger(body.capacityBytes) || body.capacityBytes < 0))
+      return problem(400, 'VALIDATION_FAILED', 'The request is invalid', 'The capacity must be a whole number of bytes.', { errors: [{ path: 'capacityBytes', message: 'Must be a non-negative integer' }] });
+    if (body.status !== undefined) v.status = body.status;
+    if (body.capacityBytes !== undefined) v.capacityBytes = body.capacityBytes;
+    save();
+    return HttpResponse.json(v);
+  }),
+  http.get(`${P}/maintenance`, ({ request }) => {
+    const denied = operator(request);
+    if (denied) return denied;
+    const run = (kind: 'gc' | 'scrub', h: number, stats: Record<string, unknown>) => ({ id: id(700 + h), kind, status: 'ok', stats, error: null, startedAt: new Date(Date.now() - h * 3_600_000).toISOString(), finishedAt: new Date(Date.now() - h * 3_600_000 + 40_000).toISOString() });
+    return HttpResponse.json({
+      items: load().tenants.map((t, i) => ({ tenantId: t.id, slug: t.slug, gc: run('gc', 6 + i, { candidates: 12, deleted: 12 - i, bytes: 4_200_000, graceHours: 24 }), scrub: i === 0 ? run('scrub', 30, { checked: 50, mismatches: [], missing: [] }) : null })),
+    });
+  }),
   http.get(`${P}/support-grants`, ({ request }) => {
     const denied = operator(request);
     if (denied) return denied;

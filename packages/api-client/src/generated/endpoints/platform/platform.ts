@@ -35,6 +35,7 @@ import type {
   MeterRequest,
   MeterResultOutput,
   PlanListOutput,
+  PlatformMaintenanceListOutput,
   PlatformMeOutput,
   PlatformTenant,
   PlatformTenantDetail,
@@ -50,7 +51,8 @@ import type {
   TenantVolumeRole,
   UpdatePlatformTenant,
   UpdatePlatformVolume,
-  UsageHistoryOutput
+  UsageHistoryOutput,
+  VolumeStatsListOutput
 } from '../../model';
 
 import { apiFetch } from '../../../http/fetcher';
@@ -147,6 +149,98 @@ export function useListPlatformAudit<TData = Awaited<ReturnType<typeof listPlatf
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getListPlatformAuditQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * @summary Last blob GC and scrub run of every tenant (T10.25)
+ */
+export const getPlatformMaintenance = (
+    
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+      
+      
+      return apiFetch<PlatformMaintenanceListOutput>(
+      {url: `/platform/v1/maintenance`, method: 'GET', signal
+    },
+      options);
+    }
+  
+
+
+
+export const getGetPlatformMaintenanceQueryKey = () => {
+    return [
+    `/platform/v1/maintenance`
+    ] as const;
+    }
+
+    
+export const getGetPlatformMaintenanceQueryOptions = <TData = Awaited<ReturnType<typeof getPlatformMaintenance>>, TError = ErrorType<Problem>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPlatformMaintenance>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPlatformMaintenanceQueryKey();
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPlatformMaintenance>>> = ({ signal }) => getPlatformMaintenance(requestOptions, signal);
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPlatformMaintenance>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetPlatformMaintenanceQueryResult = NonNullable<Awaited<ReturnType<typeof getPlatformMaintenance>>>
+export type GetPlatformMaintenanceQueryError = ErrorType<Problem>
+
+
+export function useGetPlatformMaintenance<TData = Awaited<ReturnType<typeof getPlatformMaintenance>>, TError = ErrorType<Problem>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPlatformMaintenance>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPlatformMaintenance>>,
+          TError,
+          Awaited<ReturnType<typeof getPlatformMaintenance>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetPlatformMaintenance<TData = Awaited<ReturnType<typeof getPlatformMaintenance>>, TError = ErrorType<Problem>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPlatformMaintenance>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPlatformMaintenance>>,
+          TError,
+          Awaited<ReturnType<typeof getPlatformMaintenance>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetPlatformMaintenance<TData = Awaited<ReturnType<typeof getPlatformMaintenance>>, TError = ErrorType<Problem>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPlatformMaintenance>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Last blob GC and scrub run of every tenant (T10.25)
+ */
+
+export function useGetPlatformMaintenance<TData = Awaited<ReturnType<typeof getPlatformMaintenance>>, TError = ErrorType<Problem>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPlatformMaintenance>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetPlatformMaintenanceQueryOptions(options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
@@ -1603,7 +1697,99 @@ export const useCreatePlatformVolume = <TError = ErrorType<Problem>,
       return useMutation(mutationOptions, queryClient);
     }
     /**
- * @summary Change a volume status (active, read_only, draining, retired)
+ * @summary Capacity, used bytes and object count per volume, with the split per tenant (T10.24; operators only)
+ */
+export const getPlatformVolumeStats = (
+    
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+      
+      
+      return apiFetch<VolumeStatsListOutput>(
+      {url: `/platform/v1/volumes/stats`, method: 'GET', signal
+    },
+      options);
+    }
+  
+
+
+
+export const getGetPlatformVolumeStatsQueryKey = () => {
+    return [
+    `/platform/v1/volumes/stats`
+    ] as const;
+    }
+
+    
+export const getGetPlatformVolumeStatsQueryOptions = <TData = Awaited<ReturnType<typeof getPlatformVolumeStats>>, TError = ErrorType<Problem>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPlatformVolumeStats>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPlatformVolumeStatsQueryKey();
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPlatformVolumeStats>>> = ({ signal }) => getPlatformVolumeStats(requestOptions, signal);
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPlatformVolumeStats>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetPlatformVolumeStatsQueryResult = NonNullable<Awaited<ReturnType<typeof getPlatformVolumeStats>>>
+export type GetPlatformVolumeStatsQueryError = ErrorType<Problem>
+
+
+export function useGetPlatformVolumeStats<TData = Awaited<ReturnType<typeof getPlatformVolumeStats>>, TError = ErrorType<Problem>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPlatformVolumeStats>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPlatformVolumeStats>>,
+          TError,
+          Awaited<ReturnType<typeof getPlatformVolumeStats>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetPlatformVolumeStats<TData = Awaited<ReturnType<typeof getPlatformVolumeStats>>, TError = ErrorType<Problem>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPlatformVolumeStats>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPlatformVolumeStats>>,
+          TError,
+          Awaited<ReturnType<typeof getPlatformVolumeStats>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetPlatformVolumeStats<TData = Awaited<ReturnType<typeof getPlatformVolumeStats>>, TError = ErrorType<Problem>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPlatformVolumeStats>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Capacity, used bytes and object count per volume, with the split per tenant (T10.24; operators only)
+ */
+
+export function useGetPlatformVolumeStats<TData = Awaited<ReturnType<typeof getPlatformVolumeStats>>, TError = ErrorType<Problem>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPlatformVolumeStats>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetPlatformVolumeStatsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * @summary Change a volume status (active, read_only, draining, retired) and/or its capacity in bytes
  */
 export const updatePlatformVolume = (
     id: string,
@@ -1651,7 +1837,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type UpdatePlatformVolumeMutationError = ErrorType<Problem>
 
     /**
- * @summary Change a volume status (active, read_only, draining, retired)
+ * @summary Change a volume status (active, read_only, draining, retired) and/or its capacity in bytes
  */
 export const useUpdatePlatformVolume = <TError = ErrorType<Problem>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updatePlatformVolume>>, TError,{id: string;data: BodyType<UpdatePlatformVolume>}, TContext>, request?: SecondParameter<typeof apiFetch>}

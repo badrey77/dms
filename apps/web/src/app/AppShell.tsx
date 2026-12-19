@@ -161,6 +161,7 @@ function SideNav() {
     ...(can('admin.roles') ? [{ to: '/admin/roles', label: t('nav.adminRoles'), icon: 'key' as const }] : []),
     ...(can('admin.acls') ? [{ to: '/admin/folders', label: t('nav.adminFolders'), icon: 'folder' as const }] : []),
     ...(can('admin.pipeline') ? [{ to: '/admin/pipeline', label: t('nav.adminPipeline'), icon: 'activity' as const }] : []),
+    ...(can('admin.pipeline') ? [{ to: '/admin/capture-sources', label: t('nav.adminCaptureSources'), icon: 'inbox' as const }] : []),
     ...(can('admin.templates') ? [{ to: '/admin/templates', label: t('nav.adminTemplates'), icon: 'template' as const }] : []),
     ...(can('admin.tenant')
       ? [

@@ -66,6 +66,22 @@ def test_inspect(client: TestClient) -> None:
     assert body["engine"]["name"] == "dms-imaging"
 
 
+def test_barcodes_lists_every_requested_page_even_without_codes(client: TestClient) -> None:
+    # The corpus has no barcode: the endpoint answers one (empty) entry per page. Decoding itself is zxing-cpp's job.
+    res = client.post("/barcodes", json={"source": {"bucket": "dms-primary", "key": src_key("invoice-3p.pdf")}, "pages": [1, 3]})
+    assert res.status_code == 200, res.text
+    body = res.json()
+    assert body["pageCount"] == 3
+    assert [p["pageNo"] for p in body["pages"]] == [1, 3]
+    assert all(p["barcodes"] == [] for p in body["pages"])
+
+
+def test_barcodes_refuses_too_many_pages(client: TestClient) -> None:
+    res = client.post("/barcodes", json={"source": {"bucket": "dms-primary", "key": src_key("invoice-3p.pdf")}, "pages": [1, 2, 3, 4]})
+    assert res.status_code == 422
+    assert res.json()["code"] == "LIMIT_EXCEEDED"
+
+
 def test_render_writes_content_addressed_webp(client: TestClient, store: MemoryStore) -> None:
     body = render_body(source={"bucket": "dms-primary", "key": src_key("invoice-3p.pdf")}, pages=[1, 3])
     res = client.post("/render", json=body)

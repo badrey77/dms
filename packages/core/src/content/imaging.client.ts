@@ -2,12 +2,14 @@ import { Inject, Injectable } from '@nestjs/common';
 import type { z } from 'zod';
 import type { Env } from '@dms/config';
 import {
+  BarcodesResponse,
   CleanupResponse,
   InspectResponse,
   OcrResponse,
   RenderResponse,
   TextLayerResponse,
   ToPdfResponse,
+  type BarcodesRequest,
   type CleanupRequest,
   type InspectRequest,
   type OcrRequest,
@@ -43,6 +45,8 @@ export interface ImagingPort {
   cleanup(req: CleanupRequest, opts?: CallOptions): Promise<CleanupResponse>;
   /** OCR (T8.20, T8.24): words with boxes, confidence and direction, in logical order, returned inline. */
   ocr(req: OcrRequest, opts?: CallOptions): Promise<OcrResponse>;
+  /** Barcodes of the pages (T10.21), decoded by the sidecar. */
+  barcodes(req: BarcodesRequest, opts?: CallOptions): Promise<BarcodesResponse>;
 }
 
 export interface CallOptions {
@@ -87,6 +91,10 @@ export class ImagingClient implements ImagingPort {
 
   cleanup(req: CleanupRequest, opts?: CallOptions): Promise<CleanupResponse> {
     return this.call('/cleanup', req, CleanupResponse, { timeoutMs: this.ocrTimeoutMs, ...opts });
+  }
+
+  barcodes(req: BarcodesRequest, opts?: CallOptions): Promise<BarcodesResponse> {
+    return this.call('/barcodes', req, BarcodesResponse, { timeoutMs: this.ocrTimeoutMs, ...opts });
   }
 
   ocr(req: OcrRequest, opts?: CallOptions): Promise<OcrResponse> {

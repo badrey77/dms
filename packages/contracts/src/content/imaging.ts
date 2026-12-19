@@ -206,6 +206,34 @@ export const OcrResponse = z.object({
 });
 export type OcrResponse = z.infer<typeof OcrResponse>;
 
+/**
+ * Barcodes (T10.21): every 1D/2D code found on the requested pages (default: all, bounded by the sidecar), decoded from a
+ * raster of the page. Used for separator sheets and for classification and extraction hints (Phase 9 gap).
+ */
+export const BarcodesRequest = z.object({
+  source: ImagingObjectRef,
+  pages: z.array(z.number().int().min(1)).max(5000).nullable().optional(),
+});
+export type BarcodesRequest = z.infer<typeof BarcodesRequest>;
+
+export const DecodedBarcode = z.object({
+  /** Decoded text. */
+  text: z.string(),
+  /** Symbology as zxing names it: `Code128`, `QRCode`, `EAN13`, `DataMatrix`, ... */
+  format: z.string(),
+});
+export type DecodedBarcode = z.infer<typeof DecodedBarcode>;
+
+export const BarcodePage = z.object({ pageNo: z.number().int().min(1), barcodes: z.array(DecodedBarcode) });
+
+export const BarcodesResponse = z.object({
+  format: ImagingFormat,
+  pageCount: z.number().int().min(0),
+  pages: z.array(BarcodePage),
+  engine: ImagingEngine,
+});
+export type BarcodesResponse = z.infer<typeof BarcodesResponse>;
+
 /** Contract models by committed schema file stem (`<stem>.schema.json`). */
 export const IMAGING_CONTRACT = {
   'inspect-request': InspectRequest,
@@ -220,4 +248,7 @@ export const IMAGING_CONTRACT = {
   'cleanup-response': CleanupResponse,
   'ocr-request': OcrRequest,
   'ocr-response': OcrResponse,
+  'barcodes-request': BarcodesRequest,
+  'barcodes-response': BarcodesResponse,
 } as const;
+

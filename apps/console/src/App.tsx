@@ -8,6 +8,7 @@ import { AuthProvider, useAuth } from './auth/AuthProvider';
 import { AuditPage } from './features/AuditPage';
 import { TenantDetailPage } from './features/TenantDetailPage';
 import { TenantsPage } from './features/TenantsPage';
+import { VolumesPage } from './features/VolumesPage';
 import { Shell } from './Shell';
 
 declare module 'react-aria-components' {
@@ -75,6 +76,7 @@ export const routes = [
           { path: '/', element: <Navigate to="/tenants" replace /> },
           { path: '/tenants', element: <TenantsPage /> },
           { path: '/tenants/:id', element: <TenantDetailPage /> },
+          { path: '/volumes', element: <VolumesPage /> },
           { path: '/audit', element: <AuditPage /> },
           { path: '*', element: <Navigate to="/tenants" replace /> },
         ],
