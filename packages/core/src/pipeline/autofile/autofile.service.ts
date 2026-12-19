@@ -132,7 +132,14 @@ export class AutoFileService {
   extract(bundle: TemplateBundle, ev: { pages: IndexedPage[]; manifest: Record<string, unknown>; barcodes: string[] }): Record<string, ExtractedValue> {
     const out: Record<string, ExtractedValue> = {};
     for (const f of bundle.fields) {
-      if (f.retired || !f.hints) continue;
+      if (f.retired) continue;
+      // T10.20: a bulk manifest column named like the field is its value even when the field has no `manifestKey` hint.
+      const given = ev.manifest[f.key];
+      if (!f.hints?.manifestKey && given !== undefined && given !== null && String(given).trim() !== '') {
+        out[f.key] = this.typed(f, String(given).trim(), { confidence: 1, source: 'manifest', bbox: null });
+        continue;
+      }
+      if (!f.hints) continue;
       const r = extractField(f.hints, ev);
       if (!r) continue;
       out[f.key] = this.typed(f, r.raw, { confidence: r.confidence, source: r.source, bbox: r.bbox });

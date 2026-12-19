@@ -15,6 +15,7 @@ import type { Tx } from '@dms/db';
 /** An ingest_job row as the pipeline uses it. */
 export interface IngestJobRow {
   id: string;
+  batchId: string | null;
   source: IngestSource;
   profile: IngestProfile;
   status: IngestJobStatus;
@@ -30,12 +31,19 @@ export interface IngestJobRow {
   attempts: number;
   errors: IngestError[];
   result: Record<string, unknown> | null;
-  /** Submission options: `ocrLanguage` (T8.24), `manifest` (T9.21). */
-  options: { ocrLanguage?: string; manifest?: IngestManifest };
+  /** Submission options: `ocrLanguage` (T8.24), `manifest` (T9.21), `link` (T10.22: the e-mail this attachment belongs to). */
+  options: IngestJobOptions;
   traceparent: string | null;
   createdAt: Date;
   updatedAt: Date;
   completedAt: Date | null;
+}
+
+/** `link`: when this job's document exists, link it to the document of job `jobId` (`attachment_of` points at the e-mail). */
+export interface IngestJobOptions {
+  ocrLanguage?: string;
+  manifest?: IngestManifest;
+  link?: { jobId: string; type: 'attachment_of' };
 }
 
 export interface IngestItemRow {
@@ -61,6 +69,7 @@ export interface StageRunRow {
 
 const JOB_COLUMNS = [
   'id',
+  'batch_id',
   'source',
   'profile',
   'status',
@@ -92,6 +101,7 @@ type JobSelect = Awaited<ReturnType<ReturnType<typeof jobQuery>['executeTakeFirs
 export function toJobRow(r: JobSelect): IngestJobRow {
   return {
     id: r.id,
+    batchId: r.batch_id,
     source: r.source as IngestSource,
     profile: r.profile as IngestProfile,
     status: r.status as IngestJobStatus,
@@ -107,7 +117,7 @@ export function toJobRow(r: JobSelect): IngestJobRow {
     attempts: r.attempts,
     errors: (r.errors ?? []) as unknown as IngestError[],
     result: (r.result ?? null) as Record<string, unknown> | null,
-    options: (r.options ?? {}) as { ocrLanguage?: string; manifest?: IngestManifest },
+    options: (r.options ?? {}) as IngestJobOptions,
     traceparent: r.traceparent,
     createdAt: r.created_at,
     updatedAt: r.updated_at,

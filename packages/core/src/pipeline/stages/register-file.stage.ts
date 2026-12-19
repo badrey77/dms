@@ -1,4 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { newId } from '@dms/contracts';
+import { sql, type Tx } from '@dms/db';
 import { loadItems } from '../../capture/ingest-jobs.js';
 import { CORE_INGEST_PORT, type CoreIngestPort } from '../../repository/core-ingest.port.js';
 import { StageError } from '../errors.js';
@@ -50,6 +52,7 @@ export class RegisterStage implements StageHandler {
           })
           .where('id', '=', job.id)
           .execute();
+        await linkEmailFamily(trx, job.id, job.createdBy, job.options.link, res.documentId);
         return {
           documentId: res.documentId,
           versionId: res.versionId,
@@ -81,4 +84,33 @@ export class FileStage implements StageHandler {
       },
     };
   }
+}
+
+/**
+ * E-mail families (T10.22): an attachment's job carries `options.link = {jobId, type}` naming the job of its e-mail. Whichever of
+ * the two registers last creates the `attachment_of` link (attachment -> e-mail); both directions are handled here so that the
+ * order the jobs run in does not matter. A replay inserts nothing new (unique link per pair and type).
+ */
+export async function linkEmailFamily(
+  trx: Tx,
+  jobId: string,
+  userId: string,
+  link: { jobId: string; type: 'attachment_of' } | undefined,
+  documentId: string,
+): Promise<void> {
+  const insert = (from: string, to: string, type: string) =>
+    sql`insert into document_link (tenant_id, id, from_document_id, to_document_id, link_type, created_by)
+        values (app_current_tenant(), ${newId()}, ${from}, ${to}, ${type}, ${userId})
+        on conflict (tenant_id, from_document_id, to_document_id, link_type) do nothing`.execute(trx);
+  if (link) {
+    const parent = await trx.selectFrom('ingest_job').select('document_id').where('id', '=', link.jobId).executeTakeFirst();
+    if (parent?.document_id && parent.document_id !== documentId) await insert(documentId, parent.document_id, link.type);
+  }
+  const children = await trx
+    .selectFrom('ingest_job')
+    .select('document_id')
+    .where(sql<boolean>`options -> 'link' ->> 'jobId' = ${jobId}`)
+    .where('document_id', 'is not', null)
+    .execute();
+  for (const c of children) if (c.document_id && c.document_id !== documentId) await insert(c.document_id, documentId, 'attachment_of');
 }

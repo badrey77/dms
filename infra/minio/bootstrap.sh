@@ -40,7 +40,7 @@ for b in dms-staging dms-primary dms-derived; do
 done
 
 # Application user: object read/write/multipart on the DMS buckets, no ListBucket (D-36 defense in
-# depth). Note: without ListBucket, S3 answers 403 (not 404) for missing keys.
+# depth) except the capture inbox area of the staging bucket (tenants/*/inbox/*, T10.21). Note: without ListBucket, S3 answers 403 (not 404) for missing keys.
 $MC admin policy create "$ALIAS" dms-app /bootstrap/dms-app-policy.json
 if ! $MC admin user info "$ALIAS" "$DMS_S3_ACCESS_KEY" >/dev/null 2>&1; then
   $MC admin user add "$ALIAS" "$DMS_S3_ACCESS_KEY" "$DMS_S3_SECRET_KEY"

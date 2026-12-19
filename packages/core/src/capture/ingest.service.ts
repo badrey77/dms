@@ -28,9 +28,12 @@ import { RequestContext } from '../context/request-context.js';
 import {
   PIPE_ACCESS_PORT,
   PIPE_AUDIT_PORT,
+  PIPE_EVENTS_PORT,
   type PipeAccessPort,
   type PipeAuditPort,
+  type PipeEventsPort,
 } from '../content/ports.js';
+import { refreshBatch } from './batch-progress.js';
 import { UploadsService, requestHash } from '../content/uploads.service.js';
 import { PIPE_JOB_QUEUE } from '../content/tokens.js';
 import { TenantDb } from '../platform/database.js';
@@ -63,6 +66,10 @@ export interface CreateIngestJobInput {
   ocrLanguage?: string;
   /** Capture manifest (T9.21). */
   manifest?: IngestManifest;
+  /** Bulk batch the job belongs to (T10.20). */
+  batchId?: string;
+  /** The job's document is linked to the document of another job once both exist (T10.22). */
+  link?: { jobId: string; type: 'attachment_of' };
   idempotencyKey?: string;
   requestHash?: string;
   traceparent?: string;
@@ -87,6 +94,7 @@ export class IngestService {
     private readonly ctx: RequestContext,
     @Inject(PIPE_ACCESS_PORT) private readonly access: PipeAccessPort,
     @Inject(PIPE_AUDIT_PORT) private readonly audit: PipeAuditPort,
+    @Inject(PIPE_EVENTS_PORT) private readonly events: PipeEventsPort,
     @Inject(PIPE_JOB_QUEUE) private readonly queue: JobQueue,
     private readonly uploads: UploadsService,
     @Inject(CORE_INGEST_PORT) private readonly core: CoreIngestPort,
@@ -240,6 +248,7 @@ export class IngestService {
       .values({
         tenant_id: tenantId,
         id: jobId,
+        batch_id: input.batchId ?? null,
         source: input.source,
         profile,
         status: 'queued',
@@ -251,7 +260,7 @@ export class IngestService {
         target_document_id: input.target.kind === 'document' ? input.target.documentId : null,
         duplicate_policy: input.duplicatePolicy ?? 'allow',
         comment: input.comment ?? null,
-        options: JSON.stringify({ ...(input.ocrLanguage && { ocrLanguage: input.ocrLanguage }), ...(input.manifest && { manifest: input.manifest }) }),
+        options: JSON.stringify({ ...(input.ocrLanguage && { ocrLanguage: input.ocrLanguage }), ...(input.manifest && { manifest: input.manifest }), ...(input.link && { link: input.link }) }),
         traceparent: input.traceparent ?? null,
       })
       .execute();
@@ -405,6 +414,7 @@ export class IngestService {
           ...(job.traceparent && { traceparent: job.traceparent }),
         },
       );
+      if (job.batchId) await refreshBatch(trx, this.events, tenantId, job.batchId);
       if (job.documentId) {
         // failed → processing (CORE allows it); for new_version jobs CORE only shows the stage.
         await this.core.requestTransition(trx, {
@@ -467,6 +477,7 @@ export class IngestService {
         .where('job_id', '=', id)
         .where('status', 'in', ['open', 'claimed'])
         .execute();
+      if (job.batchId) await refreshBatch(trx, this.events, await currentTenant(trx), job.batchId);
       await this.audit.record(trx, {
         action: 'ingest.cancelled',
         actorId: userId,

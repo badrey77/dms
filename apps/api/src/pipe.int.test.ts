@@ -21,6 +21,8 @@ import request from 'supertest';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { loadConfig } from '@dms/config';
 import type {
+  BarcodesRequest,
+  BarcodesResponse,
   CleanupRequest,
   CleanupResponse,
   EventEnvelope,
@@ -235,6 +237,19 @@ class FakeImaging implements ImagingPort {
       ...out,
       pageCount: n,
       pages: Array.from({ length: n }, (_, i) => ({ pageNo: i + 1, deskewDeg: -1.4, rotatedDeg: 0, despeckled: true })),
+      engine: { name: 'fake', version: '1' },
+    };
+  }
+  /** Barcodes by page for sources that carry `BARCODES=<json>` (Phase 10). */
+  async barcodes(req: BarcodesRequest): Promise<BarcodesResponse> {
+    const src = await this.source(req);
+    const n = this.pagesOf(src);
+    const m = /BARCODES=(\{[^\n]*?\})\s/.exec(src.toString('latin1'));
+    const byPage = (m ? JSON.parse(m[1]!) : {}) as Record<string, string[]>;
+    return {
+      format: 'pdf',
+      pageCount: n,
+      pages: Array.from({ length: n }, (_, i) => ({ pageNo: i + 1, barcodes: (byPage[String(i + 1)] ?? []).map((text) => ({ text, format: 'Code128' })) })),
       engine: { name: 'fake', version: '1' },
     };
   }

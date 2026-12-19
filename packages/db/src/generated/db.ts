@@ -109,6 +109,35 @@ export interface BreakGlassGrant {
   user_id: string;
 }
 
+export interface CaptureSeen {
+  created_at: Generated<Timestamp>;
+  id: string;
+  item_key: string;
+  job_id: string | null;
+  source_id: string;
+  tenant_id: string;
+}
+
+export interface CaptureSource {
+  config: Generated<Json>;
+  counts: Generated<Json>;
+  created_at: Generated<Timestamp>;
+  created_by: string | null;
+  enabled: Generated<boolean>;
+  id: string;
+  kind: string;
+  last_error: string | null;
+  last_poll_at: Timestamp | null;
+  last_status: string | null;
+  name: string;
+  poll_seconds: Generated<number>;
+  run_as_user_id: string;
+  secret_ref: string | null;
+  target_folder_id: string;
+  tenant_id: string;
+  updated_at: Generated<Timestamp>;
+}
+
 export interface Document {
   acl_id: string;
   acl_inherited: Generated<boolean>;
@@ -275,10 +304,28 @@ export interface IngestBatch {
   created_at: Generated<Timestamp>;
   created_by: string;
   id: string;
+  idempotency_key: string | null;
+  name: string | null;
+  request_hash: string | null;
   source: string;
+  source_kind: Generated<string>;
   status: Generated<string>;
   tenant_id: string;
+  total: Generated<number>;
   updated_at: Generated<Timestamp>;
+}
+
+export interface IngestBatchRow {
+  batch_id: string;
+  created_at: Generated<Timestamp>;
+  file_path: string;
+  folder_path: string;
+  id: string;
+  job_id: string | null;
+  line_no: number;
+  template_key: string | null;
+  tenant_id: string;
+  values: Generated<Json>;
 }
 
 export interface IngestItem {
@@ -332,6 +379,17 @@ export interface IngestStageRun {
   stage: string;
   started_at: Timestamp | null;
   status: string;
+  tenant_id: string;
+}
+
+export interface MaintenanceRun {
+  error: string | null;
+  finished_at: Timestamp | null;
+  id: string;
+  kind: string;
+  started_at: Generated<Timestamp>;
+  stats: Generated<Json>;
+  status: Generated<string>;
   tenant_id: string;
 }
 
@@ -779,6 +837,7 @@ export interface UserRole {
 
 export interface Volume {
   bucket: string;
+  capacity_bytes: Int8 | null;
   created_at: Generated<Timestamp>;
   id: string;
   is_default: Generated<boolean>;
@@ -823,6 +882,8 @@ export interface DB {
   audit_event: AuditEvent;
   audit_seal: AuditSeal;
   break_glass_grant: BreakGlassGrant;
+  capture_seen: CaptureSeen;
+  capture_source: CaptureSource;
   document: Document;
   document_link: DocumentLink;
   document_lock: DocumentLock;
@@ -835,9 +896,11 @@ export interface DB {
   group_member: GroupMember;
   idempotency_key: IdempotencyKey;
   ingest_batch: IngestBatch;
+  ingest_batch_row: IngestBatchRow;
   ingest_item: IngestItem;
   ingest_job: IngestJob;
   ingest_stage_run: IngestStageRun;
+  maintenance_run: MaintenanceRun;
   operation: Operation;
   operation_item: OperationItem;
   outbox_event: OutboxEvent;

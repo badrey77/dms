@@ -171,6 +171,18 @@ export {
   type ImagingPort,
 } from './content/imaging.client.js';
 export { IngestService, type CreateIngestJobInput } from './capture/ingest.service.js';
+export { BulkImportService, MAX_BATCH_ROWS } from './capture/bulk-import.service.js';
+export { refreshBatch, batchCounts, batchStatusOf } from './capture/batch-progress.js';
+export { parseCsv } from './capture/csv.js';
+export { CaptureSourcesService } from './capture/capture-sources.service.js';
+export { CapturePoller, type PollReport } from './capture/capture-poller.js';
+export { CaptureIngestService, type CaptureSourceRow, type CapturedEmail, type CapturedFile } from './capture/capture-ingest.service.js';
+export { CAPTURE_POLL, BLOB_GC, BLOB_SCRUB } from './capture/queues.js';
+export { GraphAdapter, GRAPH_FETCH, type FetchLike } from './capture/adapters/graph.adapter.js';
+export { DirectoryAdapter } from './capture/adapters/directory.adapter.js';
+export { parseEmail } from './capture/adapters/email-parse.js';
+export { splitPdfAt, isSeparator } from './capture/separators.js';
+export { BlobMaintenanceService, MaintenanceAdminService } from './content/blob-maintenance.service.js';
 export { IngestSubmissionAdapter } from './capture/ingest-submission.adapter.js';
 export {
   PipelineOrchestrator,
