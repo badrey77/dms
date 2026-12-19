@@ -1713,7 +1713,7 @@
   "manifest": {
     "entry": "Importer avec un manifeste",
     "title": "Importer avec un manifeste",
-    "intro": "Importez beaucoup de fichiers d’un coup. Le manifeste est un CSV avec une ligne par fichier (file, folder, template, puis une colonne par champ du modèle) ; le ZIP contient les fichiers.",
+    "intro": "Importez beaucoup de fichiers d’un coup. Le manifeste est un CSV avec une ligne par fichier (file, folder, template, puis une colonne par champ du modèle) ; le ZIP contient les fichiers. Lancez d’abord une simulation : l’import ne démarre que si toutes les lignes sont valides, sinon rien n’est importé.",
     "manifestFile": "Manifeste (CSV)",
     "archiveFile": "Fichiers (ZIP)",
     "chooseManifest": "Choisir le manifeste…",

@@ -1713,7 +1713,7 @@
   "manifest": {
     "entry": "Import with manifest",
     "title": "Import with manifest",
-    "intro": "Import many files at once. The manifest is a CSV with one row per file (file, folder, template, then one column per template field); the ZIP holds the files.",
+    "intro": "Import many files at once. The manifest is a CSV with one row per file (file, folder, template, then one column per template field); the ZIP holds the files. Run a dry run first: the import starts only when every row is valid, otherwise nothing is imported.",
     "manifestFile": "Manifest (CSV)",
     "archiveFile": "Files (ZIP)",
     "chooseManifest": "Choose manifest…",
