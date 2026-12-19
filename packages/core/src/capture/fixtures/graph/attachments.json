@@ -1,0 +1,7 @@
+{
+  "value": [
+    { "@odata.type": "#microsoft.graph.fileAttachment", "name": "invoice.pdf", "contentType": "application/pdf", "isInline": false, "contentBytes": "JVBERi0xLjQKJSVFT0YK" },
+    { "@odata.type": "#microsoft.graph.fileAttachment", "name": "logo.png", "contentType": "image/png", "isInline": true, "contentBytes": "iVBORw0KGgo=" },
+    { "@odata.type": "#microsoft.graph.itemAttachment", "name": "forwarded message" }
+  ]
+}

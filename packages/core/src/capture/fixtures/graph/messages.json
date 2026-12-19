@@ -1,0 +1,6 @@
+{
+  "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#users('demo%40acme.test')/mailFolders('inbox')/messages(id,subject,internetMessageId,hasAttachments)",
+  "value": [
+    { "id": "AAMk-1", "subject": "Invoice March", "internetMessageId": "<graph-1@acme.test>", "hasAttachments": true }
+  ]
+}
