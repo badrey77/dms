@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { folderExists } from '../repository/folder-lookup.js';
 import {
   INGEST_OPERATE_PERMISSIONS,
   newId,
@@ -184,8 +185,7 @@ export class CaptureSourcesService {
   private async checkTarget(trx: Tx, userId: string, folderId: string): Promise<void> {
     const u = await trx.selectFrom('user').select('status').where('id', '=', userId).executeTakeFirst();
     if (!u || u.status !== 'active') throw new AppError('VALIDATION_FAILED', 'runAsUserId is not an active user of this workspace');
-    const f = await trx.selectFrom('folder').select('id').where('id', '=', folderId).where('deleted_at', 'is', null).executeTakeFirst();
-    if (!f) throw new AppError('VALIDATION_FAILED', 'targetFolderId is not a folder of this workspace');
+    if (!(await folderExists(trx, folderId))) throw new AppError('VALIDATION_FAILED', 'targetFolderId is not a folder of this workspace');
     try {
       await this.access.assertCanCreateInFolder(trx, userId, folderId);
     } catch (e) {

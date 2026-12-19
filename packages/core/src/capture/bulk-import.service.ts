@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { resolveFolderPaths } from '../repository/folder-lookup.js';
 import { createHash } from 'node:crypto';
 import {
   decodeCursor,
@@ -16,7 +17,7 @@ import {
   type ManifestRowError,
 } from '@dms/contracts';
 import { BatchUpdated, createEvent } from '@dms/contracts/events';
-import { sql, type Tx } from '@dms/db';
+import type { Tx } from '@dms/db';
 import { readAll, tenantKeys, type BlobStore } from '@dms/storage';
 import { z } from 'zod';
 import { RequestContext } from '../context/request-context.js';
@@ -153,7 +154,7 @@ export class BulkImportService {
           request_hash: hash,
         })
         .execute();
-      const folderIds = await this.resolveFolders(trx, rows.map((r) => r.folder));
+      const folderIds = await resolveFolderPaths(trx, rows.map((r) => r.folder));
       const files = await source.read([...new Set(rows.map((r) => r.file))]);
       for (const row of rows) {
         const data = files.get(row.file);
@@ -381,7 +382,7 @@ export class BulkImportService {
       const fields = found.length ? await trx.selectFrom('template_field').select(['template_id', 'key']).where('template_id', 'in', found.map((t) => t.id)).execute() : [];
       for (const t of found) templates.set(t.key, { id: t.id, status: t.status, fields: new Set(fields.filter((f) => f.template_id === t.id).map((f) => f.key)) });
     }
-    const folderIds = await this.resolveFolders(trx, [...new Set(rows.map((r) => r.folder).filter(Boolean))]);
+    const folderIds = await resolveFolderPaths(trx, [...new Set(rows.map((r) => r.folder).filter(Boolean))]);
     const rightsCache = new Map<string, string | null>();
     const maxFile = (await trx.selectFrom('tenant_upload_limits').select('max_file_bytes').executeTakeFirst())?.max_file_bytes;
 
@@ -419,31 +420,5 @@ export class BulkImportService {
       else if (tpl) for (const k of given) if (!tpl.fields.has(k)) err(r.line, `template '${r.template}' has no field '${k}'`, k);
     }
     return { rows, errors };
-  }
-
-  /** `/Finance/Inbox` (or `Finance/Inbox`) -> folder id, case-insensitive per segment; unknown paths are absent from the map. */
-  private async resolveFolders(trx: Tx, paths: string[]): Promise<Map<string, string>> {
-    const out = new Map<string, string>();
-    const root = await trx.selectFrom('folder').select('id').where('parent_id', 'is', null).executeTakeFirst();
-    if (!root) return out;
-    const cache = new Map<string, string | null>([['', root.id]]);
-    for (const p of new Set(paths)) {
-      const segments = p.replaceAll('\\', '/').split('/').map((s) => s.trim()).filter(Boolean);
-      let parent: string | null = root.id;
-      let acc = '';
-      for (const seg of segments) {
-        acc = `${acc}/${seg.toLowerCase()}`;
-        if (!cache.has(acc)) {
-          const hit: { id: string } | undefined = parent
-            ? await trx.selectFrom('folder').select('id').where('parent_id', '=', parent).where(sql<boolean>`lower(name) = ${seg.toLowerCase()}`).where('deleted_at', 'is', null).executeTakeFirst()
-            : undefined;
-          cache.set(acc, hit?.id ?? null);
-        }
-        parent = cache.get(acc) ?? null;
-        if (!parent) break;
-      }
-      if (parent) out.set(p, parent);
-    }
-    return out;
   }
 }
