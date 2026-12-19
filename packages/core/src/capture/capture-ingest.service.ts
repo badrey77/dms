@@ -74,6 +74,7 @@ export class CaptureIngestService {
           source: 'scan' satisfies IngestSource,
           uploadIds: [uploadId],
           target: { kind: 'folder', folderId: src.targetFolderId },
+          rightsChecked: true, // checked when the source was saved; there is no request principal in the poller
         });
         jobIds.push(job.id);
       }
@@ -95,6 +96,7 @@ export class CaptureIngestService {
         source: 'email',
         uploadIds: [emlUpload],
         target: { kind: 'folder', folderId: src.targetFolderId },
+        rightsChecked: true, // checked when the source was saved; there is no request principal in the poller
       });
       const jobIds = [parent.id];
       const used = new Set<string>([emlName.toLowerCase()]);

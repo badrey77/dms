@@ -1,5 +1,5 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post } from '@nestjs/common';
-import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiAcceptedResponse, ApiNoContentResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { ZodResponse, createZodDto } from 'nestjs-zod';
 import {
   CaptureSource,
@@ -70,6 +70,7 @@ export class CaptureSourcesController {
   @HttpCode(204)
   @Audited('capture_source.deleted', { by: 'service' })
   @ApiOperation({ operationId: 'deleteCaptureSource', summary: 'Delete a capture source (documents it already ingested stay)' })
+  @ApiNoContentResponse({ description: 'Deleted' })
   @ApiProblem(401, 403, 404)
   async remove(@Param() p: CaptureSourceIdParamDto): Promise<void> {
     await this.sources.remove(p.id);
@@ -104,6 +105,7 @@ export class MaintenanceController {
   @HttpCode(202)
   @Audited('maintenance.run_requested', { by: 'service' })
   @ApiOperation({ operationId: 'runMaintenance', summary: 'Queue a GC or scrub run now (the worker also runs both on a schedule)' })
+  @ApiAcceptedResponse({ description: 'Queued' })
   @ApiProblem(400, 401, 403)
   async run(@Param() p: MaintenanceKindParamDto): Promise<void> {
     await this.maintenance.trigger(p.kind);
