@@ -12,6 +12,8 @@
  *  6. a second apply makes revision 2
  *  7. a user of another tenant gets 404
  */
+import { inflateSync, constants as zc } from 'node:zlib';
+import { request } from '../dev/login-flow.mjs';
 import { api, raw, signIn } from './session.mjs';
 import { hrLetter } from './fixtures/make-phase11-fixtures.mjs';
 import { IBAN, SSN, seedHrSetup } from './phase11.mjs';
@@ -33,6 +35,48 @@ async function waitFor(fn, ms, step = 1000) {
 }
 const bytesOf = async (r) => (r.bodyBytes ? Buffer.from(r.bodyBytes) : Buffer.from(r.body, 'latin1'));
 const leaks = (buf) => [SSN, IBAN, 'FR76300060'].filter((s) => buf.toString('latin1').includes(s) || buf.toString('utf16le').includes(s));
+
+/**
+ * What a PDF really holds: every stream inflated (FlateDecode), hex strings of content streams decoded. Raw bytes alone hide a
+ * compressed text layer, so the leak checks read this. `text` is the non-image part (dictionaries, content streams, metadata).
+ */
+function inspectPdf(buf) {
+  const s = buf.toString('latin1');
+  const parts = [];
+  let images = 0;
+  let pos = 0;
+  const re = /stream\r?\n/g;
+  let m;
+  while ((m = re.exec(s))) {
+    const start = m.index + m[0].length;
+    const end = s.indexOf('endstream', start);
+    if (end < 0) break;
+    const dict = s.slice(Math.max(pos, s.lastIndexOf(' obj', m.index)), m.index);
+    parts.push(s.slice(pos, m.index));
+    let body = buf.subarray(start, end);
+    if (/FlateDecode/.test(dict)) {
+      try {
+        body = inflateSync(body, { finishFlush: zc.Z_SYNC_FLUSH });
+      } catch {
+        /* not deflate after all: keep the bytes */
+      }
+    }
+    if (/\/Subtype\s*\/Image/.test(dict)) images += 1;
+    else parts.push(body.toString('latin1').replace(/<([0-9A-Fa-f\s]+)>/g, (_, h) => Buffer.from(h.replace(/\s/g, ''), 'hex').toString('latin1')));
+    pos = end + 'endstream'.length;
+    re.lastIndex = pos;
+  }
+  parts.push(s.slice(pos));
+  const text = parts.join('\n');
+  return {
+    text,
+    images,
+    leaks: leaks(Buffer.from(text, 'latin1')),
+    fonts: /\/Font\b/.test(text),
+    textOps: /\bBT\b[\s\S]*?\bT[jJ]\b/.test(text),
+    metadata: ['/Title', '/Author', '/Subject', '/Keywords', '/Creator', '/Producer', '/Metadata', 'xmpmeta', '/Annots', '/EmbeddedFile', '/JavaScript', 'HR letter', 'Jane'].filter((k) => text.includes(k)),
+  };
+}
 
 try {
   const admin = await signIn('acme', 'admin');
@@ -79,10 +123,21 @@ try {
   const list = await api(bob, 'GET', `${base}/renditions`);
   check('renditions: state applied, bob cannot view unredacted, one redacted variant', list.redaction?.state === 'applied' && list.redaction.canViewUnredacted === false && list.variants?.length === 1 && list.variants[0].kind === 'redacted', JSON.stringify(list.variants));
   const content = await raw(bob, 'GET', `${base}/content?disposition=inline`);
-  check('content: 200, a PDF, no secret in the bytes', content.status === 200 && leaks(await bytesOf(content)).length === 0, `${content.status} ${content.headers['content-type']}`);
-  check('content: no metadata (title, author, producer) survives', !/\/(Title|Author|Producer|Creator)\s*\(/.test((await bytesOf(content)).toString('latin1')) && !(await bytesOf(content)).toString('latin1').includes('HR letter'));
+  const orig = inspectPdf(await bytesOf(await raw(alice, 'GET', `${base}/content?original=true&disposition=inline`)));
+  check('control: the inspector finds the secrets, the fonts and the text layer in the original', orig.leaks.length >= 2 && orig.fonts && orig.textOps, JSON.stringify({ leaks: orig.leaks, fonts: orig.fonts, textOps: orig.textOps }));
+  const red = inspectPdf(await bytesOf(content));
+  check('content: 200, a PDF, no secret in any (inflated) stream', content.status === 200 && /pdf/.test(content.headers['content-type'] ?? '') && red.leaks.length === 0, `${content.status} ${content.headers['content-type']} ${red.leaks}`);
+  check('content: image-only (no text layer, no font, one image per page)', !red.textOps && !red.fonts && red.images >= 2, JSON.stringify({ textOps: red.textOps, fonts: red.fonts, images: red.images }));
+  check('content: no metadata, annotation or attachment survives', red.metadata.length === 0, red.metadata.join(','));
+  const dl = await raw(bob, 'GET', `${base}/content`);
+  const blob = dl.location ? await request(dl.location, { cookies: false }) : null;
+  check('download (302 to the presigned URL): the same redacted PDF, named -redacted.pdf', dl.status === 302 && blob?.status === 200 && Buffer.compare(blob.bodyBytes, await bytesOf(content)) === 0 && /-redacted\.pdf/.test(decodeURIComponent(dl.location)), `${dl.status} ${blob?.status}`);
+  const v1 = await raw(bob, 'GET', `${base}/content?disposition=inline&version=1&redacted=false`);
+  check('explicit ?version=1&redacted=false: still the redacted copy for bob', v1.status === 200 && v1.headers.etag === content.headers.etag);
   const norm = await raw(bob, 'GET', `${base}/renditions/normalized_pdf`);
-  check('normalized_pdf for bob is the redacted PDF', norm.status === 200 && leaks(await bytesOf(norm)).length === 0 && norm.headers.etag === content.headers.etag, norm.headers.etag);
+  check('normalized_pdf for bob is the redacted PDF', norm.status === 200 && inspectPdf(await bytesOf(norm)).leaks.length === 0 && norm.headers.etag === content.headers.etag, norm.headers.etag);
+  const rk = await raw(bob, 'GET', `${base}/renditions/redacted_pdf`);
+  check('redacted_pdf for bob is the same PDF', rk.status === 200 && Buffer.compare(await bytesOf(rk), await bytesOf(content)) === 0);
   const t1 = await raw(bob, 'GET', `${base}/pages/1/text`);
   check('page 1 text (and words) hold no secret', t1.status === 200 && leaks(Buffer.from(t1.body)).length === 0, t1.body.slice(0, 160));
   const t2 = await raw(bob, 'GET', `${base}/pages/2/text`);
