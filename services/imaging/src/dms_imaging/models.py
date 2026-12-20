@@ -235,6 +235,42 @@ class OcrResponse(_Model):
     engine: EngineInfo
 
 
+class RedactBox(_Model):
+    """A rectangle to burn: fractions (0..1) of the displayed page, origin top-left, like the text layer and the page images."""
+
+    page: Annotated[int, Field(ge=1)]
+    x: Unit
+    y: Unit
+    w: Unit
+    h: Unit
+
+
+class RedactRequest(_Model):
+    """Redaction burn-in (T11.20): every page of `source` is rasterized (grayscale, OCR dpi), the `boxes` are painted
+    solid black, the text layer is dropped (the output is an image-only PDF without Info, XMP, annotations or attachments)
+    and the burned raster is OCR'd again, so the text projection of the redacted copy never contains the redacted words.
+    `languages` / `defaultLanguage` follow the `/ocr` rules."""
+
+    source: ObjectRef
+    boxes: list[RedactBox] = Field(max_length=5000)
+    languages: LanguageSpec = "auto"
+    defaultLanguage: LanguageSpec = "eng"
+    autoRotate: bool = True
+    output: OutputPrefix
+
+
+class RedactResponse(_Model):
+    key: ObjectKey
+    sha256: Sha256
+    bytes: Annotated[int, Field(ge=0)]
+    pageCount: Annotated[int, Field(ge=1)]
+    #: Boxes burned per page (every page is listed, also those without a box).
+    burned: list[Annotated[int, Field(ge=0)]]
+    #: OCR of the burned pages (the text of the redacted copy), same shape as `/ocr`.
+    pages: list[OcrPage]
+    engine: EngineInfo
+
+
 class BarcodesRequest(_Model):
     """Decode every 1D/2D barcode of the requested pages (T10.21: separator sheets, classification and extraction hints)."""
 
@@ -275,6 +311,8 @@ CONTRACT_MODELS: dict[str, type[BaseModel]] = {
     "cleanup-response": CleanupResponse,
     "ocr-request": OcrRequest,
     "ocr-response": OcrResponse,
+    "redact-request": RedactRequest,
+    "redact-response": RedactResponse,
     "barcodes-request": BarcodesRequest,
     "barcodes-response": BarcodesResponse,
 }
