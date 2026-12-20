@@ -8,6 +8,8 @@ import { randomUUID } from 'node:crypto';
 
 /** Routes without any tenant-scoped input: calling them would only create (or, for the logo, remove) globex data. */
 const SKIP = new Set(['createGroup', 'createRole', 'createUpload', 'logout', 'login', 'authCallback', 'createTemplate', 'createTag', 'reindexSearch', 'createStamp', 'createOperation', 'removeTenantLogo', 'streamMyEvents', 'bulkCompleteTasks']); // streamMyEvents never ends: the realtime module covers it; bulkCompleteTasks answers 200 with a per-task NOT_FOUND (covered by phase13.int.test.ts)
+/** The caller's own data, no tenant-scoped input (a 200 for globex's admin only touches globex's admin): only the cross-host session check runs. */
+const SELF = new Set(['readAllNotifications', 'updateNotificationSettings']);
 const PUBLIC = new Set(['getLiveness', 'getReadiness', 'login', 'authCallback', 'getSession', 'getTenantLogo']);
 /** Public without a session (the sign-in page shows the logo): any session, or none, gets the host's own data. */
 const ANONYMOUS = new Set(['getTenantLogo']);
@@ -171,7 +173,7 @@ export default {
         const M = method.toUpperCase();
 
         // 1. globex admin, globex host, acme ids
-        if (!PUBLIC.has(opId)) {
+        if (!PUBLIC.has(opId) && !SELF.has(opId)) {
           const r = await ctx.raw(ctx.globex.session, M, url, body, { headers });
           const name = `globex admin  ${M} ${path}`;
           if (r.status === 501 && r.json?.code === 'NOT_IMPLEMENTED') ctx.check(name, 'warn', '501 NOT_IMPLEMENTED (no lookup, no data)');
