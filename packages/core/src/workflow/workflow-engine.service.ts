@@ -1,6 +1,18 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 import { newId } from '@dms/contracts';
-import { TaskCancelled, TaskClaimed, TaskCompleted, TaskCreated, TaskReleased, WorkflowCancelled, WorkflowCompleted, WorkflowStarted } from '@dms/contracts/events';
+import {
+  TaskCancelled,
+  TaskClaimed,
+  TaskCompleted,
+  TaskCreated,
+  TaskDelegated,
+  TaskReleased,
+  WorkflowCancelled,
+  WorkflowCompleted,
+  WorkflowConnectorReplied,
+  WorkflowConnectorRequested,
+  WorkflowStarted,
+} from '@dms/contracts/events';
 import { sql, type Tx } from '@dms/db';
 import {
   INITIAL_STATE,
@@ -17,10 +29,13 @@ import {
 } from '@dms/domain/workflow';
 import { AuditService, type AuditActor } from '../audit/audit.service.js';
 import { loadFields, readValues } from '../metadata/field-values.js';
+import { Clock } from '../platform/clock.js';
 import { AppError } from '../platform/errors.js';
 import { OutboxService } from '../platform/outbox.service.js';
+import { grantForTask, revokeForTask } from '../repository/acl-grants.js';
 import { DocumentFiledHooks } from '../repository/filed-hooks.js';
 import { DocumentLifecycleService } from '../repository/lifecycle.service.js';
+import { WorkflowNotifier } from './workflow-notifier.js';
 
 export type WorkflowActor = AuditActor;
 const SYSTEM: WorkflowActor = { type: 'system', id: null };
@@ -41,9 +56,11 @@ export interface InstanceRow {
   def_name: string;
   document_id: string;
   run_no: number;
-  status: 'running' | 'completed' | 'cancelled';
+  status: 'running' | 'awaiting_external' | 'completed' | 'cancelled';
   state: unknown;
   start_mode: 'auto' | 'manual';
+  started_by: string | null;
+  external: { connector: string; requestId: string; requestedAt: string; stepKey: string } | null;
 }
 
 export interface TaskRow {
@@ -58,10 +75,28 @@ export interface TaskRow {
   status: 'open' | 'completed' | 'cancelled';
   claimed_by: string | null;
   row_version: number;
+  due_at: Date | null;
+  escalated_to_type: 'user' | 'group' | 'role' | null;
+  escalated_to_id: string | null;
 }
 
-const TASK_COLUMNS = ['id', 'instance_id', 'document_id', 'task_key', 'step_key', 'title', 'assignee_type', 'assignee_id', 'status', 'claimed_by', 'row_version'] as const;
-const INSTANCE_COLUMNS = ['id', 'def_id', 'def_key', 'def_version', 'def_name', 'document_id', 'run_no', 'status', 'state', 'start_mode'] as const;
+export const TASK_COLUMNS = [
+  'id',
+  'instance_id',
+  'document_id',
+  'task_key',
+  'step_key',
+  'title',
+  'assignee_type',
+  'assignee_id',
+  'status',
+  'claimed_by',
+  'row_version',
+  'due_at',
+  'escalated_to_type',
+  'escalated_to_id',
+] as const;
+const INSTANCE_COLUMNS = ['id', 'def_id', 'def_key', 'def_version', 'def_name', 'document_id', 'run_no', 'status', 'state', 'start_mode', 'started_by', 'external'] as const;
 
 export interface DocumentContext {
   name: string;
@@ -114,6 +149,8 @@ export class WorkflowEngine implements OnModuleInit {
     private readonly audit: AuditService,
     private readonly outbox: OutboxService,
     private readonly hooks: DocumentFiledHooks,
+    private readonly clock: Clock,
+    private readonly notifier: WorkflowNotifier,
   ) {}
 
   onModuleInit(): void {
@@ -189,7 +226,7 @@ export class WorkflowEngine implements OnModuleInit {
     // eslint-disable-next-line no-restricted-syntax -- row lock serialises starts on one document; lifecycle writes still go through DocumentLifecycleService (T12.03)
     const doc = await trx.selectFrom('document').select(['status']).where('id', '=', documentId).where('deleted_at', 'is', null).forUpdate().executeTakeFirst();
     if (!doc) throw new AppError('NOT_FOUND', 'Document not found');
-    const running = await trx.selectFrom('workflow_instance').select('id').where('document_id', '=', documentId).where('status', '=', 'running').executeTakeFirst();
+    const running = await trx.selectFrom('workflow_instance').select('id').where('document_id', '=', documentId).where('status', 'in', ['running', 'awaiting_external']).executeTakeFirst();
     if (running) throw new AppError('WORKFLOW_RUNNING', 'A workflow is already running on this document', { instanceId: running.id });
     const allowed = mode === 'auto' ? ['filed'] : ['filed', 'active'];
     if (!allowed.includes(doc.status)) throw new AppError('WORKFLOW_NOT_STARTABLE', `A workflow cannot start on a document that is ${doc.status}`, { documentStatus: doc.status });
@@ -221,7 +258,7 @@ export class WorkflowEngine implements OnModuleInit {
         started_by: actor.id,
       })
       .execute();
-    const inst: InstanceRow = { id, def_id: row.id, def_key: row.key, def_version: row.version, def_name: row.name, document_id: documentId, run_no: last.n + 1, status: 'running', state: result.state, start_mode: mode };
+    const inst: InstanceRow = { id, def_id: row.id, def_key: row.key, def_version: row.version, def_name: row.name, document_id: documentId, run_no: last.n + 1, status: 'running', state: result.state, start_mode: mode, started_by: actor.id, external: null };
     await this.event(trx, inst, 'started', { actorId: actor.id, data: { definition: row.key, version: row.version, mode } });
     await this.lifecycle.transition(trx, documentId, 'in_workflow', { actor, details: { workflowInstanceId: id, definition: row.key } });
     await this.apply(trx, inst, def, result.effects, actor, ctx);
@@ -264,7 +301,7 @@ export class WorkflowEngine implements OnModuleInit {
   /** Completes an open task (the caller checked who may) and advances the instance. */
   async completeTask(trx: Tx, task: TaskRow, outcome: string, comment: string | null, actor: WorkflowActor): Promise<void> {
     const inst = await this.loadInstance(trx, task.instance_id, true);
-    if (!inst || inst.status !== 'running' || task.status !== 'open') throw new AppError('TASK_CLOSED', 'The task is already completed or cancelled');
+    if (!inst || (inst.status !== 'running') || task.status !== 'open') throw new AppError('TASK_CLOSED', 'The task is already completed or cancelled');
     const def = await this.loadDefinition(trx, inst.def_id);
     const ctx = await this.documentContext(trx, task.document_id);
     const ev: WorkflowEvent = { type: 'complete', taskKey: task.task_key, outcome, comment, data: ctx.data };
@@ -281,6 +318,7 @@ export class WorkflowEngine implements OnModuleInit {
       .where('id', '=', task.id)
       .returning('row_version')
       .executeTakeFirstOrThrow();
+    await revokeForTask(trx, task.id);
     await this.event(trx, inst, 'task_completed', { taskId: task.id, stepKey: task.step_key, actorId: actor.id, outcome, comment });
     await trx.updateTable('workflow_instance').set({ state: JSON.stringify(result.state), row_version: sql<number>`row_version + 1` }).where('id', '=', inst.id).execute();
     await this.outbox.emit(trx, TaskCompleted, {
@@ -309,6 +347,8 @@ export class WorkflowEngine implements OnModuleInit {
       .executeTakeFirstOrThrow();
     const inst = (await this.loadInstance(trx, task.instance_id))!;
     const next = { ...task, claimed_by: claim ? userId : null };
+    if (claim) await grantForTask(trx, task.document_id, task.id, { type: 'user', id: userId });
+    else await revokeForTask(trx, task.id, { type: 'user', id: userId });
     await this.event(trx, inst, claim ? 'task_claimed' : 'task_released', { taskId: task.id, stepKey: task.step_key, actorId: userId });
     await this.outbox.emit(trx, claim ? TaskClaimed : TaskReleased, { aggregateId: task.id, documentId: task.document_id, payload: taskPayload(next), actor: { type: 'user', id: userId } });
     await this.audit.record(trx, {
@@ -321,11 +361,47 @@ export class WorkflowEngine implements OnModuleInit {
     return r.row_version;
   }
 
+  /** Hands an open task to a user (T13.03): claim cleared, grants follow the task, the new assignee is notified. The caller checked who may. */
+  async delegateTask(trx: Tx, task: TaskRow, toUserId: string, actor: { id: string }, comment: string | null, byName: string | null): Promise<number> {
+    const prev = { type: task.assignee_type, id: task.assignee_id };
+    const r = await trx
+      .updateTable('workflow_task')
+      .set({ assignee_type: 'user', assignee_id: toUserId, claimed_by: null, claimed_at: null, delegated_from: actor.id, row_version: sql<number>`row_version + 1` })
+      .where('id', '=', task.id)
+      .returning('row_version')
+      .executeTakeFirstOrThrow();
+    if (prev.type === 'user') await revokeForTask(trx, task.id, { type: 'user', id: prev.id });
+    if (task.claimed_by) await revokeForTask(trx, task.id, { type: 'user', id: task.claimed_by });
+    await grantForTask(trx, task.document_id, task.id, { type: 'user', id: toUserId });
+    const inst = (await this.loadInstance(trx, task.instance_id))!;
+    await this.event(trx, inst, 'task_delegated', { taskId: task.id, stepKey: task.step_key, actorId: actor.id, comment, data: { from: prev, to: toUserId } });
+    await this.outbox.emit(trx, TaskDelegated, {
+      aggregateId: task.id,
+      documentId: task.document_id,
+      payload: {
+        ...taskPayload({ ...task, assignee_type: 'user', assignee_id: toUserId, claimed_by: null }),
+        delegatedBy: actor.id,
+        previousAssigneeType: prev.type,
+        previousAssigneeId: prev.id,
+      },
+      actor: { type: 'user', id: actor.id },
+    });
+    await this.audit.record(trx, {
+      action: 'task.delegated',
+      resourceType: 'workflow_task',
+      resourceId: task.id,
+      documentId: task.document_id,
+      details: { title: task.title, to: toUserId, from: prev, ...(comment ? { comment } : {}) },
+    });
+    await this.notifier.delegated(trx, { id: task.id, document_id: task.document_id, title: task.title }, toUserId, byName, comment);
+    return r.row_version;
+  }
+
   /** Cancels a running instance: open tasks are cancelled, the document goes back to `filed`. */
   async cancel(trx: Tx, instanceId: string, actor: WorkflowActor, reason: string | null): Promise<void> {
     const inst = await this.loadInstance(trx, instanceId, true);
     if (!inst) throw new AppError('NOT_FOUND', 'Workflow not found');
-    if (inst.status !== 'running') throw new AppError('CONFLICT', 'The workflow is not running');
+    if (inst.status !== 'running' && inst.status !== 'awaiting_external') throw new AppError('CONFLICT', 'The workflow is not running');
     const def = await this.loadDefinition(trx, inst.def_id);
     const ctx = await this.documentContext(trx, inst.document_id);
     const r = step(def, inst.state as InstanceState, { type: 'cancel' });
@@ -349,12 +425,15 @@ export class WorkflowEngine implements OnModuleInit {
     }
   }
 
-  private async apply(trx: Tx, inst: InstanceRow, def: WorkflowDefinition, effects: readonly WorkflowEffect[], actor: WorkflowActor, _ctx: DocumentContext, reason: string | null = null): Promise<void> {
+  private async apply(trx: Tx, inst: InstanceRow, def: WorkflowDefinition, effects: readonly WorkflowEffect[], actor: WorkflowActor, ctx: DocumentContext, reason: string | null = null): Promise<void> {
     const sysActor = { type: actor.type === 'user' ? ('user' as const) : ('system' as const), id: actor.id };
     for (const e of effects) {
       if (e.type === 'createTask') {
         const id = newId();
-        const dueAt = e.dueIn ? new Date(Date.now() + durationMs(e.dueIn)) : null;
+        const now = await this.clock.now(trx);
+        const dueAt = e.dueIn ? new Date(now.getTime() + durationMs(e.dueIn)) : null;
+        const remindAt = dueAt && e.remindBefore ? new Date(dueAt.getTime() - durationMs(e.remindBefore)) : null;
+        const escalateAt = dueAt && e.escalation ? new Date(dueAt.getTime() + (e.escalation.after ? durationMs(e.escalation.after) : 0)) : null;
         await trx
           .insertInto('workflow_task')
           .values({
@@ -368,6 +447,9 @@ export class WorkflowEngine implements OnModuleInit {
             assignee_type: e.assignee.type,
             assignee_id: e.assignee.id,
             due_at: dueAt,
+            remind_at: remindAt,
+            escalate_at: escalateAt,
+            escalation: e.escalation ? JSON.stringify({ action: e.escalation.action, to: e.escalation.to ?? null }) : null,
           })
           .execute();
         await this.event(trx, inst, 'task_created', { taskId: id, stepKey: e.stepKey, data: { title: e.title, assignee: e.assignee, dueAt: dueAt?.toISOString() ?? null } });
@@ -377,6 +459,24 @@ export class WorkflowEngine implements OnModuleInit {
           payload: { taskId: id, instanceId: inst.id, documentId: inst.document_id, assigneeType: e.assignee.type, assigneeId: e.assignee.id, claimedBy: null, status: 'open', dueAt: dueAt?.toISOString() ?? null },
           actor: sysActor,
         });
+        if (e.assignee.type === 'user') await grantForTask(trx, inst.document_id, id, e.assignee);
+        await this.notifier.assigned(trx, { id, document_id: inst.document_id, title: e.title }, e.assignee, actor.id);
+      } else if (e.type === 'callConnector') {
+        const requestId = newId();
+        const requestedAt = new Date().toISOString();
+        await trx
+          .updateTable('workflow_instance')
+          .set({ status: 'awaiting_external', external: JSON.stringify({ connector: e.connector, requestId, requestedAt, stepKey: e.stepKey }), row_version: sql<number>`row_version + 1` })
+          .where('id', '=', inst.id)
+          .execute();
+        await this.event(trx, inst, 'external_requested', { stepKey: e.stepKey, data: { connector: e.connector, requestId } });
+        await this.outbox.emit(trx, WorkflowConnectorRequested, {
+          aggregateId: inst.id,
+          documentId: inst.document_id,
+          payload: { instanceId: inst.id, documentId: inst.document_id, defKey: inst.def_key, defVersion: inst.def_version, runNo: inst.run_no, requestId, connector: e.connector, stepKey: e.stepKey, request: e.request },
+          actor: sysActor,
+        });
+        await this.audit.record(trx, { action: 'workflow.connector_requested', resourceType: 'workflow_instance', resourceId: inst.id, documentId: inst.document_id, details: { connector: e.connector, requestId, stepKey: e.stepKey }, actor });
       } else if (e.type === 'cancelTask') {
         const t = await trx
           .updateTable('workflow_task')
@@ -387,6 +487,7 @@ export class WorkflowEngine implements OnModuleInit {
           .returning(TASK_COLUMNS)
           .executeTakeFirst();
         if (!t) continue;
+        await revokeForTask(trx, t.id);
         await this.event(trx, inst, 'task_cancelled', { taskId: t.id, stepKey: t.step_key });
         await this.outbox.emit(trx, TaskCancelled, { aggregateId: t.id, documentId: inst.document_id, payload: taskPayload(t as TaskRow), actor: sysActor });
       } else {
@@ -398,6 +499,7 @@ export class WorkflowEngine implements OnModuleInit {
             result: cancelled ? null : e.result,
             ended_at: sql<Date>`now()`,
             ended_by: actor.id,
+            external: null,
             row_version: sql<number>`row_version + 1`,
           })
           .where('id', '=', inst.id)
@@ -406,7 +508,10 @@ export class WorkflowEngine implements OnModuleInit {
         await this.lifecycle.transition(trx, inst.document_id, e.lifecycle, { actor, details: { workflowInstanceId: inst.id, result: cancelled ? 'cancelled' : e.result } });
         const payload = { instanceId: inst.id, documentId: inst.document_id, defKey: inst.def_key, defVersion: inst.def_version, runNo: inst.run_no };
         if (e.result === 'cancelled') await this.outbox.emit(trx, WorkflowCancelled, { aggregateId: inst.id, documentId: inst.document_id, payload, actor: sysActor });
-        else await this.outbox.emit(trx, WorkflowCompleted, { aggregateId: inst.id, documentId: inst.document_id, payload: { ...payload, result: e.result }, actor: sysActor });
+        else {
+          await this.outbox.emit(trx, WorkflowCompleted, { aggregateId: inst.id, documentId: inst.document_id, payload: { ...payload, result: e.result }, actor: sysActor });
+          await this.notifier.workflowDone(trx, inst.started_by, inst.document_id, inst.def_name, ctx.name, e.result);
+        }
         await this.audit.record(trx, {
           action: cancelled ? 'workflow.cancelled' : 'workflow.completed',
           resourceType: 'workflow_instance',
@@ -420,7 +525,39 @@ export class WorkflowEngine implements OnModuleInit {
     void def;
   }
 
-  private async event(
+  /** Reply of an external system (T13.04): resumes an `awaiting_external` instance. */
+  async externalReply(trx: Tx, instanceId: string, reply: { result: 'ok' | 'error'; requestId?: string | undefined; data?: Record<string, unknown> | undefined }, actor: WorkflowActor): Promise<void> {
+    const inst = await this.loadInstance(trx, instanceId, true);
+    if (!inst) throw new AppError('NOT_FOUND', 'Workflow not found');
+    if (inst.status !== 'awaiting_external' || !inst.external) throw new AppError('WORKFLOW_NOT_AWAITING');
+    if (reply.requestId && reply.requestId !== inst.external.requestId) throw new AppError('WORKFLOW_NOT_AWAITING', 'The reply answers an older request', { expected: inst.external.requestId });
+    const def = await this.loadDefinition(trx, inst.def_id);
+    const ctx = await this.documentContext(trx, inst.document_id);
+    let r;
+    try {
+      r = step(def, inst.state as InstanceState, { type: 'externalReply', result: reply.result, data: ctx.data });
+    } catch (e) {
+      if (e instanceof WorkflowError && e.code === 'NO_TRANSITION') throw new AppError('VALIDATION_FAILED', e.message, { errors: [{ path: 'result', message: e.message }] });
+      throw toAppError(e);
+    }
+    await this.checkAssignees(trx, r.effects);
+    await trx
+      .updateTable('workflow_instance')
+      .set({ status: 'running', external: null, state: JSON.stringify(r.state), row_version: sql<number>`row_version + 1` })
+      .where('id', '=', inst.id)
+      .execute();
+    await this.event(trx, inst, 'external_replied', { stepKey: inst.external.stepKey, actorId: actor.id, outcome: reply.result, data: { connector: inst.external.connector, requestId: inst.external.requestId, ...(reply.data ? { reply: reply.data } : {}) } });
+    await this.outbox.emit(trx, WorkflowConnectorReplied, {
+      aggregateId: inst.id,
+      documentId: inst.document_id,
+      payload: { instanceId: inst.id, documentId: inst.document_id, defKey: inst.def_key, defVersion: inst.def_version, runNo: inst.run_no, requestId: inst.external.requestId, connector: inst.external.connector, result: reply.result },
+      actor: { type: actor.type === 'user' ? 'user' : 'system', id: actor.id },
+    });
+    await this.audit.record(trx, { action: 'workflow.connector_replied', resourceType: 'workflow_instance', resourceId: inst.id, documentId: inst.document_id, details: { connector: inst.external.connector, result: reply.result }, actor });
+    await this.apply(trx, inst, def, r.effects, actor, ctx);
+  }
+
+  async event(
     trx: Tx,
     inst: Pick<InstanceRow, 'id' | 'document_id'>,
     kind: string,

@@ -70,12 +70,29 @@ export const WorkflowDefIdParam = z.object({ id: Uuid });
 
 // ---- instances ----
 
-export const WorkflowInstanceStatus = z.enum(['running', 'completed', 'cancelled']);
+export const WorkflowInstanceStatus = z.enum(['running', 'awaiting_external', 'completed', 'cancelled']);
 export const WorkflowResult = z.enum(['approved', 'rejected']);
 const UserRef = z.object({ id: Uuid, displayName: z.string().nullable() });
 export type UserRef = z.infer<typeof UserRef>;
 
-export const WorkflowEventKind = z.enum(['started', 'task_created', 'task_claimed', 'task_released', 'task_completed', 'task_cancelled', 'completed', 'cancelled']);
+export const WorkflowEventKind = z.enum([
+  'started',
+  'task_created',
+  'task_claimed',
+  'task_released',
+  'task_completed',
+  'task_cancelled',
+  'completed',
+  'cancelled',
+  // Phase 13
+  'task_reminded',
+  'task_overdue',
+  'task_escalated',
+  'task_reassigned',
+  'task_delegated',
+  'external_requested',
+  'external_replied',
+]);
 
 export const WorkflowHistoryEvent = z
   .object({
@@ -101,6 +118,10 @@ export type TaskOutcome = z.infer<typeof TaskOutcome>;
 
 export const TaskStatus = z.enum(['open', 'completed', 'cancelled']);
 
+export const SlaState = z.enum(['on_time', 'due_soon', 'overdue', 'escalated']);
+export type SlaState = z.infer<typeof SlaState>;
+export const EscalationAction = z.enum(['remind', 'reassign', 'escalate']);
+
 export const Task = z
   .object({
     id: Uuid,
@@ -124,6 +145,14 @@ export const Task = z
     completedAt: Iso.nullable(),
     dueAt: Iso.nullable().describe('SLA due date (null: none)'),
     overdue: z.boolean(),
+    slaState: SlaState.describe('on_time (no SLA, or plenty of time), due_soon (past the reminder point), overdue (past dueAt), escalated (the escalation fired; stays escalated)'),
+    remindAt: Iso.nullable().describe('When the reminder is (was) due'),
+    escalateAt: Iso.nullable().describe('When the escalation is (was) due'),
+    escalationAction: EscalationAction.nullable().describe('What the escalation does (null: no escalation configured)'),
+    escalatedAt: Iso.nullable(),
+    escalatedTo: TaskAssignee.nullable().describe('The escalation target of an `escalate` action: it may also act on the task. For `reassign` the assignee is replaced instead'),
+    delegatedFrom: UserRef.nullable().describe('Who delegated the task to the current assignee'),
+    canDelegate: z.boolean().describe('Open and you are an assignee (not blocked by another claimer) or hold admin.workflows'),
     createdAt: Iso,
     rowVersion: z.number().int(),
   })
@@ -148,6 +177,7 @@ export const WorkflowInstance = z
     tasks: z.array(Task).describe('Tasks of the instance, oldest first (open ones are the current step)'),
     history: z.array(WorkflowHistoryEvent),
     canCancel: z.boolean(),
+    awaiting: z.object({ connector: z.string(), requestId: Uuid, requestedAt: Iso }).nullable().describe('Set while status is awaiting_external'),
     rowVersion: z.number().int(),
   })
   .meta({ id: 'WorkflowInstance' });
@@ -215,3 +245,35 @@ export const AddTaskCommentRequest = z.object({ body: z.string().trim().min(1).m
 export type AddTaskCommentRequest = z.infer<typeof AddTaskCommentRequest>;
 
 export const TaskIdParam = z.object({ id: Uuid });
+
+// ---- Phase 13: delegation, bulk completion, connector reply ----
+
+export const DelegateTaskRequest = z.object({ toUserId: Uuid, comment: z.string().trim().max(1000).optional() }).meta({ id: 'DelegateTaskRequest' });
+export type DelegateTaskRequest = z.infer<typeof DelegateTaskRequest>;
+
+export const BulkCompleteTasksRequest = z
+  .object({ taskIds: z.array(Uuid).min(1).max(50), outcome: z.string().regex(/^[a-z][a-z0-9_]{0,31}$/), comment: z.string().max(4000).optional() })
+  .meta({ id: 'BulkCompleteTasksRequest' });
+export type BulkCompleteTasksRequest = z.infer<typeof BulkCompleteTasksRequest>;
+
+export const BulkTaskResult = z
+  .object({
+    taskId: Uuid,
+    status: z.enum(['completed', 'failed']),
+    code: z.string().nullable().describe('Problem code of a failure (TASK_NOT_ELIGIBLE, TASK_CLOSED, TASK_CLAIMED, COMMENT_REQUIRED, VALIDATION_FAILED, NOT_FOUND)'),
+    message: z.string().nullable(),
+  })
+  .meta({ id: 'BulkTaskResult' });
+export const BulkCompleteTasksResponse = z
+  .object({ results: z.array(BulkTaskResult).describe('One entry per requested id, in request order'), completed: z.number().int(), failed: z.number().int() })
+  .meta({ id: 'BulkCompleteTasksResponse' });
+export type BulkCompleteTasksResponse = z.infer<typeof BulkCompleteTasksResponse>;
+
+export const ExternalReplyRequest = z
+  .object({
+    result: z.enum(['ok', 'error']),
+    requestId: Uuid.optional().describe('The request being answered (from the connector_requested event); checked when sent'),
+    data: z.record(z.string(), z.unknown()).optional().describe('Free JSON stored in the history'),
+  })
+  .meta({ id: 'ExternalReplyRequest' });
+export type ExternalReplyRequest = z.infer<typeof ExternalReplyRequest>;

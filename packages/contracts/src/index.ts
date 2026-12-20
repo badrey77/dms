@@ -30,3 +30,4 @@ export * from './ingest/index.js';
 export * from './platform.js';
 export * from './autofile.js';
 export * from './workflow.js';
+export * from './notifications.js';

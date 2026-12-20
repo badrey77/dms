@@ -13,6 +13,8 @@ import { JOB_QUEUE, TENANT_TX_RUNNER } from '../tokens.js';
 export const CONSUMERS: readonly ConsumerSubscription[] = [
   { name: 'search', types: SEARCH_EVENT_TYPES },
   { name: 'realtime', types: REALTIME_EVENT_TYPES },
+  // Email of new notifications (T13.02), handled by WorkflowJobs.
+  { name: 'notifications', types: ['notification.created'] },
 ];
 export const REALTIME_CONSUMER = consumerQueue('realtime');
 export const SEARCH_CONSUMER = consumerQueue('search');
