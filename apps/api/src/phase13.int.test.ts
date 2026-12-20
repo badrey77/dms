@@ -523,6 +523,7 @@ describe('delegation, bulk completion and workflow grants (T13.03)', () => {
     expect(notMine.body.results[0]).toMatchObject({ status: 'failed', code: 'TASK_NOT_ELIGIBLE' });
     const other = await as('gina', globex).post('/api/v1/tasks/bulk-complete').send({ taskIds: [c], outcome: 'approve' }).expect(200);
     expect(other.body.results[0]).toMatchObject({ status: 'failed', code: 'NOT_FOUND' });
+    expect((await taskOf('maria', c)).status).toBe('open'); // the other tenant's attempt changed nothing
     await as('maria').post('/api/v1/tasks/bulk-complete').send({ taskIds: [], outcome: 'approve' }).expect(400);
     const audited = await acme.withTenant((trx) => trx.selectFrom('audit_event').select('action').where('action', '=', 'task.bulk_completed').execute());
     expect(audited.length).toBeGreaterThan(0);

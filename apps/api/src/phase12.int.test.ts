@@ -194,6 +194,14 @@ interface Run {
 }
 const instances = async (doc: string, who = 'alice') => (await as(who).get(`/api/v1/documents/${doc}/workflows`).expect(200)).body.items as Run[];
 
+// ---- the dev clock (T13.01) does not exist without DEV_CLOCK=1 (this suite runs without it) ----
+
+describe('dev clock without DEV_CLOCK', () => {
+  it('POST /api/v1/dev/clock is 404', async () => {
+    await as('admin').post('/api/v1/dev/clock').send({ offset: '+3d' }).expect(404);
+  });
+});
+
 // ---- definitions (T12.02) ----
 
 describe('workflow definitions (T12.02)', () => {
