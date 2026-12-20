@@ -7,7 +7,7 @@
 import { randomUUID } from 'node:crypto';
 
 /** Routes without any tenant-scoped input: calling them would only create (or, for the logo, remove) globex data. */
-const SKIP = new Set(['createGroup', 'createRole', 'createUpload', 'logout', 'login', 'authCallback', 'createTemplate', 'createTag', 'reindexSearch', 'createStamp', 'createOperation', 'removeTenantLogo', 'streamMyEvents']); // streamMyEvents never ends: the realtime module covers it
+const SKIP = new Set(['createGroup', 'createRole', 'createUpload', 'logout', 'login', 'authCallback', 'createTemplate', 'createTag', 'reindexSearch', 'createStamp', 'createOperation', 'removeTenantLogo', 'streamMyEvents', 'bulkCompleteTasks']); // streamMyEvents never ends: the realtime module covers it; bulkCompleteTasks answers 200 with a per-task NOT_FOUND (covered by phase13.int.test.ts)
 const PUBLIC = new Set(['getLiveness', 'getReadiness', 'login', 'authCallback', 'getSession', 'getTenantLogo']);
 /** Public without a session (the sign-in page shows the logo): any session, or none, gets the host's own data. */
 const ANONYMOUS = new Set(['getTenantLogo']);
@@ -31,6 +31,7 @@ function pick(ids) {
     'workflow-defs': ids.workflowDefs?.[0] ?? randomUUID(),
     tasks: ids.tasks?.[0] ?? randomUUID(),
     workflows: ids.workflows?.[0] ?? randomUUID(),
+    notifications: randomUUID(),
   };
 }
 
@@ -86,6 +87,10 @@ function bodyFor(opId, ids) {
     cancelWorkflow: { reason: 'tenant isolation probe' },
     completeTask: { outcome: 'approve' },
     addTaskComment: { body: 'probe' },
+    // Phase 13 (T13.02-T13.04)
+    delegateTask: { toUserId: user },
+    replyToWorkflowConnector: { result: 'ok' },
+    updateNotificationSettings: { items: [{ eventType: 'task.assigned', email: true }] },
     createNamedAcl: { name: `probe-${randomUUID().slice(0, 8)}`, entries: [{ principalType: 'user', principalId: user, rights: ['readMeta'] }] },
   };
   return b[opId];

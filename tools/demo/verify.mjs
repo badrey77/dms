@@ -54,6 +54,9 @@ const probes = {
   // Phase 12: isolation (workflow-defs, tasks, workflow runs), then the invoice-approval flow: auto-start on filing, group queue, claim, approve,
   // manager reject with a required comment, restart as a new instance, Active (tools/demo/phase12-probe.mjs). Browser script: the UI stream's phase12.demo.ts.
   12: ['tools/demo/cross-tenant-probe.mjs', 'tools/isolation/run.mjs', 'tools/demo/phase12-probe.mjs'],
+  // Phase 13: isolation (notifications, delegate, bulk, external reply), then SLA escalation after +3d, the Mailpit email, notifications and read-all,
+  // delegation with the workflow grant (tools/demo/phase13-probe.mjs). Browser script: the UI stream's phase13.demo.ts.
+  13: ['tools/demo/cross-tenant-probe.mjs', 'tools/isolation/run.mjs', 'tools/demo/phase13-probe.mjs'],
 };
 for (const probe of probes[phase] ?? []) {
   console.log(`\n== Phase ${phase}: ${probe}`);
