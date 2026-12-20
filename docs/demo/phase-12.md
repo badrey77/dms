@@ -30,17 +30,29 @@ layer, so extraction reads it at full confidence and it files without review. Si
 ## Steps
 
 1. **Upload.** As `alice` / `demo`, drag `invoices/acme-4800.pdf` into **Finance / Invoice inbox**. Wait for it to be filed (the Invoice template is applied and
-   invoice no, vendor, date and amount are extracted). Expected: the document's status is **In workflow** (not Active).
+   invoice no, vendor, date and amount are extracted). Expected: open the document: the badge next to the version reads **In workflow** (not Active).
    API: `GET /api/v1/documents/{id}` `status: "in_workflow"`; `GET /api/v1/documents/{id}/workflows` shows run 1 with one open task.
-2. **Review.** Open **Tasks**: the task **Review invoice INV-4800** is in alice's AP clerks queue (`view=queue`; it moves to **Mine** when she claims it; the badge counts it).
-   Open it: the document is embedded. Comment `ok`, **Approve**. Expected: the task is completed and the workflow moves on.
+2. **Review.** Click **Tasks** in the side navigation (its badge counts your tasks plus your group queues). The task is assigned to the AP clerks group, so
+   **Review invoice INV-4800** is in the **Queue** tab, not in **Mine**, until somebody takes it with **Claim** (it then moves to **Mine**; **Release** puts it back).
+   Open it: the document is embedded on the left, the metadata summary and the decision form on the right. Type `ok` in **Comment** and click **Approve** (completing an
+   unclaimed task claims it). Expected: you are back in the inbox, a toast says "Review invoice INV-4800: Approve", and the workflow moves on.
    API: `GET /api/v1/tasks?view=queue`, `POST /api/v1/tasks/{id}/claim`, `POST .../comments {"body":"ok"}`, `POST .../complete {"outcome":"approve","comment":"ok"}`.
-3. **Manager.** Sign in as `maria` / `demo`. **Tasks → Mine** shows **Manager approval INV-4800** with the document embedded (amount 4 800 is over 1 000, so step 2 applies).
-   Choose **Reject**. Expected: a comment is required (422 `COMMENT_REQUIRED` from the API); enter one and submit.
-4. **Back to Filed, restart, Active.** As `alice`: the document is back to **Filed** and its **Workflow** tab lists run 1 with every step, who decided and each outcome and
-   comment (started, review approved, manager rejected, completed: rejected). **Start workflow** → `invoice-approval`: run 2 is a new instance with its own history. Approve as
-   `alice`, then as `maria`. Expected: the document's status is **Active**, the tab shows both runs.
+3. **Manager.** Sign in as `maria` / `demo`. **Tasks → Mine** shows **Manager approval INV-4800**, with its due date and SLA text (an overdue task reads "Overdue 1 day" with
+   a warning icon). Open it: the document is embedded (amount 4 800 is over 1 000, so step 2 applies). Click **Reject** with an empty comment. Expected: the form stays
+   put and says "A comment is required to Reject" (the API would answer 422 `COMMENT_REQUIRED`); enter a comment and click **Reject** again.
+   If somebody else took or finished the task meanwhile, a banner says so ("Someone else took this task" / "This task is closed") and nothing is changed.
+4. **Back to Filed, restart, Active.** As `alice`: open the document: the badge is **Filed**. The **Workflow** tab lists run 1 with every step, who decided and each outcome and
+   comment (started, review approved, manager rejected, completed: rejected). **Start workflow** (in the tab or the document's **More actions** menu) → `Invoice approval` →
+   **Start workflow**: run 2 is a new instance with its own history and the badge is **In workflow** again (a second start while one runs shows "A workflow is already running").
+   Approve as `alice` (Queue, **Claim**, **Approve**), then as `maria`. Expected: the document's badge is **Active**, the tab shows both runs, run 2 **Approved**.
    API: `POST /api/v1/documents/{id}/workflows {"definitionKey":"invoice-approval"}` returns 201 (409 `WORKFLOW_RUNNING` while a run is in progress).
+
+**Admin.** As `admin` / `demo`, **Admin → Workflows** lists every definition version with its trigger and state; **Enable** / **Disable** switch a version (enabling one disables the other
+version of the same key), **Steps** shows the steps read only (assignee, SLA, where each outcome leads).
+
+Automated browser version: `pnpm demo:verify 12` runs `apps/web/e2e/demo/phase12.demo.ts` (steps 1 to 4 above). Each run builds its own invoice with a fresh number `INV-<4 digits>` from
+the generator of the fixture (the Invoice template's duplicate check would send a second `INV-4800` to review), so the task titles of a run carry that number; the seeded fixture is
+left alone for the manual demo.
 
 Not on the script, same API: a small invoice (800) needs only the clerk; `admin` reads the definition and can disable it (`POST /api/v1/workflow-defs/{id}/disable`): new invoices
 then file straight to Active; tasks are 404 for people who cannot read the document and for other workspaces.
