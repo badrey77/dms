@@ -148,7 +148,7 @@ export function DocumentViewer({
       textHits.set(h.pageNo, [...(textHits.get(h.pageNo) ?? []), { index, start: h.start, end: h.end }]);
     });
     return { pageHits, textHits };
-  }, [hits, qc, documentId, versionNo]);
+  }, [hits, qc, documentId, versionNo, contentKey]);
 
   const revealHit = useCallback(
     (index: number) => {

@@ -54,16 +54,14 @@ async function openLetter(page: Page): Promise<string> {
 
 /** Finds `text` in the search page's result list; polls (indexing, redaction) until `present` holds. */
 async function searchFinds(page: Page, query: string, present: boolean) {
-  await expect
-    .poll(
-      async () => {
-        await page.goto(`${acme}/search?q=${encodeURIComponent(query)}`);
-        await expect(page.getByTestId('search-count')).toHaveText(/\S/, { timeout: 30_000 });
-        return page.getByText(FILE).count();
-      },
-      { timeout: 90_000, intervals: [1500, 3000] },
-    )
-    [present ? 'toBeGreaterThan' : 'toBe'](0);
+  const count = async () => {
+    await page.goto(`${acme}/search?q=${encodeURIComponent(query)}`);
+    await expect(page.getByTestId('search-count')).toHaveText(/\S/, { timeout: 30_000 });
+    return page.getByText(FILE).count();
+  };
+  const poll = expect.poll(count, { timeout: 90_000, intervals: [1500, 3000] });
+  if (present) await poll.toBeGreaterThan(0);
+  else await poll.toBe(0);
 }
 
 test.describe.configure({ mode: 'serial' });

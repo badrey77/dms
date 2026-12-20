@@ -134,7 +134,7 @@ function FindRedactDialog({ onClose }: { onClose: () => void }) {
     >
       <div className="flex flex-col gap-3">
         <form onSubmit={search} className="flex items-end gap-2" role="search" aria-label={t('redaction.findTitle')}>
-          <TextField label={t('redaction.phrase')} value={text} onChange={setText} className="flex-1" autoFocus />
+          <TextField label={t('redaction.phrase')} value={text} onChange={setText} className="flex-1" />
           <Button type="submit" isDisabled={text.trim().length < 2} isPending={found.isFetching}>
             {t('redaction.search')}
           </Button>
