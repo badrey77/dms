@@ -33,6 +33,8 @@ import type {
   InspectResponse,
   OcrRequest,
   OcrResponse,
+  RedactRequest,
+  RedactResponse,
   StageName,
   RenderRequest,
   RenderResponse,
@@ -1132,7 +1134,7 @@ describe('Phase 3: text layer, lazy renditions, ranged content (T3.21-T3.23)', (
 
   it('GET …/pages/{n}/text: text and normalised words; 404 past the last page; audited as a view', async () => {
     const r = await alice().get(`/api/v1/documents/${documentId}/pages/2/text`).expect(200);
-    expect(r.headers['cache-control']).toBe('private, max-age=300');
+    expect(r.headers['cache-control']).toBe('private, no-cache');
     expect(r.body).toEqual({
       pageNo: 2,
       text: 'Page 2 of 2\nRevenue grew',

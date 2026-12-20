@@ -1,3 +1,4 @@
+import { documentFacts } from '../repository/document-facts.js';
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import type { Env } from '@dms/config';
 import {
@@ -386,21 +387,16 @@ export class RedactionService {
     const plan = await tx(async (trx) => {
       const run = (await trx.selectFrom('redaction_run').select(RUN_COLUMNS).where('id', '=', runId).forUpdate().executeTakeFirst()) as RunRow | undefined;
       if (!run || run.status === 'completed' || run.status === 'failed') return undefined;
-      const version = await trx
-        .selectFrom('document_version as v')
-        .innerJoin('document as d', 'd.id', 'v.document_id')
-        .select(['v.original_blob_sha256', 'd.folder_id', 'd.name'])
-        .where('v.id', '=', run.version_id)
-        .executeTakeFirstOrThrow();
+      const version = (await sql<{ original_blob_sha256: string }>`select original_blob_sha256 from document_version where id = ${run.version_id}`.execute(trx)).rows[0]!;
+      const facts = await documentFacts(trx, run.document_id);
       if (run.status === 'requested') {
         await trx.updateTable('redaction_run').set({ status: 'running', started_at: sql<Date>`now()` }).where('id', '=', runId).execute();
         await this.events.emit(trx, this.event(RedactionStarted, tenantId, run.requested_by, run.id, run.document_id, run.version_id, run.version_no, run.revision, {}));
       }
-      const folderLanguage = await this.settings?.folderLanguage?.(trx, version.folder_id);
+      const folderLanguage = await (facts ? this.settings?.folderLanguage?.(trx, facts.folderId) : undefined);
       const language = folderLanguage ?? (await this.settings?.tenantLanguage?.(trx)) ?? this.env.OCR_DEFAULT_LANGUAGE;
       return {
         run,
-        name: version.name,
         language,
         source: await this.renditions.locateRenderable(trx, run.version_id, version.original_blob_sha256),
         derived: await this.volumes.forRole(trx, 'derived'),
@@ -475,7 +471,7 @@ export class RedactionService {
           resourceId: runId,
           documentId: run.document_id,
           versionNo: run.version_no,
-          details: { name: plan.name, revision: run.revision, reason: run.reason, markCount: run.mark_ids.length, pageCount: res.pageCount, requestedBy: run.requested_by },
+          details: { revision: run.revision, reason: run.reason, markCount: run.mark_ids.length, pageCount: res.pageCount, requestedBy: run.requested_by },
         });
         for (const kind of ['redacted_pdf', 'redacted_page_image'] as const) {
           await this.events.emit(

@@ -138,7 +138,7 @@ class FakeImaging implements ImagingPort {
 }
 
 const clean: MalwareScanner = { version: async () => 'fake', scan: async (chunks) => { for await (const _ of chunks) void _; return { infected: false }; } } as MalwareScanner;
-const converter: ConverterPort = { toPdf: async () => { throw new ConversionError('CONVERSION_FAILED', 'not used', false); } } as ConverterPort;
+const converter: ConverterPort = { toPdf: async () => { throw new ConversionError(500, 'not used'); } } as ConverterPort;
 
 let db: TestDatabase;
 let issuer: TestIssuer;
@@ -436,7 +436,7 @@ describe('leak suite (T11.21): the secrets never reach a caller without VIEW_UNR
     );
     expect(rows.length).toBeGreaterThan(4);
     for (const r of rows) {
-      const res = await store.get({ bucket: r.bucket, key: r.storage_key as TenantKey });
+      const res = await store.get({ bucket: r.bucket!, key: r.storage_key! as TenantKey });
       const parts: Buffer[] = [];
       for await (const c of res.body) parts.push(Buffer.from(c as Uint8Array));
       clean(`${r.kind} p${r.page_no}`, Buffer.concat(parts));
