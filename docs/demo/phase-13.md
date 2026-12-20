@@ -26,7 +26,7 @@ containers once**: `docker compose -f infra/docker-compose.yml --profile app up 
 | What | Detail |
 |---|---|
 | Group **AP leads** | member `bob` (the escalation target) |
-| `invoice-approval` (new version) | the manager step has an SLA: due in 2 days, a reminder 12 hours before, **escalate to AP leads** when overdue |
+| `invoice-approval` (new version) | the manager step has an SLA: due in 2 days, a reminder 12 hours before, **escalate to AP leads** 1 hour after it is overdue (maria keeps the task; the AP leads can act on it too) |
 | `manager-approval` | one step "Manager approval {invoiceNo}" for `maria`, the same SLA; started by hand |
 | Folder **Finance / Manager review** | `admin` owns it, `maria` reads it. **Not shared with `alice` or `bob`** |
 | Invoice **INV-5100** (4 800,00) | filed in that folder with a running `manager-approval`: task **Manager approval INV-5100** for `maria`, due in 2 days. Running the seed again restarts it (a new run, due in 2 days) |
@@ -37,10 +37,10 @@ Sign in at http://acme.localhost:8080 as `maria` / `demo` (Maria Manager), `bob`
 ## Steps
 
 1. **The task.** As `maria`: **Tasks → Mine** shows **Manager approval INV-5100** with "Due in 2 days" (a clock icon, no colour needed).
-   API: `GET /api/v1/tasks?view=mine`: `dueAt`, `slaState: "on_time"`.
+   API: `GET /api/v1/tasks?view=mine`: `dueAt`, `dueInMs` (from the server's clock, so the wording follows `pnpm demo:clock`), `slaState: "on_time"`.
 2. **Move the clock.** Run `pnpm demo:clock +3d` (back: `pnpm demo:clock reset`). The route shifts the workspace clock to real time + 3 days and evaluates the SLAs at once (the worker also does it every
-   minute). Expected: the Due column reads **Overdue 1 day** (alert icon, red text) and, once the escalation fired, **Escalated · overdue 1 day** with "Escalated to AP leads" under it; the task detail says
-   "Escalated to AP leads on <date>" (`slaState: "escalated"`, `escalatedTo: AP leads`). To watch the two states apart, move to `+2910m` first (48 h 30 min: overdue, not yet escalated), then `+3d`. `maria` can still complete it; `bob` (AP leads) now has it in his
+   minute). Expected (refresh Tasks; the overdue mark and the escalation fire in the same evaluation): the Due column reads **Escalated · overdue 1 day** (alert icon, red text) with "Escalated to AP leads" under it; the task detail says
+   "Escalated to AP leads on <date>" (`slaState: "escalated"`, `escalatedTo: AP leads`). To watch the two states apart, move to `+2910m` first (48 h 30 min: **Overdue 1 hour**; the escalation is due 1 hour after the due date), then `+3d`. The distance is worded from the server clock (`dueInMs`), so it follows the shifted clock. `maria` can still complete it; `bob` (AP leads) now has it in his
    **Queue** and can open the document through the grant, although the folder is not shared with him. Running the command again changes nothing (the actions are recorded once).
 3. **The email.** Open Mailpit at http://localhost:8025. Expected: **Task escalated: Manager approval INV-5100** to bob's address (maria gets the same), with a link to `/tasks/{id}`.
    API: `GET http://localhost:8025/api/v1/search?query=subject:"Task escalated"`.
@@ -50,7 +50,7 @@ Sign in at http://acme.localhost:8080 as `maria` / `demo` (Maria Manager), `bob`
    API: `GET /api/v1/notifications` (`unreadCount`, `link`), `POST /api/v1/notifications/{id}/read`, `POST /api/v1/notifications/read-all`, `GET|PUT /api/v1/me/notification-settings` (email per event type).
 5. **Delegate.** Reset the clock and re-seed if you want a fresh task (`pnpm demo:clock reset`, `pnpm demo:phase13 --only`). As `maria`, open the task (or use **Delegate…** in its inbox row) and choose **Delegate…** → search `alice`, pick her
    (comment optional), **Delegate**. A person who cannot take the task (disabled, or already the assignee) is refused in the dialog (`DELEGATE_NOT_ELIGIBLE`). Expected: the task disappears from maria's inbox and appears in alice's (she gets a "Task delegated to you" notification). As `alice`, open the task and the document: it opens
-   (read only) through the workflow grant, **even though Finance / Manager review is not shared with her**. When she completes the task the grant ends and the document is no longer visible to her.
+   (read only) through the workflow grant, **even though Finance / Manager review is not shared with her** (details, the viewer and its pages; not Download: the grant is read and view only). Search does not list it for her: search does not honour workflow grants yet (known gap); she reaches it from the task. When she completes the task the grant ends and the document is no longer visible to her.
    API: `POST /api/v1/tasks/{id}/delegate {"toUserId":"<alice>","comment":"..."}`; `GET /api/v1/documents/{id}` as alice: 404 before, 200 after, 404 once the task is completed.
 
 Not on the script: **bulk approve**. In **Tasks → Mine** tick rows (checkboxes), choose **Approve selected (n)**, add an optional comment and confirm: the dialog then lists what was approved and what failed with the

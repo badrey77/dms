@@ -106,13 +106,13 @@ test.describe('Phase 13 demo', () => {
     clock('+2910m'); // 48 h 30 min: past the due date, before the escalation (1 h after it)
     await eventually(page, async () => {
       await openTasks(page, 'Mine');
-      await expect(page.getByRole('grid', { name: 'Mine' }).getByText(/^Overdue/)).toBeVisible({ timeout: 4000 });
+      await expect(page.getByRole('grid', { name: 'Mine' }).getByText(/^Overdue 1 hour$/)).toBeVisible({ timeout: 4000 });
     });
     await expectNoAxeViolations(page, 'task inbox, overdue');
     clock('+3d');
     await eventually(page, async () => {
       await openTasks(page, 'Mine');
-      await expect(page.getByRole('grid', { name: 'Mine' }).getByText(/Escalated · overdue/)).toBeVisible({ timeout: 4000 });
+      await expect(page.getByRole('grid', { name: 'Mine' }).getByText(/^Escalated · overdue 1 day$/)).toBeVisible({ timeout: 4000 });
     });
     await expect(page.getByRole('grid', { name: 'Mine' }).getByText('Escalated to AP leads')).toBeVisible();
     await expectNoAxeViolations(page, 'task inbox, escalated');
