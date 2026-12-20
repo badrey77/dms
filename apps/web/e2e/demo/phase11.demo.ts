@@ -56,7 +56,7 @@ async function openLetter(page: Page): Promise<string> {
 async function searchFinds(page: Page, query: string, present: boolean) {
   const count = async () => {
     await page.goto(`${acme}/search?q=${encodeURIComponent(query)}`);
-    await expect(page.getByTestId('search-count')).toHaveText(/\S/, { timeout: 30_000 });
+    await expect(page.getByTestId('search-count')).toHaveText(/^[\d,]+ results?$/, { timeout: 30_000 }); // not "Searching..."
     return page.getByText(FILE).count();
   };
   const poll = expect.poll(count, { timeout: 90_000, intervals: [1500, 3000] });
@@ -171,8 +171,9 @@ test.describe('Phase 11 demo', () => {
       await expect(textRegion(page, name)).not.toContainText(SSN);
       await expect(textRegion(page, name)).not.toContainText(IBAN);
       await expectNoAxeViolations(page, 'bob on the redacted copy');
-      const original = await page.request.get(`${acme}/api/v1/documents/${docId}/content?original=true`, { maxRedirects: 0 });
-      expect(original.status()).toBe(403);
+      // Fetched by the page (its session cookie): Node, behind page.request, cannot resolve *.localhost.
+      const status = await page.evaluate(async (u) => (await fetch(u, { redirect: 'manual' })).status, `/api/v1/documents/${docId}/content?original=true`);
+      expect(status).toBe(403);
     } finally {
       await bob.context.close();
     }
