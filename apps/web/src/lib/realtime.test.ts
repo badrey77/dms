@@ -28,6 +28,15 @@ afterEach(() => {
 });
 
 describe('realtime stream', () => {
+  it('notification.created refetches the bell and the notifications page', () => {
+    const qc = new QueryClient();
+    const spy = vi.spyOn(qc, 'invalidateQueries').mockResolvedValue();
+    const stop = startRealtime(qc, { createSource: () => new FakeSource() });
+    FakeSource.all[0]!.emit('notification.created', { notificationId: 'n1' });
+    expect(spy).toHaveBeenCalledWith({ predicate: expect.any(Function) });
+    stop();
+  });
+
   it('invalidates the job, lists and folders named by the events', () => {
     const qc = new QueryClient();
     const spy = vi.spyOn(qc, 'invalidateQueries').mockResolvedValue();

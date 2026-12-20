@@ -1,4 +1,5 @@
 import type {
+  NotificationOutput,
   TaskDetailOutput,
   TaskOutput,
   UserSummary,
@@ -31,6 +32,34 @@ export type { WfState, WfTask };
 export const iso = (ms = Date.now()) => new Date(ms).toISOString();
 export const DAY = 24 * 3600_000;
 export const AP_CLERKS = '0190f2a0-0000-7000-8000-0000000012a1';
+export const AP_LEADS = '0190f2a0-0000-7000-8000-0000000012a2';
+
+/** Adds an in-app notification for a user (newest first); the bell and `GET /notifications` read them. */
+export function notify(
+  world: MockWorld,
+  userId: string,
+  eventType: NotificationOutput['eventType'],
+  title: string,
+  body: string | null,
+  taskId: string,
+  documentId: string,
+  atMs = Date.now(),
+) {
+  const st = stateOf(world);
+  (st.notifications ??= []).unshift({
+    id: newId(world),
+    userId,
+    eventType,
+    title,
+    body,
+    link: `/tasks/${taskId}`,
+    documentId,
+    taskId,
+    read: false,
+    readAt: null,
+    createdAt: iso(atMs),
+  });
+}
 
 /* ------------------------------------------------------------------ definition and engine */
 
@@ -180,7 +209,10 @@ export function stateOf(world: MockWorld): WfState {
       instances: [],
       tasks: [],
       fields: {},
-      groups: [{ id: AP_CLERKS, name: 'AP clerks', members: [MOCK_IDS.alice] }],
+      groups: [
+        { id: AP_CLERKS, name: 'AP clerks', members: [MOCK_IDS.alice] },
+        { id: AP_LEADS, name: 'AP leads', members: [MOCK_IDS.bob] },
+      ],
     };
   }
   return world.workflow;
@@ -295,6 +327,8 @@ export function enter(
     comments: [],
     stepName: step.name ?? key,
   });
+  for (const uid of group ? group.members : [a.id])
+    if (uid !== actor?.id) notify(world, uid, 'task.assigned', `Task assigned: ${title}`, md.doc.name, id, md.doc.id);
   inst.currentStep = { key, name: step.name ?? key };
   inst.tasks.push(task);
   event(inst, 'task_created', null, {
@@ -352,18 +386,57 @@ export function docOf(world: MockWorld, id: string) {
 export const isOverdue = (t: TaskOutput) =>
   t.status === 'open' && !!t.dueAt && Date.parse(t.dueAt) < Date.now();
 
+/** `dms.mock.workflow.sla=overdue|escalated` forces open tasks to that SLA state (demos and tests without moving a clock). */
+const forcedSla = (): string | null => {
+  try {
+    return typeof localStorage === 'undefined' ? null : localStorage.getItem('dms.mock.workflow.sla');
+  } catch {
+    return null;
+  }
+};
+
 /** The task as the caller sees it. */
 export function view(world: MockWorld, w: WfTask, me: MockUser): TaskOutput {
   const t = w.task;
   const mine = w.candidates.includes(me.user.id);
   const claimedByMe = t.claimedBy?.id === me.user.id;
   const open = t.status === 'open';
+  const force = open ? forcedSla() : null;
+  const lead = world.workflow?.groups.find((g) => g.name === 'AP leads') ?? null;
+  let dueAt = t.dueAt;
+  let escalatedAt = t.escalatedAt;
+  let escalatedTo = t.escalatedTo;
+  if (force === 'overdue' || force === 'escalated') {
+    if (!dueAt || Date.parse(dueAt) > Date.now()) dueAt = iso(Date.now() - DAY);
+  }
+  if (force === 'escalated') {
+    escalatedAt = escalatedAt ?? iso(Date.now() - 3600_000);
+    escalatedTo = escalatedTo ?? { type: 'group', id: lead?.id ?? AP_CLERKS, displayName: lead?.name ?? 'AP leads' };
+  }
+  const overdue = open && !!dueAt && Date.parse(dueAt) < Date.now();
+  const left = dueAt ? Date.parse(dueAt) - Date.now() : Infinity;
+  const slaState: TaskOutput['slaState'] = !open
+    ? t.slaState
+    : escalatedAt
+      ? 'escalated'
+      : overdue
+        ? 'overdue'
+        : left < DAY
+          ? 'due_soon'
+          : 'on_time';
+  const admin = permissionsOf(world.dir, me).includes('admin.workflows');
   return {
     ...t,
+    dueAt,
+    escalatedAt,
+    escalatedTo,
+    escalationAction: escalatedAt ? 'escalate' : t.escalationAction,
+    slaState,
     claimedByMe,
-    overdue: isOverdue(t),
+    overdue,
     canComplete: open && mine && (!t.claimedBy || claimedByMe),
     canClaim: open && mine && !t.claimedBy && t.assignee.type !== 'user',
+    canDelegate: open && ((mine && (!t.claimedBy || claimedByMe)) || admin),
   };
 }
 
@@ -477,7 +550,7 @@ export function seedWorkflowDemo(world: MockWorld) {
   enter(world, st, run, def, 'manager', alice);
   const manager = st.tasks.find((w) => w.task.instanceId === run.id && w.task.status === 'open')!;
   manager.task.dueAt = iso(Date.now() - DAY);
-  void maria;
+  notify(world, maria.id, 'task.reminder', `Task overdue: ${manager.task.title}`, b.doc.name, manager.task.id, b.doc.id, Date.now() - 3600_000);
   mk('INV-4801.pdf', 4801, 'active').doc.status = 'active';
 }
 

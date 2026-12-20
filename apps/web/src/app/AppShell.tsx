@@ -10,6 +10,7 @@ import { useSignOut } from '../features/auth/useSignOut';
 import { TenantLogo } from '../features/tenant/branding';
 import { GlobalSearch } from '../features/search/GlobalSearch';
 import { useReviewCount } from '../features/review/queries';
+import { NotificationBell } from '../features/notifications/NotificationBell';
 import { useTaskCounts } from '../features/tasks/queries';
 import { startRealtime } from '../lib/realtime';
 import { useOnlineStatus } from './useOnlineStatus';
@@ -45,6 +46,7 @@ function UserMenu() {
       onAction={(key) => {
         if (key === 'sign-out') signOut();
         if (key === 'preferences') void navigate('/settings');
+        if (key === 'notification-settings') void navigate('/settings/notifications');
       }}
       header={
         <>
@@ -65,6 +67,10 @@ function UserMenu() {
       <MenuItem id="preferences" textValue={t('user.preferences')}>
         <Icon name="settings" />
         {t('user.preferences')}
+      </MenuItem>
+      <MenuItem id="notification-settings" textValue={t('notifications.settingsTitle')}>
+        <Icon name="bell" />
+        {t('notifications.settingsTitle')}
       </MenuItem>
       <MenuItem id="sign-out" isDisabled={isPending}>
         <Icon name="logout" />
@@ -97,6 +103,7 @@ function TopBar() {
         <GlobalSearch />
       </div>
       <div className="flex items-center gap-2">
+        <NotificationBell />
         <UserMenu />
       </div>
     </header>

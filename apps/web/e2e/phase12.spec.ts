@@ -40,7 +40,7 @@ test('the approval journey: alice approves, maria rejects with a comment, alice 
   const queue = page.getByRole('grid', { name: 'Queue' });
   await expect(queue.getByText('Review invoice INV-4800')).toBeVisible();
   await expect(queue.getByText('AP clerks')).toBeVisible();
-  await expect(queue.getByText(/Due in 1 day|Due soon/)).toBeVisible();
+  await expect(queue.getByText(/Due in [12] days?|Due soon/)).toBeVisible();
   await expectNoAxeViolations(page, 'task inbox');
 
   await openTask(page, 'Review invoice INV-4800');

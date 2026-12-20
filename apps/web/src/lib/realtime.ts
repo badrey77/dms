@@ -1,10 +1,11 @@
 import { REALTIME_STREAM_URL, getGetPipelineStatsQueryKey, getIngestJobQueryKey, type IngestJob } from '@dms/api-client';
 import type { QueryClient } from '@tanstack/react-query';
+import { invalidateNotifications } from '../features/notifications/queries';
 import { invalidateReview } from '../features/review/queries';
 import { invalidateTasks, invalidateWorkflowsOf } from '../features/tasks/queries';
 import { invalidateDocument, invalidateFolder } from '../features/documents/queries';
 
-/** `review.updated {reviewItemId, documentId, kind, status}` (docs/planning/phase9-interfaces.md §4): refreshes the review queue, the badge and an open item. */
+/** `review.updated {reviewItemId, documentId, kind, status}` (docs/planning/phase9-interfaces.md ï¿½4): refreshes the review queue, the badge and an open item. */
 
 /** `GET /me/stream` messages (docs/planning/phase8-interfaces.md Â§8). Ids only: the client re-reads what changed. */
 interface IngestUpdated {
@@ -88,6 +89,8 @@ export function startRealtime(qc: QueryClient, opts: RealtimeOptions = {}): () =
     const m = parse<{ documentId?: string }>(e);
     if (m?.documentId) void invalidateWorkflowsOf(qc, m.documentId);
   };
+  // Phase 13: `notification.created {notificationId}` refetches the bell and the notifications page.
+  const onNotification: Listener = () => void invalidateNotifications(qc);
   const onDocument: Listener = (e) => {
     const m = parse<DocumentChanged>(e);
     if (!m) return;
@@ -114,6 +117,7 @@ export function startRealtime(qc: QueryClient, opts: RealtimeOptions = {}): () =
     es.addEventListener('batch.updated', onBatch);
     es.addEventListener('review.updated', onReview);
     es.addEventListener('task.updated', onTask);
+    es.addEventListener('notification.created', onNotification);
     es.addEventListener('document.changed', onDocument);
     es.addEventListener('folder.changed', onFolder);
     es.addEventListener('resync', refreshActive);
