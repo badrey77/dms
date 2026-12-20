@@ -107,8 +107,9 @@ try {
   check('it left maria\'s inbox and is in alice\'s', !(await mine(maria)).items.some((x) => x.id === t3.id) && (await mine(alice)).items.some((x) => x.id === t3.id));
   const open = await raw(alice, 'GET', `/api/v1/documents/${s2.documentId}`);
   check('alice opens the document through the grant (read only)', open.status === 200 && open.json.rights.includes('readContent') && !open.json.rights.includes('editMeta'), JSON.stringify(open.json?.rights));
-  const content = await raw(alice, 'GET', `/api/v1/documents/${s2.documentId}/content`);
-  check('alice downloads the content through the grant', content.status === 200 || content.status === 302, String(content.status));
+  const content = await raw(alice, 'GET', `/api/v1/documents/${s2.documentId}/content?disposition=inline`);
+  check('alice reads the content inline through the grant (the viewer; READ_CONTENT, no DOWNLOAD)', content.status === 200 || content.status === 206, String(content.status));
+  check('downloading is not part of the grant', (await raw(alice, 'GET', `/api/v1/documents/${s2.documentId}/content`)).status === 403);
   const page = await raw(alice, 'GET', `/api/v1/documents/${s2.documentId}/pages/1`);
   check('alice gets the viewer pages through the grant (not 403/404)', page.status !== 403 && page.status !== 404, String(page.status));
   const found = (await api(alice, 'GET', `/api/v1/search?q=${encodeURIComponent(no)}`)).items.some((i) => i.document.id === s2.documentId);
@@ -117,7 +118,7 @@ try {
   check('maria cannot complete it any more', (await raw(maria, 'POST', `/api/v1/tasks/${t3.id}/complete`, { outcome: 'approve' })).status === 403);
   check('a delegation to oneself or an unknown user is refused', (await raw(alice, 'POST', `/api/v1/tasks/${t3.id}/delegate`, { toUserId: alice.me.user.id })).status === 422 && (await raw(alice, 'POST', `/api/v1/tasks/${t3.id}/delegate`, { toUserId: randomUUID() })).status === 400);
   await api(alice, 'POST', `/api/v1/tasks/${t3.id}/complete`, { outcome: 'approve', comment: 'fine' });
-  check('completing ends the grant: alice no longer opens the document', (await raw(alice, 'GET', `/api/v1/documents/${s2.documentId}`)).status === 404 && (await raw(alice, 'GET', `/api/v1/documents/${s2.documentId}/content`)).status === 404);
+  check('completing ends the grant: alice no longer opens the document', (await raw(alice, 'GET', `/api/v1/documents/${s2.documentId}`)).status === 404 && (await raw(alice, 'GET', `/api/v1/documents/${s2.documentId}/content?disposition=inline`)).status === 404);
   check('the document is Active', (await api(admin, 'GET', `/api/v1/documents/${s2.documentId}`)).status === 'active');
   const bulkDoc = await seedSlaSetup(admin, alice, maria, bob, { no });
   const bulk = await api(maria, 'POST', '/api/v1/tasks/bulk-complete', { taskIds: [bulkDoc.task.id, randomUUID()], outcome: 'approve', comment: 'bulk' });

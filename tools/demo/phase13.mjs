@@ -5,7 +5,7 @@
  *
  *  - the group "AP leads" (member: bob), the escalation target;
  *  - the workflow `invoice-approval` gets an SLA on its manager step (due in 2 days, a reminder 12 hours before, escalation to
- *    AP leads when it is overdue); published as a new version only when its content changed;
+ *    AP leads 1 hour after it is overdue); published as a new version only when its content changed;
  *  - the workflow `manager-approval` (one step "Manager approval {invoiceNo}" for maria, the same SLA), started by hand on INV-5100;
  *  - the folder Finance / Manager review: admin owns it, maria reads it; it is NOT shared with alice or bob, so alice can open
  *    INV-5100 only through the temporary workflow grant of a delegation, and bob through the escalation;
@@ -31,8 +31,8 @@ const PORT = process.env.DMS_EDGE_PORT ?? '8080';
 const here = (p) => fileURLToPath(new URL(p, import.meta.url));
 const isMain = process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1];
 
-/** The SLA of the manager step: due in 2 days, a reminder 12 hours before, escalated to the AP leads when overdue. */
-const sla = (apLeadsId) => ({ dueIn: 'P2D', remindBefore: 'PT12H', escalation: { action: 'escalate', to: { type: 'group', id: apLeadsId } } });
+/** The SLA of the manager step: due in 2 days, a reminder 12 hours before, escalated to the AP leads 1 hour after it is overdue. */
+const sla = (apLeadsId) => ({ dueIn: 'P2D', remindBefore: 'PT12H', escalation: { after: 'PT1H', action: 'escalate', to: { type: 'group', id: apLeadsId } } });
 
 /** invoice-approval with the SLA on the manager step. */
 export function invoiceApprovalWithSla({ apClerksId, mariaId, apLeadsId }) {
