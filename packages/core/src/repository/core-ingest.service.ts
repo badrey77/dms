@@ -17,6 +17,7 @@ import type {
   RequestTransitionInput,
 } from './core-ingest.port.js';
 import { selectLock } from './document-access.service.js';
+import { DocumentFiledHooks } from './filed-hooks.js';
 import { DocumentLifecycleService } from './lifecycle.service.js';
 
 const SYSTEM: AuditActor = { type: 'system', id: null };
@@ -33,6 +34,7 @@ export class CoreIngestService implements CoreIngestPort {
     private readonly lifecycle: DocumentLifecycleService,
     private readonly audit: AuditService,
     private readonly outbox: OutboxService,
+    private readonly filedHooks: DocumentFiledHooks,
   ) {}
 
   async registerFromIngest(trx: Tx, input: RegisterFromIngestInput): Promise<RegisterFromIngestResult> {
@@ -165,8 +167,8 @@ export class CoreIngestService implements CoreIngestPort {
     let status: DocumentStatus = doc.status;
     if (status === 'captured') status = (await this.lifecycle.transition(trx, input.documentId, 'processing', { stage: 'file', actor: SYSTEM })).to;
     if (status === 'processing' || status === 'review') status = (await this.lifecycle.transition(trx, input.documentId, 'filed', { actor: SYSTEM })).to;
-    // D-10 amendment 2: no workflow auto-start before Phase 12, so filed → active in the same transaction.
-    if (status === 'filed') await this.lifecycle.transition(trx, input.documentId, 'active', { actor: SYSTEM });
+    // D-10 amendment 2: an auto-start rule may take the document into a workflow; otherwise filed → active in the same transaction.
+    if (status === 'filed' && !(await this.filedHooks.run(trx, input.documentId))) await this.lifecycle.transition(trx, input.documentId, 'active', { actor: SYSTEM });
     else if (status === 'failed') throw new AppError('INVALID_TRANSITION', 'A failed document cannot be filed');
     // Any later status: replay after filing, nothing to do.
   }
