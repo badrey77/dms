@@ -83,7 +83,8 @@ export class SearchService {
       const ps = this.authz.principalSetOf(principal);
       const readable = await this.authz.readableAclIds(trx, ps);
       const seesCapture = this.authz.hasPermission(principal, 'capture.review');
-      const visibility: SearchVisibility = { readableAclIds: readable, userId: principal.userId, seesCapture };
+      const unredacted = await this.authz.readableAclIds(trx, ps, Rights.VIEW_UNREDACTED);
+      const visibility: SearchVisibility = { readableAclIds: readable, userId: principal.userId, seesCapture, unredactedAclIds: unredacted };
       const sort: SearchSort = req.sort ?? (compiled.hasText ? 'relevance' : '-modified');
       const wantFacets = req.facets ?? true;
       const facetFieldsFor = (templateId: string) =>
@@ -178,6 +179,7 @@ export class SearchService {
         readableAclIds: await this.authz.readableAclIds(trx, ps),
         userId: principal.userId,
         seesCapture: this.authz.hasPermission(principal, 'capture.review'),
+        unredactedAclIds: await this.authz.readableAclIds(trx, ps, Rights.VIEW_UNREDACTED),
       };
       const items: Suggestion[] = [];
       const colon = /^([A-Za-z][A-Za-z0-9_]*):(.*)$/.exec(text);

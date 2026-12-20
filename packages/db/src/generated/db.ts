@@ -479,6 +479,27 @@ export interface RecentDocument {
   viewed_at: Generated<Timestamp>;
 }
 
+export interface RedactionRun {
+  boxes: Json;
+  completed_at: Timestamp | null;
+  document_id: string;
+  error_code: string | null;
+  error_message: string | null;
+  id: string;
+  mark_ids: string[];
+  page_count: number | null;
+  reason: string;
+  redacted_pdf_sha256: string | null;
+  requested_at: Generated<Timestamp>;
+  requested_by: string;
+  revision: number;
+  started_at: Timestamp | null;
+  status: Generated<string>;
+  tenant_id: string;
+  version_id: string;
+  version_no: number;
+}
+
 export interface Rendition {
   blob_sha256: string;
   content_type: string;
@@ -580,7 +601,9 @@ export interface SearchDocument {
   meta_text: Generated<string>;
   mime: string | null;
   name: string;
+  orig_tsv: string | null;
   page_count: number | null;
+  redacted: Generated<boolean>;
   status: DocStatus;
   tags: Generated<string[]>;
   template_id: string | null;
@@ -594,6 +617,8 @@ export interface SearchDocument {
 export interface SearchPage {
   document_id: string;
   id: string;
+  orig_text: string | null;
+  orig_tsv: string | null;
   page_no: number;
   tenant_id: string;
   text: string;
@@ -908,6 +933,7 @@ export interface DB {
   platform_audit_event: PlatformAuditEvent;
   processed_event: ProcessedEvent;
   recent_document: RecentDocument;
+  redaction_run: RedactionRun;
   rendition: Rendition;
   rendition_claim: RenditionClaim;
   review_item: ReviewItem;

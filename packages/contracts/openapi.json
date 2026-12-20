@@ -616,6 +616,19 @@
         ],
         "type": "string"
       },
+      "ApplyRedactions": {
+        "properties": {
+          "reason": {
+            "maxLength": 500,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "type": "object"
+      },
       "ApproveSupportAccess": {
         "properties": {
           "durationMinutes": {
@@ -7364,6 +7377,38 @@
         ],
         "type": "object"
       },
+      "RedactionAccepted": {
+        "properties": {
+          "markCount": {
+            "description": "Pending marks this request applies",
+            "maximum": 9007199254740991,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "operationId": {
+            "description": "The redaction run id (same as `GET .../redactions` items[].id)",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          },
+          "revision": {
+            "maximum": 9007199254740991,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "status": {
+            "const": "requested",
+            "type": "string"
+          }
+        },
+        "required": [
+          "operationId",
+          "revision",
+          "status",
+          "markCount"
+        ],
+        "type": "object"
+      },
       "RedactionPayload": {
         "properties": {
           "comment": {
@@ -7390,6 +7435,215 @@
           "other"
         ],
         "type": "string"
+      },
+      "RedactionRun": {
+        "properties": {
+          "completedAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "documentId": {
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "properties": {
+                  "code": {
+                    "type": "string"
+                  },
+                  "message": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "code",
+                  "message"
+                ],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          },
+          "markCount": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "requestedAt": {
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+            "type": "string"
+          },
+          "requestedBy": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UserSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "revision": {
+            "maximum": 9007199254740991,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "startedAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "enum": [
+              "requested",
+              "running",
+              "completed",
+              "failed"
+            ],
+            "type": "string"
+          },
+          "versionNo": {
+            "maximum": 9007199254740991,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "documentId",
+          "versionNo",
+          "revision",
+          "status",
+          "reason",
+          "markCount",
+          "requestedBy",
+          "requestedAt",
+          "startedAt",
+          "completedAt",
+          "error"
+        ],
+        "type": "object"
+      },
+      "RedactionRunList": {
+        "properties": {
+          "items": {
+            "description": "Newest revision first",
+            "items": {
+              "$ref": "#/components/schemas/RedactionRun"
+            },
+            "type": "array"
+          },
+          "versionNo": {
+            "maximum": 9007199254740991,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "versionNo",
+          "items"
+        ],
+        "type": "object"
+      },
+      "RedactionState": {
+        "properties": {
+          "activeRun": {
+            "anyOf": [
+              {
+                "properties": {
+                  "id": {
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "type": "string"
+                  },
+                  "revision": {
+                    "maximum": 9007199254740991,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "status": {
+                    "enum": [
+                      "requested",
+                      "running"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "revision",
+                  "status"
+                ],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "canViewUnredacted": {
+            "description": "The caller holds VIEW_UNREDACTED on the document",
+            "type": "boolean"
+          },
+          "revision": {
+            "anyOf": [
+              {
+                "maximum": 9007199254740991,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Latest completed revision"
+          },
+          "state": {
+            "description": "none: never redacted; pending: a run is open and no copy exists for this caller yet; applied: a redacted copy exists",
+            "enum": [
+              "none",
+              "pending",
+              "applied"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "revision",
+          "canViewUnredacted",
+          "activeRun"
+        ],
+        "type": "object"
       },
       "ReindexAccepted": {
         "properties": {
@@ -7473,10 +7727,65 @@
               "$ref": "#/components/schemas/Rendition"
             },
             "type": "array"
+          },
+          "redaction": {
+            "$ref": "#/components/schemas/RedactionState"
+          },
+          "variants": {
+            "description": "Copies the caller may read: `original` only with VIEW_UNREDACTED; `redacted` once a revision is complete",
+            "items": {
+              "$ref": "#/components/schemas/RenditionVariant"
+            },
+            "type": "array"
           }
         },
         "required": [
-          "items"
+          "items",
+          "variants",
+          "redaction"
+        ],
+        "type": "object"
+      },
+      "RenditionVariant": {
+        "properties": {
+          "createdAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the redacted copy was completed; null for the original"
+          },
+          "kind": {
+            "enum": [
+              "original",
+              "redacted"
+            ],
+            "type": "string"
+          },
+          "revision": {
+            "anyOf": [
+              {
+                "maximum": 9007199254740991,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Redaction revision (`Redacted r1`); null for the original"
+          }
+        },
+        "required": [
+          "kind",
+          "revision",
+          "createdAt"
         ],
         "type": "object"
       },
@@ -10140,6 +10449,90 @@
         },
         "required": [
           "config"
+        ],
+        "type": "object"
+      },
+      "TextMatch": {
+        "properties": {
+          "boxes": {
+            "description": "One box per line, ready to become redaction marks",
+            "items": {
+              "properties": {
+                "h": {
+                  "maximum": 1,
+                  "minimum": 0,
+                  "type": "number"
+                },
+                "w": {
+                  "maximum": 1,
+                  "minimum": 0,
+                  "type": "number"
+                },
+                "x": {
+                  "maximum": 1,
+                  "minimum": 0,
+                  "type": "number"
+                },
+                "y": {
+                  "maximum": 1,
+                  "minimum": 0,
+                  "type": "number"
+                }
+              },
+              "required": [
+                "x",
+                "y",
+                "w",
+                "h"
+              ],
+              "type": "object"
+            },
+            "minItems": 1,
+            "type": "array"
+          },
+          "page": {
+            "maximum": 9007199254740991,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "text": {
+            "description": "The matched text as read from the page",
+            "type": "string"
+          }
+        },
+        "required": [
+          "page",
+          "text",
+          "boxes"
+        ],
+        "type": "object"
+      },
+      "TextMatchList": {
+        "properties": {
+          "matches": {
+            "items": {
+              "$ref": "#/components/schemas/TextMatch"
+            },
+            "type": "array"
+          },
+          "query": {
+            "type": "string"
+          },
+          "truncated": {
+            "description": "More than 500 matches: the list is cut",
+            "type": "boolean"
+          },
+          "versionNo": {
+            "maximum": 9007199254740991,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "versionNo",
+          "query",
+          "matches",
+          "truncated"
         ],
         "type": "object"
       },
@@ -14852,6 +15245,24 @@
             }
           },
           {
+            "description": "The original even when the version is redacted (needs VIEW_UNREDACTED)",
+            "in": "query",
+            "name": "original",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The latest redacted copy, also for a caller who could read the original",
+            "in": "query",
+            "name": "redacted",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "description": "inline only: the ETag the client holds",
             "in": "header",
             "name": "If-Range",
@@ -15804,6 +16215,24 @@
               ],
               "type": "string"
             }
+          },
+          {
+            "description": "The original even when the version is redacted (needs VIEW_UNREDACTED)",
+            "in": "query",
+            "name": "original",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The latest redacted copy, also for a caller who could read the original",
+            "in": "query",
+            "name": "redacted",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -15913,6 +16342,24 @@
               "minimum": 1,
               "type": "integer"
             }
+          },
+          {
+            "description": "The original even when the version is redacted (needs VIEW_UNREDACTED)",
+            "in": "query",
+            "name": "original",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The latest redacted copy, also for a caller who could read the original",
+            "in": "query",
+            "name": "redacted",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -16006,6 +16453,24 @@
               "minimum": 1,
               "type": "integer"
             }
+          },
+          {
+            "description": "The original even when the version is redacted (needs VIEW_UNREDACTED)",
+            "in": "query",
+            "name": "original",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The latest redacted copy, also for a caller who could read the original",
+            "in": "query",
+            "name": "redacted",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -16086,7 +16551,8 @@
             "required": true,
             "schema": {
               "enum": [
-                "normalized_pdf"
+                "normalized_pdf",
+                "redacted_pdf"
               ],
               "type": "string"
             }
@@ -16100,6 +16566,24 @@
               "maximum": 9007199254740991,
               "minimum": 1,
               "type": "integer"
+            }
+          },
+          {
+            "description": "The original even when the version is redacted (needs VIEW_UNREDACTED)",
+            "in": "query",
+            "name": "original",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The latest redacted copy, also for a caller who could read the original",
+            "in": "query",
+            "name": "redacted",
+            "required": false,
+            "schema": {
+              "type": "string"
             }
           },
           {
@@ -16590,6 +17074,24 @@
               "minimum": 1,
               "type": "integer"
             }
+          },
+          {
+            "description": "The original even when the version is redacted (needs VIEW_UNREDACTED)",
+            "in": "query",
+            "name": "original",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The latest redacted copy, also for a caller who could read the original",
+            "in": "query",
+            "name": "redacted",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -16894,6 +17396,214 @@
         ]
       }
     },
+    "/api/v1/documents/{id}/versions/{n}/redactions": {
+      "get": {
+        "operationId": "listRedactions",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Version number",
+            "in": "path",
+            "name": "n",
+            "required": true,
+            "schema": {
+              "maximum": 9007199254740991,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RedactionRunList"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid request (VALIDATION_FAILED)"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not authenticated (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden (ACL_DENIED, FORBIDDEN, CSRF_TOKEN_INVALID, TENANT_SUSPENDED)"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not found, or no READ_META right (NOT_FOUND, TENANT_NOT_FOUND)"
+          }
+        },
+        "summary": "Redaction runs of a version, newest revision first, with their progress (READ_CONTENT)",
+        "tags": [
+          "redactions"
+        ]
+      }
+    },
+    "/api/v1/documents/{id}/versions/{n}/redactions/apply": {
+      "post": {
+        "operationId": "applyRedactions",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Version number",
+            "in": "path",
+            "name": "n",
+            "required": true,
+            "schema": {
+              "maximum": 9007199254740991,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApplyRedactions"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RedactionAccepted"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid request (VALIDATION_FAILED)"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not authenticated (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden (ACL_DENIED, FORBIDDEN, CSRF_TOKEN_INVALID, TENANT_SUSPENDED)"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not found, or no READ_META right (NOT_FOUND, TENANT_NOT_FOUND)"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT)"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable (IDEMPOTENCY_KEY_REUSED; METADATA_INVALID with errors[] = {path, field, code, message})"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Problem"
+          }
+        },
+        "summary": "Burn the version's pending redaction marks into a redacted copy (REDACT). 202 with the run id; the copy is produced by the worker, then the marks become `applied` (immutable). Emits `redaction.requested`, later `redaction.applied`. 422 NO_PENDING_REDACTIONS when no mark is pending, 409 REDACTION_IN_PROGRESS while another run of the version is open",
+        "tags": [
+          "redactions"
+        ]
+      }
+    },
     "/api/v1/documents/{id}/versions/{n}/restore": {
       "post": {
         "operationId": "restoreDocumentVersion",
@@ -17043,6 +17753,132 @@
         "summary": "Restore version n as a new version n+1 (same blob, synchronous; EDIT_CONTENT, If-Match). 409 DOCUMENT_LOCKED when checked out by someone else",
         "tags": [
           "documents"
+        ]
+      }
+    },
+    "/api/v1/documents/{id}/versions/{n}/text/find": {
+      "get": {
+        "operationId": "findDocumentText",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Version number",
+            "in": "path",
+            "name": "n",
+            "required": true,
+            "schema": {
+              "maximum": 9007199254740991,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Phrase to find (case and accent insensitive, whitespace-tolerant)",
+            "in": "query",
+            "name": "q",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "minLength": 2,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only this page",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "maximum": 9007199254740991,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TextMatchList"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid request (VALIDATION_FAILED)"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not authenticated (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden (ACL_DENIED, FORBIDDEN, CSRF_TOKEN_INVALID, TENANT_SUSPENDED)"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not found, or no READ_META right (NOT_FOUND, TENANT_NOT_FOUND)"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT)"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Problem"
+          }
+        },
+        "summary": "Where a phrase is on the pages of a version: one box per text line of every match (page fractions), ready to become redaction marks. Reads the text the caller may see (a caller without VIEW_UNREDACTED searches the redacted copy). READ_CONTENT",
+        "tags": [
+          "redactions"
         ]
       }
     },

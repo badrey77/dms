@@ -8,6 +8,7 @@ import { AuthController } from './auth/auth.controller.js';
 import { AuthGuard } from './auth/auth.guard.js';
 import { AuthService } from './auth/auth.service.js';
 import { ContentController } from './content/content.controller.js';
+import { RedactionController } from './content/redaction.controller.js';
 import { BatchesController } from './content/batches.controller.js';
 import { IngestController } from './content/ingest.controller.js';
 import { PipelineAdminController } from './admin/pipeline-admin.controller.js';
@@ -77,6 +78,7 @@ export const API_CONTROLLERS = [
   StampsController,
   OperationsController,
   ContentController,
+  RedactionController,
   UploadsController,
   BatchesController,
   IngestController,

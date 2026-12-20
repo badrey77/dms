@@ -17,7 +17,9 @@ import {
   OCR_FORMAT_VERSION,
   TEXT_LAYER_FORMAT_VERSION,
   TEXT_LAYER_PARAMS_HASH,
+  REDACTION_PRODUCED_BY,
   TEXT_PLAIN,
+  redactedOcrParamsHash,
 } from './renditions.js';
 import { BLOB_STORE } from './tokens.js';
 import { VolumeRegistry, type VolumeInfo } from './volume-registry.js';
@@ -262,6 +264,57 @@ export class TextLayerService {
         };
     }
     return undefined;
+  }
+
+  /**
+   * Records the OCR text of a redacted copy (Phase 11): `ocr_text` + `ocr_words` renditions under the revision's own identity.
+   * The page pointer (`page.text_blob_sha256`, the original's text) is never touched.
+   */
+  async recordRedacted(
+    trx: Tx,
+    tenantId: string,
+    derived: VolumeInfo,
+    versionId: string,
+    revision: number,
+    stored: StoredPageText[],
+    engine: string,
+  ): Promise<void> {
+    if (stored.length === 0) return;
+    const params = redactedOcrParamsHash(revision);
+    await this.content.registerBlobs(
+      trx,
+      tenantId,
+      stored.flatMap((p) => [blobRow(derived, p.text, TEXT_PLAIN), blobRow(derived, p.words, JSON_UTF8)]),
+    );
+    await this.content.addRenditions(
+      trx,
+      tenantId,
+      stored.flatMap((p) => [
+        renditionRow(versionId, p.pageNo, 'ocr_text', p.text, TEXT_PLAIN, engine, params, REDACTION_PRODUCED_BY),
+        renditionRow(versionId, p.pageNo, 'ocr_words', p.words, JSON_UTF8, engine, params, REDACTION_PRODUCED_BY),
+      ]),
+    );
+  }
+
+  /** Where a page of the redacted copy `revision` has its text, or undefined. */
+  async locateRedacted(
+    trx: Tx,
+    versionId: string,
+    pageNo: number,
+    revision: number,
+  ): Promise<{ text: StoredBlobRef; words: StoredBlobRef } | undefined> {
+    const params = redactedOcrParamsHash(revision);
+    const [text, words] = await Promise.all([
+      this.content.findRendition(trx, versionId, 'ocr_text', pageNo, params),
+      this.content.findRendition(trx, versionId, 'ocr_words', pageNo, params),
+    ]);
+    if (!text || !words) return undefined;
+    return { text: await this.renditions.locate(trx, text.blobSha256), words: await this.renditions.locate(trx, words.blobSha256) };
+  }
+
+  /** The words of a located page (outside any transaction). */
+  async loadWords(at: { words: StoredBlobRef }): Promise<StoredWords> {
+    return JSON.parse((await this.read(at.words)).toString('utf8')) as StoredWords;
   }
 
   /** Reads a located page text (outside any transaction). */

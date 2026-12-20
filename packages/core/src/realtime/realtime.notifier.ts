@@ -29,9 +29,11 @@ export const REALTIME_DOCUMENT_EVENTS = [
   'document.tags_changed',
 ] as const;
 export const REALTIME_FOLDER_EVENTS = ['folder.created', 'folder.renamed', 'folder.moved', 'folder.trashed', 'folder.restored'] as const;
+/** Redaction progress (Phase 11) reaches the document's readers as `document.changed` (type `redaction.*`): the client re-reads the redactions. */
+export const REALTIME_REDACTION_EVENTS = ['redaction.requested', 'redaction.started', 'redaction.applied', 'redaction.failed'] as const;
 export const REALTIME_REVIEW_EVENTS = ['review.updated'] as const;
 export const REALTIME_BATCH_EVENTS = ['batch.updated'] as const;
-export const REALTIME_EVENT_TYPES: readonly string[] = [...REALTIME_INGEST_EVENTS, ...REALTIME_DOCUMENT_EVENTS, ...REALTIME_FOLDER_EVENTS, ...REALTIME_REVIEW_EVENTS, ...REALTIME_BATCH_EVENTS];
+export const REALTIME_EVENT_TYPES: readonly string[] = [...REALTIME_INGEST_EVENTS, ...REALTIME_DOCUMENT_EVENTS, ...REALTIME_REDACTION_EVENTS, ...REALTIME_FOLDER_EVENTS, ...REALTIME_REVIEW_EVENTS, ...REALTIME_BATCH_EVENTS];
 
 /** What travels on the channel: ids only (NOTIFY payloads are limited to 8000 bytes). */
 export type RealtimeNotice =
@@ -91,7 +93,7 @@ export class RealtimeNotifier {
       if (!doc) return null;
       return { t, k: 'review', e: typeof p.kind === 'string' ? p.kind : 'updated', r: reviewItemId, d: id, a: doc.aclId, st: typeof p.status === 'string' ? p.status : 'open' };
     }
-    if (env.type.startsWith('document.')) {
+    if (env.type.startsWith('document.') || env.type.startsWith('redaction.')) {
       const id = uuid(p.documentId);
       if (!id) return null;
       const doc = await documentPlacement(trx, id);

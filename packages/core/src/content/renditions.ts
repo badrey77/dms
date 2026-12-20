@@ -64,3 +64,22 @@ export const TEXT_LAYER_PARAMS_HASH = paramsHash({
   v: TEXT_LAYER_FORMAT_VERSION,
   source: 'text_layer',
 });
+
+// ---- Redacted copies (Phase 11): identities per revision, so `Redacted r2` never overwrites `Redacted r1` ----
+
+export const REDACTION_FORMAT_VERSION = 1;
+export const REDACTION_PRODUCED_BY = 'imaging/redact';
+
+export function redactedPdfParamsHash(revision: number): string {
+  return paramsHash({ v: REDACTION_FORMAT_VERSION, kind: 'redacted_pdf', revision });
+}
+
+/** Page images and thumbnails of a redacted copy: the preset's identity plus the revision. */
+export function redactedImageParamsHash(revision: number, preset: PagePreset): string {
+  return paramsHash({ v: RENDER_PARAMS_VERSION, format: 'webp', preset, spec: PAGE_PRESETS[preset], redaction: revision });
+}
+
+/** `ocr_text` / `ocr_words` of a redacted copy (what the Text view and search read for callers without VIEW_UNREDACTED). */
+export function redactedOcrParamsHash(revision: number): string {
+  return paramsHash({ v: OCR_FORMAT_VERSION, source: 'ocr', redaction: revision });
+}

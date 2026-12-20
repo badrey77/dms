@@ -6,6 +6,7 @@ import {
   CleanupResponse,
   InspectResponse,
   OcrResponse,
+  RedactResponse,
   RenderResponse,
   TextLayerResponse,
   ToPdfResponse,
@@ -13,6 +14,7 @@ import {
   type CleanupRequest,
   type InspectRequest,
   type OcrRequest,
+  type RedactRequest,
   type RenderRequest,
   type TextLayerRequest,
   type ToPdfRequest,
@@ -45,6 +47,8 @@ export interface ImagingPort {
   cleanup(req: CleanupRequest, opts?: CallOptions): Promise<CleanupResponse>;
   /** OCR (T8.20, T8.24): words with boxes, confidence and direction, in logical order, returned inline. */
   ocr(req: OcrRequest, opts?: CallOptions): Promise<OcrResponse>;
+  /** Redaction burn-in (T11.20): the burned image-only PDF on the derived volume and the OCR of the burned pages. */
+  redact(req: RedactRequest, opts?: CallOptions): Promise<RedactResponse>;
   /** Barcodes of the pages (T10.21), decoded by the sidecar. */
   barcodes(req: BarcodesRequest, opts?: CallOptions): Promise<BarcodesResponse>;
 }
@@ -95,6 +99,10 @@ export class ImagingClient implements ImagingPort {
 
   barcodes(req: BarcodesRequest, opts?: CallOptions): Promise<BarcodesResponse> {
     return this.call('/barcodes', req, BarcodesResponse, { timeoutMs: this.ocrTimeoutMs, ...opts });
+  }
+
+  redact(req: RedactRequest, opts?: CallOptions): Promise<RedactResponse> {
+    return this.call('/redact', req, RedactResponse, { timeoutMs: this.ocrTimeoutMs, ...opts });
   }
 
   ocr(req: OcrRequest, opts?: CallOptions): Promise<OcrResponse> {
