@@ -46,7 +46,8 @@ export class CorePipeAccessAdapter implements PipeAccessPort {
   }
 
   async loadVersion(trx: Tx, _userId: string, documentId: string, right: ContentRight, versionNo?: number): Promise<ContentVersionRef> {
-    const access = await this.documents.loadIn(trx, documentId, right, { version: versionNo ?? 'current' });
+    // Redacting needs to read the content too.
+    const access = await this.documents.loadIn(trx, documentId, right === 'redact' ? ['readContent', 'redact'] : right, { version: versionNo ?? 'current' });
     const v = access.version;
     if (!v) throw new AppError('NOT_FOUND', 'The document has no version yet');
     return {
@@ -58,6 +59,7 @@ export class CorePipeAccessAdapter implements PipeAccessPort {
       mime: v.mime ?? 'application/octet-stream',
       originalFilename: v.originalFilename,
       access,
+      rights: access.rights,
     };
   }
 

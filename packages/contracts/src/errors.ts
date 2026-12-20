@@ -34,6 +34,10 @@ export const ERROR_CODES = {
   LEGAL_HOLD_ACTIVE: { status: 409, title: 'A legal hold is active' },
   NAME_CONFLICT: { status: 409, title: 'An item with this name already exists' },
   REDACTION_PENDING: { status: 409, title: 'Redaction pending' },
+  // Phase 11: one redaction run at a time per version.
+  REDACTION_IN_PROGRESS: { status: 409, title: 'A redaction of this version is already running' },
+  NO_PENDING_REDACTIONS: { status: 422, title: 'This version has no pending redaction marks' },
+  REDACTION_TOO_LARGE: { status: 422, title: 'This version has too many pages to redact' },
   // Phase 2
   FOLDER_NOT_EMPTY: { status: 409, title: 'The folder is not empty' },
   INVALID_MOVE: { status: 409, title: 'The item cannot be moved there' },

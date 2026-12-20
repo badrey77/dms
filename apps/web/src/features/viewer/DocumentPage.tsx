@@ -27,7 +27,7 @@ import {
   useToast,
 } from '@dms/ui';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useCallback, useState } from 'react';
+import { Fragment, useCallback, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { PageHeader } from '../../app/PageHeader';
@@ -49,6 +49,8 @@ import { DownloadMenu } from './DownloadMenu';
 import { usePreferences } from '../settings/preferences';
 import { VIEWER_TABS, documentHref, type ViewerTab } from './paths';
 import { RestoreVersionDialog, VersionsTab } from './VersionsTab';
+import { RedactionBanner, RedactionPendingState } from './redaction/RedactionBanner';
+import { RedactionProvider, useRedaction } from './redaction/RedactionContext';
 import { MetadataTab } from '../metadata/MetadataTab';
 
 function InfoTab({ doc }: { doc: Document }) {
@@ -74,6 +76,23 @@ function InfoTab({ doc }: { doc: Document }) {
       ]}
     />
   );
+}
+
+/**
+ * Holds the viewer back until the redaction state is known (callers without VIEW_UNREDACTED would otherwise hit
+ * `409 REDACTION_PENDING` on a version whose first redacted copy is still being made), shows "Redaction in progress"
+ * instead of it, and remounts the pages and the Text view when the copy on screen changes.
+ */
+function RedactionGate({ rights, children }: { rights: readonly string[]; children: ReactNode }) {
+  const { t } = useTranslation();
+  const qc = useQueryClient();
+  const r = useRedaction();
+  if (!r) return <>{children}</>;
+  if (!rights.includes('viewUnredacted') && !r.ready) return <Spinner label={t('viewer.loading')} />;
+  if (r.blocked) {
+    return <RedactionPendingState onRefresh={() => void qc.invalidateQueries({ predicate: (q) => String(q.queryKey[0]).startsWith('/api/v1/documents/') })} />;
+  }
+  return <Fragment key={r.contentKey}>{children}</Fragment>;
 }
 
 /** Viewer v1 (T1.43–T1.46): header, lock banner, page images, Info / Versions / Activity tabs, checkout / check-in. */
@@ -203,6 +222,7 @@ export function DocumentPage() {
   ) : null;
 
   return (
+    <RedactionProvider documentId={doc.id} versionNo={viewingNo} rights={doc.rights}>
     <div className="flex flex-col gap-3 min-h-0">
       <PageHeader
         title={doc.name}
@@ -289,10 +309,12 @@ export function DocumentPage() {
         </Banner>
       )}
 
+      <RedactionBanner canRedact={doc.rights.includes('redact')} />
       <AnnotationsProvider documentId={doc.id} viewingVersionNo={viewingNo} currentVersionNo={currentNo} rights={doc.rights}>
       <div className="flex gap-4 min-h-0 h-[calc(100vh-15rem)] min-h-[24rem]">
         <section aria-label={t('viewer.document')} className="flex-1 min-w-0 bg-surface border border-subtle rounded-card overflow-hidden">
           {pageCount > 0 && viewingNo ? (
+            <RedactionGate rights={doc.rights}>
             <DocumentViewer
               key={`${doc.id}:${viewingNo}`}
               documentId={doc.id}
@@ -306,6 +328,7 @@ export function DocumentPage() {
               onViewChange={onViewChange}
               initialFind={initialFind}
             />
+            </RedactionGate>
           ) : processing ? (
             <div className="flex flex-col items-center justify-center gap-3 h-full">
               <Spinner label={t('viewer.processing')} />
@@ -410,5 +433,6 @@ export function DocumentPage() {
         <RenameDialog item={{ id: doc.id, kind: 'document', name: doc.name, etag: etag ?? undefined }} parentId={doc.folderId} onClose={() => setDialog(null)} />
       )}
     </div>
+    </RedactionProvider>
   );
 }

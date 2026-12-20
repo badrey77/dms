@@ -270,10 +270,13 @@ describe('annotations (T6.01)', () => {
   });
 
   it('applied redactions are immutable', async () => {
-    await acme.withTenant((trx) => trx.updateTable('annotation').set({ status: 'applied' }).where('id', '=', made.redaction!).execute());
-    await as('alice').patch(annUrl(docs.inv!, made.redaction)).set('If-Match', 'W/"0"').send({ payload: { reasonCode: 'pii' } }).expect(409);
-    await as('alice').delete(annUrl(docs.inv!, made.redaction)).expect(409);
-    await acme.withTenant((trx) => trx.updateTable('annotation').set({ status: 'pending' }).where('id', '=', made.redaction!).execute());
+    // A throwaway mark: the database refuses to take a mark back from `applied`, so it is deleted at the end (no trigger on DELETE).
+    const tmp = (await as('alice').post(annUrl(docs.inv!)).send({ type: 'redaction', geometry: geo(1, 0.6, 0.6, 0.1, 0.04), payload: { reasonCode: 'pii' } }).expect(201)).body.id as string;
+    await acme.withTenant((trx) => trx.updateTable('annotation').set({ status: 'applied' }).where('id', '=', tmp).execute());
+    await as('alice').patch(annUrl(docs.inv!, tmp)).set('If-Match', 'W/"0"').send({ payload: { reasonCode: 'pii' } }).expect(409);
+    await as('alice').delete(annUrl(docs.inv!, tmp)).expect(409);
+    await expect(acme.withTenant((trx) => trx.updateTable('annotation').set({ status: 'pending' }).where('id', '=', tmp).execute())).rejects.toThrow(/applied redaction mark cannot be changed/);
+    await acme.withTenant((trx) => trx.deleteFrom('annotation').where('id', '=', tmp).execute());
   });
 
   it('annotations belong to a version: older versions are read-only and a new version starts empty (D-19)', async () => {

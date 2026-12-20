@@ -48,6 +48,9 @@ const probes = {
   // Phase 10: isolation (batches, capture sources, maintenance, platform volume stats), then bulk import, watched folder with
   // separator sheets, mailbox, source status and platform stats (tools/demo/phase10-probe.mjs). Browser script: the UI stream's phase10.demo.ts.
   10: ['tools/demo/cross-tenant-probe.mjs', 'tools/isolation/run.mjs', 'tools/demo/phase10-probe.mjs'],
+  // Phase 11: isolation (redaction routes), then find-text, marks, apply, the leak checks as a Reader without viewUnredacted, search,
+  // revision 2 (tools/demo/phase11-probe.mjs). Browser script: the UI stream's phase11.demo.ts.
+  11: ['tools/demo/cross-tenant-probe.mjs', 'tools/isolation/run.mjs', 'tools/demo/phase11-probe.mjs'],
 };
 for (const probe of probes[phase] ?? []) {
   console.log(`\n== Phase ${phase}: ${probe}`);

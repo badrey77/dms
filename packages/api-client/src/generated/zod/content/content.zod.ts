@@ -24,7 +24,9 @@ export const getDocumentContentQueryDispositionDefault = "attachment";
 
 export const getDocumentContentQueryParams = zod.object({
   "version": zod.number().min(1).max(getDocumentContentQueryVersionMax).optional(),
-  "disposition": zod.enum(['inline', 'attachment']).default(getDocumentContentQueryDispositionDefault)
+  "disposition": zod.enum(['inline', 'attachment']).default(getDocumentContentQueryDispositionDefault),
+  "original": zod.string().optional().describe('The original even when the version is redacted (needs VIEW_UNREDACTED)'),
+  "redacted": zod.string().optional().describe('The latest redacted copy, also for a caller who could read the original')
 })
 
 export const getDocumentContentHeader = zod.object({
@@ -51,7 +53,9 @@ export const getDocumentPageQuerySizeDefault = "view";
 
 export const getDocumentPageQueryParams = zod.object({
   "version": zod.number().min(1).max(getDocumentPageQueryVersionMax).optional().describe('Version number; default current'),
-  "size": zod.enum(['thumb', 'view', 'zoom']).default(getDocumentPageQuerySizeDefault)
+  "size": zod.enum(['thumb', 'view', 'zoom']).default(getDocumentPageQuerySizeDefault),
+  "original": zod.string().optional().describe('The original even when the version is redacted (needs VIEW_UNREDACTED)'),
+  "redacted": zod.string().optional().describe('The latest redacted copy, also for a caller who could read the original')
 })
 
 /**
@@ -72,7 +76,9 @@ export const getDocumentPageTextQueryVersionMax = 9007199254740991;
 
 
 export const getDocumentPageTextQueryParams = zod.object({
-  "version": zod.number().min(1).max(getDocumentPageTextQueryVersionMax).optional().describe('Version number; default current')
+  "version": zod.number().min(1).max(getDocumentPageTextQueryVersionMax).optional().describe('Version number; default current'),
+  "original": zod.string().optional().describe('The original even when the version is redacted (needs VIEW_UNREDACTED)'),
+  "redacted": zod.string().optional().describe('The latest redacted copy, also for a caller who could read the original')
 })
 
 export const getDocumentPageTextResponseConfidenceMinOne = 0;
@@ -132,7 +138,9 @@ export const listDocumentRenditionsQueryVersionMax = 9007199254740991;
 
 
 export const listDocumentRenditionsQueryParams = zod.object({
-  "version": zod.number().min(1).max(listDocumentRenditionsQueryVersionMax).optional()
+  "version": zod.number().min(1).max(listDocumentRenditionsQueryVersionMax).optional(),
+  "original": zod.string().optional().describe('The original even when the version is redacted (needs VIEW_UNREDACTED)'),
+  "redacted": zod.string().optional().describe('The latest redacted copy, also for a caller who could read the original')
 })
 
 export const listDocumentRenditionsResponseItemsItemCreatedAtRegExp = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$');
@@ -143,6 +151,14 @@ export const listDocumentRenditionsResponseItemsItemSizeMin = 0;
 export const listDocumentRenditionsResponseItemsItemSizeMax = 9007199254740991;
 
 export const listDocumentRenditionsResponseItemsItemVersionNoMax = 9007199254740991;
+
+export const listDocumentRenditionsResponseRedactionActiveRunIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const listDocumentRenditionsResponseRedactionActiveRunRevisionMax = 9007199254740991;
+
+export const listDocumentRenditionsResponseRedactionRevisionMaxOne = 9007199254740991;
+
+export const listDocumentRenditionsResponseVariantsItemCreatedAtRegExpOne = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$');
+export const listDocumentRenditionsResponseVariantsItemRevisionMaxOne = 9007199254740991;
 
 
 
@@ -155,7 +171,22 @@ export const listDocumentRenditionsResponse = zod.object({
   "pageNo": zod.union([zod.number().min(1).max(listDocumentRenditionsResponseItemsItemPageNoMaxOne),zod.null()]),
   "size": zod.number().min(listDocumentRenditionsResponseItemsItemSizeMin).max(listDocumentRenditionsResponseItemsItemSizeMax),
   "versionNo": zod.number().min(1).max(listDocumentRenditionsResponseItemsItemVersionNoMax)
-}))
+})),
+  "redaction": zod.object({
+  "activeRun": zod.union([zod.object({
+  "id": zod.string().uuid().regex(listDocumentRenditionsResponseRedactionActiveRunIdRegExp),
+  "revision": zod.number().min(1).max(listDocumentRenditionsResponseRedactionActiveRunRevisionMax),
+  "status": zod.enum(['requested', 'running'])
+}),zod.null()]),
+  "canViewUnredacted": zod.boolean().describe('The caller holds VIEW_UNREDACTED on the document'),
+  "revision": zod.union([zod.number().min(1).max(listDocumentRenditionsResponseRedactionRevisionMaxOne),zod.null()]).describe('Latest completed revision'),
+  "state": zod.enum(['none', 'pending', 'applied']).describe('none: never redacted; pending: a run is open and no copy exists for this caller yet; applied: a redacted copy exists')
+}),
+  "variants": zod.array(zod.object({
+  "createdAt": zod.union([zod.string().datetime({}).regex(listDocumentRenditionsResponseVariantsItemCreatedAtRegExpOne),zod.null()]).describe('When the redacted copy was completed; null for the original'),
+  "kind": zod.enum(['original', 'redacted']),
+  "revision": zod.union([zod.number().min(1).max(listDocumentRenditionsResponseVariantsItemRevisionMaxOne),zod.null()]).describe('Redaction revision (`Redacted r1`); null for the original')
+})).describe('Copies the caller may read: `original` only with VIEW_UNREDACTED; `redacted` once a revision is complete')
 })
 
 /**
@@ -166,7 +197,7 @@ export const getDocumentRenditionPathIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-
 
 export const getDocumentRenditionParams = zod.object({
   "id": zod.string().uuid().regex(getDocumentRenditionPathIdRegExp),
-  "kind": zod.enum(['normalized_pdf'])
+  "kind": zod.enum(['normalized_pdf', 'redacted_pdf'])
 })
 
 export const getDocumentRenditionQueryVersionMax = 9007199254740991;
@@ -174,7 +205,9 @@ export const getDocumentRenditionQueryVersionMax = 9007199254740991;
 
 
 export const getDocumentRenditionQueryParams = zod.object({
-  "version": zod.number().min(1).max(getDocumentRenditionQueryVersionMax).optional().describe('Version number; default current')
+  "version": zod.number().min(1).max(getDocumentRenditionQueryVersionMax).optional().describe('Version number; default current'),
+  "original": zod.string().optional().describe('The original even when the version is redacted (needs VIEW_UNREDACTED)'),
+  "redacted": zod.string().optional().describe('The latest redacted copy, also for a caller who could read the original')
 })
 
 export const getDocumentRenditionHeader = zod.object({
@@ -197,6 +230,8 @@ export const getDocumentThumbnailQueryVersionMax = 9007199254740991;
 
 
 export const getDocumentThumbnailQueryParams = zod.object({
-  "version": zod.number().min(1).max(getDocumentThumbnailQueryVersionMax).optional()
+  "version": zod.number().min(1).max(getDocumentThumbnailQueryVersionMax).optional(),
+  "original": zod.string().optional().describe('The original even when the version is redacted (needs VIEW_UNREDACTED)'),
+  "redacted": zod.string().optional().describe('The latest redacted copy, also for a caller who could read the original')
 })
 

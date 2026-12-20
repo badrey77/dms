@@ -13,6 +13,9 @@ export * from './generated/endpoints/operations/operations';
 // Phase 7: platform console API (`/platform/v1`) and tenant administration (`/api/v1/tenant`).
 export * from './generated/endpoints/platform/platform';
 export * from './generated/endpoints/tenant/tenant';
+// Phase 11: redaction runs, apply and find-text (T11.01); renditions list with variants.
+export * from './generated/endpoints/redactions/redactions';
+export { listDocumentRenditions, getListDocumentRenditionsQueryKey, useListDocumentRenditions } from './generated/endpoints/content/content';
 // Hand-written: endpoints not in the contract yet (uploads, ingest, content) + ETag-aware reads.
 export * from './phase1/types';
 export * from './phase1/api';

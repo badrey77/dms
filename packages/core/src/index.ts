@@ -162,6 +162,17 @@ export {
   type StreamedContent,
   type RangedContent,
 } from './content/content-read.service.js';
+export {
+  RedactionService,
+  REDACTION_RUN,
+  MAX_REDACTION_PAGES,
+  canViewUnredacted,
+  findInWords,
+  normalizeFind,
+  type ViewFlags,
+  type ViewVariant,
+} from './content/redaction.service.js';
+export { redactedOcrParamsHash, redactedPdfParamsHash, redactedImageParamsHash } from './content/renditions.js';
 export { UploadsService } from './content/uploads.service.js';
 export { UploadExpiry } from './content/upload-expiry.js';
 export {

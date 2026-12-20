@@ -13,6 +13,7 @@ import { foldSearchText, hasArabicScript, remapHighlight } from '@dms/domain/sea
 import { sql, type Tx } from '@dms/db';
 import type { RawBuilder } from 'kysely';
 import type {
+  SearchVisibility,
   FacetCount,
   FieldKind,
   Pred,
@@ -105,7 +106,7 @@ function fieldValue(kind: FieldKind): Sql {
 }
 
 /** SQL predicate over `sd` (search_document) and `d` (live document). */
-export function predSql(p: Pred): Sql {
+export function predSql(p: Pred, viewer?: Sql): Sql {
   switch (p.k) {
     case 'all':
       return sql`true`;
@@ -114,15 +115,19 @@ export function predSql(p: Pred): Sql {
     case 'and':
     case 'or':
       if (!p.children.length) return p.k === 'and' ? sql`true` : sql`false`;
-      return sql`(${sql.join(p.children.map(predSql), p.k === 'and' ? sql` and ` : sql` or `)})`;
+      return sql`(${sql.join(p.children.map((c) => predSql(c, viewer)), p.k === 'and' ? sql` and ` : sql` or `)})`;
     case 'not':
-      return sql`(not ${predSql(p.child)})`;
+      return sql`(not ${predSql(p.child, viewer)})`;
     case 'text': {
       const q = tsQuery(p.mode, p.value);
       if (!q) return sql`false`;
       if (p.scope === 'name') return sql`(${nameTsv(sql`sd.name`)} @@ ${q})`;
-      if (p.scope === 'content') return sql`exists (select 1 from search_page sp where sp.document_id = sd.id and sp.tsv @@ ${q})`;
-      return sql`(sd.tsv @@ ${q})`;
+      // Redacted documents (Phase 11): `tsv` is the redacted text; the original (`orig_tsv`) matches only for VIEW_UNREDACTED holders.
+      if (p.scope === 'content')
+        return viewer
+          ? sql`exists (select 1 from search_page sp where sp.document_id = sd.id and (sp.tsv @@ ${q} or (${viewer} and sp.orig_tsv @@ ${q})))`
+          : sql`exists (select 1 from search_page sp where sp.document_id = sd.id and sp.tsv @@ ${q})`;
+      return viewer ? sql`(sd.tsv @@ ${q} or (${viewer} and sd.orig_tsv @@ ${q}))` : sql`(sd.tsv @@ ${q})`;
     }
     case 'fuzzy':
       return sql`(word_similarity(${p.value.toLowerCase()}, lower(sd.meta_text)) >= ${FUZZY_THRESHOLD})`;
@@ -200,6 +205,11 @@ const original = (r: { snip: string; orig: string | null }): string => (r.orig ?
 const HEADLINE_OPTS = sql`'StartSel=' || chr(1) || ', StopSel=' || chr(2) || ', MaxWords=20, MinWords=8, MaxFragments=2, FragmentDelimiter=" … "'`;
 const NAME_HEADLINE_OPTS = sql`'StartSel=' || chr(1) || ', StopSel=' || chr(2) || ', HighlightAll=true'`;
 
+/** True for a redacted document whose original text the caller may search: VIEW_UNREDACTED on its ACL (alias `sd`). */
+function viewerSql(v: Pick<SearchVisibility, 'unredactedAclIds'>): Sql {
+  return sql`(sd.redacted and sd.acl_id = any(${sql.val([...(v.unredactedAclIds ?? [])])}::uuid[]))`;
+}
+
 export class PgSearchProvider implements SearchProvider<Tx> {
   /** The visible document set (live rows), filtered by the predicate and scope. Aliases: sd, d, f. */
   private base(req: Pick<ProviderSearchRequest, 'pred' | 'visibility' | 'scopePath'>): Sql {
@@ -212,7 +222,7 @@ export class PgSearchProvider implements SearchProvider<Tx> {
        and d.status <> 'trashed'
        and (${v.seesCapture} or d.status <> all(${sql.val([...IN_CAPTURE])}::doc_status[]) or d.created_by = ${v.userId}::uuid)
        ${req.scopePath ? sql`and f.path <@ ${req.scopePath}::ltree` : sql``}
-       and ${predSql(req.pred)}`;
+       and ${predSql(req.pred, viewerSql(v))}`;
   }
 
   async search(trx: Tx, req: ProviderSearchRequest): Promise<ProviderSearchResult> {
@@ -237,7 +247,7 @@ export class PgSearchProvider implements SearchProvider<Tx> {
        offset ${req.offset} limit ${req.limit}`.execute(trx);
     const ids = page.rows.map((r) => r.id);
     const [highlights, agg] = await Promise.all([
-      this.highlights(trx, ids, rq, req.fuzzy),
+      this.highlights(trx, ids, rq, req.fuzzy, viewerSql(req.visibility)),
       req.facets ? this.facets(trx, base, req.facetFields ?? []) : this.count(trx, base).then((total) => ({ total, facets: null })),
     ]);
     return {
@@ -311,7 +321,7 @@ export class PgSearchProvider implements SearchProvider<Tx> {
     };
   }
 
-  private async highlights(trx: Tx, ids: string[], rq: Sql | null, fuzzy: readonly string[] = []): Promise<Map<string, ProviderHighlight[]>> {
+  private async highlights(trx: Tx, ids: string[], rq: Sql | null, fuzzy: readonly string[] = [], viewer: Sql = sql`false`): Promise<Map<string, ProviderHighlight[]>> {
     const out = new Map<string, ProviderHighlight[]>();
     if (!ids.length) return out;
     const idList = sql`${sql.val(ids)}::uuid[]`;
@@ -324,12 +334,16 @@ export class PgSearchProvider implements SearchProvider<Tx> {
     }
     if (!rq) return out;
     const [pages, names] = await Promise.all([
+      // A redacted document's snippet comes from the redacted text unless the caller may read the original (Phase 11).
       sql<{ document_id: string; page_no: number; snip: string; orig: string | null }>`
-        select distinct on (sp.document_id) sp.document_id, sp.page_no, ts_headline(${cfg}, dms_fold(sp.text), ${rq}, ${HEADLINE_OPTS}) as snip,
-               case when sp.text <> dms_fold(sp.text) then sp.text end as orig
+        select distinct on (sp.document_id) sp.document_id, sp.page_no,
+               ts_headline(${cfg}, dms_fold(case when ${viewer} and sp.orig_text is not null then sp.orig_text else sp.text end), ${rq}, ${HEADLINE_OPTS}) as snip,
+               case when (case when ${viewer} and sp.orig_text is not null then sp.orig_text else sp.text end) <> dms_fold(case when ${viewer} and sp.orig_text is not null then sp.orig_text else sp.text end)
+                    then (case when ${viewer} and sp.orig_text is not null then sp.orig_text else sp.text end) end as orig
           from search_page sp
-         where sp.document_id = any(${idList}) and sp.tsv @@ ${rq}
-         order by sp.document_id, ts_rank_cd(sp.tsv, ${rq}) desc, sp.page_no`.execute(trx),
+          join search_document sd on sd.id = sp.document_id
+         where sp.document_id = any(${idList}) and (sp.tsv @@ ${rq} or (${viewer} and sp.orig_tsv @@ ${rq}))
+         order by sp.document_id, ts_rank_cd(case when ${viewer} and sp.orig_tsv is not null then sp.orig_tsv else sp.tsv end, ${rq}) desc, sp.page_no`.execute(trx),
       sql<{ id: string; snip: string; orig: string | null }>`
         select sd.id, ts_headline(${cfg}, dms_fold(sd.name), ${rq}, ${NAME_HEADLINE_OPTS}) as snip,
                case when sd.name <> dms_fold(sd.name) then sd.name end as orig
@@ -368,33 +382,51 @@ export class PgSearchProvider implements SearchProvider<Tx> {
     return r.rows.map((x) => x.v);
   }
 
-  async upsert(trx: Tx, doc: SearchDocProjection, pages?: { versionId: string; pages: SearchPageText[] }): Promise<void> {
+  async upsert(trx: Tx, doc: SearchDocProjection, pages?: { versionId: string; pages: SearchPageText[]; original?: SearchPageText[] }): Promise<void> {
     const metaText = [doc.name, ...doc.tags, doc.fieldText].filter(Boolean).join(' ');
+    // The stored page rows: `text` is what callers without VIEW_UNREDACTED search; `orig_text` is set only for redacted documents.
+    let rows: { pageNo: number; text: string; orig: string | null }[];
+    let redacted: boolean;
     if (pages) {
       await trx.deleteFrom('search_page').where('document_id', '=', doc.documentId).execute();
-    }
-    // Content (weight C): the new pages, else what search_page already holds.
-    const contentPages = pages
-      ? pages.pages
-      : (await trx.selectFrom('search_page').select(['page_no as pageNo', 'text']).where('document_id', '=', doc.documentId).orderBy('page_no').execute());
-    let budget = MAX_CONTENT_CHARS;
-    let truncated = false;
-    const parts: string[] = [];
-    for (const p of contentPages) {
-      if (budget <= 0) {
-        truncated = true;
-        break;
+      const original = pages.original;
+      redacted = original !== undefined;
+      if (original) {
+        const shown = new Map(pages.pages.map((p) => [p.pageNo, p.text]));
+        rows = original.map((p) => ({ pageNo: p.pageNo, text: shown.get(p.pageNo) ?? '', orig: p.text }));
+      } else {
+        rows = pages.pages.map((p) => ({ pageNo: p.pageNo, text: p.text, orig: null }));
       }
-      const t = p.text.slice(0, budget);
-      if (t.length < p.text.length) truncated = true;
-      parts.push(t);
-      budget -= t.length;
+    } else {
+      const kept = await trx.selectFrom('search_page').select(['page_no as pageNo', 'text', 'orig_text as orig']).where('document_id', '=', doc.documentId).orderBy('page_no').execute();
+      rows = kept;
+      const prev = await trx.selectFrom('search_document').select('redacted').where('id', '=', doc.documentId).executeTakeFirst();
+      redacted = prev?.redacted ?? false;
     }
-    const content = parts.join('\n');
-    const tsv = sql`setweight(to_tsvector(${cfg}, dms_fold(${[doc.name, ...doc.tags].join(' ')})), 'A')
+    const contentOf = (pick: (r: { text: string; orig: string | null }) => string) => {
+      let budget = MAX_CONTENT_CHARS;
+      let truncated = false;
+      const parts: string[] = [];
+      for (const r of rows) {
+        const text = pick(r);
+        if (!text) continue;
+        if (budget <= 0) {
+          truncated = true;
+          break;
+        }
+        const t = text.slice(0, budget);
+        if (t.length < text.length) truncated = true;
+        parts.push(t);
+        budget -= t.length;
+      }
+      return { content: parts.join('\n'), truncated };
+    };
+    const shown = contentOf((r) => r.text);
+    const docTsv = (content: string) => sql`setweight(to_tsvector(${cfg}, dms_fold(${[doc.name, ...doc.tags].join(' ')})), 'A')
       || setweight(to_tsvector(${cfg}, dms_fold(${wordsOnly(doc.name)})), 'A')
       || setweight(to_tsvector(${cfg}, dms_fold(${doc.fieldText})), 'B')
       || setweight(to_tsvector(${cfg}, dms_fold(${content})), 'C')`;
+    const origContent = redacted ? contentOf((r) => r.orig ?? r.text).content : null;
     const values = {
       folder_id: doc.folderId,
       folder_path: doc.folderPath,
@@ -406,13 +438,15 @@ export class PgSearchProvider implements SearchProvider<Tx> {
       tags: doc.tags,
       fields: JSON.stringify(doc.fields),
       meta_text: metaText,
-      tsv: tsv as never,
+      tsv: docTsv(shown.content) as never,
+      redacted,
+      orig_tsv: (origContent === null ? null : docTsv(origContent)) as never,
       version_id: doc.versionId,
       version_no: doc.versionNo,
       mime: doc.mime,
       page_count: doc.pageCount,
-      content_chars: content.length,
-      content_truncated: truncated,
+      content_chars: shown.content.length,
+      content_truncated: shown.truncated,
       doc_created_at: doc.createdAt,
       doc_updated_at: doc.updatedAt,
       indexed_at: sql<Date>`now()` as never,
@@ -423,18 +457,20 @@ export class PgSearchProvider implements SearchProvider<Tx> {
       .values({ tenant_id: sql<string>`app_current_tenant()`, id: doc.documentId, ...values, text_version_id: pages?.versionId ?? null })
       .onConflict((oc) => oc.columns(['tenant_id', 'id']).doUpdateSet(values))
       .execute();
-    if (pages?.pages.length) {
+    if (pages && rows.length) {
       await trx
         .insertInto('search_page')
         .values(
-          pages.pages.map((p) => ({
+          rows.map((r) => ({
             tenant_id: sql<string>`app_current_tenant()`,
             id: sql<string>`gen_random_uuid()`,
             document_id: doc.documentId,
             version_id: pages.versionId,
-            page_no: p.pageNo,
-            text: p.text.slice(0, MAX_PAGE_CHARS),
-            tsv: sql`to_tsvector(${cfg}, dms_fold(${p.text.slice(0, MAX_PAGE_CHARS)}))` as never,
+            page_no: r.pageNo,
+            text: r.text.slice(0, MAX_PAGE_CHARS),
+            tsv: sql`to_tsvector(${cfg}, dms_fold(${r.text.slice(0, MAX_PAGE_CHARS)}))` as never,
+            orig_text: r.orig === null ? null : r.orig.slice(0, MAX_PAGE_CHARS),
+            orig_tsv: (r.orig === null ? null : sql`to_tsvector(${cfg}, dms_fold(${r.orig.slice(0, MAX_PAGE_CHARS)}))`) as never,
           })),
         )
         .execute();

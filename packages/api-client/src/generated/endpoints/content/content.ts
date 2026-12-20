@@ -464,7 +464,7 @@ export function useListDocumentRenditions<TData = Awaited<ReturnType<typeof list
  */
 export const getDocumentRendition = (
     id: string,
-    kind: 'normalized_pdf',
+    kind: 'normalized_pdf' | 'redacted_pdf',
     params?: GetDocumentRenditionParams,
  options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
 ) => {
@@ -481,7 +481,7 @@ export const getDocumentRendition = (
 
 
 export const getGetDocumentRenditionQueryKey = (id?: string,
-    kind?: 'normalized_pdf',
+    kind?: 'normalized_pdf' | 'redacted_pdf',
     params?: GetDocumentRenditionParams,) => {
     return [
     `/api/v1/documents/${id}/renditions/${kind}`, ...(params ? [params]: [])
@@ -490,7 +490,7 @@ export const getGetDocumentRenditionQueryKey = (id?: string,
 
     
 export const getGetDocumentRenditionQueryOptions = <TData = Awaited<ReturnType<typeof getDocumentRendition>>, TError = ErrorType<Problem | void>>(id: string,
-    kind: 'normalized_pdf',
+    kind: 'normalized_pdf' | 'redacted_pdf',
     params?: GetDocumentRenditionParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDocumentRendition>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
 ) => {
 
@@ -515,7 +515,7 @@ export type GetDocumentRenditionQueryError = ErrorType<Problem | void>
 
 export function useGetDocumentRendition<TData = Awaited<ReturnType<typeof getDocumentRendition>>, TError = ErrorType<Problem | void>>(
  id: string,
-    kind: 'normalized_pdf',
+    kind: 'normalized_pdf' | 'redacted_pdf',
     params: undefined |  GetDocumentRenditionParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDocumentRendition>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getDocumentRendition>>,
@@ -527,7 +527,7 @@ export function useGetDocumentRendition<TData = Awaited<ReturnType<typeof getDoc
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useGetDocumentRendition<TData = Awaited<ReturnType<typeof getDocumentRendition>>, TError = ErrorType<Problem | void>>(
  id: string,
-    kind: 'normalized_pdf',
+    kind: 'normalized_pdf' | 'redacted_pdf',
     params?: GetDocumentRenditionParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDocumentRendition>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getDocumentRendition>>,
@@ -539,7 +539,7 @@ export function useGetDocumentRendition<TData = Awaited<ReturnType<typeof getDoc
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useGetDocumentRendition<TData = Awaited<ReturnType<typeof getDocumentRendition>>, TError = ErrorType<Problem | void>>(
  id: string,
-    kind: 'normalized_pdf',
+    kind: 'normalized_pdf' | 'redacted_pdf',
     params?: GetDocumentRenditionParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDocumentRendition>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -549,7 +549,7 @@ export function useGetDocumentRendition<TData = Awaited<ReturnType<typeof getDoc
 
 export function useGetDocumentRendition<TData = Awaited<ReturnType<typeof getDocumentRendition>>, TError = ErrorType<Problem | void>>(
  id: string,
-    kind: 'normalized_pdf',
+    kind: 'normalized_pdf' | 'redacted_pdf',
     params?: GetDocumentRenditionParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDocumentRendition>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient 
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {

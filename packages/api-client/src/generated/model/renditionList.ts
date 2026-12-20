@@ -6,7 +6,12 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { Rendition } from './rendition';
+import type { RedactionState } from './redactionState';
+import type { RenditionVariant } from './renditionVariant';
 
 export interface RenditionList {
   items: Rendition[];
+  redaction: RedactionState;
+  /** Copies the caller may read: `original` only with VIEW_UNREDACTED; `redacted` once a revision is complete */
+  variants: RenditionVariant[];
 }

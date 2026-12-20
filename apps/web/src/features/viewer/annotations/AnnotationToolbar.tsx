@@ -5,6 +5,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { Toolbar } from 'react-aria-components';
 import { useTranslation } from 'react-i18next';
+import { useContentView } from '../redaction/RedactionContext';
+import { RedactActions } from '../redaction/RedactActions';
 import { StampSelect } from './AnnotationDialogs';
 import { useAnnotationsApi } from './AnnotationsContext';
 import { DEFAULT_SIZE, TOOL_ICONS, type Tool } from './model';
@@ -27,6 +29,7 @@ export interface AnnotationToolbarProps {
 export function AnnotationToolbar({ page, showText, textRoot }: AnnotationToolbarProps) {
   const { t } = useTranslation();
   const api = useAnnotationsApi();
+  const { contentKey } = useContentView();
   const qc = useQueryClient();
   const last = useRef<TextSelection | null>(null);
   const [hasSelection, setHasSelection] = useState(false);
@@ -69,7 +72,7 @@ export function AnnotationToolbar({ page, showText, textRoot }: AnnotationToolba
     const sel = last.current;
     if (!sel) return;
     const text = qc.getQueryData<PageText>(
-      pageTextQueryKey(api.documentId, api.versionNo, sel.page),
+      pageTextQueryKey(api.documentId, api.versionNo, sel.page, contentKey),
     );
     const placement = text ? placementFor(sel, text) : null;
     if (!placement) {
@@ -135,6 +138,7 @@ export function AnnotationToolbar({ page, showText, textRoot }: AnnotationToolba
           </Button>
         </>
       )}
+      <RedactActions />
     </Toolbar>
   );
 }

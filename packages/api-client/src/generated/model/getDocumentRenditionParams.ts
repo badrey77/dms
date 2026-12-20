@@ -13,4 +13,12 @@ export type GetDocumentRenditionParams = {
  * @maximum 9007199254740991
  */
 version?: number;
+/**
+ * The original even when the version is redacted (needs VIEW_UNREDACTED)
+ */
+original?: string;
+/**
+ * The latest redacted copy, also for a caller who could read the original
+ */
+redacted?: string;
 };

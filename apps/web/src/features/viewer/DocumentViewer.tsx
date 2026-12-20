@@ -24,6 +24,8 @@ import type { PageHit } from './PageLayers';
 import { PagesPane, type PageSource, type PagesPaneHandle } from './PageViewer';
 import { usePdfDocument } from './pdf/usePdfDocument';
 import { TextPane, type TextHit, type TextPaneHandle } from './TextPane';
+import { RenditionSwitcher } from './redaction/RenditionSwitcher';
+import { useContentView } from './redaction/RedactionContext';
 import { pageIndexOf, useFindInDocument } from './text';
 
 /** Originals that `normalize` converts to PDF (T8.22): OOXML, ODF text, HTML and `.eml`. */
@@ -78,7 +80,8 @@ export function DocumentViewer({
   const { t, i18n } = useTranslation();
   const qc = useQueryClient();
   const isPdf = mime === 'application/pdf' || !!mime?.startsWith('image/') || isConvertedType(mime);
-  const pdf = usePdfDocument(normalizedPdfUrl(documentId, { version: versionNo }), isPdf);
+  const { variant, contentKey } = useContentView();
+  const pdf = usePdfDocument(normalizedPdfUrl(documentId, { version: versionNo, variant }), isPdf);
   const source: PageSource =
     pdf.status === 'ready' ? { kind: 'pdf', doc: pdf.doc } : isPdf && pdf.status === 'loading' ? { kind: 'loading' } : { kind: 'image' };
   const pageCount = pdf.status === 'ready' ? pdf.doc.numPages : versionPageCount;
@@ -134,7 +137,7 @@ export function DocumentViewer({
     const pageHits = new Map<number, PageHit[]>();
     const textHits = new Map<number, TextHit[]>();
     hits.forEach((h, index) => {
-      const text = qc.getQueryData<PageText>(pageTextQueryKey(documentId, versionNo, h.pageNo));
+      const text = qc.getQueryData<PageText>(pageTextQueryKey(documentId, versionNo, h.pageNo, contentKey));
       if (text) {
         const words = text.words.filter((w) => w.t.trim() !== '');
         const boxes = h.wordIndices.map((i) => words[i]).filter((w): w is NonNullable<typeof w> => !!w);
@@ -145,7 +148,7 @@ export function DocumentViewer({
       textHits.set(h.pageNo, [...(textHits.get(h.pageNo) ?? []), { index, start: h.start, end: h.end }]);
     });
     return { pageHits, textHits };
-  }, [hits, qc, documentId, versionNo]);
+  }, [hits, qc, documentId, versionNo, contentKey]);
 
   const revealHit = useCallback(
     (index: number) => {
@@ -282,6 +285,7 @@ export function DocumentViewer({
           <Segment id="text">{t('viewer.view.text')}</Segment>
           <Segment id="both">{t('viewer.view.both')}</Segment>
         </SegmentedControl>
+        <RenditionSwitcher />
         <div role="search" aria-label={t('viewer.find.label')} className="ml-auto flex items-center gap-1">
           <span className="relative inline-flex items-center">
             <Icon name="search" size={14} className="absolute left-2 text-muted pointer-events-none" />
@@ -336,7 +340,7 @@ export function DocumentViewer({
                   >
                     {railReady ? (
                       <img
-                        src={pageImageUrl(documentId, n, { size: 'thumb', version: versionNo })}
+                        src={pageImageUrl(documentId, n, { size: 'thumb', version: versionNo, variant })}
                         alt=""
                         loading="lazy"
                         width={88}

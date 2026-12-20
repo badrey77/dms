@@ -24,6 +24,7 @@ import {
 import {
   ContentReadService,
   contentDisposition,
+  type ViewFlags,
   type RangedContent,
   type StreamedContent,
 } from '@dms/core';
@@ -105,7 +106,7 @@ export class ContentController {
     @Headers('if-none-match') inm: string | undefined,
     @Res() res: Response,
   ): Promise<void> {
-    send(res, await this.content.page(p.id, p.n, q.size, q.version), inm);
+    send(res, await this.content.page(p.id, p.n, q.size, q.version, flags(q)), inm);
   }
 
   @Get(':id/thumbnail')
@@ -123,7 +124,7 @@ export class ContentController {
     @Headers('if-none-match') inm: string | undefined,
     @Res() res: Response,
   ): Promise<void> {
-    send(res, await this.content.thumbnail(p.id, q.version), inm);
+    send(res, await this.content.thumbnail(p.id, q.version, flags(q)), inm);
   }
 
   @Get(':id/content')
@@ -153,10 +154,10 @@ export class ContentController {
     @Res() res: Response,
   ): Promise<void> {
     if (q.disposition === 'inline') {
-      sendRanged(res, await this.content.inline(p.id, range, ifRange, q.version));
+      sendRanged(res, await this.content.inline(p.id, range, ifRange, q.version, flags(q)));
       return;
     }
-    const url = await this.content.contentUrl(p.id, q.disposition, q.version);
+    const url = await this.content.contentUrl(p.id, q.disposition, q.version, flags(q));
     res.setHeader('Cache-Control', 'no-store');
     res.redirect(302, url);
   }
@@ -182,7 +183,7 @@ export class ContentController {
     @Headers('if-range') ifRange: string | undefined,
     @Res() res: Response,
   ): Promise<void> {
-    sendRanged(res, await this.content.renditionContent(p.id, p.kind, range, ifRange, q.version));
+    sendRanged(res, await this.content.renditionContent(p.id, p.kind, range, ifRange, q.version, flags(q)));
   }
 
   @Get(':id/renditions')
@@ -206,12 +207,28 @@ export class ContentController {
       'Text and word boxes of a page (normalised 0..1 to the displayed page, origin top-left). Text layer ' +
       'today (source=text_layer), OCR later. 503 while the document has no pages yet',
   })
-  @Header('Cache-Control', 'private, max-age=300')
+  @Header('Cache-Control', 'private, no-cache')
+  @Header('Vary', 'Authorization, Cookie')
   @ZodResponse({ status: 200, type: PageTextDto })
   @ApiProblem(400, 401, 403, 404, 503)
   text(@Param() p: PageParamsDto, @Query() q: GetPageTextQueryDto): Promise<PageTextDto> {
-    return this.content.pageText(p.id, p.n, q.version);
+    return this.content.pageText(p.id, p.n, q.version, flags(q));
   }
+}
+
+/** The `original` / `redacted` query flags (Phase 11): which copy of a redacted version is read. */
+function flags(q: { original?: boolean | undefined; redacted?: boolean | undefined }): ViewFlags {
+  return { original: q.original, redacted: q.redacted };
+}
+
+/**
+ * What the response may be cached as. The same URL answers differently per caller once a version was redacted (the original for
+ * VIEW_UNREDACTED holders, the redacted copy for everybody else), so every content response varies on the credentials and, for a
+ * version with redaction runs, must be revalidated on every use: a browser never hands bob alice's cached original.
+ */
+function cacheHeaders(res: Response, gated: boolean | undefined, ranged: boolean): void {
+  res.setHeader('Vary', 'Authorization, Cookie');
+  res.setHeader('Cache-Control', `${gated ? 'private, no-cache' : 'private, max-age=300'}${ranged ? ', no-transform' : ''}`);
 }
 
 /** Headers pdf.js needs to use range requests, readable from script on a cross-origin deployment too. */
@@ -223,7 +240,7 @@ function sendRanged(res: Response, content: RangedContent): void {
   res.setHeader('ETag', content.etag);
   // Rights can change: browsers may keep the bytes briefly, shared caches never. No transform: a compressing
   // proxy would break byte ranges (pdf.js turns ranges off when it sees Content-Encoding).
-  res.setHeader('Cache-Control', 'private, max-age=300, no-transform');
+  cacheHeaders(res, content.gated, true);
   res.setHeader('X-Content-Type-Options', 'nosniff');
   if (content.status === 416) {
     res.status(416);
@@ -247,7 +264,7 @@ function sendRanged(res: Response, content: RangedContent): void {
 function send(res: Response, content: StreamedContent, ifNoneMatch: string | undefined): void {
   res.setHeader('ETag', content.etag);
   // Rights can change: browsers may keep the bytes briefly, shared caches never.
-  res.setHeader('Cache-Control', 'private, max-age=300');
+  cacheHeaders(res, content.gated, false);
   res.setHeader('X-Content-Type-Options', 'nosniff');
   if (
     ifNoneMatch &&

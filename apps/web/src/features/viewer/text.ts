@@ -2,6 +2,9 @@ import { getPageText, isApiError, pageTextQueryKey, type PageText } from '@dms/a
 import { findInDocument, indexPage, type Hit, type PageIndex } from '@dms/viewer-core';
 import { useQueries, useQuery, type UseQueryOptions } from '@tanstack/react-query';
 import { useMemo } from 'react';
+import { useContentView } from './redaction/RedactionContext';
+
+type ContentView = ReturnType<typeof useContentView>;
 
 /**
  * Stand-in for a page whose text cannot be had: PIPE answers 200 with `text: ""` for a page without text, and 404
@@ -10,12 +13,12 @@ import { useMemo } from 'react';
  */
 const emptyText = (pageNo: number): PageText => ({ pageNo, text: '', words: [], confidence: null, source: 'text_layer', truncated: false });
 
-function pageTextQuery(documentId: string, versionNo: number, pageNo: number, enabled = true): UseQueryOptions<PageText> {
+function pageTextQuery(documentId: string, versionNo: number, pageNo: number, view: ContentView, enabled = true): UseQueryOptions<PageText> {
   return {
-    queryKey: pageTextQueryKey(documentId, versionNo, pageNo),
+    queryKey: pageTextQueryKey(documentId, versionNo, pageNo, view.contentKey),
     queryFn: async ({ signal }) => {
       try {
-        return await getPageText(documentId, pageNo, { version: versionNo }, signal);
+        return await getPageText(documentId, pageNo, { version: versionNo, variant: view.variant }, signal);
       } catch (e) {
         if (isApiError(e) && e.status === 404) return emptyText(pageNo);
         throw e;
@@ -31,7 +34,7 @@ function pageTextQuery(documentId: string, versionNo: number, pageNo: number, en
 
 /** `GET …/pages/{n}/text` for one page (word overlay, Text view section). */
 export function usePageText(documentId: string, versionNo: number, pageNo: number, enabled: boolean) {
-  return useQuery(pageTextQuery(documentId, versionNo, pageNo, enabled));
+  return useQuery(pageTextQuery(documentId, versionNo, pageNo, useContentView(), enabled));
 }
 
 const indexCache = new WeakMap<PageText, PageIndex>();
@@ -62,9 +65,10 @@ export interface FindState {
  * the hits in reading order. The count is only final when `searching` is false.
  */
 export function useFindInDocument(documentId: string, versionNo: number, pageCount: number, query: string): FindState {
+  const view = useContentView();
   const active = query.trim() !== '';
   const results = useQueries({
-    queries: Array.from({ length: active ? pageCount : 0 }, (_, i) => pageTextQuery(documentId, versionNo, i + 1)),
+    queries: Array.from({ length: active ? pageCount : 0 }, (_, i) => pageTextQuery(documentId, versionNo, i + 1, view)),
   });
   const datas = results.map((r) => r.data);
   const loaded = datas.filter(Boolean).length;

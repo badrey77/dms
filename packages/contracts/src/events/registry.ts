@@ -7,6 +7,7 @@ import { PIPE_EVENTS } from './pipeline.js';
 import { IAM_EVENTS } from './iam.js';
 import { METADATA_EVENTS } from './metadata.js';
 import { ANNOTATION_EVENTS } from './annotations.js';
+import { REDACTION_EVENTS } from './redaction.js';
 import { TENANCY_EVENTS } from './tenancy.js';
 
 export { defineEvent, type EventDefinition } from './define.js';
@@ -31,7 +32,7 @@ export const UserProvisioned = defineEvent({
  * Every known event. Each context keeps its definitions in its own file and is spread here
  * (CORE: repository.ts, iam.ts, metadata.ts; PIPE: pipeline.ts).
  */
-export const EVENTS = [TenantProvisioned, UserProvisioned, ...REPOSITORY_EVENTS, ...IAM_EVENTS, ...METADATA_EVENTS, ...ANNOTATION_EVENTS, ...TENANCY_EVENTS, ...PIPE_EVENTS] as const;
+export const EVENTS = [TenantProvisioned, UserProvisioned, ...REPOSITORY_EVENTS, ...IAM_EVENTS, ...METADATA_EVENTS, ...ANNOTATION_EVENTS, ...REDACTION_EVENTS, ...TENANCY_EVENTS, ...PIPE_EVENTS] as const;
 export type KnownEvent = (typeof EVENTS)[number];
 export type KnownEventType = KnownEvent['type'];
 export type PayloadOf<T extends KnownEventType> = z.infer<

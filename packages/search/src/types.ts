@@ -12,6 +12,11 @@ export interface SearchVisibility {
   userId: string;
   /** `capture.review` holders also see documents still in capture; everyone else only their own uploads. */
   seesCapture: boolean;
+  /**
+   * ACL ids on which the caller holds VIEW_UNREDACTED. For a redacted document the caller matches (and gets snippets from) the
+   * original text only when the document's ACL is in this list; everybody else only sees the redacted text. Absent = none.
+   */
+  unredactedAclIds?: readonly string[];
 }
 
 export type FieldKind = 'text' | 'number' | 'date' | 'datetime' | 'boolean' | 'user';
@@ -166,7 +171,13 @@ export interface SearchProvider<TTx = unknown> {
   suggestFieldValues(trx: TTx, req: SuggestRequest & { key: string }): Promise<string[]>;
 
   /** Insert or replace the projection; keeps the page text unless `pages` is given. */
-  upsert(trx: TTx, doc: SearchDocProjection, pages?: { versionId: string; pages: SearchPageText[] }): Promise<void>;
+  /**
+   * `pages`: the page text a caller WITHOUT VIEW_UNREDACTED may search (the text of the version). For a redacted document
+   * (Phase 11) that is the text of the redacted copy (empty until the copy exists) and `original` carries the original text,
+   * which only VIEW_UNREDACTED holders match. Without `original` the document is not redacted. Without `pages` the stored page
+   * text is kept (both variants).
+   */
+  upsert(trx: TTx, doc: SearchDocProjection, pages?: { versionId: string; pages: SearchPageText[]; original?: SearchPageText[] }): Promise<void>;
   remove(trx: TTx, documentId: string): Promise<void>;
   updatePlacement(trx: TTx, rows: SearchPlacement[]): Promise<void>;
   /** The version whose page text is indexed (null: none), so the indexer can skip unchanged content. */

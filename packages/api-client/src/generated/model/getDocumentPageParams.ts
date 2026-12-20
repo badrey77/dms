@@ -15,4 +15,12 @@ export type GetDocumentPageParams = {
  */
 version?: number;
 size?: GetDocumentPageSize;
+/**
+ * The original even when the version is redacted (needs VIEW_UNREDACTED)
+ */
+original?: string;
+/**
+ * The latest redacted copy, also for a caller who could read the original
+ */
+redacted?: string;
 };
