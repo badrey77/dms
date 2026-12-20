@@ -323,7 +323,10 @@ export function validateDefinition(def: WorkflowDefinition): WorkflowIssue[] {
   const toEnd = new Set<string>(Object.keys(steps).filter((k) => steps[k]!.type === 'end'));
   for (let changed = true; changed; ) {
     changed = false;
-    for (const [k, s] of Object.entries(steps)) if (!toEnd.has(k) && stepTargets(s).some((t) => toEnd.has(t))) (toEnd.add(k), (changed = true));
+    for (const [k, s] of Object.entries(steps)) if (!toEnd.has(k) && stepTargets(s).some((t) => toEnd.has(t))) {
+        toEnd.add(k);
+        changed = true;
+      }
   }
   for (const k of reach) if (!toEnd.has(k)) issues.push({ path: `steps.${k}`, message: 'No end step can be reached from this step' });
   return issues;

@@ -123,6 +123,7 @@ export class WorkflowEngine implements OnModuleInit {
   // ---- context ----
 
   async documentContext(trx: Tx, documentId: string): Promise<DocumentContext> {
+    // eslint-disable-next-line no-restricted-syntax -- read-only context lookup for title placeholders and trigger matching (T12.03)
     const d = await trx
       .selectFrom('document as d')
       .leftJoin('template as t', 't.id', 'd.template_id')
@@ -185,6 +186,7 @@ export class WorkflowEngine implements OnModuleInit {
 
   /** Starts `row` on a document. Everything that can fail on its inputs is checked before the first write. */
   async start(trx: Tx, row: DefRow, documentId: string, actor: WorkflowActor, mode: 'auto' | 'manual'): Promise<string> {
+    // eslint-disable-next-line no-restricted-syntax -- row lock serialises starts on one document; lifecycle writes still go through DocumentLifecycleService (T12.03)
     const doc = await trx.selectFrom('document').select(['status']).where('id', '=', documentId).where('deleted_at', 'is', null).forUpdate().executeTakeFirst();
     if (!doc) throw new AppError('NOT_FOUND', 'Document not found');
     const running = await trx.selectFrom('workflow_instance').select('id').where('document_id', '=', documentId).where('status', '=', 'running').executeTakeFirst();

@@ -21970,7 +21970,7 @@
             "description": "Forbidden (ACL_DENIED, FORBIDDEN, CSRF_TOKEN_INVALID, TENANT_SUSPENDED)"
           }
         },
-        "summary": "Server-sent events for the signed-in user (T8.01): `ingest.updated` (own imports; every import for pipeline admins), `batch.updated` (bulk batches, same visibility), `document.changed` and `folder.changed` (invalidation hints for what the user may read), `resync` (refetch everything), `ready`. Cookie session. Heartbeat comment every 25 s; the server closes the stream every 15 minutes (EventSource reconnects; a request with Last-Event-ID gets `resync`).",
+        "summary": "Server-sent events for the signed-in user (T8.01): `ingest.updated` (own imports; every import for pipeline admins), `batch.updated` (bulk batches, same visibility), `document.changed` and `folder.changed` (invalidation hints for what the user may read), `task.updated` (a workflow task changed for the user: refetch tasks and counts), `resync` (refetch everything), `ready`. Cookie session. Heartbeat comment every 25 s; the server closes the stream every 15 minutes (EventSource reconnects; a request with Last-Event-ID gets `resync`).",
         "tags": [
           "me"
         ]

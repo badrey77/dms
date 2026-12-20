@@ -61,6 +61,7 @@ export class WorkflowService {
       if (!inst) throw new AppError('NOT_FOUND', 'Workflow not found');
       let mask: number;
       if (this.authz.hasPermission(me, WORKFLOW_ADMIN_PERMISSION)) {
+        // eslint-disable-next-line no-restricted-syntax -- read-only: the document ACL id, for the cancel right of workflow admins (T12.03)
         const d = await trx.selectFrom('document').select('acl_id').where('id', '=', inst.document_id).executeTakeFirst();
         mask = d ? await this.authz.maskForAcl(trx, d.acl_id, this.authz.principalSetOf(me)) : 0;
       } else {
