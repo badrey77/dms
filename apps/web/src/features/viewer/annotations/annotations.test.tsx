@@ -27,7 +27,7 @@ describe('annotations (T6.40, T6.41)', () => {
     open(documentHref(INVOICE, { tab: 'annotations' }));
     const tools = await screen.findByRole('toolbar', { name: 'Annotation tools' });
     expect(within(tools).getByRole('button', { name: 'Redact' })).toBeInTheDocument();
-    expect(await screen.findByText('Redactions are applied in a later release')).toBeInTheDocument();
+    expect(await screen.findByText('Redactions stay pending until applied')).toBeInTheDocument();
     expect(await screen.findByText('No annotations on this version.')).toBeInTheDocument();
 
     await user.click(within(tools).getByRole('button', { name: 'Note' }));

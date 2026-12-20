@@ -164,17 +164,23 @@ function query(params: Record<string, string | number | undefined>): string {
   return s ? `?${s}` : '';
 }
 
+/**
+ * Which copy of a redacted version the viewer reads (Phase 11). Absent = the server default (the original for a caller with
+ * VIEW_UNREDACTED, the redacted copy for everyone else); `redacted` = `?redacted=true`, the latest redacted copy.
+ */
+export type ContentVariant = 'redacted';
+
 /** `<img src>` for a rendered page (1-based), cookie-authenticated, same origin. */
-export function pageImageUrl(documentId: string, pageNo: number, opts: { size?: PagePreset; version?: number } = {}): string {
-  return `/api/v1/documents/${documentId}/pages/${pageNo}${query({ size: opts.size ?? 'view', version: opts.version })}`;
+export function pageImageUrl(documentId: string, pageNo: number, opts: { size?: PagePreset; version?: number; variant?: ContentVariant } = {}): string {
+  return `/api/v1/documents/${documentId}/pages/${pageNo}${query({ size: opts.size ?? 'view', version: opts.version, redacted: opts.variant === 'redacted' ? 'true' : undefined })}`;
 }
 
 /** `<img src>` for the document thumbnail. */
-export function thumbnailUrl(documentId: string, opts: { version?: number } = {}): string {
-  return `/api/v1/documents/${documentId}/thumbnail${query({ version: opts.version })}`;
+export function thumbnailUrl(documentId: string, opts: { version?: number; variant?: ContentVariant } = {}): string {
+  return `/api/v1/documents/${documentId}/thumbnail${query({ version: opts.version, redacted: opts.variant === 'redacted' ? 'true' : undefined })}`;
 }
 
 /** `<a href>` for the original file (302 to a presigned URL). */
-export function contentUrl(documentId: string, opts: { version?: number; disposition?: 'inline' | 'attachment' } = {}): string {
-  return `/api/v1/documents/${documentId}/content${query({ version: opts.version, disposition: opts.disposition })}`;
+export function contentUrl(documentId: string, opts: { version?: number; disposition?: 'inline' | 'attachment'; variant?: ContentVariant } = {}): string {
+  return `/api/v1/documents/${documentId}/content${query({ version: opts.version, disposition: opts.disposition, redacted: opts.variant === 'redacted' ? 'true' : undefined })}`;
 }

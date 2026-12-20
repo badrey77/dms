@@ -1,6 +1,7 @@
 import { contentUrl, useListDocumentVersions } from '@dms/api-client';
 import { Button, Icon, Menu, MenuItem, MenuSeparator } from '@dms/ui';
 import { useTranslation } from 'react-i18next';
+import { useContentView } from './redaction/RedactionContext';
 
 /**
  * Starts a download without leaving the page: `content?disposition=attachment` answers 302 to a presigned URL whose
@@ -48,6 +49,7 @@ export interface DownloadMenuProps {
 /** "Download ▾" (T3.42): Original (the version on screen), or any specific version. Audited server-side. */
 export function DownloadMenu({ documentId, viewingVersionNo, currentVersionNo }: DownloadMenuProps) {
   const { t } = useTranslation();
+  const { variant } = useContentView();
   const versions = useListDocumentVersions(documentId);
   const items = versions.data?.items ?? [];
   return (
@@ -56,7 +58,7 @@ export function DownloadMenu({ documentId, viewingVersionNo, currentVersionNo }:
       onAction={(key) => {
         const k = String(key);
         const version = k === 'original' ? viewingVersionNo : Number(k.replace('v', ''));
-        startDownload(contentUrl(documentId, { version, disposition: 'attachment' }));
+        startDownload(contentUrl(documentId, { version, disposition: 'attachment', variant: version === viewingVersionNo ? variant : undefined }));
       }}
       trigger={
         <Button>

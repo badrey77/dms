@@ -6,7 +6,7 @@
  */
 import type { Document, DocumentListPage, PageText, Preferences, PreferencesPatch, RecentDocumentsPage, RestoreVersionDto } from '../generated/model';
 import { apiFetch, apiFetchWithHeaders } from '../http/fetcher';
-import { newIdempotencyKey, type WithEtag } from '../phase1/api';
+import { newIdempotencyKey, type ContentVariant, type WithEtag } from '../phase1/api';
 import { withDefaultPreferences } from './types';
 
 const doc = (id: string) => `/api/v1/documents/${encodeURIComponent(id)}`;
@@ -18,8 +18,12 @@ const doc = (id: string) => `/api/v1/documents/${encodeURIComponent(id)}`;
  * For a PDF it is the original; for an image (TIFF, JPEG, PNG) the PDF that `normalize` converted it to, so pdf.js
  * can show every document. 404 when the version has none (the viewer then falls back to page images).
  */
-export function normalizedPdfUrl(documentId: string, opts: { version?: number } = {}): string {
-  return `${doc(documentId)}/renditions/normalized_pdf${opts.version !== undefined ? `?version=${opts.version}` : ''}`;
+export function normalizedPdfUrl(documentId: string, opts: { version?: number; variant?: ContentVariant } = {}): string {
+  const q = new URLSearchParams();
+  if (opts.version !== undefined) q.set('version', String(opts.version));
+  if (opts.variant === 'redacted') q.set('redacted', 'true');
+  const s = q.toString();
+  return `${doc(documentId)}/renditions/normalized_pdf${s ? `?${s}` : ''}`;
 }
 
 /* ------------------------------------------------------------------ page text (T3.23) */
@@ -30,16 +34,16 @@ export function normalizedPdfUrl(documentId: string, opts: { version?: number } 
  * answers 200 with `text: ""`; 404 = past the last page or an unknown version; 503 = still processing. Versions
  * from before Phase 3 are extracted on the first request. Counts as a view (recent documents).
  */
-export function getPageText(documentId: string, pageNo: number, opts: { version?: number } = {}, signal?: AbortSignal) {
+export function getPageText(documentId: string, pageNo: number, opts: { version?: number; variant?: ContentVariant } = {}, signal?: AbortSignal) {
   return apiFetch<PageText>({
     url: `${doc(documentId)}/pages/${pageNo}/text`,
     method: 'GET',
-    params: { version: opts.version },
+    params: { version: opts.version, redacted: opts.variant === 'redacted' ? 'true' : undefined },
     signal,
   });
 }
-export const pageTextQueryKey = (documentId: string, versionNo: number, pageNo: number) =>
-  ['/api/v1/documents', documentId, 'text', versionNo, pageNo] as const;
+export const pageTextQueryKey = (documentId: string, versionNo: number, pageNo: number, contentKey?: string) =>
+  ['/api/v1/documents', documentId, 'text', versionNo, pageNo, contentKey ?? 'default'] as const;
 
 /* ------------------------------------------------------------------ restore as new version (T3.01) */
 
