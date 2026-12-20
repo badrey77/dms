@@ -36,10 +36,11 @@ export function request(url, { method = 'GET', headers = {}, body, cookies = tru
         headers: { Host: u.host, ...(cookies && cookieHeader ? { Cookie: cookieHeader } : {}), ...headers },
       },
       (res) => {
-        let data = '';
-        res.setEncoding('utf8');
-        res.on('data', (c) => (data += c));
+        const chunks = [];
+        res.on('data', (c) => chunks.push(c));
         res.on('end', () => {
+          const bodyBytes = Buffer.concat(chunks);
+          const data = bodyBytes.toString('utf8');
           for (const sc of res.headers['set-cookie'] ?? []) {
             const [pair, ...attrs] = sc.split(';');
             const path = attrs.map((a) => a.trim()).find((a) => /^path=/i.test(a))?.slice(5) || '/';
@@ -50,7 +51,7 @@ export function request(url, { method = 'GET', headers = {}, body, cookies = tru
             else jar.set(`${path}|${name}`, { path, name, value });
           }
           const location = res.headers.location ? new URL(res.headers.location, url).href : undefined;
-          resolve({ status: res.statusCode, headers: res.headers, body: data, location });
+          resolve({ status: res.statusCode, headers: res.headers, body: data, bodyBytes, location });
         });
       },
     );

@@ -146,7 +146,7 @@ test.describe('Phase 6 demo', () => {
     await annotationsTabJourney(alice.page, 'check VAT', 'check VAT again');
   });
 
-  test('step 3: Redact tool: a box over the IBAN → hatched pending mark; "Redactions are applied in a later release"', async () => {
+  test('step 3: Redact tool: a box over the IBAN → hatched pending mark; "Redactions stay pending until applied"', async () => {
     await redactBetween(alice.page, DOC, 3, 'FR76', '189');
   });
 

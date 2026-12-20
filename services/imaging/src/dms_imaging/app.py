@@ -1,10 +1,11 @@
-"""FastAPI application: /healthz, /inspect, /render, /to-pdf (T1.27), /text-layer (T3.20), /barcodes (T10.21)."""
+"""FastAPI application: /healthz, /inspect, /render, /to-pdf (T1.27), /text-layer (T3.20), /barcodes (T10.21), /redact (T11.20)."""
 
 from __future__ import annotations
 
 import asyncio
 import json
 import logging
+import math
 import os
 import tempfile
 import threading
@@ -37,6 +38,8 @@ from .models import (
     OcrRequest,
     OcrResponse,
     OcrWord,
+    RedactRequest,
+    RedactResponse,
     RenderedPage,
     RenderRequest,
     RenderResponse,
@@ -73,17 +76,20 @@ def problem(status: int, code: str, title: str, detail: str | None = None, **ext
 class BodyLimitMiddleware:
     """Rejects bodies above `max_bytes` (413) before they are buffered: sidecar requests only carry keys."""
 
-    def __init__(self, app: ASGIApp, max_bytes: int) -> None:
+    def __init__(self, app: ASGIApp, max_bytes: int, path_limits: dict[str, int] | None = None) -> None:
         self.app = app
         self.max_bytes = max_bytes
+        #: Per-path limits: /redact carries up to 5000 boxes.
+        self.path_limits = path_limits or {}
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
+        limit = self.path_limits.get(scope.get("path", ""), self.max_bytes)
         headers = dict(scope.get("headers") or [])
         declared = headers.get(b"content-length")
-        if declared is not None and declared.isdigit() and int(declared) > self.max_bytes:
+        if declared is not None and declared.isdigit() and int(declared) > limit:
             await self._reject(scope, receive, send)
             return
         # Requests are small JSON documents: buffer up to the limit, then replay to the app.
@@ -96,7 +102,7 @@ class BodyLimitMiddleware:
                 return
             body = message.get("body", b"")
             received += len(body)
-            if received > self.max_bytes:
+            if received > limit:
                 await self._reject(scope, receive, send)
                 return
             chunks.append(body)
@@ -113,7 +119,8 @@ class BodyLimitMiddleware:
         await self.app(scope, replay, send)
 
     async def _reject(self, scope: Scope, receive: Receive, send: Send) -> None:
-        response = problem(413, "PAYLOAD_TOO_LARGE", "Request body too large", f"limit is {self.max_bytes} bytes")
+        limit = self.path_limits.get(scope.get("path", ""), self.max_bytes)
+        response = problem(413, "PAYLOAD_TOO_LARGE", "Request body too large", f"limit is {limit} bytes")
         await response(scope, receive, send)
 
 
@@ -221,7 +228,11 @@ def create_app(settings: Settings | None = None, store: ObjectStore | None = Non
                 )
             current_trace.reset(token)
 
-    app.add_middleware(BodyLimitMiddleware, max_bytes=settings.max_body_bytes)
+    app.add_middleware(
+        BodyLimitMiddleware,
+        max_bytes=settings.max_body_bytes,
+        path_limits={"/redact": max(settings.max_body_bytes, 1024 * 1024)},
+    )
 
     @app.exception_handler(RequestValidationError)
     async def validation_error(_: Request, exc: RequestValidationError) -> JSONResponse:
@@ -470,6 +481,112 @@ def create_app(settings: Settings | None = None, store: ObjectStore | None = Non
                     pageCount=doc.page_count,
                     pages=results,
                     searchablePdf=searchable,
+                    engine=EngineInfo(name="dms-imaging", version=f"{__version__};{ocrmod.tesseract_version()};{eng.engine_version()}"),
+                )
+            finally:
+                with ENGINE_LOCK:
+                    doc.close()
+                tmp.__exit__(None, None, None)
+
+        return await run(work, locked=False, timeout=settings.ocr_timeout_seconds)
+
+    @app.post("/redact", response_model=RedactResponse)
+    async def redact(req: RedactRequest) -> RedactResponse:
+        """Burn-in (T11.20): see RedactRequest. Metadata, annotations, attachments and the text layer of the source never reach the output."""
+        import io
+
+        import pypdfium2 as pdfium
+        from PIL import ImageDraw
+
+        if req.defaultLanguage == "auto":
+            raise ProblemError(422, "VALIDATION_FAILED", "defaultLanguage must be a language spec, not auto")
+        deadline = time.monotonic() + settings.ocr_timeout_seconds
+
+        def work() -> RedactResponse:
+            check_fault_flag()
+            if req.languages != "auto":
+                ocrmod.check_languages(req.languages)
+            ocrmod.check_languages(req.defaultLanguage)
+            with ENGINE_LOCK:
+                tmp, doc = open_source(req.source)
+            try:
+                count = doc.page_count
+                if count > settings.max_cleanup_pages:
+                    raise eng.LimitExceeded(f"{count} pages, redaction takes at most {settings.max_cleanup_pages}")
+                for b in req.boxes:
+                    if b.page > count:
+                        raise eng.LimitExceeded(f"box on page {b.page}, the document has {count}")
+                pages: list[OcrPage] = []
+                burned: list[int] = []
+                with ENGINE_LOCK:
+                    out_pdf = pdfium.PdfDocument.new()
+                try:
+                    for page_no in range(1, count + 1):
+                        if time.monotonic() > deadline:
+                            raise TimeoutError("redaction budget exceeded")
+                        with ENGINE_LOCK:
+                            gray = eng.pil_from_vips(doc.render_raster(page_no, settings.ocr_dpi))
+                            size = doc.page_size(page_no)
+                        draw = ImageDraw.Draw(gray)
+                        n = 0
+                        for b in req.boxes:
+                            if b.page != page_no:
+                                continue
+                            x0 = int(b.x * gray.width)
+                            y0 = int(b.y * gray.height)
+                            x1 = min(gray.width - 1, math.ceil((b.x + b.w) * gray.width))
+                            y1 = min(gray.height - 1, math.ceil((b.y + b.h) * gray.height))
+                            draw.rectangle([x0, y0, x1, y1], fill=0)
+                            n += 1
+                        burned.append(n)
+                        r = ocrmod.ocr_gray_page(
+                            gray,
+                            req.languages,
+                            req.defaultLanguage,
+                            req.autoRotate,
+                            settings.max_words_per_page,
+                            settings.max_text_chars_per_page,
+                            settings.tesseract_timeout_seconds,
+                        )
+                        pages.append(
+                            OcrPage(
+                                pageNo=page_no,
+                                text=r.text,
+                                words=[OcrWord(t=w.t, x=w.x, y=w.y, w=w.w, h=w.h, c=w.c, d=w.d) for w in r.words],
+                                confidence=r.confidence,
+                                dir=r.dir,
+                                language=r.language,
+                                script=r.script,
+                                rotation=r.rotation,
+                                lines=r.lines,
+                                truncated=r.truncated,
+                            )
+                        )
+                        with ENGINE_LOCK:
+                            page = out_pdf.new_page(size.width_pt, size.height_pt)
+                            image = pdfium.PdfImage.new(out_pdf)
+                            bitmap = pdfium.PdfBitmap.from_pil(gray)
+                            image.set_bitmap(bitmap)
+                            bitmap.close()
+                            image.set_matrix(pdfium.PdfMatrix().scale(size.width_pt, size.height_pt))
+                            page.insert_obj(image)
+                            page.gen_content()
+                            page.close()
+                    with ENGINE_LOCK:
+                        buf = io.BytesIO()
+                        out_pdf.save(buf)
+                        data = eng._blank_info(eng._fixed_creation_date(buf.getvalue()))
+                finally:
+                    with ENGINE_LOCK:
+                        out_pdf.close()
+                stored = put_cas(get_store(), req.output.bucket, req.output.keyPrefix, data, "application/pdf")
+                return RedactResponse(
+                    key=stored.key,
+                    sha256=stored.sha256,
+                    bytes=stored.bytes,
+                    pageCount=count,
+                    burned=burned,
+                    pages=pages,
                     engine=EngineInfo(name="dms-imaging", version=f"{__version__};{ocrmod.tesseract_version()};{eng.engine_version()}"),
                 )
             finally:

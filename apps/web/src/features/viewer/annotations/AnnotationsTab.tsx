@@ -2,7 +2,7 @@ import { Banner, Button, Checkbox, Icon, Spinner } from '@dms/ui';
 import { useRef, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAnnotationsApi } from './AnnotationsContext';
-import { ANNOTATION_TYPES, TOOL_ICONS, annotationText, isPending } from './model';
+import { ANNOTATION_TYPES, TOOL_ICONS, annotationText, isApplied, isPending } from './model';
 
 /**
  * Annotations tab (T6.40): every annotation of the version on screen as a keyboard-reachable list (the accessible
@@ -99,6 +99,7 @@ export function AnnotationsTab() {
                   <span className="flex flex-col min-w-0">
                     <span className="font-medium">
                       {type}
+                      {isApplied(a) && <span className="ml-2 text-xs text-muted">{t('annotations.applied')}</span>}
                       {isPending(a) && (
                         <span className="ml-2 text-xs text-danger">{t('annotations.pending')}</span>
                       )}

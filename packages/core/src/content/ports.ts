@@ -25,9 +25,14 @@ export interface ContentVersionRef {
   originalFilename: string | null;
   /** The adapter's own handle (CORE `DocumentAccess`), handed back to `recordView` / `recordDownload`. */
   access?: unknown;
+  /**
+   * Wire names of the caller's effective rights on the document (`readContent`, `viewUnredacted`, ...). The Phase 11 content rules
+   * read `viewUnredacted` from it; an adapter that does not set it is treated as a caller without that right.
+   */
+  rights?: readonly string[];
 }
 
-export type ContentRight = 'readContent' | 'download';
+export type ContentRight = 'readContent' | 'download' | 'redact';
 
 export interface PipeAccessPort {
   /**
@@ -74,7 +79,7 @@ export interface PipeAuditEntry {
   action: string;
   /** Acting user; null for the system (pipeline without a user). */
   actorId: string | null;
-  resourceType: 'upload' | 'ingest_job' | 'document' | 'review_item' | 'ingest_batch' | 'capture_source' | 'maintenance_run';
+  resourceType: 'upload' | 'ingest_job' | 'document' | 'review_item' | 'ingest_batch' | 'capture_source' | 'maintenance_run' | 'redaction_run';
   resourceId: string;
   documentId?: string;
   versionNo?: number;

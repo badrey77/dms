@@ -7,6 +7,7 @@ import type { SearchDocProjection, SearchPageText, SearchPlacement, SearchProvid
 import type { BlobStore, TenantKey } from '@dms/storage';
 import { ContentService } from '../content/content.service.js';
 import { RenditionService } from '../content/rendition.service.js';
+import { redactedOcrParamsHash } from '../content/renditions.js';
 import { BLOB_STORE } from '../content/tokens.js';
 import { loadFields, readValues, type FieldRow } from '../metadata/field-values.js';
 import { documentTags } from '../metadata/tags.service.js';
@@ -34,8 +35,10 @@ export const SEARCH_DOCUMENT_EVENTS = [
   'document.template_changed',
   'document.tags_changed',
 ] as const;
+/** Redaction (Phase 11): the projection of a redacted document changes with the run, not with the original text. */
+export const SEARCH_REDACTION_EVENTS = ['redaction.requested', 'redaction.applied'] as const;
 export const SEARCH_SUBTREE_EVENTS = ['folder.moved', 'folder.trashed', 'folder.restored'] as const;
-export const SEARCH_EVENT_TYPES: readonly string[] = [...SEARCH_DOCUMENT_EVENTS, ...SEARCH_SUBTREE_EVENTS, 'document.text_extracted', 'acl.reassigned'];
+export const SEARCH_EVENT_TYPES: readonly string[] = [...SEARCH_DOCUMENT_EVENTS, ...SEARCH_SUBTREE_EVENTS, 'document.text_extracted', 'acl.reassigned', ...SEARCH_REDACTION_EVENTS];
 
 const BATCH = 200;
 const PLACEMENT_CHUNK = 1000;
@@ -99,6 +102,11 @@ export class SearchIndexer {
       if (doc) await this.indexDocument(trx, doc.id, { forceText: true });
       return;
     }
+    if ((SEARCH_REDACTION_EVENTS as readonly string[]).includes(env.type)) {
+      const id = (p.documentId as string | undefined) ?? env.documentId;
+      if (id) await this.indexDocument(trx, id, { forceText: true });
+      return;
+    }
     if (env.type === 'acl.reassigned') {
       if (p.resourceType === 'document') await this.reprojectDocuments(trx, sql`d.id = ${p.resourceId as string}::uuid`);
       else await this.reprojectFolder(trx, p.resourceId as string);
@@ -159,10 +167,16 @@ export class SearchIndexer {
       createdAt: d.created_at,
       updatedAt: d.updated_at,
     };
-    let pages: { versionId: string; pages: SearchPageText[] } | undefined;
+    let pages: { versionId: string; pages: SearchPageText[]; original?: SearchPageText[] } | undefined;
     if (d.current_version_id) {
       const indexed = await this.provider.indexedTextVersion(trx, documentId);
-      if (opts.forceText || indexed !== d.current_version_id) pages = { versionId: d.current_version_id, pages: await this.pageTexts(trx, d.current_version_id) };
+      if (opts.forceText || indexed !== d.current_version_id) {
+        const original = await this.pageTexts(trx, d.current_version_id);
+        // A version sent to redaction (Phase 11): what callers without VIEW_UNREDACTED search is the redacted copy's text (nothing
+        // until the copy exists); the original text is kept apart for the holders of that right.
+        const redacted = await this.redactedPageTexts(trx, d.current_version_id);
+        pages = redacted ? { versionId: d.current_version_id, pages: redacted, original } : { versionId: d.current_version_id, pages: original };
+      }
     }
     await this.provider.upsert(trx, doc, pages);
     return 'indexed';
@@ -174,18 +188,50 @@ export class SearchIndexer {
     if (!this.content || !this.renditions || !this.store) throw new Error('SearchIndexer needs PipeModule (content, renditions, blob store)');
     for (const p of await this.content.pages(trx, versionId)) {
       if (!p.textBlobSha256) continue;
-      try {
-        const ref = await this.renditions.locate(trx, p.textBlobSha256);
-        const res = await this.store.get({ bucket: ref.bucket, key: ref.key as TenantKey });
-        const chunks: Buffer[] = [];
-        for await (const c of res.body) chunks.push(Buffer.from(c as Uint8Array));
-        const text = Buffer.concat(chunks).toString('utf8');
-        if (text.trim()) out.push({ pageNo: p.pageNo, text });
-      } catch (e) {
-        this.#log.warn(`version ${versionId} page ${p.pageNo}: text not readable (${(e as Error).message})`);
-      }
+      const text = await this.readText(trx, versionId, p.pageNo, p.textBlobSha256);
+      if (text.trim()) out.push({ pageNo: p.pageNo, text });
     }
     return out;
+  }
+
+  /**
+   * Page text of the latest completed redacted copy of a version (the `ocr_text` renditions of its revision); `[]` while a run
+   * exists but no copy is complete; undefined when the version was never sent to redaction.
+   */
+  async redactedPageTexts(trx: Tx, versionId: string): Promise<SearchPageText[] | undefined> {
+    if (!this.content || !this.renditions || !this.store) throw new Error('SearchIndexer needs PipeModule (content, renditions, blob store)');
+    const runs = await trx.selectFrom('redaction_run').select(['revision', 'status']).where('version_id', '=', versionId).orderBy('revision', 'desc').execute();
+    if (runs.length === 0) return undefined;
+    const done = runs.find((r) => r.status === 'completed');
+    if (!done) return [];
+    const rows = await trx
+      .selectFrom('rendition')
+      .select(['page_no', 'blob_sha256'])
+      .where('version_id', '=', versionId)
+      .where('kind', '=', 'ocr_text')
+      .where('params_hash', '=', redactedOcrParamsHash(done.revision))
+      .orderBy('page_no')
+      .execute();
+    const out: SearchPageText[] = [];
+    for (const r of rows) {
+      if (r.page_no === null) continue;
+      const text = await this.readText(trx, versionId, r.page_no, r.blob_sha256);
+      if (text.trim()) out.push({ pageNo: r.page_no, text });
+    }
+    return out;
+  }
+
+  private async readText(trx: Tx, versionId: string, pageNo: number, sha256: string): Promise<string> {
+    try {
+      const ref = await this.renditions!.locate(trx, sha256);
+      const res = await this.store!.get({ bucket: ref.bucket, key: ref.key as TenantKey });
+      const chunks: Buffer[] = [];
+      for await (const c of res.body) chunks.push(Buffer.from(c as Uint8Array));
+      return Buffer.concat(chunks).toString('utf8');
+    } catch (e) {
+      this.#log.warn(`version ${versionId} page ${pageNo}: text not readable (${(e as Error).message})`);
+      return '';
+    }
   }
 
   /** Re-project folder path / ACL / status of every document in a folder's subtree (set-based). */

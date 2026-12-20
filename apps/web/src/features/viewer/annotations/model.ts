@@ -70,4 +70,5 @@ export const redactionComment = (a: Annotation): string =>
   typeof payloadOf(a).comment === 'string' ? (payloadOf(a).comment as string) : '';
 
 /** True for the annotations a viewer may click (everything but a hidden type is shown). */
+export const isApplied = (a: Annotation) => a.type === 'redaction' && a.status === 'applied';
 export const isPending = (a: Annotation) => a.type === 'redaction' && a.status === 'pending';

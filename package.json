@@ -32,6 +32,8 @@
     "demo:phase8": "node tools/demo/phase8.mjs",
     "demo:phase9": "node tools/demo/phase9.mjs",
     "demo:phase10": "node tools/demo/phase10.mjs",
+    "demo:phase11": "node tools/demo/phase11.mjs",
+    "demo:fixtures:phase11": "node tools/demo/fixtures/make-phase11-fixtures.mjs",
     "demo:send-mail": "node tools/demo/send-mail.mjs",
     "demo:fixtures:phase10": "node tools/demo/fixtures/make-phase10-fixtures.mjs",
     "demo:break-sidecar": "node tools/demo/sidecar-fault.mjs break",

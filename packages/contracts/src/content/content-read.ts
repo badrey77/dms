@@ -27,6 +27,16 @@ export const PAGE_PRESETS = {
 
 const VersionNo = z.coerce.number().int().min(1);
 
+/**
+ * Which copy of a redacted version is read (Phase 11, D-18). Without either flag a caller who holds VIEW_UNREDACTED gets the
+ * original and everybody else the redacted copy. `original=true` needs VIEW_UNREDACTED (403 otherwise); `redacted=true` asks
+ * a VIEW_UNREDACTED holder for the redacted copy (the rendition switcher). Both together are refused (400).
+ */
+const VariantFlags = {
+  original: z.stringbool().optional().describe('The original even when the version is redacted (needs VIEW_UNREDACTED)'),
+  redacted: z.stringbool().optional().describe('The latest redacted copy, also for a caller who could read the original'),
+};
+
 export const DocumentIdParam = z.object({ id: z.string().uuid() });
 
 export const PageParams = z.object({
@@ -37,26 +47,30 @@ export const PageParams = z.object({
 export const GetPageQuery = z.object({
   version: VersionNo.optional().describe('Version number; default current'),
   size: PagePreset.default('view'),
+  ...VariantFlags,
 });
 export type GetPageQuery = z.infer<typeof GetPageQuery>;
 
 export const GetThumbnailQuery = z.object({
   version: VersionNo.optional(),
+  ...VariantFlags,
 });
 
 export const GetContentQuery = z.object({
   version: VersionNo.optional(),
   disposition: z.enum(['inline', 'attachment']).default('attachment'),
+  ...VariantFlags,
 });
 export type GetContentQuery = z.infer<typeof GetContentQuery>;
 
 export const GetPageTextQuery = z.object({
   version: VersionNo.optional().describe('Version number; default current'),
+  ...VariantFlags,
 });
 export type GetPageTextQuery = z.infer<typeof GetPageTextQuery>;
 
 /** Document-level renditions served by `GET /documents/{id}/renditions/{kind}` (pdf.js input for images). */
-export const StreamableRenditionKind = z.enum(['normalized_pdf']);
+export const StreamableRenditionKind = z.enum(['normalized_pdf', 'redacted_pdf']);
 export type StreamableRenditionKind = z.infer<typeof StreamableRenditionKind>;
 
 export const RenditionKindParams = z.object({
@@ -66,6 +80,7 @@ export const RenditionKindParams = z.object({
 
 export const GetRenditionQuery = z.object({
   version: VersionNo.optional().describe('Version number; default current'),
+  ...VariantFlags,
 });
 
 export const RenditionKind = z.enum([
@@ -96,9 +111,31 @@ export const Rendition = z
   .meta({ id: 'Rendition' });
 export type Rendition = z.infer<typeof Rendition>;
 
+/** One copy of the version the caller may switch to (the rendition switcher: `Original | Redacted r1`). */
+export const RenditionVariant = z
+  .object({
+    kind: z.enum(['original', 'redacted']),
+    revision: z.number().int().min(1).nullable().describe('Redaction revision (`Redacted r1`); null for the original'),
+    createdAt: z.string().datetime().nullable().describe('When the redacted copy was completed; null for the original'),
+  })
+  .meta({ id: 'RenditionVariant' });
+export type RenditionVariant = z.infer<typeof RenditionVariant>;
+
+export const RedactionState = z
+  .object({
+    state: z.enum(['none', 'pending', 'applied']).describe('none: never redacted; pending: a run is open and no copy exists for this caller yet; applied: a redacted copy exists'),
+    revision: z.number().int().min(1).nullable().describe('Latest completed revision'),
+    canViewUnredacted: z.boolean().describe('The caller holds VIEW_UNREDACTED on the document'),
+    activeRun: z.object({ id: z.string().uuid(), revision: z.number().int().min(1), status: z.enum(['requested', 'running']) }).nullable(),
+  })
+  .meta({ id: 'RedactionState' });
+export type RedactionState = z.infer<typeof RedactionState>;
+
 export const RenditionList = z
   .object({
     items: z.array(Rendition),
+    variants: z.array(RenditionVariant).describe('Copies the caller may read: `original` only with VIEW_UNREDACTED; `redacted` once a revision is complete'),
+    redaction: RedactionState,
   })
   .meta({ id: 'RenditionList' });
 export type RenditionList = z.infer<typeof RenditionList>;

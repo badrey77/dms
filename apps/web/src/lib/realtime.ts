@@ -85,6 +85,10 @@ export function startRealtime(qc: QueryClient, opts: RealtimeOptions = {}): () =
     const m = parse<DocumentChanged>(e);
     if (!m) return;
     void invalidateDocument(qc, m.documentId);
+    // Phase 11: `redaction.requested|started|applied|failed` change the renditions, the runs and the marks' status.
+    if (m.type.startsWith('redaction.')) {
+      void qc.invalidateQueries({ predicate: (q) => String(q.queryKey[0]).startsWith(`/api/v1/documents/${m.documentId}/`) });
+    }
     for (const id of new Set(m.folderIds)) void invalidateFolder(qc, id);
   };
   const onFolder: Listener = (e) => {

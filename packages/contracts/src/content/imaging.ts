@@ -206,6 +206,35 @@ export const OcrResponse = z.object({
 });
 export type OcrResponse = z.infer<typeof OcrResponse>;
 
+/** A rectangle to burn, as fractions (0..1) of the displayed page, origin top-left. */
+export const RedactBox = z.object({ page: z.number().int().min(1), x: Unit, y: Unit, w: Unit, h: Unit });
+export type RedactBox = z.infer<typeof RedactBox>;
+
+/**
+ * Redaction burn-in (T11.20): every page is rasterized, the boxes are painted black, the text layer, metadata, annotations and
+ * attachments are dropped (the output is an image-only PDF) and the burned raster is OCR'd again. Same language rules as `/ocr`.
+ */
+export const RedactRequest = z.object({
+  source: ImagingObjectRef,
+  boxes: z.array(RedactBox).max(5000),
+  languages: LanguageSpec.optional(),
+  defaultLanguage: LanguageSpec.optional(),
+  autoRotate: z.boolean().optional(),
+  output: ImagingOutput,
+});
+export type RedactRequest = z.infer<typeof RedactRequest>;
+
+export const RedactResponse = z.object({
+  key: z.string().min(1).max(1024).regex(OBJECT_KEY_RE),
+  sha256: z.string().regex(/^[0-9a-f]{64}$/),
+  bytes: z.number().int().min(0),
+  pageCount: z.number().int().min(1),
+  burned: z.array(z.number().int().min(0)),
+  pages: z.array(OcrPage),
+  engine: ImagingEngine,
+});
+export type RedactResponse = z.infer<typeof RedactResponse>;
+
 /**
  * Barcodes (T10.21): every 1D/2D code found on the requested pages (default: all, bounded by the sidecar), decoded from a
  * raster of the page. Used for separator sheets and for classification and extraction hints (Phase 9 gap).
@@ -248,6 +277,8 @@ export const IMAGING_CONTRACT = {
   'cleanup-response': CleanupResponse,
   'ocr-request': OcrRequest,
   'ocr-response': OcrResponse,
+  'redact-request': RedactRequest,
+  'redact-response': RedactResponse,
   'barcodes-request': BarcodesRequest,
   'barcodes-response': BarcodesResponse,
 } as const;

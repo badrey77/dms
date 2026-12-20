@@ -19,7 +19,7 @@ import { memo, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent 
 import { useTranslation } from 'react-i18next';
 import { usePageText } from '../text';
 import { useAnnotationsApi, type AnnotationsApi } from './AnnotationsContext';
-import { DEFAULT_SIZE, annotationText, boxOf, isPending, type Tool } from './model';
+import { DEFAULT_SIZE, annotationText, boxOf, isApplied, isPending, type Tool } from './model';
 
 export interface AnnotationLayerProps {
   documentId: string;
@@ -44,7 +44,7 @@ function describe(a: Annotation, t: (k: string, o?: Record<string, unknown>) => 
   const detail =
     a.type === 'redaction' ? t(`annotations.reasons.${text}`, { defaultValue: text }) : text;
   // The visible "Pending" tag on a mark is part of its name (SC 2.5.3).
-  return t('annotations.shapeLabel', { type, detail: detail ? `: ${detail}` : '', page: a.page }) + (isPending(a) ? `, ${t('annotations.pending')}` : '');
+  return t('annotations.shapeLabel', { type, detail: detail ? `: ${detail}` : '', page: a.page }) + (isPending(a) ? `, ${t('annotations.pending')}` : '') + (isApplied(a) ? `, ${t('annotations.applied')}` : '');
 }
 
 interface ShapeProps {
@@ -173,7 +173,7 @@ function Shape({ a, api, width, height, interactive }: ShapeProps) {
       break;
     }
     case 'redaction':
-      // A pending mark is a hatched, dashed outline: the text under it stays readable until a later release applies it.
+      // A pending mark is a hatched, dashed outline: the text under it stays readable until the redactions are applied; an applied mark is read-only and solid.
       body = (
         <>
           <rect
@@ -181,10 +181,10 @@ function Shape({ a, api, width, height, interactive }: ShapeProps) {
             y={y}
             width={w}
             height={h}
-            fill={`url(#hatch-${a.page})`}
+            fill={isApplied(a) ? '#111' : `url(#hatch-${a.page})`}
             stroke={DANGER}
             strokeWidth={2}
-            strokeDasharray="6 3"
+            strokeDasharray={isApplied(a) ? undefined : '6 3'}
             data-testid="redaction-box"
           />
           {isPending(a) && (

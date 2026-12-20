@@ -1,0 +1,146 @@
+{
+  "$defs": {
+    "ObjectRef": {
+      "additionalProperties": false,
+      "properties": {
+        "bucket": {
+          "maxLength": 63,
+          "minLength": 3,
+          "pattern": "^[a-z0-9][a-z0-9.-]+[a-z0-9]$",
+          "title": "Bucket",
+          "type": "string"
+        },
+        "key": {
+          "maxLength": 1024,
+          "minLength": 1,
+          "pattern": "^([a-z0-9][a-z0-9._/-]*/)?tenants/[0-9a-f-]{36}/[^\\s]+$",
+          "title": "Key",
+          "type": "string"
+        }
+      },
+      "required": [
+        "bucket",
+        "key"
+      ],
+      "title": "ObjectRef",
+      "type": "object"
+    },
+    "OutputPrefix": {
+      "additionalProperties": false,
+      "properties": {
+        "bucket": {
+          "maxLength": 63,
+          "minLength": 3,
+          "pattern": "^[a-z0-9][a-z0-9.-]+[a-z0-9]$",
+          "title": "Bucket",
+          "type": "string"
+        },
+        "keyPrefix": {
+          "maxLength": 1024,
+          "minLength": 1,
+          "pattern": "^([a-z0-9][a-z0-9._/-]*/)?tenants/[0-9a-f-]{36}$",
+          "title": "Keyprefix",
+          "type": "string"
+        }
+      },
+      "required": [
+        "bucket",
+        "keyPrefix"
+      ],
+      "title": "OutputPrefix",
+      "type": "object"
+    },
+    "RedactBox": {
+      "additionalProperties": false,
+      "description": "A rectangle to burn: fractions (0..1) of the displayed page, origin top-left, like the text layer and the page images.",
+      "properties": {
+        "h": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "H",
+          "type": "number"
+        },
+        "page": {
+          "minimum": 1,
+          "title": "Page",
+          "type": "integer"
+        },
+        "w": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "W",
+          "type": "number"
+        },
+        "x": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "X",
+          "type": "number"
+        },
+        "y": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Y",
+          "type": "number"
+        }
+      },
+      "required": [
+        "page",
+        "x",
+        "y",
+        "w",
+        "h"
+      ],
+      "title": "RedactBox",
+      "type": "object"
+    }
+  },
+  "$id": "https://dms.local/schemas/imaging/redact-request.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Redaction burn-in (T11.20): every page of `source` is rasterized (grayscale, OCR dpi), the `boxes` are painted\nsolid black, the text layer is dropped (the output is an image-only PDF without Info, XMP, annotations or attachments)\nand the burned raster is OCR'd again, so the text projection of the redacted copy never contains the redacted words.\n`languages` / `defaultLanguage` follow the `/ocr` rules.",
+  "properties": {
+    "autoRotate": {
+      "default": true,
+      "title": "Autorotate",
+      "type": "boolean"
+    },
+    "boxes": {
+      "items": {
+        "$ref": "#/$defs/RedactBox"
+      },
+      "maxItems": 5000,
+      "title": "Boxes",
+      "type": "array"
+    },
+    "defaultLanguage": {
+      "default": "eng",
+      "maxLength": 40,
+      "minLength": 3,
+      "pattern": "^(auto|[a-z]{3}(_[a-z]+)?(\\+[a-z]{3}(_[a-z]+)?)*)$",
+      "title": "Defaultlanguage",
+      "type": "string"
+    },
+    "languages": {
+      "default": "auto",
+      "maxLength": 40,
+      "minLength": 3,
+      "pattern": "^(auto|[a-z]{3}(_[a-z]+)?(\\+[a-z]{3}(_[a-z]+)?)*)$",
+      "title": "Languages",
+      "type": "string"
+    },
+    "output": {
+      "$ref": "#/$defs/OutputPrefix"
+    },
+    "source": {
+      "$ref": "#/$defs/ObjectRef"
+    }
+  },
+  "required": [
+    "source",
+    "boxes",
+    "output"
+  ],
+  "title": "RedactRequest",
+  "type": "object"
+}

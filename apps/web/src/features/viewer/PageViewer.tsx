@@ -1,4 +1,5 @@
 import { pageImageUrl, type PageWord } from '@dms/api-client';
+import { useContentView } from './redaction/RedactionContext';
 import { cx } from '@dms/ui';
 import {
   CSS_PX_PER_PT,
@@ -140,9 +141,10 @@ function PageImage({
   label: string;
   onPageSize: (page: number, size: Size) => void;
 }) {
+  const { variant } = useContentView();
   return (
     <img
-      src={pageImageUrl(documentId, page, { size: zoom > 1.5 ? 'zoom' : 'view', version: versionNo })}
+      src={pageImageUrl(documentId, page, { size: zoom > 1.5 ? 'zoom' : 'view', version: versionNo, variant })}
       alt={label}
       decoding="async"
       fetchPriority={page === 1 ? 'high' : 'auto'}

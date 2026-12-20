@@ -179,7 +179,7 @@ export async function redactBetween(page: Page, docName: string, n: number, from
   await expect(mark.getByTestId('redaction-box')).toHaveAttribute('stroke-dasharray', /.+/);
   await chooseTool(page, 'Select');
   const panel = await openAnnotationsTab(page);
-  await expect(panel.getByText('Redactions are applied in a later release')).toBeVisible();
+  await expect(panel.getByText('Redactions stay pending until applied')).toBeVisible();
   await expect(annotationRows(page, 'redaction')).toHaveCount(1);
   await expectNoAxeViolations(page, 'viewer with a pending redaction mark');
 }

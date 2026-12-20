@@ -27,6 +27,14 @@ export default {
     ctx.check('globex DELETE an acme annotation', del.status === 404, String(del.status));
     const vm = await ctx.raw(globex.session, 'GET', `/api/v1/documents/${doc}/versions/1/metadata`);
     ctx.check('globex GET acme version metadata', vm.status === 404, String(vm.status));
+    // Phase 11: redaction apply, run list and phrase finder.
+    const rv = `/api/v1/documents/${doc}/versions/1`;
+    const ra = await ctx.raw(globex.session, 'POST', `${rv}/redactions/apply`, { reason: 'probe' });
+    ctx.check('globex POST apply redactions on an acme document', ra.status === 404, String(ra.status));
+    const rl = await ctx.raw(globex.session, 'GET', `${rv}/redactions`);
+    ctx.check('globex GET acme redaction runs', rl.status === 404, String(rl.status));
+    const rf = await ctx.raw(globex.session, 'GET', `${rv}/text/find?q=probe`);
+    ctx.check('globex GET find-text on an acme document', rf.status === 404, String(rf.status));
 
     const gs = await ctx.raw(globex.session, 'GET', '/api/v1/stamps');
     const acmeStamps = new Set(acme.ids.stamps ?? []);

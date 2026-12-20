@@ -27,6 +27,7 @@ import { CONVERTER_PORT, GotenbergConverter, type ConverterPort } from './conten
 import { IMAGING_PORT, ImagingClient, type ImagingPort } from './content/imaging.client.js';
 import { PIPE_ACCESS_PORT, PIPE_AUDIT_PORT, PIPE_EVENTS_PORT } from './content/ports.js';
 import { CorePipeAccessAdapter, CorePipeAuditAdapter, CorePipeEventsAdapter } from './pipe-core.adapters.js';
+import { RedactionService, REDACTION_RUN } from './content/redaction.service.js';
 import { RenditionService } from './content/rendition.service.js';
 import { TextLayerService } from './content/text-layer.service.js';
 import { TenantKeyRefs } from './tenancy/tenant-key-refs.js';
@@ -61,6 +62,7 @@ export const PIPE_QUEUES: readonly QueueDefinition[] = [
   CAPTURE_POLL,
   BLOB_GC,
   BLOB_SCRUB,
+  REDACTION_RUN,
 ];
 
 type PortProvider<T> =
@@ -223,6 +225,7 @@ export class PipeModule {
       ContentService,
       RenditionService,
       TextLayerService,
+      RedactionService,
       UploadsService,
       ContentReadService,
       UploadExpiry,

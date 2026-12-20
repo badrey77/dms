@@ -173,6 +173,11 @@ export class AnnotationsService {
     const row = await this.row(trx, id, aid, true);
     if (row.version_id !== a.document.currentVersionId) throw notCurrent(row.version_no);
     if (row.status === 'applied') throw new AppError('INVALID_TRANSITION', 'An applied redaction cannot be changed');
+    // A pending mark that belongs to a redaction run still in progress is frozen: the burn-in uses the geometry the request saw.
+    if (row.type === 'redaction' && row.status === 'pending') {
+      const open = await sql<{ n: number }>`select 1 as n from redaction_run where version_id = ${row.version_id} and status in ('requested', 'running') and ${row.id}::uuid = any(mark_ids) limit 1`.execute(trx);
+      if (open.rows.length > 0) throw new AppError('INVALID_TRANSITION', 'This redaction mark is part of a redaction that is being applied');
+    }
     if (!this.canEdit(a.mask, row)) {
       await this.audit.recordDenied({
         action: 'annotation.access_denied',

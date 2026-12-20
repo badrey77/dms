@@ -49,7 +49,7 @@ export function mockStamps(world: MockWorld): Stamp[] {
 const REASONS = ['pii', 'financial', 'health', 'legal', 'confidential', 'other'];
 const TYPES: AnnotationType[] = ['highlight', 'note', 'stamp', 'rectangle', 'redaction'];
 
-function annotationsOf(world: MockWorld): Map<string, Annotation> {
+export function annotationsOf(world: MockWorld): Map<string, Annotation> {
   return (world.annotations ??= new Map());
 }
 

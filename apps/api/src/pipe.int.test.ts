@@ -33,6 +33,8 @@ import type {
   InspectResponse,
   OcrRequest,
   OcrResponse,
+  RedactRequest,
+  RedactResponse,
   StageName,
   RenderRequest,
   RenderResponse,
@@ -312,6 +314,18 @@ class FakeImaging implements ImagingPort {
       truncated: false,
     }));
     return { format: 'pdf', pageCount: n, pages, searchablePdf: null, engine: { name: 'fake', version: 'tesseract-5' } };
+  }
+  /** Redaction (Phase 11): the fake burns like the sidecar does: a word under a box disappears from the OCR of the copy. */
+  async redact(req: RedactRequest): Promise<RedactResponse> {
+    const src = await this.source(req);
+    const n = this.pagesOf(src);
+    const base = await this.ocrNow({ source: req.source, languages: req.languages ?? 'auto' } as OcrRequest);
+    const pages = base.pages.map((p) => {
+      const words = p.words.filter((w) => !req.boxes.some((b) => b.page === p.pageNo && w.x < b.x + b.w && w.x + w.w > b.x && w.y < b.y + b.h && w.y + w.h > b.y));
+      return { ...p, words, text: words.map((w) => w.t).join(' ') };
+    });
+    const out = await this.put(req.output.bucket, req.output.keyPrefix, Buffer.from(`%PDF-1.7 redacted PAGES=${n} boxes=${req.boxes.length} of ${sha(src)}`), 'application/pdf');
+    return { ...out, pageCount: n, burned: Array.from({ length: n }, (_, i) => req.boxes.filter((b) => b.page === i + 1).length), pages, engine: { name: 'fake', version: '1' } };
   }
   async toPdf(req: ToPdfRequest): Promise<ToPdfResponse> {
     this.calls.toPdf++;
@@ -1120,7 +1134,7 @@ describe('Phase 3: text layer, lazy renditions, ranged content (T3.21-T3.23)', (
 
   it('GET …/pages/{n}/text: text and normalised words; 404 past the last page; audited as a view', async () => {
     const r = await alice().get(`/api/v1/documents/${documentId}/pages/2/text`).expect(200);
-    expect(r.headers['cache-control']).toBe('private, max-age=300');
+    expect(r.headers['cache-control']).toBe('private, no-cache');
     expect(r.body).toEqual({
       pageNo: 2,
       text: 'Page 2 of 2\nRevenue grew',
