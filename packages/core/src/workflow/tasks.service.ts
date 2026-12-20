@@ -164,7 +164,8 @@ export class TasksService {
       if (task.claimed_by && task.claimed_by !== me.userId) throw new AppError('TASK_CLAIMED', 'The task is claimed by someone else', { claimedBy: task.claimed_by });
       const comment = input.comment?.trim() ? input.comment.trim() : null;
       await this.engine.completeTask(trx, task, input.outcome, comment, { type: 'user', id: me.userId });
-      return this.detail(trx, await this.visible(trx, id, me), me);
+      // The workflow grant of a delegated task ends with it: answer even if the caller can no longer read the document.
+      return this.detail(trx, await this.row(trx, id), me);
     });
   }
 
@@ -266,6 +267,20 @@ export class TasksService {
     return row;
   }
 
+  /** READ_META through the ACL or a workflow grant, without the denial audit of the access loader. */
+  private async canRead(trx: Tx, documentId: string, me: Principal): Promise<boolean> {
+    const d = await trx.selectFrom('document').select('acl_id').where('id', '=', documentId).executeTakeFirst();
+    if (!d) return false;
+    const ps = this.authz.principalSetOf(me);
+    return (((await this.authz.maskForAcl(trx, d.acl_id, ps)) | (await grantMask(trx, documentId, ps))) & Rights.READ_META) !== 0;
+  }
+
+  /** Name and status only, for a caller who just lost access (their grant ended with the task): nothing else is disclosed. */
+  private async bareDocument(trx: Tx, documentId: string): Promise<{ document: { name: string; status: string; templateId: null }; version: null }> {
+    const d = await trx.selectFrom('document').select(['name', 'status']).where('id', '=', documentId).executeTakeFirstOrThrow();
+    return { document: { name: d.name, status: d.status, templateId: null }, version: null };
+  }
+
   private async detail(trx: Tx, row: TaskFullRow, me: Principal): Promise<TaskResult<TaskDetail>> {
     const defs = await this.views.definitions(trx, [row.def_id]);
     const [task] = await this.views.tasks(trx, [row], me, defs);
@@ -282,7 +297,8 @@ export class TasksService {
     const history = (await this.views.history(trx, [row.instance_id], defs, new Map([[row.instance_id, row.def_id]]))).get(row.instance_id) ?? [];
     const commentRows = await trx.selectFrom('workflow_task_comment').select(['id', 'author_id', 'body', 'created_at']).where('task_id', '=', row.id).orderBy('created_at').orderBy('id').limit(500).execute();
     const authors = await this.users.summaries(trx, commentRows.map((c) => c.author_id));
-    const doc = await this.access.loadIn(trx, row.document_id, 'readMeta');
+    const readable = await this.canRead(trx, row.document_id, me);
+    const doc = readable ? await this.access.loadIn(trx, row.document_id, 'readMeta') : await this.bareDocument(trx, row.document_id);
     const tpl = doc.document.templateId ? await trx.selectFrom('template').select('name').where('id', '=', doc.document.templateId).executeTakeFirst() : undefined;
     const fields = doc.document.templateId ? await loadFields(trx, doc.document.templateId) : [];
     const values = await readValues(trx, row.document_id, fields);

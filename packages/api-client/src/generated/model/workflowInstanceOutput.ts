@@ -5,6 +5,7 @@
  * Multi-tenant DMS API. The tenant is the Host (`<slug>.<domain>`). Versioned API under `/api/v1`; BFF auth under `/auth` (cookie `dms_sid`, CSRF header `X-CSRF-Token` = cookie `dms_csrf` on mutations); health under `/health`. Errors are RFC 9457 `application/problem+json` with a stable `code`.
  * OpenAPI spec version: 0.1.0
  */
+import type { WorkflowInstanceOutputAwaiting } from './workflowInstanceOutputAwaiting';
 import type { WorkflowInstanceOutputCurrentStep } from './workflowInstanceOutputCurrentStep';
 import type { WorkflowInstanceOutputEndedAt } from './workflowInstanceOutputEndedAt';
 import type { WorkflowHistoryEventOutput } from './workflowHistoryEventOutput';
@@ -15,6 +16,8 @@ import type { WorkflowInstanceOutputStatus } from './workflowInstanceOutputStatu
 import type { TaskOutput } from './taskOutput';
 
 export interface WorkflowInstanceOutput {
+  /** Set while status is awaiting_external */
+  awaiting: WorkflowInstanceOutputAwaiting;
   canCancel: boolean;
   currentStep: WorkflowInstanceOutputCurrentStep;
   defKey: string;

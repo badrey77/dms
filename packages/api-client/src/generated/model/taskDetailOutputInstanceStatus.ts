@@ -12,6 +12,7 @@ export type TaskDetailOutputInstanceStatus = typeof TaskDetailOutputInstanceStat
 // eslint-disable-next-line @typescript-eslint/no-redeclare
 export const TaskDetailOutputInstanceStatus = {
   running: 'running',
+  awaiting_external: 'awaiting_external',
   completed: 'completed',
   cancelled: 'cancelled',
 } as const;

@@ -19,4 +19,11 @@ export const WorkflowHistoryEventOutputKind = {
   task_cancelled: 'task_cancelled',
   completed: 'completed',
   cancelled: 'cancelled',
+  task_reminded: 'task_reminded',
+  task_overdue: 'task_overdue',
+  task_escalated: 'task_escalated',
+  task_reassigned: 'task_reassigned',
+  task_delegated: 'task_delegated',
+  external_requested: 'external_requested',
+  external_replied: 'external_replied',
 } as const;
