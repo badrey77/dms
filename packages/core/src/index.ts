@@ -262,4 +262,10 @@ export { WorkflowEngine } from './workflow/workflow-engine.service.js';
 export { WorkflowDefsService, WORKFLOW_ADMIN_PERMISSION, type DefResult } from './workflow/workflow-defs.service.js';
 export { WorkflowService, type InstanceResult } from './workflow/workflow.service.js';
 export { TasksService, type TaskResult } from './workflow/tasks.service.js';
+// SLAs, notifications, dev clock (Phase 13)
+export { SlaService } from './workflow/sla.service.js';
+export { Notifier, DbNotifier, type NotifyInput } from './workflow/notifier.js';
+export { NotificationsService, NotificationMailer } from './workflow/notifications.service.js';
+export { Clock, SystemClock, FixedClock, DevClock } from './platform/clock.js';
+export { grantMask, grantForTask, revokeForTask, WORKFLOW_GRANT_RIGHTS } from './repository/acl-grants.js';
 export { DocumentFiledHooks } from './repository/filed-hooks.js';

@@ -169,7 +169,8 @@ export type WorkflowErrorCode =
   | 'COMMENT_REQUIRED'
   | 'NO_TRANSITION'
   | 'ASSIGNEE_UNRESOLVED'
-  | 'ALREADY_STARTED';
+  | 'ALREADY_STARTED'
+  | 'NOT_AWAITING';
 
 export class WorkflowError extends Error {
   override name = 'WorkflowError';
@@ -210,6 +211,26 @@ export type WorkflowNext = z.infer<typeof WorkflowNext>;
 
 const Title = z.string().min(1).max(200);
 
+/** Escalation target: a concrete user, group or role. */
+export const EscalationTarget = z.object({ type: z.enum(['user', 'group', 'role']), id: z.uuid() }).strict();
+export type EscalationTarget = z.infer<typeof EscalationTarget>;
+
+/**
+ * SLA escalation (T13.01): `after` the task is overdue (default: as soon as it is), `remind` re-notifies the assignee,
+ * `reassign` hands the task over to `to`, `escalate` adds `to` as a second assignee (the original one keeps it).
+ */
+export const EscalationSchema = z
+  .object({ after: Duration.optional(), action: z.enum(['remind', 'reassign', 'escalate']), to: EscalationTarget.optional() })
+  .strict()
+  .refine((e) => e.action === 'remind' || e.to !== undefined, { message: 'reassign and escalate need a target (to)', path: ['to'] });
+export type Escalation = z.infer<typeof EscalationSchema>;
+
+const SlaFields = {
+  /** Remind the assignee this long before the task is due. */
+  remindBefore: Duration.optional(),
+  escalation: EscalationSchema.optional(),
+};
+
 export const TaskStepSchema = z
   .object({
     type: z.literal('task'),
@@ -219,6 +240,7 @@ export const TaskStepSchema = z
     assignee: WorkflowAssignee,
     /** SLA: the task is due this long after it is created. */
     dueIn: Duration.optional(),
+    ...SlaFields,
     outcomes: z
       .record(z.string().regex(OUTCOME_KEY_RE), z.object({ label: z.string().min(1).max(80).optional(), next: WorkflowNext, commentRequired: z.boolean().optional() }).strict())
       .refine((o) => Object.keys(o).length >= 1 && Object.keys(o).length <= 8, 'A task has 1 to 8 outcomes'),
@@ -231,7 +253,7 @@ export const ParallelStepSchema = z
     name: z.string().min(1).max(120).optional(),
     mode: z.enum(['any', 'all']),
     tasks: z
-      .array(z.object({ key: StepKey, title: Title, assignee: WorkflowAssignee, dueIn: Duration.optional() }).strict())
+      .array(z.object({ key: StepKey, title: Title, assignee: WorkflowAssignee, dueIn: Duration.optional(), ...SlaFields }).strict())
       .min(2)
       .max(10),
     /** Where to go when the step is approved / rejected (see the module comment for any / all). */
@@ -241,9 +263,24 @@ export const ParallelStepSchema = z
   })
   .strict();
 
+/** A step handled by an external system (T13.04): the instance waits (`awaiting_external`) until a reply arrives. */
+export const ExternalStepSchema = z
+  .object({
+    type: z.literal('external'),
+    name: z.string().min(1).max(120).optional(),
+    /** Connector key, carried on `workflow.connector_requested` (e.g. `esign`, `erp`). */
+    connector: z.string().regex(/^[a-z][a-z0-9_.-]{0,62}$/),
+    /** Free JSON sent with the request. */
+    request: z.record(z.string(), z.unknown()).optional(),
+    /** Where to go on an `ok` reply; `onError` on an `error` reply (without it an error reply is refused). */
+    next: WorkflowNext,
+    onError: WorkflowNext.optional(),
+  })
+  .strict();
+
 export const EndStepSchema = z.object({ type: z.literal('end'), name: z.string().min(1).max(120).optional(), result: z.enum(['approved', 'rejected']) }).strict();
 
-export const WorkflowStepSchema = z.discriminatedUnion('type', [TaskStepSchema, ParallelStepSchema, EndStepSchema]);
+export const WorkflowStepSchema = z.discriminatedUnion('type', [TaskStepSchema, ParallelStepSchema, ExternalStepSchema, EndStepSchema]);
 export type WorkflowStep = z.infer<typeof WorkflowStepSchema>;
 
 export const WorkflowDefinitionSchema = z
@@ -266,6 +303,7 @@ function nextTargets(n: WorkflowNext): string[] {
 export function stepTargets(s: WorkflowStep): string[] {
   if (s.type === 'task') return Object.values(s.outcomes).flatMap((o) => nextTargets(o.next));
   if (s.type === 'parallel') return [...nextTargets(s.approve), ...nextTargets(s.reject)];
+  if (s.type === 'external') return [...nextTargets(s.next), ...(s.onError ? nextTargets(s.onError) : [])];
   return [];
 }
 
@@ -274,7 +312,11 @@ export function definitionAssignees(def: WorkflowDefinition): { path: string; as
   const out: { path: string; assignee: Exclude<WorkflowAssignee, { type: 'expression' }> }[] = [];
   for (const [k, s] of Object.entries(def.steps)) {
     if (s.type === 'task' && s.assignee.type !== 'expression') out.push({ path: `steps.${k}.assignee`, assignee: s.assignee });
-    if (s.type === 'parallel') s.tasks.forEach((t, i) => t.assignee.type !== 'expression' && out.push({ path: `steps.${k}.tasks.${i}.assignee`, assignee: t.assignee }));
+    if (s.type === 'task' && s.escalation?.to) out.push({ path: `steps.${k}.escalation.to`, assignee: s.escalation.to });
+    if (s.type === 'parallel') {
+      s.tasks.forEach((t, i) => t.assignee.type !== 'expression' && out.push({ path: `steps.${k}.tasks.${i}.assignee`, assignee: t.assignee }));
+      s.tasks.forEach((t, i) => t.escalation?.to && out.push({ path: `steps.${k}.tasks.${i}.escalation.to`, assignee: t.escalation.to }));
+    }
   }
   return out;
 }
@@ -298,6 +340,18 @@ export function validateDefinition(def: WorkflowDefinition): WorkflowIssue[] {
       }
     };
     if (s.type === 'task') for (const [o, v] of Object.entries(s.outcomes)) check(v.next, `steps.${k}.outcomes.${o}.next`);
+    if (s.type === 'external') {
+      check(s.next, `steps.${k}.next`);
+      if (s.onError) check(s.onError, `steps.${k}.onError`);
+    }
+    if (s.type === 'task' || s.type === 'parallel') {
+      const slaOf = (t: { dueIn?: string | undefined; remindBefore?: string | undefined; escalation?: unknown }, path: string) => {
+        if (!t.dueIn && (t.remindBefore || t.escalation)) issues.push({ path, message: 'remindBefore and escalation need dueIn' });
+        if (t.dueIn && t.remindBefore && durationMs(t.remindBefore) >= durationMs(t.dueIn)) issues.push({ path: `${path}.remindBefore`, message: 'remindBefore must be shorter than dueIn' });
+      };
+      if (s.type === 'task') slaOf(s, `steps.${k}`);
+      else s.tasks.forEach((t, i) => slaOf(t, `steps.${k}.tasks.${i}`));
+    }
     if (s.type === 'parallel') {
       check(s.approve, `steps.${k}.approve`);
       check(s.reject, `steps.${k}.reject`);
@@ -392,17 +446,30 @@ export interface InstanceState {
   tasks: Record<string, { status: TaskStatus; outcome?: string }>;
   /** Steps entered, in order (a rejection loop repeats keys). */
   trail: string[];
+  /** Set while an `external` step waits for its reply. */
+  awaiting?: { connector: string };
 }
 
 export type WorkflowEvent =
   | { type: 'start'; data: unknown }
   | { type: 'complete'; taskKey: string; outcome: string; comment?: string | null; data: unknown }
+  | { type: 'externalReply'; result: 'ok' | 'error'; data: unknown }
   | { type: 'cancel' };
 
 export type ResolvedAssignee = { type: 'user' | 'group' | 'role'; id: string };
 
 export type WorkflowEffect =
-  | { type: 'createTask'; taskKey: string; stepKey: string; title: string; assignee: ResolvedAssignee; dueIn: string | null }
+  | {
+      type: 'createTask';
+      taskKey: string;
+      stepKey: string;
+      title: string;
+      assignee: ResolvedAssignee;
+      dueIn: string | null;
+      remindBefore?: string;
+      escalation?: Escalation;
+    }
+  | { type: 'callConnector'; stepKey: string; connector: string; request: Record<string, unknown> }
   | { type: 'cancelTask'; taskKey: string }
   | { type: 'completeInstance'; result: 'approved' | 'rejected' | 'cancelled'; lifecycle: 'active' | 'filed' };
 
@@ -437,15 +504,19 @@ function enter(def: WorkflowDefinition, key: string, state: InstanceState, data:
     effects.push({ type: 'completeInstance', result: s.result, lifecycle: s.result === 'approved' ? 'active' : 'filed' });
     return { status: 'completed', result: s.result, stepKey: null, tasks: {}, trail };
   }
+  if (s.type === 'external') {
+    effects.push({ type: 'callConnector', stepKey: key, connector: s.connector, request: s.request ?? {} });
+    return { status: 'running', result: null, stepKey: key, tasks: {}, trail, awaiting: { connector: s.connector } };
+  }
   const tasks: InstanceState['tasks'] = {};
   if (s.type === 'task') {
     tasks[key] = { status: 'open' };
-    effects.push({ type: 'createTask', taskKey: key, stepKey: key, title: renderTitle(s.title, d), assignee: resolveAssignee(s.assignee, data), dueIn: s.dueIn ?? null });
+    effects.push({ type: 'createTask', taskKey: key, stepKey: key, title: renderTitle(s.title, d), assignee: resolveAssignee(s.assignee, data), dueIn: s.dueIn ?? null, ...(s.remindBefore ? { remindBefore: s.remindBefore } : {}), ...(s.escalation ? { escalation: s.escalation } : {}) });
   } else {
     for (const t of s.tasks) {
       const taskKey = `${key}.${t.key}`;
       tasks[taskKey] = { status: 'open' };
-      effects.push({ type: 'createTask', taskKey, stepKey: key, title: renderTitle(t.title, d), assignee: resolveAssignee(t.assignee, data), dueIn: t.dueIn ?? null });
+      effects.push({ type: 'createTask', taskKey, stepKey: key, title: renderTitle(t.title, d), assignee: resolveAssignee(t.assignee, data), dueIn: t.dueIn ?? null, ...(t.remindBefore ? { remindBefore: t.remindBefore } : {}), ...(t.escalation ? { escalation: t.escalation } : {}) });
     }
   }
   return { status: 'running', result: null, stepKey: key, tasks, trail };
@@ -454,7 +525,7 @@ function enter(def: WorkflowDefinition, key: string, state: InstanceState, data:
 /** Outcomes a task accepts: its step's outcomes, or approve/reject in a parallel step. */
 export function taskOutcomes(def: WorkflowDefinition, stepKey: string): { key: string; label: string; commentRequired: boolean }[] {
   const s = def.steps[stepKey];
-  if (!s || s.type === 'end') return [];
+  if (!s || s.type === 'end' || s.type === 'external') return [];
   if (s.type === 'parallel') {
     return [
       { key: 'approve', label: 'Approve', commentRequired: false },
@@ -476,11 +547,22 @@ export function step(def: WorkflowDefinition, state: InstanceState, event: Workf
     return { state: enter(def, def.start, state, event.data, effects), effects };
   }
   if (state.status !== 'running' || state.stepKey === null) throw new WorkflowError('INSTANCE_NOT_RUNNING', 'The instance is not running');
+  if (event.type === 'externalReply') {
+    const ext = def.steps[state.stepKey]!;
+    if (!state.awaiting || ext.type !== 'external') throw new WorkflowError('NOT_AWAITING', 'The workflow is not waiting for an external reply');
+    const route = event.result === 'ok' ? ext.next : ext.onError;
+    if (!route) throw new WorkflowError('NO_TRANSITION', 'The step has no onError route');
+    const { awaiting: _a, ...rest } = state;
+    void _a;
+    return { state: enter(def, pick(route, event.data), rest, event.data, effects), effects };
+  }
   if (event.type === 'cancel') {
     for (const [k, t] of Object.entries(state.tasks)) if (t.status === 'open') effects.push({ type: 'cancelTask', taskKey: k });
     effects.push({ type: 'completeInstance', result: 'cancelled', lifecycle: 'filed' });
     const tasks = Object.fromEntries(Object.entries(state.tasks).map(([k, t]) => [k, t.status === 'open' ? { status: 'cancelled' as const } : t]));
-    return { state: { ...state, status: 'completed', result: null, stepKey: null, tasks }, effects };
+    const { awaiting: _w, ...open } = state;
+    void _w;
+    return { state: { ...open, status: 'completed', result: null, stepKey: null, tasks }, effects };
   }
   const task = state.tasks[event.taskKey];
   if (!task) throw new WorkflowError('UNKNOWN_TASK', `Unknown task "${event.taskKey}"`);

@@ -10,10 +10,17 @@ import type { TaskOutputClaimedBy } from './taskOutputClaimedBy';
 import type { TaskOutputComment } from './taskOutputComment';
 import type { TaskOutputCompletedAt } from './taskOutputCompletedAt';
 import type { TaskOutputCompletedBy } from './taskOutputCompletedBy';
+import type { TaskOutputDelegatedFrom } from './taskOutputDelegatedFrom';
 import type { TaskOutputDueAt } from './taskOutputDueAt';
+import type { TaskOutputEscalateAt } from './taskOutputEscalateAt';
+import type { TaskOutputEscalatedAt } from './taskOutputEscalatedAt';
+import type { TaskOutputEscalatedTo } from './taskOutputEscalatedTo';
+import type { TaskOutputEscalationAction } from './taskOutputEscalationAction';
 import type { TaskOutputFolderId } from './taskOutputFolderId';
 import type { TaskOutputOutcome } from './taskOutputOutcome';
 import type { TaskOutcomeOutput } from './taskOutcomeOutput';
+import type { TaskOutputRemindAt } from './taskOutputRemindAt';
+import type { TaskOutputSlaState } from './taskOutputSlaState';
 import type { TaskOutputStatus } from './taskOutputStatus';
 import type { TaskOutputWorkflow } from './taskOutputWorkflow';
 
@@ -23,6 +30,8 @@ export interface TaskOutput {
   canClaim: boolean;
   /** Open, you are an assignee (or the claimer) and nobody else holds the claim */
   canComplete: boolean;
+  /** Open and you are an assignee (not blocked by another claimer) or hold admin.workflows */
+  canDelegate: boolean;
   claimedBy: TaskOutputClaimedBy;
   claimedByMe: boolean;
   /** The comment given on completion */
@@ -30,11 +39,20 @@ export interface TaskOutput {
   completedAt: TaskOutputCompletedAt;
   completedBy: TaskOutputCompletedBy;
   createdAt: string;
+  /** Who delegated the task to the current assignee */
+  delegatedFrom: TaskOutputDelegatedFrom;
   /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   documentId: string;
   documentName: string;
   /** SLA due date (null: none) */
   dueAt: TaskOutputDueAt;
+  /** When the escalation is (was) due */
+  escalateAt: TaskOutputEscalateAt;
+  escalatedAt: TaskOutputEscalatedAt;
+  /** The escalation target of an `escalate` action: it may also act on the task. For `reassign` the assignee is replaced instead */
+  escalatedTo: TaskOutputEscalatedTo;
+  /** What the escalation does (null: no escalation configured) */
+  escalationAction: TaskOutputEscalationAction;
   folderId: TaskOutputFolderId;
   /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   id: string;
@@ -43,11 +61,15 @@ export interface TaskOutput {
   outcome: TaskOutputOutcome;
   outcomes: TaskOutcomeOutput[];
   overdue: boolean;
+  /** When the reminder is (was) due */
+  remindAt: TaskOutputRemindAt;
   /**
    * @minimum -9007199254740991
    * @maximum 9007199254740991
    */
   rowVersion: number;
+  /** on_time (no SLA, or plenty of time), due_soon (past the reminder point), overdue (past dueAt), escalated (the escalation fired; stays escalated) */
+  slaState: TaskOutputSlaState;
   status: TaskOutputStatus;
   stepKey: string;
   title: string;

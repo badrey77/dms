@@ -18,6 +18,7 @@ export const listDocumentWorkflowsParams = zod.object({
   "id": zod.string().uuid().regex(listDocumentWorkflowsPathIdRegExp)
 })
 
+export const listDocumentWorkflowsResponseItemsItemAwaitingRequestIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const listDocumentWorkflowsResponseItemsItemDefVersionMin = -9007199254740991;
 export const listDocumentWorkflowsResponseItemsItemDefVersionMax = 9007199254740991;
 
@@ -38,7 +39,9 @@ export const listDocumentWorkflowsResponseItemsItemStartedByIdRegExp = new RegEx
 export const listDocumentWorkflowsResponseItemsItemTasksItemAssigneeIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const listDocumentWorkflowsResponseItemsItemTasksItemClaimedByIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const listDocumentWorkflowsResponseItemsItemTasksItemCompletedByIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const listDocumentWorkflowsResponseItemsItemTasksItemDelegatedFromIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const listDocumentWorkflowsResponseItemsItemTasksItemDocumentIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const listDocumentWorkflowsResponseItemsItemTasksItemEscalatedToIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const listDocumentWorkflowsResponseItemsItemTasksItemFolderIdRegExpOne = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const listDocumentWorkflowsResponseItemsItemTasksItemIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const listDocumentWorkflowsResponseItemsItemTasksItemInstanceIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
@@ -52,6 +55,11 @@ export const listDocumentWorkflowsResponseItemsItemTasksItemWorkflowRunNoMax = 9
 
 export const listDocumentWorkflowsResponse = zod.object({
   "items": zod.array(zod.object({
+  "awaiting": zod.union([zod.object({
+  "connector": zod.string(),
+  "requestId": zod.string().uuid().regex(listDocumentWorkflowsResponseItemsItemAwaitingRequestIdRegExp),
+  "requestedAt": zod.string()
+}),zod.null()]).describe('Set while status is awaiting_external'),
   "canCancel": zod.boolean(),
   "currentStep": zod.union([zod.object({
   "key": zod.string(),
@@ -69,7 +77,7 @@ export const listDocumentWorkflowsResponse = zod.object({
 }),zod.null()]).describe('null for the system (auto start, cancelled sibling tasks)'),
   "at": zod.string(),
   "comment": zod.string().nullable(),
-  "kind": zod.enum(['started', 'task_created', 'task_claimed', 'task_released', 'task_completed', 'task_cancelled', 'completed', 'cancelled']),
+  "kind": zod.enum(['started', 'task_created', 'task_claimed', 'task_released', 'task_completed', 'task_cancelled', 'completed', 'cancelled', 'task_reminded', 'task_overdue', 'task_escalated', 'task_reassigned', 'task_delegated', 'external_requested', 'external_replied']),
   "outcome": zod.string().nullable(),
   "seq": zod.number().min(listDocumentWorkflowsResponseItemsItemHistoryItemSeqMin).max(listDocumentWorkflowsResponseItemsItemHistoryItemSeqMax),
   "stepKey": zod.string().nullable(),
@@ -87,7 +95,7 @@ export const listDocumentWorkflowsResponse = zod.object({
   "displayName": zod.string().nullable(),
   "id": zod.string().uuid().regex(listDocumentWorkflowsResponseItemsItemStartedByIdRegExp)
 }),zod.null()]),
-  "status": zod.enum(['running', 'completed', 'cancelled']),
+  "status": zod.enum(['running', 'awaiting_external', 'completed', 'cancelled']),
   "tasks": zod.array(zod.object({
   "assignee": zod.object({
   "displayName": zod.string().nullable(),
@@ -96,6 +104,7 @@ export const listDocumentWorkflowsResponse = zod.object({
 }),
   "canClaim": zod.boolean().describe('Open, a group or role task you belong to, not claimed'),
   "canComplete": zod.boolean().describe('Open, you are an assignee (or the claimer) and nobody else holds the claim'),
+  "canDelegate": zod.boolean().describe('Open and you are an assignee (not blocked by another claimer) or hold admin.workflows'),
   "claimedBy": zod.union([zod.object({
   "displayName": zod.string().nullable(),
   "id": zod.string().uuid().regex(listDocumentWorkflowsResponseItemsItemTasksItemClaimedByIdRegExp)
@@ -108,9 +117,21 @@ export const listDocumentWorkflowsResponse = zod.object({
   "id": zod.string().uuid().regex(listDocumentWorkflowsResponseItemsItemTasksItemCompletedByIdRegExp)
 }),zod.null()]),
   "createdAt": zod.string(),
+  "delegatedFrom": zod.union([zod.object({
+  "displayName": zod.string().nullable(),
+  "id": zod.string().uuid().regex(listDocumentWorkflowsResponseItemsItemTasksItemDelegatedFromIdRegExp)
+}),zod.null()]).describe('Who delegated the task to the current assignee'),
   "documentId": zod.string().uuid().regex(listDocumentWorkflowsResponseItemsItemTasksItemDocumentIdRegExp),
   "documentName": zod.string(),
   "dueAt": zod.string().nullable().describe('SLA due date (null: none)'),
+  "escalateAt": zod.string().nullable().describe('When the escalation is (was) due'),
+  "escalatedAt": zod.string().nullable(),
+  "escalatedTo": zod.union([zod.object({
+  "displayName": zod.string().nullable(),
+  "id": zod.string().uuid().regex(listDocumentWorkflowsResponseItemsItemTasksItemEscalatedToIdRegExp),
+  "type": zod.enum(['user', 'group', 'role'])
+}),zod.null()]).describe('The escalation target of an `escalate` action: it may also act on the task. For `reassign` the assignee is replaced instead'),
+  "escalationAction": zod.union([zod.enum(['remind', 'reassign', 'escalate']),zod.null()]).describe('What the escalation does (null: no escalation configured)'),
   "folderId": zod.union([zod.string().uuid().regex(listDocumentWorkflowsResponseItemsItemTasksItemFolderIdRegExpOne),zod.null()]),
   "id": zod.string().uuid().regex(listDocumentWorkflowsResponseItemsItemTasksItemIdRegExp),
   "instanceId": zod.string().uuid().regex(listDocumentWorkflowsResponseItemsItemTasksItemInstanceIdRegExp),
@@ -121,7 +142,9 @@ export const listDocumentWorkflowsResponse = zod.object({
   "label": zod.string()
 })),
   "overdue": zod.boolean(),
+  "remindAt": zod.string().nullable().describe('When the reminder is (was) due'),
   "rowVersion": zod.number().min(listDocumentWorkflowsResponseItemsItemTasksItemRowVersionMin).max(listDocumentWorkflowsResponseItemsItemTasksItemRowVersionMax),
+  "slaState": zod.enum(['on_time', 'due_soon', 'overdue', 'escalated']).describe('on_time (no SLA, or plenty of time), due_soon (past the reminder point), overdue (past dueAt), escalated (the escalation fired; stays escalated)'),
   "status": zod.enum(['open', 'completed', 'cancelled']),
   "stepKey": zod.string(),
   "title": zod.string(),
@@ -187,7 +210,9 @@ export const listTasksResponseCountsQueueMax = 9007199254740991;
 export const listTasksResponseItemsItemAssigneeIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const listTasksResponseItemsItemClaimedByIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const listTasksResponseItemsItemCompletedByIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const listTasksResponseItemsItemDelegatedFromIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const listTasksResponseItemsItemDocumentIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const listTasksResponseItemsItemEscalatedToIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const listTasksResponseItemsItemFolderIdRegExpOne = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const listTasksResponseItemsItemIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const listTasksResponseItemsItemInstanceIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
@@ -213,6 +238,7 @@ export const listTasksResponse = zod.object({
 }),
   "canClaim": zod.boolean().describe('Open, a group or role task you belong to, not claimed'),
   "canComplete": zod.boolean().describe('Open, you are an assignee (or the claimer) and nobody else holds the claim'),
+  "canDelegate": zod.boolean().describe('Open and you are an assignee (not blocked by another claimer) or hold admin.workflows'),
   "claimedBy": zod.union([zod.object({
   "displayName": zod.string().nullable(),
   "id": zod.string().uuid().regex(listTasksResponseItemsItemClaimedByIdRegExp)
@@ -225,9 +251,21 @@ export const listTasksResponse = zod.object({
   "id": zod.string().uuid().regex(listTasksResponseItemsItemCompletedByIdRegExp)
 }),zod.null()]),
   "createdAt": zod.string(),
+  "delegatedFrom": zod.union([zod.object({
+  "displayName": zod.string().nullable(),
+  "id": zod.string().uuid().regex(listTasksResponseItemsItemDelegatedFromIdRegExp)
+}),zod.null()]).describe('Who delegated the task to the current assignee'),
   "documentId": zod.string().uuid().regex(listTasksResponseItemsItemDocumentIdRegExp),
   "documentName": zod.string(),
   "dueAt": zod.string().nullable().describe('SLA due date (null: none)'),
+  "escalateAt": zod.string().nullable().describe('When the escalation is (was) due'),
+  "escalatedAt": zod.string().nullable(),
+  "escalatedTo": zod.union([zod.object({
+  "displayName": zod.string().nullable(),
+  "id": zod.string().uuid().regex(listTasksResponseItemsItemEscalatedToIdRegExp),
+  "type": zod.enum(['user', 'group', 'role'])
+}),zod.null()]).describe('The escalation target of an `escalate` action: it may also act on the task. For `reassign` the assignee is replaced instead'),
+  "escalationAction": zod.union([zod.enum(['remind', 'reassign', 'escalate']),zod.null()]).describe('What the escalation does (null: no escalation configured)'),
   "folderId": zod.union([zod.string().uuid().regex(listTasksResponseItemsItemFolderIdRegExpOne),zod.null()]),
   "id": zod.string().uuid().regex(listTasksResponseItemsItemIdRegExp),
   "instanceId": zod.string().uuid().regex(listTasksResponseItemsItemInstanceIdRegExp),
@@ -238,7 +276,9 @@ export const listTasksResponse = zod.object({
   "label": zod.string()
 })),
   "overdue": zod.boolean(),
+  "remindAt": zod.string().nullable().describe('When the reminder is (was) due'),
   "rowVersion": zod.number().min(listTasksResponseItemsItemRowVersionMin).max(listTasksResponseItemsItemRowVersionMax),
+  "slaState": zod.enum(['on_time', 'due_soon', 'overdue', 'escalated']).describe('on_time (no SLA, or plenty of time), due_soon (past the reminder point), overdue (past dueAt), escalated (the escalation fired; stays escalated)'),
   "status": zod.enum(['open', 'completed', 'cancelled']),
   "stepKey": zod.string(),
   "title": zod.string(),
@@ -249,6 +289,43 @@ export const listTasksResponse = zod.object({
 })
 })),
   "nextCursor": zod.string().nullable()
+})
+
+/**
+ * @summary Complete up to 50 tasks with one outcome. Each task is its own transaction (each completion is audited as task.completed): the response is always 200 with one result per id, `completed` or `failed` with the problem code (TASK_NOT_ELIGIBLE, TASK_CLOSED, TASK_CLAIMED, COMMENT_REQUIRED, VALIDATION_FAILED, NOT_FOUND)
+ */
+export const bulkCompleteTasksBodyCommentMax = 4000;
+
+export const bulkCompleteTasksBodyOutcomeRegExp = new RegExp('^[a-z][a-z0-9_]{0,31}$');
+export const bulkCompleteTasksBodyTaskIdsItemRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const bulkCompleteTasksBodyTaskIdsMax = 50;
+
+
+
+export const bulkCompleteTasksBody = zod.object({
+  "comment": zod.string().max(bulkCompleteTasksBodyCommentMax).optional(),
+  "outcome": zod.string().regex(bulkCompleteTasksBodyOutcomeRegExp),
+  "taskIds": zod.array(zod.string().uuid().regex(bulkCompleteTasksBodyTaskIdsItemRegExp)).min(1).max(bulkCompleteTasksBodyTaskIdsMax)
+})
+
+export const bulkCompleteTasksResponseCompletedMin = -9007199254740991;
+export const bulkCompleteTasksResponseCompletedMax = 9007199254740991;
+
+export const bulkCompleteTasksResponseFailedMin = -9007199254740991;
+export const bulkCompleteTasksResponseFailedMax = 9007199254740991;
+
+export const bulkCompleteTasksResponseResultsItemTaskIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+
+
+export const bulkCompleteTasksResponse = zod.object({
+  "completed": zod.number().min(bulkCompleteTasksResponseCompletedMin).max(bulkCompleteTasksResponseCompletedMax),
+  "failed": zod.number().min(bulkCompleteTasksResponseFailedMin).max(bulkCompleteTasksResponseFailedMax),
+  "results": zod.array(zod.object({
+  "code": zod.string().nullable().describe('Problem code of a failure (TASK_NOT_ELIGIBLE, TASK_CLOSED, TASK_CLAIMED, COMMENT_REQUIRED, VALIDATION_FAILED, NOT_FOUND)'),
+  "message": zod.string().nullable(),
+  "status": zod.enum(['completed', 'failed']),
+  "taskId": zod.string().uuid().regex(bulkCompleteTasksResponseResultsItemTaskIdRegExp)
+})).describe('One entry per requested id, in request order')
 })
 
 /**
@@ -266,11 +343,13 @@ export const getTaskResponseClaimedByIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-
 export const getTaskResponseCommentsItemAuthorIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const getTaskResponseCommentsItemIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const getTaskResponseCompletedByIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const getTaskResponseDelegatedFromIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const getTaskResponseDocumentIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const getTaskResponseDocumentVersionNoMinOne = -9007199254740991;
 export const getTaskResponseDocumentVersionNoMaxOne = 9007199254740991;
 
 export const getTaskResponseDocumentIdRegExpOne = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const getTaskResponseEscalatedToIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const getTaskResponseFolderIdRegExpOne = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const getTaskResponseHistoryItemActorIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const getTaskResponseHistoryItemSeqMin = -9007199254740991;
@@ -285,7 +364,9 @@ export const getTaskResponseRowVersionMax = 9007199254740991;
 export const getTaskResponseSiblingsItemAssigneeIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const getTaskResponseSiblingsItemClaimedByIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const getTaskResponseSiblingsItemCompletedByIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const getTaskResponseSiblingsItemDelegatedFromIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const getTaskResponseSiblingsItemDocumentIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const getTaskResponseSiblingsItemEscalatedToIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const getTaskResponseSiblingsItemFolderIdRegExpOne = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const getTaskResponseSiblingsItemIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const getTaskResponseSiblingsItemInstanceIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
@@ -308,6 +389,7 @@ export const getTaskResponse = zod.object({
 }),
   "canClaim": zod.boolean().describe('Open, a group or role task you belong to, not claimed'),
   "canComplete": zod.boolean().describe('Open, you are an assignee (or the claimer) and nobody else holds the claim'),
+  "canDelegate": zod.boolean().describe('Open and you are an assignee (not blocked by another claimer) or hold admin.workflows'),
   "claimedBy": zod.union([zod.object({
   "displayName": zod.string().nullable(),
   "id": zod.string().uuid().regex(getTaskResponseClaimedByIdRegExp)
@@ -329,6 +411,10 @@ export const getTaskResponse = zod.object({
   "id": zod.string().uuid().regex(getTaskResponseCompletedByIdRegExp)
 }),zod.null()]),
   "createdAt": zod.string(),
+  "delegatedFrom": zod.union([zod.object({
+  "displayName": zod.string().nullable(),
+  "id": zod.string().uuid().regex(getTaskResponseDelegatedFromIdRegExp)
+}),zod.null()]).describe('Who delegated the task to the current assignee'),
   "document": zod.object({
   "fields": zod.record(zod.string(), zod.unknown()).describe('Metadata values by field key'),
   "id": zod.string().uuid().regex(getTaskResponseDocumentIdRegExp),
@@ -341,6 +427,14 @@ export const getTaskResponse = zod.object({
   "documentId": zod.string().uuid().regex(getTaskResponseDocumentIdRegExpOne),
   "documentName": zod.string(),
   "dueAt": zod.string().nullable().describe('SLA due date (null: none)'),
+  "escalateAt": zod.string().nullable().describe('When the escalation is (was) due'),
+  "escalatedAt": zod.string().nullable(),
+  "escalatedTo": zod.union([zod.object({
+  "displayName": zod.string().nullable(),
+  "id": zod.string().uuid().regex(getTaskResponseEscalatedToIdRegExp),
+  "type": zod.enum(['user', 'group', 'role'])
+}),zod.null()]).describe('The escalation target of an `escalate` action: it may also act on the task. For `reassign` the assignee is replaced instead'),
+  "escalationAction": zod.union([zod.enum(['remind', 'reassign', 'escalate']),zod.null()]).describe('What the escalation does (null: no escalation configured)'),
   "folderId": zod.union([zod.string().uuid().regex(getTaskResponseFolderIdRegExpOne),zod.null()]),
   "history": zod.array(zod.object({
   "actor": zod.union([zod.object({
@@ -349,7 +443,7 @@ export const getTaskResponse = zod.object({
 }),zod.null()]).describe('null for the system (auto start, cancelled sibling tasks)'),
   "at": zod.string(),
   "comment": zod.string().nullable(),
-  "kind": zod.enum(['started', 'task_created', 'task_claimed', 'task_released', 'task_completed', 'task_cancelled', 'completed', 'cancelled']),
+  "kind": zod.enum(['started', 'task_created', 'task_claimed', 'task_released', 'task_completed', 'task_cancelled', 'completed', 'cancelled', 'task_reminded', 'task_overdue', 'task_escalated', 'task_reassigned', 'task_delegated', 'external_requested', 'external_replied']),
   "outcome": zod.string().nullable(),
   "seq": zod.number().min(getTaskResponseHistoryItemSeqMin).max(getTaskResponseHistoryItemSeqMax),
   "stepKey": zod.string().nullable(),
@@ -359,7 +453,7 @@ export const getTaskResponse = zod.object({
 })),
   "id": zod.string().uuid().regex(getTaskResponseIdRegExp),
   "instanceId": zod.string().uuid().regex(getTaskResponseInstanceIdRegExp),
-  "instanceStatus": zod.enum(['running', 'completed', 'cancelled']),
+  "instanceStatus": zod.enum(['running', 'awaiting_external', 'completed', 'cancelled']),
   "outcome": zod.string().nullable(),
   "outcomes": zod.array(zod.object({
   "commentRequired": zod.boolean(),
@@ -367,6 +461,7 @@ export const getTaskResponse = zod.object({
   "label": zod.string()
 })),
   "overdue": zod.boolean(),
+  "remindAt": zod.string().nullable().describe('When the reminder is (was) due'),
   "rowVersion": zod.number().min(getTaskResponseRowVersionMin).max(getTaskResponseRowVersionMax),
   "siblings": zod.array(zod.object({
   "assignee": zod.object({
@@ -376,6 +471,7 @@ export const getTaskResponse = zod.object({
 }),
   "canClaim": zod.boolean().describe('Open, a group or role task you belong to, not claimed'),
   "canComplete": zod.boolean().describe('Open, you are an assignee (or the claimer) and nobody else holds the claim'),
+  "canDelegate": zod.boolean().describe('Open and you are an assignee (not blocked by another claimer) or hold admin.workflows'),
   "claimedBy": zod.union([zod.object({
   "displayName": zod.string().nullable(),
   "id": zod.string().uuid().regex(getTaskResponseSiblingsItemClaimedByIdRegExp)
@@ -388,9 +484,21 @@ export const getTaskResponse = zod.object({
   "id": zod.string().uuid().regex(getTaskResponseSiblingsItemCompletedByIdRegExp)
 }),zod.null()]),
   "createdAt": zod.string(),
+  "delegatedFrom": zod.union([zod.object({
+  "displayName": zod.string().nullable(),
+  "id": zod.string().uuid().regex(getTaskResponseSiblingsItemDelegatedFromIdRegExp)
+}),zod.null()]).describe('Who delegated the task to the current assignee'),
   "documentId": zod.string().uuid().regex(getTaskResponseSiblingsItemDocumentIdRegExp),
   "documentName": zod.string(),
   "dueAt": zod.string().nullable().describe('SLA due date (null: none)'),
+  "escalateAt": zod.string().nullable().describe('When the escalation is (was) due'),
+  "escalatedAt": zod.string().nullable(),
+  "escalatedTo": zod.union([zod.object({
+  "displayName": zod.string().nullable(),
+  "id": zod.string().uuid().regex(getTaskResponseSiblingsItemEscalatedToIdRegExp),
+  "type": zod.enum(['user', 'group', 'role'])
+}),zod.null()]).describe('The escalation target of an `escalate` action: it may also act on the task. For `reassign` the assignee is replaced instead'),
+  "escalationAction": zod.union([zod.enum(['remind', 'reassign', 'escalate']),zod.null()]).describe('What the escalation does (null: no escalation configured)'),
   "folderId": zod.union([zod.string().uuid().regex(getTaskResponseSiblingsItemFolderIdRegExpOne),zod.null()]),
   "id": zod.string().uuid().regex(getTaskResponseSiblingsItemIdRegExp),
   "instanceId": zod.string().uuid().regex(getTaskResponseSiblingsItemInstanceIdRegExp),
@@ -401,7 +509,9 @@ export const getTaskResponse = zod.object({
   "label": zod.string()
 })),
   "overdue": zod.boolean(),
+  "remindAt": zod.string().nullable().describe('When the reminder is (was) due'),
   "rowVersion": zod.number().min(getTaskResponseSiblingsItemRowVersionMin).max(getTaskResponseSiblingsItemRowVersionMax),
+  "slaState": zod.enum(['on_time', 'due_soon', 'overdue', 'escalated']).describe('on_time (no SLA, or plenty of time), due_soon (past the reminder point), overdue (past dueAt), escalated (the escalation fired; stays escalated)'),
   "status": zod.enum(['open', 'completed', 'cancelled']),
   "stepKey": zod.string(),
   "title": zod.string(),
@@ -411,6 +521,7 @@ export const getTaskResponse = zod.object({
   "runNo": zod.number().min(getTaskResponseSiblingsItemWorkflowRunNoMin).max(getTaskResponseSiblingsItemWorkflowRunNoMax)
 })
 })).describe('The other tasks of the same step (parallel steps)'),
+  "slaState": zod.enum(['on_time', 'due_soon', 'overdue', 'escalated']).describe('on_time (no SLA, or plenty of time), due_soon (past the reminder point), overdue (past dueAt), escalated (the escalation fired; stays escalated)'),
   "status": zod.enum(['open', 'completed', 'cancelled']),
   "stepKey": zod.string(),
   "title": zod.string(),
@@ -440,11 +551,13 @@ export const claimTaskResponseClaimedByIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[
 export const claimTaskResponseCommentsItemAuthorIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const claimTaskResponseCommentsItemIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const claimTaskResponseCompletedByIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const claimTaskResponseDelegatedFromIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const claimTaskResponseDocumentIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const claimTaskResponseDocumentVersionNoMinOne = -9007199254740991;
 export const claimTaskResponseDocumentVersionNoMaxOne = 9007199254740991;
 
 export const claimTaskResponseDocumentIdRegExpOne = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const claimTaskResponseEscalatedToIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const claimTaskResponseFolderIdRegExpOne = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const claimTaskResponseHistoryItemActorIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const claimTaskResponseHistoryItemSeqMin = -9007199254740991;
@@ -459,7 +572,9 @@ export const claimTaskResponseRowVersionMax = 9007199254740991;
 export const claimTaskResponseSiblingsItemAssigneeIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const claimTaskResponseSiblingsItemClaimedByIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const claimTaskResponseSiblingsItemCompletedByIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const claimTaskResponseSiblingsItemDelegatedFromIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const claimTaskResponseSiblingsItemDocumentIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const claimTaskResponseSiblingsItemEscalatedToIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const claimTaskResponseSiblingsItemFolderIdRegExpOne = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const claimTaskResponseSiblingsItemIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const claimTaskResponseSiblingsItemInstanceIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
@@ -482,6 +597,7 @@ export const claimTaskResponse = zod.object({
 }),
   "canClaim": zod.boolean().describe('Open, a group or role task you belong to, not claimed'),
   "canComplete": zod.boolean().describe('Open, you are an assignee (or the claimer) and nobody else holds the claim'),
+  "canDelegate": zod.boolean().describe('Open and you are an assignee (not blocked by another claimer) or hold admin.workflows'),
   "claimedBy": zod.union([zod.object({
   "displayName": zod.string().nullable(),
   "id": zod.string().uuid().regex(claimTaskResponseClaimedByIdRegExp)
@@ -503,6 +619,10 @@ export const claimTaskResponse = zod.object({
   "id": zod.string().uuid().regex(claimTaskResponseCompletedByIdRegExp)
 }),zod.null()]),
   "createdAt": zod.string(),
+  "delegatedFrom": zod.union([zod.object({
+  "displayName": zod.string().nullable(),
+  "id": zod.string().uuid().regex(claimTaskResponseDelegatedFromIdRegExp)
+}),zod.null()]).describe('Who delegated the task to the current assignee'),
   "document": zod.object({
   "fields": zod.record(zod.string(), zod.unknown()).describe('Metadata values by field key'),
   "id": zod.string().uuid().regex(claimTaskResponseDocumentIdRegExp),
@@ -515,6 +635,14 @@ export const claimTaskResponse = zod.object({
   "documentId": zod.string().uuid().regex(claimTaskResponseDocumentIdRegExpOne),
   "documentName": zod.string(),
   "dueAt": zod.string().nullable().describe('SLA due date (null: none)'),
+  "escalateAt": zod.string().nullable().describe('When the escalation is (was) due'),
+  "escalatedAt": zod.string().nullable(),
+  "escalatedTo": zod.union([zod.object({
+  "displayName": zod.string().nullable(),
+  "id": zod.string().uuid().regex(claimTaskResponseEscalatedToIdRegExp),
+  "type": zod.enum(['user', 'group', 'role'])
+}),zod.null()]).describe('The escalation target of an `escalate` action: it may also act on the task. For `reassign` the assignee is replaced instead'),
+  "escalationAction": zod.union([zod.enum(['remind', 'reassign', 'escalate']),zod.null()]).describe('What the escalation does (null: no escalation configured)'),
   "folderId": zod.union([zod.string().uuid().regex(claimTaskResponseFolderIdRegExpOne),zod.null()]),
   "history": zod.array(zod.object({
   "actor": zod.union([zod.object({
@@ -523,7 +651,7 @@ export const claimTaskResponse = zod.object({
 }),zod.null()]).describe('null for the system (auto start, cancelled sibling tasks)'),
   "at": zod.string(),
   "comment": zod.string().nullable(),
-  "kind": zod.enum(['started', 'task_created', 'task_claimed', 'task_released', 'task_completed', 'task_cancelled', 'completed', 'cancelled']),
+  "kind": zod.enum(['started', 'task_created', 'task_claimed', 'task_released', 'task_completed', 'task_cancelled', 'completed', 'cancelled', 'task_reminded', 'task_overdue', 'task_escalated', 'task_reassigned', 'task_delegated', 'external_requested', 'external_replied']),
   "outcome": zod.string().nullable(),
   "seq": zod.number().min(claimTaskResponseHistoryItemSeqMin).max(claimTaskResponseHistoryItemSeqMax),
   "stepKey": zod.string().nullable(),
@@ -533,7 +661,7 @@ export const claimTaskResponse = zod.object({
 })),
   "id": zod.string().uuid().regex(claimTaskResponseIdRegExp),
   "instanceId": zod.string().uuid().regex(claimTaskResponseInstanceIdRegExp),
-  "instanceStatus": zod.enum(['running', 'completed', 'cancelled']),
+  "instanceStatus": zod.enum(['running', 'awaiting_external', 'completed', 'cancelled']),
   "outcome": zod.string().nullable(),
   "outcomes": zod.array(zod.object({
   "commentRequired": zod.boolean(),
@@ -541,6 +669,7 @@ export const claimTaskResponse = zod.object({
   "label": zod.string()
 })),
   "overdue": zod.boolean(),
+  "remindAt": zod.string().nullable().describe('When the reminder is (was) due'),
   "rowVersion": zod.number().min(claimTaskResponseRowVersionMin).max(claimTaskResponseRowVersionMax),
   "siblings": zod.array(zod.object({
   "assignee": zod.object({
@@ -550,6 +679,7 @@ export const claimTaskResponse = zod.object({
 }),
   "canClaim": zod.boolean().describe('Open, a group or role task you belong to, not claimed'),
   "canComplete": zod.boolean().describe('Open, you are an assignee (or the claimer) and nobody else holds the claim'),
+  "canDelegate": zod.boolean().describe('Open and you are an assignee (not blocked by another claimer) or hold admin.workflows'),
   "claimedBy": zod.union([zod.object({
   "displayName": zod.string().nullable(),
   "id": zod.string().uuid().regex(claimTaskResponseSiblingsItemClaimedByIdRegExp)
@@ -562,9 +692,21 @@ export const claimTaskResponse = zod.object({
   "id": zod.string().uuid().regex(claimTaskResponseSiblingsItemCompletedByIdRegExp)
 }),zod.null()]),
   "createdAt": zod.string(),
+  "delegatedFrom": zod.union([zod.object({
+  "displayName": zod.string().nullable(),
+  "id": zod.string().uuid().regex(claimTaskResponseSiblingsItemDelegatedFromIdRegExp)
+}),zod.null()]).describe('Who delegated the task to the current assignee'),
   "documentId": zod.string().uuid().regex(claimTaskResponseSiblingsItemDocumentIdRegExp),
   "documentName": zod.string(),
   "dueAt": zod.string().nullable().describe('SLA due date (null: none)'),
+  "escalateAt": zod.string().nullable().describe('When the escalation is (was) due'),
+  "escalatedAt": zod.string().nullable(),
+  "escalatedTo": zod.union([zod.object({
+  "displayName": zod.string().nullable(),
+  "id": zod.string().uuid().regex(claimTaskResponseSiblingsItemEscalatedToIdRegExp),
+  "type": zod.enum(['user', 'group', 'role'])
+}),zod.null()]).describe('The escalation target of an `escalate` action: it may also act on the task. For `reassign` the assignee is replaced instead'),
+  "escalationAction": zod.union([zod.enum(['remind', 'reassign', 'escalate']),zod.null()]).describe('What the escalation does (null: no escalation configured)'),
   "folderId": zod.union([zod.string().uuid().regex(claimTaskResponseSiblingsItemFolderIdRegExpOne),zod.null()]),
   "id": zod.string().uuid().regex(claimTaskResponseSiblingsItemIdRegExp),
   "instanceId": zod.string().uuid().regex(claimTaskResponseSiblingsItemInstanceIdRegExp),
@@ -575,7 +717,9 @@ export const claimTaskResponse = zod.object({
   "label": zod.string()
 })),
   "overdue": zod.boolean(),
+  "remindAt": zod.string().nullable().describe('When the reminder is (was) due'),
   "rowVersion": zod.number().min(claimTaskResponseSiblingsItemRowVersionMin).max(claimTaskResponseSiblingsItemRowVersionMax),
+  "slaState": zod.enum(['on_time', 'due_soon', 'overdue', 'escalated']).describe('on_time (no SLA, or plenty of time), due_soon (past the reminder point), overdue (past dueAt), escalated (the escalation fired; stays escalated)'),
   "status": zod.enum(['open', 'completed', 'cancelled']),
   "stepKey": zod.string(),
   "title": zod.string(),
@@ -585,6 +729,7 @@ export const claimTaskResponse = zod.object({
   "runNo": zod.number().min(claimTaskResponseSiblingsItemWorkflowRunNoMin).max(claimTaskResponseSiblingsItemWorkflowRunNoMax)
 })
 })).describe('The other tasks of the same step (parallel steps)'),
+  "slaState": zod.enum(['on_time', 'due_soon', 'overdue', 'escalated']).describe('on_time (no SLA, or plenty of time), due_soon (past the reminder point), overdue (past dueAt), escalated (the escalation fired; stays escalated)'),
   "status": zod.enum(['open', 'completed', 'cancelled']),
   "stepKey": zod.string(),
   "title": zod.string(),
@@ -642,11 +787,13 @@ export const completeTaskResponseClaimedByIdRegExp = new RegExp('^([0-9a-fA-F]{8
 export const completeTaskResponseCommentsItemAuthorIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const completeTaskResponseCommentsItemIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const completeTaskResponseCompletedByIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const completeTaskResponseDelegatedFromIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const completeTaskResponseDocumentIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const completeTaskResponseDocumentVersionNoMinOne = -9007199254740991;
 export const completeTaskResponseDocumentVersionNoMaxOne = 9007199254740991;
 
 export const completeTaskResponseDocumentIdRegExpOne = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const completeTaskResponseEscalatedToIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const completeTaskResponseFolderIdRegExpOne = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const completeTaskResponseHistoryItemActorIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const completeTaskResponseHistoryItemSeqMin = -9007199254740991;
@@ -661,7 +808,9 @@ export const completeTaskResponseRowVersionMax = 9007199254740991;
 export const completeTaskResponseSiblingsItemAssigneeIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const completeTaskResponseSiblingsItemClaimedByIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const completeTaskResponseSiblingsItemCompletedByIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const completeTaskResponseSiblingsItemDelegatedFromIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const completeTaskResponseSiblingsItemDocumentIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const completeTaskResponseSiblingsItemEscalatedToIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const completeTaskResponseSiblingsItemFolderIdRegExpOne = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const completeTaskResponseSiblingsItemIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const completeTaskResponseSiblingsItemInstanceIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
@@ -684,6 +833,7 @@ export const completeTaskResponse = zod.object({
 }),
   "canClaim": zod.boolean().describe('Open, a group or role task you belong to, not claimed'),
   "canComplete": zod.boolean().describe('Open, you are an assignee (or the claimer) and nobody else holds the claim'),
+  "canDelegate": zod.boolean().describe('Open and you are an assignee (not blocked by another claimer) or hold admin.workflows'),
   "claimedBy": zod.union([zod.object({
   "displayName": zod.string().nullable(),
   "id": zod.string().uuid().regex(completeTaskResponseClaimedByIdRegExp)
@@ -705,6 +855,10 @@ export const completeTaskResponse = zod.object({
   "id": zod.string().uuid().regex(completeTaskResponseCompletedByIdRegExp)
 }),zod.null()]),
   "createdAt": zod.string(),
+  "delegatedFrom": zod.union([zod.object({
+  "displayName": zod.string().nullable(),
+  "id": zod.string().uuid().regex(completeTaskResponseDelegatedFromIdRegExp)
+}),zod.null()]).describe('Who delegated the task to the current assignee'),
   "document": zod.object({
   "fields": zod.record(zod.string(), zod.unknown()).describe('Metadata values by field key'),
   "id": zod.string().uuid().regex(completeTaskResponseDocumentIdRegExp),
@@ -717,6 +871,14 @@ export const completeTaskResponse = zod.object({
   "documentId": zod.string().uuid().regex(completeTaskResponseDocumentIdRegExpOne),
   "documentName": zod.string(),
   "dueAt": zod.string().nullable().describe('SLA due date (null: none)'),
+  "escalateAt": zod.string().nullable().describe('When the escalation is (was) due'),
+  "escalatedAt": zod.string().nullable(),
+  "escalatedTo": zod.union([zod.object({
+  "displayName": zod.string().nullable(),
+  "id": zod.string().uuid().regex(completeTaskResponseEscalatedToIdRegExp),
+  "type": zod.enum(['user', 'group', 'role'])
+}),zod.null()]).describe('The escalation target of an `escalate` action: it may also act on the task. For `reassign` the assignee is replaced instead'),
+  "escalationAction": zod.union([zod.enum(['remind', 'reassign', 'escalate']),zod.null()]).describe('What the escalation does (null: no escalation configured)'),
   "folderId": zod.union([zod.string().uuid().regex(completeTaskResponseFolderIdRegExpOne),zod.null()]),
   "history": zod.array(zod.object({
   "actor": zod.union([zod.object({
@@ -725,7 +887,7 @@ export const completeTaskResponse = zod.object({
 }),zod.null()]).describe('null for the system (auto start, cancelled sibling tasks)'),
   "at": zod.string(),
   "comment": zod.string().nullable(),
-  "kind": zod.enum(['started', 'task_created', 'task_claimed', 'task_released', 'task_completed', 'task_cancelled', 'completed', 'cancelled']),
+  "kind": zod.enum(['started', 'task_created', 'task_claimed', 'task_released', 'task_completed', 'task_cancelled', 'completed', 'cancelled', 'task_reminded', 'task_overdue', 'task_escalated', 'task_reassigned', 'task_delegated', 'external_requested', 'external_replied']),
   "outcome": zod.string().nullable(),
   "seq": zod.number().min(completeTaskResponseHistoryItemSeqMin).max(completeTaskResponseHistoryItemSeqMax),
   "stepKey": zod.string().nullable(),
@@ -735,7 +897,7 @@ export const completeTaskResponse = zod.object({
 })),
   "id": zod.string().uuid().regex(completeTaskResponseIdRegExp),
   "instanceId": zod.string().uuid().regex(completeTaskResponseInstanceIdRegExp),
-  "instanceStatus": zod.enum(['running', 'completed', 'cancelled']),
+  "instanceStatus": zod.enum(['running', 'awaiting_external', 'completed', 'cancelled']),
   "outcome": zod.string().nullable(),
   "outcomes": zod.array(zod.object({
   "commentRequired": zod.boolean(),
@@ -743,6 +905,7 @@ export const completeTaskResponse = zod.object({
   "label": zod.string()
 })),
   "overdue": zod.boolean(),
+  "remindAt": zod.string().nullable().describe('When the reminder is (was) due'),
   "rowVersion": zod.number().min(completeTaskResponseRowVersionMin).max(completeTaskResponseRowVersionMax),
   "siblings": zod.array(zod.object({
   "assignee": zod.object({
@@ -752,6 +915,7 @@ export const completeTaskResponse = zod.object({
 }),
   "canClaim": zod.boolean().describe('Open, a group or role task you belong to, not claimed'),
   "canComplete": zod.boolean().describe('Open, you are an assignee (or the claimer) and nobody else holds the claim'),
+  "canDelegate": zod.boolean().describe('Open and you are an assignee (not blocked by another claimer) or hold admin.workflows'),
   "claimedBy": zod.union([zod.object({
   "displayName": zod.string().nullable(),
   "id": zod.string().uuid().regex(completeTaskResponseSiblingsItemClaimedByIdRegExp)
@@ -764,9 +928,21 @@ export const completeTaskResponse = zod.object({
   "id": zod.string().uuid().regex(completeTaskResponseSiblingsItemCompletedByIdRegExp)
 }),zod.null()]),
   "createdAt": zod.string(),
+  "delegatedFrom": zod.union([zod.object({
+  "displayName": zod.string().nullable(),
+  "id": zod.string().uuid().regex(completeTaskResponseSiblingsItemDelegatedFromIdRegExp)
+}),zod.null()]).describe('Who delegated the task to the current assignee'),
   "documentId": zod.string().uuid().regex(completeTaskResponseSiblingsItemDocumentIdRegExp),
   "documentName": zod.string(),
   "dueAt": zod.string().nullable().describe('SLA due date (null: none)'),
+  "escalateAt": zod.string().nullable().describe('When the escalation is (was) due'),
+  "escalatedAt": zod.string().nullable(),
+  "escalatedTo": zod.union([zod.object({
+  "displayName": zod.string().nullable(),
+  "id": zod.string().uuid().regex(completeTaskResponseSiblingsItemEscalatedToIdRegExp),
+  "type": zod.enum(['user', 'group', 'role'])
+}),zod.null()]).describe('The escalation target of an `escalate` action: it may also act on the task. For `reassign` the assignee is replaced instead'),
+  "escalationAction": zod.union([zod.enum(['remind', 'reassign', 'escalate']),zod.null()]).describe('What the escalation does (null: no escalation configured)'),
   "folderId": zod.union([zod.string().uuid().regex(completeTaskResponseSiblingsItemFolderIdRegExpOne),zod.null()]),
   "id": zod.string().uuid().regex(completeTaskResponseSiblingsItemIdRegExp),
   "instanceId": zod.string().uuid().regex(completeTaskResponseSiblingsItemInstanceIdRegExp),
@@ -777,7 +953,9 @@ export const completeTaskResponse = zod.object({
   "label": zod.string()
 })),
   "overdue": zod.boolean(),
+  "remindAt": zod.string().nullable().describe('When the reminder is (was) due'),
   "rowVersion": zod.number().min(completeTaskResponseSiblingsItemRowVersionMin).max(completeTaskResponseSiblingsItemRowVersionMax),
+  "slaState": zod.enum(['on_time', 'due_soon', 'overdue', 'escalated']).describe('on_time (no SLA, or plenty of time), due_soon (past the reminder point), overdue (past dueAt), escalated (the escalation fired; stays escalated)'),
   "status": zod.enum(['open', 'completed', 'cancelled']),
   "stepKey": zod.string(),
   "title": zod.string(),
@@ -787,6 +965,7 @@ export const completeTaskResponse = zod.object({
   "runNo": zod.number().min(completeTaskResponseSiblingsItemWorkflowRunNoMin).max(completeTaskResponseSiblingsItemWorkflowRunNoMax)
 })
 })).describe('The other tasks of the same step (parallel steps)'),
+  "slaState": zod.enum(['on_time', 'due_soon', 'overdue', 'escalated']).describe('on_time (no SLA, or plenty of time), due_soon (past the reminder point), overdue (past dueAt), escalated (the escalation fired; stays escalated)'),
   "status": zod.enum(['open', 'completed', 'cancelled']),
   "stepKey": zod.string(),
   "title": zod.string(),
@@ -794,6 +973,106 @@ export const completeTaskResponse = zod.object({
   "key": zod.string(),
   "name": zod.string(),
   "runNo": zod.number().min(completeTaskResponseWorkflowRunNoMin).max(completeTaskResponseWorkflowRunNoMax)
+})
+})
+
+/**
+ * @summary Hand an open task to another user: an assignee or escalation target (not while someone else holds the claim), or admin.workflows. The target must be an active user other than the current assignee (400 unknown user, 422 DELEGATE_NOT_ELIGIBLE). They are notified and get read access to the document until the task closes. Answers with the Task (the caller may lose access to the document)
+ */
+export const delegateTaskPathIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+
+
+export const delegateTaskParams = zod.object({
+  "id": zod.string().uuid().regex(delegateTaskPathIdRegExp)
+})
+
+export const delegateTaskHeader = zod.object({
+  "If-Match": zod.string().optional().describe('ETag of the task, W\/\"<rowVersion>\"; checked when sent')
+})
+
+export const delegateTaskBodyCommentMax = 1000;
+
+export const delegateTaskBodyToUserIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+
+
+export const delegateTaskBody = zod.object({
+  "comment": zod.string().max(delegateTaskBodyCommentMax).optional(),
+  "toUserId": zod.string().uuid().regex(delegateTaskBodyToUserIdRegExp)
+})
+
+export const delegateTaskResponseAssigneeIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const delegateTaskResponseClaimedByIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const delegateTaskResponseCompletedByIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const delegateTaskResponseDelegatedFromIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const delegateTaskResponseDocumentIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const delegateTaskResponseEscalatedToIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const delegateTaskResponseFolderIdRegExpOne = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const delegateTaskResponseIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const delegateTaskResponseInstanceIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const delegateTaskResponseRowVersionMin = -9007199254740991;
+export const delegateTaskResponseRowVersionMax = 9007199254740991;
+
+export const delegateTaskResponseWorkflowRunNoMin = -9007199254740991;
+export const delegateTaskResponseWorkflowRunNoMax = 9007199254740991;
+
+
+
+export const delegateTaskResponse = zod.object({
+  "assignee": zod.object({
+  "displayName": zod.string().nullable(),
+  "id": zod.string().uuid().regex(delegateTaskResponseAssigneeIdRegExp),
+  "type": zod.enum(['user', 'group', 'role'])
+}),
+  "canClaim": zod.boolean().describe('Open, a group or role task you belong to, not claimed'),
+  "canComplete": zod.boolean().describe('Open, you are an assignee (or the claimer) and nobody else holds the claim'),
+  "canDelegate": zod.boolean().describe('Open and you are an assignee (not blocked by another claimer) or hold admin.workflows'),
+  "claimedBy": zod.union([zod.object({
+  "displayName": zod.string().nullable(),
+  "id": zod.string().uuid().regex(delegateTaskResponseClaimedByIdRegExp)
+}),zod.null()]),
+  "claimedByMe": zod.boolean(),
+  "comment": zod.string().nullable().describe('The comment given on completion'),
+  "completedAt": zod.string().nullable(),
+  "completedBy": zod.union([zod.object({
+  "displayName": zod.string().nullable(),
+  "id": zod.string().uuid().regex(delegateTaskResponseCompletedByIdRegExp)
+}),zod.null()]),
+  "createdAt": zod.string(),
+  "delegatedFrom": zod.union([zod.object({
+  "displayName": zod.string().nullable(),
+  "id": zod.string().uuid().regex(delegateTaskResponseDelegatedFromIdRegExp)
+}),zod.null()]).describe('Who delegated the task to the current assignee'),
+  "documentId": zod.string().uuid().regex(delegateTaskResponseDocumentIdRegExp),
+  "documentName": zod.string(),
+  "dueAt": zod.string().nullable().describe('SLA due date (null: none)'),
+  "escalateAt": zod.string().nullable().describe('When the escalation is (was) due'),
+  "escalatedAt": zod.string().nullable(),
+  "escalatedTo": zod.union([zod.object({
+  "displayName": zod.string().nullable(),
+  "id": zod.string().uuid().regex(delegateTaskResponseEscalatedToIdRegExp),
+  "type": zod.enum(['user', 'group', 'role'])
+}),zod.null()]).describe('The escalation target of an `escalate` action: it may also act on the task. For `reassign` the assignee is replaced instead'),
+  "escalationAction": zod.union([zod.enum(['remind', 'reassign', 'escalate']),zod.null()]).describe('What the escalation does (null: no escalation configured)'),
+  "folderId": zod.union([zod.string().uuid().regex(delegateTaskResponseFolderIdRegExpOne),zod.null()]),
+  "id": zod.string().uuid().regex(delegateTaskResponseIdRegExp),
+  "instanceId": zod.string().uuid().regex(delegateTaskResponseInstanceIdRegExp),
+  "outcome": zod.string().nullable(),
+  "outcomes": zod.array(zod.object({
+  "commentRequired": zod.boolean(),
+  "key": zod.string(),
+  "label": zod.string()
+})),
+  "overdue": zod.boolean(),
+  "remindAt": zod.string().nullable().describe('When the reminder is (was) due'),
+  "rowVersion": zod.number().min(delegateTaskResponseRowVersionMin).max(delegateTaskResponseRowVersionMax),
+  "slaState": zod.enum(['on_time', 'due_soon', 'overdue', 'escalated']).describe('on_time (no SLA, or plenty of time), due_soon (past the reminder point), overdue (past dueAt), escalated (the escalation fired; stays escalated)'),
+  "status": zod.enum(['open', 'completed', 'cancelled']),
+  "stepKey": zod.string(),
+  "title": zod.string(),
+  "workflow": zod.object({
+  "key": zod.string(),
+  "name": zod.string(),
+  "runNo": zod.number().min(delegateTaskResponseWorkflowRunNoMin).max(delegateTaskResponseWorkflowRunNoMax)
 })
 })
 
@@ -816,11 +1095,13 @@ export const releaseTaskResponseClaimedByIdRegExp = new RegExp('^([0-9a-fA-F]{8}
 export const releaseTaskResponseCommentsItemAuthorIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const releaseTaskResponseCommentsItemIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const releaseTaskResponseCompletedByIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const releaseTaskResponseDelegatedFromIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const releaseTaskResponseDocumentIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const releaseTaskResponseDocumentVersionNoMinOne = -9007199254740991;
 export const releaseTaskResponseDocumentVersionNoMaxOne = 9007199254740991;
 
 export const releaseTaskResponseDocumentIdRegExpOne = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const releaseTaskResponseEscalatedToIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const releaseTaskResponseFolderIdRegExpOne = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const releaseTaskResponseHistoryItemActorIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const releaseTaskResponseHistoryItemSeqMin = -9007199254740991;
@@ -835,7 +1116,9 @@ export const releaseTaskResponseRowVersionMax = 9007199254740991;
 export const releaseTaskResponseSiblingsItemAssigneeIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const releaseTaskResponseSiblingsItemClaimedByIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const releaseTaskResponseSiblingsItemCompletedByIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const releaseTaskResponseSiblingsItemDelegatedFromIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const releaseTaskResponseSiblingsItemDocumentIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const releaseTaskResponseSiblingsItemEscalatedToIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const releaseTaskResponseSiblingsItemFolderIdRegExpOne = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const releaseTaskResponseSiblingsItemIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const releaseTaskResponseSiblingsItemInstanceIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
@@ -858,6 +1141,7 @@ export const releaseTaskResponse = zod.object({
 }),
   "canClaim": zod.boolean().describe('Open, a group or role task you belong to, not claimed'),
   "canComplete": zod.boolean().describe('Open, you are an assignee (or the claimer) and nobody else holds the claim'),
+  "canDelegate": zod.boolean().describe('Open and you are an assignee (not blocked by another claimer) or hold admin.workflows'),
   "claimedBy": zod.union([zod.object({
   "displayName": zod.string().nullable(),
   "id": zod.string().uuid().regex(releaseTaskResponseClaimedByIdRegExp)
@@ -879,6 +1163,10 @@ export const releaseTaskResponse = zod.object({
   "id": zod.string().uuid().regex(releaseTaskResponseCompletedByIdRegExp)
 }),zod.null()]),
   "createdAt": zod.string(),
+  "delegatedFrom": zod.union([zod.object({
+  "displayName": zod.string().nullable(),
+  "id": zod.string().uuid().regex(releaseTaskResponseDelegatedFromIdRegExp)
+}),zod.null()]).describe('Who delegated the task to the current assignee'),
   "document": zod.object({
   "fields": zod.record(zod.string(), zod.unknown()).describe('Metadata values by field key'),
   "id": zod.string().uuid().regex(releaseTaskResponseDocumentIdRegExp),
@@ -891,6 +1179,14 @@ export const releaseTaskResponse = zod.object({
   "documentId": zod.string().uuid().regex(releaseTaskResponseDocumentIdRegExpOne),
   "documentName": zod.string(),
   "dueAt": zod.string().nullable().describe('SLA due date (null: none)'),
+  "escalateAt": zod.string().nullable().describe('When the escalation is (was) due'),
+  "escalatedAt": zod.string().nullable(),
+  "escalatedTo": zod.union([zod.object({
+  "displayName": zod.string().nullable(),
+  "id": zod.string().uuid().regex(releaseTaskResponseEscalatedToIdRegExp),
+  "type": zod.enum(['user', 'group', 'role'])
+}),zod.null()]).describe('The escalation target of an `escalate` action: it may also act on the task. For `reassign` the assignee is replaced instead'),
+  "escalationAction": zod.union([zod.enum(['remind', 'reassign', 'escalate']),zod.null()]).describe('What the escalation does (null: no escalation configured)'),
   "folderId": zod.union([zod.string().uuid().regex(releaseTaskResponseFolderIdRegExpOne),zod.null()]),
   "history": zod.array(zod.object({
   "actor": zod.union([zod.object({
@@ -899,7 +1195,7 @@ export const releaseTaskResponse = zod.object({
 }),zod.null()]).describe('null for the system (auto start, cancelled sibling tasks)'),
   "at": zod.string(),
   "comment": zod.string().nullable(),
-  "kind": zod.enum(['started', 'task_created', 'task_claimed', 'task_released', 'task_completed', 'task_cancelled', 'completed', 'cancelled']),
+  "kind": zod.enum(['started', 'task_created', 'task_claimed', 'task_released', 'task_completed', 'task_cancelled', 'completed', 'cancelled', 'task_reminded', 'task_overdue', 'task_escalated', 'task_reassigned', 'task_delegated', 'external_requested', 'external_replied']),
   "outcome": zod.string().nullable(),
   "seq": zod.number().min(releaseTaskResponseHistoryItemSeqMin).max(releaseTaskResponseHistoryItemSeqMax),
   "stepKey": zod.string().nullable(),
@@ -909,7 +1205,7 @@ export const releaseTaskResponse = zod.object({
 })),
   "id": zod.string().uuid().regex(releaseTaskResponseIdRegExp),
   "instanceId": zod.string().uuid().regex(releaseTaskResponseInstanceIdRegExp),
-  "instanceStatus": zod.enum(['running', 'completed', 'cancelled']),
+  "instanceStatus": zod.enum(['running', 'awaiting_external', 'completed', 'cancelled']),
   "outcome": zod.string().nullable(),
   "outcomes": zod.array(zod.object({
   "commentRequired": zod.boolean(),
@@ -917,6 +1213,7 @@ export const releaseTaskResponse = zod.object({
   "label": zod.string()
 })),
   "overdue": zod.boolean(),
+  "remindAt": zod.string().nullable().describe('When the reminder is (was) due'),
   "rowVersion": zod.number().min(releaseTaskResponseRowVersionMin).max(releaseTaskResponseRowVersionMax),
   "siblings": zod.array(zod.object({
   "assignee": zod.object({
@@ -926,6 +1223,7 @@ export const releaseTaskResponse = zod.object({
 }),
   "canClaim": zod.boolean().describe('Open, a group or role task you belong to, not claimed'),
   "canComplete": zod.boolean().describe('Open, you are an assignee (or the claimer) and nobody else holds the claim'),
+  "canDelegate": zod.boolean().describe('Open and you are an assignee (not blocked by another claimer) or hold admin.workflows'),
   "claimedBy": zod.union([zod.object({
   "displayName": zod.string().nullable(),
   "id": zod.string().uuid().regex(releaseTaskResponseSiblingsItemClaimedByIdRegExp)
@@ -938,9 +1236,21 @@ export const releaseTaskResponse = zod.object({
   "id": zod.string().uuid().regex(releaseTaskResponseSiblingsItemCompletedByIdRegExp)
 }),zod.null()]),
   "createdAt": zod.string(),
+  "delegatedFrom": zod.union([zod.object({
+  "displayName": zod.string().nullable(),
+  "id": zod.string().uuid().regex(releaseTaskResponseSiblingsItemDelegatedFromIdRegExp)
+}),zod.null()]).describe('Who delegated the task to the current assignee'),
   "documentId": zod.string().uuid().regex(releaseTaskResponseSiblingsItemDocumentIdRegExp),
   "documentName": zod.string(),
   "dueAt": zod.string().nullable().describe('SLA due date (null: none)'),
+  "escalateAt": zod.string().nullable().describe('When the escalation is (was) due'),
+  "escalatedAt": zod.string().nullable(),
+  "escalatedTo": zod.union([zod.object({
+  "displayName": zod.string().nullable(),
+  "id": zod.string().uuid().regex(releaseTaskResponseSiblingsItemEscalatedToIdRegExp),
+  "type": zod.enum(['user', 'group', 'role'])
+}),zod.null()]).describe('The escalation target of an `escalate` action: it may also act on the task. For `reassign` the assignee is replaced instead'),
+  "escalationAction": zod.union([zod.enum(['remind', 'reassign', 'escalate']),zod.null()]).describe('What the escalation does (null: no escalation configured)'),
   "folderId": zod.union([zod.string().uuid().regex(releaseTaskResponseSiblingsItemFolderIdRegExpOne),zod.null()]),
   "id": zod.string().uuid().regex(releaseTaskResponseSiblingsItemIdRegExp),
   "instanceId": zod.string().uuid().regex(releaseTaskResponseSiblingsItemInstanceIdRegExp),
@@ -951,7 +1261,9 @@ export const releaseTaskResponse = zod.object({
   "label": zod.string()
 })),
   "overdue": zod.boolean(),
+  "remindAt": zod.string().nullable().describe('When the reminder is (was) due'),
   "rowVersion": zod.number().min(releaseTaskResponseSiblingsItemRowVersionMin).max(releaseTaskResponseSiblingsItemRowVersionMax),
+  "slaState": zod.enum(['on_time', 'due_soon', 'overdue', 'escalated']).describe('on_time (no SLA, or plenty of time), due_soon (past the reminder point), overdue (past dueAt), escalated (the escalation fired; stays escalated)'),
   "status": zod.enum(['open', 'completed', 'cancelled']),
   "stepKey": zod.string(),
   "title": zod.string(),
@@ -961,6 +1273,7 @@ export const releaseTaskResponse = zod.object({
   "runNo": zod.number().min(releaseTaskResponseSiblingsItemWorkflowRunNoMin).max(releaseTaskResponseSiblingsItemWorkflowRunNoMax)
 })
 })).describe('The other tasks of the same step (parallel steps)'),
+  "slaState": zod.enum(['on_time', 'due_soon', 'overdue', 'escalated']).describe('on_time (no SLA, or plenty of time), due_soon (past the reminder point), overdue (past dueAt), escalated (the escalation fired; stays escalated)'),
   "status": zod.enum(['open', 'completed', 'cancelled']),
   "stepKey": zod.string(),
   "title": zod.string(),
@@ -1209,6 +1522,7 @@ export const cancelWorkflowBody = zod.object({
   "reason": zod.string().max(cancelWorkflowBodyReasonMax).optional()
 })
 
+export const cancelWorkflowResponseAwaitingRequestIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const cancelWorkflowResponseDefVersionMin = -9007199254740991;
 export const cancelWorkflowResponseDefVersionMax = 9007199254740991;
 
@@ -1229,7 +1543,9 @@ export const cancelWorkflowResponseStartedByIdRegExp = new RegExp('^([0-9a-fA-F]
 export const cancelWorkflowResponseTasksItemAssigneeIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const cancelWorkflowResponseTasksItemClaimedByIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const cancelWorkflowResponseTasksItemCompletedByIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const cancelWorkflowResponseTasksItemDelegatedFromIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const cancelWorkflowResponseTasksItemDocumentIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const cancelWorkflowResponseTasksItemEscalatedToIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const cancelWorkflowResponseTasksItemFolderIdRegExpOne = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const cancelWorkflowResponseTasksItemIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const cancelWorkflowResponseTasksItemInstanceIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
@@ -1242,6 +1558,11 @@ export const cancelWorkflowResponseTasksItemWorkflowRunNoMax = 9007199254740991;
 
 
 export const cancelWorkflowResponse = zod.object({
+  "awaiting": zod.union([zod.object({
+  "connector": zod.string(),
+  "requestId": zod.string().uuid().regex(cancelWorkflowResponseAwaitingRequestIdRegExp),
+  "requestedAt": zod.string()
+}),zod.null()]).describe('Set while status is awaiting_external'),
   "canCancel": zod.boolean(),
   "currentStep": zod.union([zod.object({
   "key": zod.string(),
@@ -1259,7 +1580,7 @@ export const cancelWorkflowResponse = zod.object({
 }),zod.null()]).describe('null for the system (auto start, cancelled sibling tasks)'),
   "at": zod.string(),
   "comment": zod.string().nullable(),
-  "kind": zod.enum(['started', 'task_created', 'task_claimed', 'task_released', 'task_completed', 'task_cancelled', 'completed', 'cancelled']),
+  "kind": zod.enum(['started', 'task_created', 'task_claimed', 'task_released', 'task_completed', 'task_cancelled', 'completed', 'cancelled', 'task_reminded', 'task_overdue', 'task_escalated', 'task_reassigned', 'task_delegated', 'external_requested', 'external_replied']),
   "outcome": zod.string().nullable(),
   "seq": zod.number().min(cancelWorkflowResponseHistoryItemSeqMin).max(cancelWorkflowResponseHistoryItemSeqMax),
   "stepKey": zod.string().nullable(),
@@ -1277,7 +1598,7 @@ export const cancelWorkflowResponse = zod.object({
   "displayName": zod.string().nullable(),
   "id": zod.string().uuid().regex(cancelWorkflowResponseStartedByIdRegExp)
 }),zod.null()]),
-  "status": zod.enum(['running', 'completed', 'cancelled']),
+  "status": zod.enum(['running', 'awaiting_external', 'completed', 'cancelled']),
   "tasks": zod.array(zod.object({
   "assignee": zod.object({
   "displayName": zod.string().nullable(),
@@ -1286,6 +1607,7 @@ export const cancelWorkflowResponse = zod.object({
 }),
   "canClaim": zod.boolean().describe('Open, a group or role task you belong to, not claimed'),
   "canComplete": zod.boolean().describe('Open, you are an assignee (or the claimer) and nobody else holds the claim'),
+  "canDelegate": zod.boolean().describe('Open and you are an assignee (not blocked by another claimer) or hold admin.workflows'),
   "claimedBy": zod.union([zod.object({
   "displayName": zod.string().nullable(),
   "id": zod.string().uuid().regex(cancelWorkflowResponseTasksItemClaimedByIdRegExp)
@@ -1298,9 +1620,21 @@ export const cancelWorkflowResponse = zod.object({
   "id": zod.string().uuid().regex(cancelWorkflowResponseTasksItemCompletedByIdRegExp)
 }),zod.null()]),
   "createdAt": zod.string(),
+  "delegatedFrom": zod.union([zod.object({
+  "displayName": zod.string().nullable(),
+  "id": zod.string().uuid().regex(cancelWorkflowResponseTasksItemDelegatedFromIdRegExp)
+}),zod.null()]).describe('Who delegated the task to the current assignee'),
   "documentId": zod.string().uuid().regex(cancelWorkflowResponseTasksItemDocumentIdRegExp),
   "documentName": zod.string(),
   "dueAt": zod.string().nullable().describe('SLA due date (null: none)'),
+  "escalateAt": zod.string().nullable().describe('When the escalation is (was) due'),
+  "escalatedAt": zod.string().nullable(),
+  "escalatedTo": zod.union([zod.object({
+  "displayName": zod.string().nullable(),
+  "id": zod.string().uuid().regex(cancelWorkflowResponseTasksItemEscalatedToIdRegExp),
+  "type": zod.enum(['user', 'group', 'role'])
+}),zod.null()]).describe('The escalation target of an `escalate` action: it may also act on the task. For `reassign` the assignee is replaced instead'),
+  "escalationAction": zod.union([zod.enum(['remind', 'reassign', 'escalate']),zod.null()]).describe('What the escalation does (null: no escalation configured)'),
   "folderId": zod.union([zod.string().uuid().regex(cancelWorkflowResponseTasksItemFolderIdRegExpOne),zod.null()]),
   "id": zod.string().uuid().regex(cancelWorkflowResponseTasksItemIdRegExp),
   "instanceId": zod.string().uuid().regex(cancelWorkflowResponseTasksItemInstanceIdRegExp),
@@ -1311,7 +1645,9 @@ export const cancelWorkflowResponse = zod.object({
   "label": zod.string()
 })),
   "overdue": zod.boolean(),
+  "remindAt": zod.string().nullable().describe('When the reminder is (was) due'),
   "rowVersion": zod.number().min(cancelWorkflowResponseTasksItemRowVersionMin).max(cancelWorkflowResponseTasksItemRowVersionMax),
+  "slaState": zod.enum(['on_time', 'due_soon', 'overdue', 'escalated']).describe('on_time (no SLA, or plenty of time), due_soon (past the reminder point), overdue (past dueAt), escalated (the escalation fired; stays escalated)'),
   "status": zod.enum(['open', 'completed', 'cancelled']),
   "stepKey": zod.string(),
   "title": zod.string(),
@@ -1319,6 +1655,162 @@ export const cancelWorkflowResponse = zod.object({
   "key": zod.string(),
   "name": zod.string(),
   "runNo": zod.number().min(cancelWorkflowResponseTasksItemWorkflowRunNoMin).max(cancelWorkflowResponseTasksItemWorkflowRunNoMax)
+})
+})).describe('Tasks of the instance, oldest first (open ones are the current step)')
+})
+
+/**
+ * @summary Answer the external request of a workflow that is `awaiting_external` (the `workflow.connector_requested` event carries `requestId`): the workflow continues on `ok`, or follows the step's onError route on `error`. admin.workflows or START_WORKFLOW on the document. 409 WORKFLOW_NOT_AWAITING (not waiting, or a stale requestId), 400 when an error reply has no onError route
+ */
+export const replyToWorkflowConnectorPathIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+
+
+export const replyToWorkflowConnectorParams = zod.object({
+  "id": zod.string().uuid().regex(replyToWorkflowConnectorPathIdRegExp)
+})
+
+export const replyToWorkflowConnectorBodyRequestIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+
+
+export const replyToWorkflowConnectorBody = zod.object({
+  "data": zod.record(zod.string(), zod.unknown()).optional().describe('Free JSON stored in the history'),
+  "requestId": zod.string().uuid().regex(replyToWorkflowConnectorBodyRequestIdRegExp).optional().describe('The request being answered (from the connector_requested event); checked when sent'),
+  "result": zod.enum(['ok', 'error'])
+})
+
+export const replyToWorkflowConnectorResponseAwaitingRequestIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const replyToWorkflowConnectorResponseDefVersionMin = -9007199254740991;
+export const replyToWorkflowConnectorResponseDefVersionMax = 9007199254740991;
+
+export const replyToWorkflowConnectorResponseDocumentIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const replyToWorkflowConnectorResponseHistoryItemActorIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const replyToWorkflowConnectorResponseHistoryItemSeqMin = -9007199254740991;
+export const replyToWorkflowConnectorResponseHistoryItemSeqMax = 9007199254740991;
+
+export const replyToWorkflowConnectorResponseHistoryItemTaskIdRegExpOne = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const replyToWorkflowConnectorResponseIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const replyToWorkflowConnectorResponseRowVersionMin = -9007199254740991;
+export const replyToWorkflowConnectorResponseRowVersionMax = 9007199254740991;
+
+export const replyToWorkflowConnectorResponseRunNoMin = -9007199254740991;
+export const replyToWorkflowConnectorResponseRunNoMax = 9007199254740991;
+
+export const replyToWorkflowConnectorResponseStartedByIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const replyToWorkflowConnectorResponseTasksItemAssigneeIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const replyToWorkflowConnectorResponseTasksItemClaimedByIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const replyToWorkflowConnectorResponseTasksItemCompletedByIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const replyToWorkflowConnectorResponseTasksItemDelegatedFromIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const replyToWorkflowConnectorResponseTasksItemDocumentIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const replyToWorkflowConnectorResponseTasksItemEscalatedToIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const replyToWorkflowConnectorResponseTasksItemFolderIdRegExpOne = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const replyToWorkflowConnectorResponseTasksItemIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const replyToWorkflowConnectorResponseTasksItemInstanceIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const replyToWorkflowConnectorResponseTasksItemRowVersionMin = -9007199254740991;
+export const replyToWorkflowConnectorResponseTasksItemRowVersionMax = 9007199254740991;
+
+export const replyToWorkflowConnectorResponseTasksItemWorkflowRunNoMin = -9007199254740991;
+export const replyToWorkflowConnectorResponseTasksItemWorkflowRunNoMax = 9007199254740991;
+
+
+
+export const replyToWorkflowConnectorResponse = zod.object({
+  "awaiting": zod.union([zod.object({
+  "connector": zod.string(),
+  "requestId": zod.string().uuid().regex(replyToWorkflowConnectorResponseAwaitingRequestIdRegExp),
+  "requestedAt": zod.string()
+}),zod.null()]).describe('Set while status is awaiting_external'),
+  "canCancel": zod.boolean(),
+  "currentStep": zod.union([zod.object({
+  "key": zod.string(),
+  "name": zod.string()
+}),zod.null()]),
+  "defKey": zod.string(),
+  "defName": zod.string(),
+  "defVersion": zod.number().min(replyToWorkflowConnectorResponseDefVersionMin).max(replyToWorkflowConnectorResponseDefVersionMax),
+  "documentId": zod.string().uuid().regex(replyToWorkflowConnectorResponseDocumentIdRegExp),
+  "endedAt": zod.string().nullable(),
+  "history": zod.array(zod.object({
+  "actor": zod.union([zod.object({
+  "displayName": zod.string().nullable(),
+  "id": zod.string().uuid().regex(replyToWorkflowConnectorResponseHistoryItemActorIdRegExp)
+}),zod.null()]).describe('null for the system (auto start, cancelled sibling tasks)'),
+  "at": zod.string(),
+  "comment": zod.string().nullable(),
+  "kind": zod.enum(['started', 'task_created', 'task_claimed', 'task_released', 'task_completed', 'task_cancelled', 'completed', 'cancelled', 'task_reminded', 'task_overdue', 'task_escalated', 'task_reassigned', 'task_delegated', 'external_requested', 'external_replied']),
+  "outcome": zod.string().nullable(),
+  "seq": zod.number().min(replyToWorkflowConnectorResponseHistoryItemSeqMin).max(replyToWorkflowConnectorResponseHistoryItemSeqMax),
+  "stepKey": zod.string().nullable(),
+  "stepName": zod.string().nullable(),
+  "taskId": zod.union([zod.string().uuid().regex(replyToWorkflowConnectorResponseHistoryItemTaskIdRegExpOne),zod.null()]),
+  "taskTitle": zod.string().nullable()
+})),
+  "id": zod.string().uuid().regex(replyToWorkflowConnectorResponseIdRegExp),
+  "result": zod.union([zod.enum(['approved', 'rejected']),zod.null()]),
+  "rowVersion": zod.number().min(replyToWorkflowConnectorResponseRowVersionMin).max(replyToWorkflowConnectorResponseRowVersionMax),
+  "runNo": zod.number().min(replyToWorkflowConnectorResponseRunNoMin).max(replyToWorkflowConnectorResponseRunNoMax),
+  "startMode": zod.enum(['auto', 'manual']),
+  "startedAt": zod.string(),
+  "startedBy": zod.union([zod.object({
+  "displayName": zod.string().nullable(),
+  "id": zod.string().uuid().regex(replyToWorkflowConnectorResponseStartedByIdRegExp)
+}),zod.null()]),
+  "status": zod.enum(['running', 'awaiting_external', 'completed', 'cancelled']),
+  "tasks": zod.array(zod.object({
+  "assignee": zod.object({
+  "displayName": zod.string().nullable(),
+  "id": zod.string().uuid().regex(replyToWorkflowConnectorResponseTasksItemAssigneeIdRegExp),
+  "type": zod.enum(['user', 'group', 'role'])
+}),
+  "canClaim": zod.boolean().describe('Open, a group or role task you belong to, not claimed'),
+  "canComplete": zod.boolean().describe('Open, you are an assignee (or the claimer) and nobody else holds the claim'),
+  "canDelegate": zod.boolean().describe('Open and you are an assignee (not blocked by another claimer) or hold admin.workflows'),
+  "claimedBy": zod.union([zod.object({
+  "displayName": zod.string().nullable(),
+  "id": zod.string().uuid().regex(replyToWorkflowConnectorResponseTasksItemClaimedByIdRegExp)
+}),zod.null()]),
+  "claimedByMe": zod.boolean(),
+  "comment": zod.string().nullable().describe('The comment given on completion'),
+  "completedAt": zod.string().nullable(),
+  "completedBy": zod.union([zod.object({
+  "displayName": zod.string().nullable(),
+  "id": zod.string().uuid().regex(replyToWorkflowConnectorResponseTasksItemCompletedByIdRegExp)
+}),zod.null()]),
+  "createdAt": zod.string(),
+  "delegatedFrom": zod.union([zod.object({
+  "displayName": zod.string().nullable(),
+  "id": zod.string().uuid().regex(replyToWorkflowConnectorResponseTasksItemDelegatedFromIdRegExp)
+}),zod.null()]).describe('Who delegated the task to the current assignee'),
+  "documentId": zod.string().uuid().regex(replyToWorkflowConnectorResponseTasksItemDocumentIdRegExp),
+  "documentName": zod.string(),
+  "dueAt": zod.string().nullable().describe('SLA due date (null: none)'),
+  "escalateAt": zod.string().nullable().describe('When the escalation is (was) due'),
+  "escalatedAt": zod.string().nullable(),
+  "escalatedTo": zod.union([zod.object({
+  "displayName": zod.string().nullable(),
+  "id": zod.string().uuid().regex(replyToWorkflowConnectorResponseTasksItemEscalatedToIdRegExp),
+  "type": zod.enum(['user', 'group', 'role'])
+}),zod.null()]).describe('The escalation target of an `escalate` action: it may also act on the task. For `reassign` the assignee is replaced instead'),
+  "escalationAction": zod.union([zod.enum(['remind', 'reassign', 'escalate']),zod.null()]).describe('What the escalation does (null: no escalation configured)'),
+  "folderId": zod.union([zod.string().uuid().regex(replyToWorkflowConnectorResponseTasksItemFolderIdRegExpOne),zod.null()]),
+  "id": zod.string().uuid().regex(replyToWorkflowConnectorResponseTasksItemIdRegExp),
+  "instanceId": zod.string().uuid().regex(replyToWorkflowConnectorResponseTasksItemInstanceIdRegExp),
+  "outcome": zod.string().nullable(),
+  "outcomes": zod.array(zod.object({
+  "commentRequired": zod.boolean(),
+  "key": zod.string(),
+  "label": zod.string()
+})),
+  "overdue": zod.boolean(),
+  "remindAt": zod.string().nullable().describe('When the reminder is (was) due'),
+  "rowVersion": zod.number().min(replyToWorkflowConnectorResponseTasksItemRowVersionMin).max(replyToWorkflowConnectorResponseTasksItemRowVersionMax),
+  "slaState": zod.enum(['on_time', 'due_soon', 'overdue', 'escalated']).describe('on_time (no SLA, or plenty of time), due_soon (past the reminder point), overdue (past dueAt), escalated (the escalation fired; stays escalated)'),
+  "status": zod.enum(['open', 'completed', 'cancelled']),
+  "stepKey": zod.string(),
+  "title": zod.string(),
+  "workflow": zod.object({
+  "key": zod.string(),
+  "name": zod.string(),
+  "runNo": zod.number().min(replyToWorkflowConnectorResponseTasksItemWorkflowRunNoMin).max(replyToWorkflowConnectorResponseTasksItemWorkflowRunNoMax)
 })
 })).describe('Tasks of the instance, oldest first (open ones are the current step)')
 })

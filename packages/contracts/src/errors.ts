@@ -75,6 +75,9 @@ export const ERROR_CODES = {
   WORKFLOW_NOT_STARTABLE: { status: 422, title: 'A workflow cannot be started on this document now' },
   WORKFLOW_DEFINITION_DISABLED: { status: 422, title: 'The workflow definition is disabled' },
   WORKFLOW_ASSIGNEE_UNRESOLVED: { status: 422, title: 'The workflow assignee could not be resolved' },
+  // Phase 13: SLAs, delegation, connector hook.
+  DELEGATE_NOT_ELIGIBLE: { status: 422, title: 'The task cannot be delegated to this user' },
+  WORKFLOW_NOT_AWAITING: { status: 409, title: 'The workflow is not waiting for an external reply' },
 } as const satisfies Record<string, { status: number; title: string }>;
 
 export type ErrorCode = keyof typeof ERROR_CODES;

@@ -36,4 +36,53 @@ export const TaskCompleted = defineEvent({ type: 'task.completed', version: 1, a
 export const TaskCancelled = defineEvent({ type: 'task.cancelled', version: 1, aggregateType: 'workflow_task', payload: TaskPayload });
 export const TaskCommented = defineEvent({ type: 'task.commented', version: 1, aggregateType: 'workflow_task', payload: TaskPayload });
 
-export const WORKFLOW_EVENTS = [WorkflowStarted, WorkflowCompleted, WorkflowCancelled, TaskCreated, TaskClaimed, TaskReleased, TaskCompleted, TaskCancelled, TaskCommented] as const;
+// Phase 13. Task events may carry the previous assignee so the realtime consumer also refreshes the one who lost the task.
+const Previous = { previousAssigneeType: z.enum(['user', 'group', 'role']).optional(), previousAssigneeId: z.uuid().optional() };
+export const TaskReminded = defineEvent({ type: 'task.reminded', version: 1, aggregateType: 'workflow_task', payload: TaskPayload.extend({ dueAt: z.string().nullable() }) });
+export const TaskOverdue = defineEvent({ type: 'task.overdue', version: 1, aggregateType: 'workflow_task', payload: TaskPayload.extend({ dueAt: z.string().nullable() }) });
+export const TaskEscalated = defineEvent({
+  type: 'task.escalated',
+  version: 1,
+  aggregateType: 'workflow_task',
+  payload: TaskPayload.extend({ action: z.enum(['remind', 'reassign', 'escalate']), ...Previous }),
+});
+export const TaskReassigned = defineEvent({ type: 'task.reassigned', version: 1, aggregateType: 'workflow_task', payload: TaskPayload.extend(Previous) });
+export const TaskDelegated = defineEvent({ type: 'task.delegated', version: 1, aggregateType: 'workflow_task', payload: TaskPayload.extend({ delegatedBy: z.uuid().nullable(), ...Previous }) });
+export const WorkflowConnectorRequested = defineEvent({
+  type: 'workflow.connector_requested',
+  version: 1,
+  aggregateType: 'workflow_instance',
+  payload: InstancePayload.extend({ requestId: z.uuid(), connector: z.string(), stepKey: z.string(), request: z.record(z.string(), z.unknown()) }),
+});
+export const WorkflowConnectorReplied = defineEvent({
+  type: 'workflow.connector_replied',
+  version: 1,
+  aggregateType: 'workflow_instance',
+  payload: InstancePayload.extend({ requestId: z.uuid(), connector: z.string(), result: z.enum(['ok', 'error']) }),
+});
+export const NotificationCreated = defineEvent({
+  type: 'notification.created',
+  version: 1,
+  aggregateType: 'notification',
+  payload: z.object({ notificationId: z.uuid(), userId: z.uuid(), eventType: z.string(), email: z.boolean() }),
+});
+
+export const WORKFLOW_EVENTS = [
+  WorkflowStarted,
+  WorkflowCompleted,
+  WorkflowCancelled,
+  TaskCreated,
+  TaskClaimed,
+  TaskReleased,
+  TaskCompleted,
+  TaskCancelled,
+  TaskCommented,
+  TaskReminded,
+  TaskOverdue,
+  TaskEscalated,
+  TaskReassigned,
+  TaskDelegated,
+  WorkflowConnectorRequested,
+  WorkflowConnectorReplied,
+  NotificationCreated,
+] as const;

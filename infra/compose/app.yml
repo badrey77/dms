@@ -33,6 +33,8 @@ x-app-env: &app-env
   # Phase 7: the API's own mail (first-admin "workspace ready") and the signed usage webhook (sink: tools/demo/webhook-sink.mjs).
   NOTIFY_SMTP_HOST: mailpit
   NOTIFY_SMTP_PORT: '1025'
+  # Phase 13 (demo only): the dev clock route and per-tenant offset (`pnpm demo:clock +3d`). Never set this in production.
+  DEV_CLOCK: '1'
   USAGE_WEBHOOK_URL: http://webhook-sink:8099/hook
   USAGE_WEBHOOK_SECRET: ${DMS_USAGE_WEBHOOK_SECRET:-dev-usage-webhook-secret}
   S3_ENDPOINT: http://minio:9000

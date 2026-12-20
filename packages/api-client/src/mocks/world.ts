@@ -1,4 +1,4 @@
-import type { TaskCommentOutput, TaskOutput, WorkflowDefOutput, WorkflowInstanceOutput } from '../generated/model';
+import type { NotificationOutput, TaskCommentOutput, TaskOutput, WorkflowDefOutput, WorkflowInstanceOutput } from '../generated/model';
 import type { ActivityEntry, Annotation, ReviewItem, CaptureSource, MaintenanceRun, Document, DocumentVersion, IngestJob, Stamp, Upload, UserSummary } from '../generated/model';
 import type { FolderChildItem, IngestErrorCode, StageName } from '../phase1/types';
 import { RIGHT_PRESETS, type Right } from '../phase2/types';
@@ -136,6 +136,9 @@ export interface WfState {
   fields: Record<string, Record<string, unknown>>;
   /** Group id -> name and member user ids. */
   groups: Array<{ id: string; name: string; members: string[] }>;
+  /** Phase 13: in-app notifications (all users; the API returns the caller's) and per user email settings by event type. */
+  notifications?: Array<NotificationOutput & { userId: string }>;
+  notifSettings?: Record<string, Record<string, boolean>>;
 }
 
 

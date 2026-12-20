@@ -12,6 +12,7 @@ export type WorkflowInstanceOutputStatus = typeof WorkflowInstanceOutputStatus[k
 // eslint-disable-next-line @typescript-eslint/no-redeclare
 export const WorkflowInstanceOutputStatus = {
   running: 'running',
+  awaiting_external: 'awaiting_external',
   completed: 'completed',
   cancelled: 'cancelled',
 } as const;

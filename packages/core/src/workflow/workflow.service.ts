@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { Principal } from '@dms/auth';
-import type { CancelWorkflowRequest, StartWorkflowRequest, WorkflowInstance } from '@dms/contracts';
+import type { CancelWorkflowRequest, ExternalReplyRequest, StartWorkflowRequest, WorkflowInstance } from '@dms/contracts';
 import { sql, type Tx } from '@dms/db';
 import { Rights } from '@dms/domain/rights';
 import type { InstanceState } from '@dms/domain/workflow';
@@ -73,11 +73,34 @@ export class WorkflowService {
     });
   }
 
+  /**
+   * Reply of an external system (T13.04): `admin.workflows` or START_WORKFLOW on the document (an integration runs as a user with
+   * that right). 409 `WORKFLOW_NOT_AWAITING` when the instance is not waiting or `requestId` is stale.
+   */
+  async externalReply(instanceId: string, input: ExternalReplyRequest): Promise<InstanceResult<WorkflowInstance>> {
+    const me = this.ctx.requirePrincipal();
+    return this.db.tx(async (trx) => {
+      const inst = await this.engine.loadInstance(trx, instanceId);
+      if (!inst) throw new AppError('NOT_FOUND', 'Workflow not found');
+      let mask: number;
+      if (this.authz.hasPermission(me, WORKFLOW_ADMIN_PERMISSION)) {
+        // eslint-disable-next-line no-restricted-syntax -- read-only: the document ACL id, for workflow admins (T13.04)
+        const d = await trx.selectFrom('document').select('acl_id').where('id', '=', inst.document_id).executeTakeFirst();
+        mask = d ? await this.authz.maskForAcl(trx, d.acl_id, this.authz.principalSetOf(me)) : 0;
+      } else {
+        mask = (await this.access.loadIn(trx, inst.document_id, 'startWorkflow')).mask;
+      }
+      await this.engine.externalReply(trx, instanceId, input, { type: 'user', id: me.userId });
+      const [item] = await this.dtos(trx, [instanceId], me, mask);
+      return { item: item!, etag: item!.rowVersion };
+    });
+  }
+
   private async dtos(trx: Tx, ids: readonly string[], me: Principal, mask: number): Promise<WorkflowInstance[]> {
     if (!ids.length) return [];
     const insts = await trx
       .selectFrom('workflow_instance')
-      .select(['id', 'def_id', 'def_key', 'def_version', 'def_name', 'document_id', 'run_no', 'status', 'result', 'state', 'start_mode', 'started_by', 'started_at', 'ended_at', 'row_version'])
+      .select(['id', 'def_id', 'def_key', 'def_version', 'def_name', 'document_id', 'run_no', 'status', 'result', 'state', 'start_mode', 'started_by', 'started_at', 'ended_at', 'row_version', 'external'])
       .where(sql<boolean>`id = any(${sql.val([...ids])}::uuid[])`)
       .execute();
     const defs = await this.views.definitions(trx, insts.map((i) => i.def_id));
@@ -116,7 +139,8 @@ export class WorkflowService {
           currentStep: cur,
           tasks: tasks.filter((t) => t.instanceId === i.id),
           history: history.get(i.id) ?? [],
-          canCancel: i.status === 'running' && (admin || (mask & Rights.START_WORKFLOW) !== 0),
+          canCancel: (i.status === 'running' || i.status === 'awaiting_external') && (admin || (mask & Rights.START_WORKFLOW) !== 0),
+          awaiting: i.status === 'awaiting_external' && i.external ? { connector: (i.external as { connector: string }).connector, requestId: (i.external as { requestId: string }).requestId, requestedAt: (i.external as { requestedAt: string }).requestedAt } : null,
           rowVersion: i.row_version,
         },
       ];

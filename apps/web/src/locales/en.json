@@ -1987,7 +1987,10 @@
       "days_one": "{{count}} day",
       "days_other": "{{count}} days",
       "hours_one": "{{count}} hour",
-      "hours_other": "{{count}} hours"
+      "hours_other": "{{count}} hours",
+      "escalated": "Escalated · overdue {{span}}",
+      "escalatedTo": "Escalated to {{name}} on {{time}}",
+      "escalatedToShort": "Escalated to {{name}}"
     },
     "status": {
       "open": "Open",
@@ -2018,7 +2021,47 @@
     "notAssignee": "This task is assigned to someone else. You can read it but not decide on it.",
     "notFoundTitle": "Task not found",
     "notFoundBody": "It does not exist, or you cannot see its document.",
-    "loadFailed": "Could not load the task"
+    "loadFailed": "Could not load the task",
+    "delegate": "Delegate…",
+    "delegateTask": "Delegate {{title}}",
+    "delegated": "{{title}} delegated to {{name}}",
+    "delegatedFrom": "Delegated by {{name}}",
+    "delegateTitle": "Delegate \"{{title}}\"",
+    "delegateIntro": "The task becomes the other person's: it leaves your lists and they can open the document while the task is open.",
+    "delegateTo": "Delegate to",
+    "delegatePlaceholder": "Search for a person",
+    "delegateComment": "Comment (optional)",
+    "delegateConfirm": "Delegate",
+    "delegateNotEligible": "{{name}} cannot take this task (disabled account, or already the assignee). Choose someone else.",
+    "delegateInvalid": "This person could not be found. Choose someone from the list.",
+    "delegateFailed": "Could not delegate {{title}}",
+    "bulk": {
+      "action_one": "Approve selected ({{count}})",
+      "action_other": "Approve selected ({{count}})",
+      "hint": "Tick tasks to approve several at once.",
+      "title_one": "Approve {{count}} task",
+      "title_other": "Approve {{count}} tasks",
+      "confirm_one": "Approve {{count}} task",
+      "confirm_other": "Approve {{count}} tasks",
+      "intro_one": "Approve the selected task? The comment (optional) is added to it.",
+      "intro_other": "Approve the {{count}} selected tasks? The comment (optional) is added to each of them.",
+      "comment": "Comment (optional)",
+      "close": "Close",
+      "summary": "{{completed}} approved, {{failed}} failed",
+      "approved": "Approved",
+      "failedList": "Failed",
+      "itemApproved": "{{title}}: approved",
+      "itemFailed": "{{title}}: {{reason}}",
+      "code": {
+        "TASK_NOT_ELIGIBLE": "you are not an assignee of this task",
+        "TASK_CLOSED": "the task was already completed or cancelled",
+        "TASK_CLAIMED": "someone else claimed it",
+        "COMMENT_REQUIRED": "a comment is required",
+        "VALIDATION_FAILED": "this task cannot be approved this way",
+        "NOT_FOUND": "the task was not found",
+        "UNKNOWN": "something went wrong"
+      }
+    }
   },
   "workflow": {
     "start": "Start workflow",
@@ -2105,5 +2148,27 @@
       "parallel": "{{count}} tasks at once, mode {{mode}}; approved: {{approve}}, rejected: {{reject}}",
       "result": "Ends the run as {{result}}"
     }
+  },
+  "notifications": {
+    "title": "Notifications",
+    "bell": "Notifications",
+    "bellUnread_one": "Notifications, {{count}} unread",
+    "bellUnread_other": "Notifications, {{count}} unread",
+    "markAllRead": "Mark all read",
+    "emptyTitle": "No notifications",
+    "emptyBody": "Assignments, reminders and escalations show up here.",
+    "viewAll": "View all",
+    "settings": "Notification settings",
+    "settingsTitle": "Notification settings",
+    "settingsIntro": "The bell always receives these notifications. Choose which ones are also sent to you by email.",
+    "emailLegend": "Send me an email when",
+    "saved": "Notification settings saved",
+    "saveFailed": "Could not save the notification settings",
+    "read": "Read",
+    "unread": "Unread",
+    "intro": "Everything that needs your attention, newest first.",
+    "showAll": "Show all",
+    "showUnread": "Show unread only",
+    "panel": "Latest notifications"
   }
 }

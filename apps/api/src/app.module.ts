@@ -39,6 +39,8 @@ import { ReviewController } from './review/review.controller.js';
 import { WorkflowDefsController } from './workflow/workflow-defs.controller.js';
 import { WorkflowsController } from './workflow/workflows.controller.js';
 import { TasksController } from './workflow/tasks.controller.js';
+import { NotificationsController } from './notifications/notifications.controller.js';
+import { DevClockController } from './dev/dev-clock.controller.js';
 import { AuditController } from './audit/audit.controller.js';
 import { TenantAdminController } from './admin/tenant-admin.controller.js';
 import { PlatformController } from './platform/platform.controller.js';
@@ -82,6 +84,7 @@ export const API_CONTROLLERS = [
   WorkflowDefsController,
   WorkflowsController,
   TasksController,
+  NotificationsController,
   OperationsController,
   ContentController,
   RedactionController,
@@ -102,7 +105,8 @@ export class AppModule implements NestModule {
     return {
       module: AppModule,
       imports: [CoreModule.forRoot({ env: opts.env, mode: 'http' }), PipeModule.forRoot({ env: opts.env, ...opts.pipe }), ...(opts.imports ?? [])],
-      controllers: API_CONTROLLERS,
+      // The dev clock exists only with DEV_CLOCK=1 (absent from the routes and the OpenAPI document otherwise).
+      controllers: opts.env.DEV_CLOCK ? [...API_CONTROLLERS, DevClockController] : API_CONTROLLERS,
       providers: [
         { provide: ROOT_LOGGER, useValue: logger },
         { provide: METRICS, useValue: metrics },
