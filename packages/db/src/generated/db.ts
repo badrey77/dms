@@ -152,6 +152,7 @@ export interface CaptureSource {
 }
 
 export interface DevClock {
+  id: Generated<string>;
   offset_ms: Generated<Int8>;
   tenant_id: string;
   updated_at: Generated<Timestamp>;
@@ -432,6 +433,7 @@ export interface Notification {
 export interface NotificationSetting {
   email: Generated<boolean>;
   event_type: string;
+  id: Generated<string>;
   in_app: Generated<boolean>;
   tenant_id: string;
   updated_at: Generated<Timestamp>;

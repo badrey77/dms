@@ -69,12 +69,14 @@ SELECT create_tenant_table_policy('notification');
 -- Per-user preference per event type; no row = defaults (in-app on, email on).
 CREATE TABLE notification_setting (
   tenant_id  uuid NOT NULL REFERENCES tenant (id),
+  id         uuid NOT NULL DEFAULT gen_random_uuid(),
   user_id    uuid NOT NULL,
   event_type text NOT NULL,
   email      boolean NOT NULL DEFAULT true,
   in_app     boolean NOT NULL DEFAULT true,
   updated_at timestamptz NOT NULL DEFAULT now(),
-  PRIMARY KEY (tenant_id, user_id, event_type),
+  PRIMARY KEY (tenant_id, id),
+  UNIQUE (tenant_id, user_id, event_type),
   FOREIGN KEY (tenant_id, user_id) REFERENCES "user" (tenant_id, id)
 );
 SELECT create_tenant_table_policy('notification_setting');
@@ -82,8 +84,10 @@ SELECT create_tenant_table_policy('notification_setting');
 -- Dev-only clock offset (DEV_CLOCK=1): shared by the API and the worker so both read the same shifted time.
 CREATE TABLE dev_clock (
   tenant_id  uuid NOT NULL REFERENCES tenant (id),
+  id         uuid NOT NULL DEFAULT gen_random_uuid(),
   offset_ms  bigint NOT NULL DEFAULT 0,
   updated_at timestamptz NOT NULL DEFAULT now(),
-  PRIMARY KEY (tenant_id)
+  PRIMARY KEY (tenant_id, id),
+  UNIQUE (tenant_id)
 );
 SELECT create_tenant_table_policy('dev_clock');
