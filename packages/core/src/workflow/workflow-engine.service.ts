@@ -150,7 +150,7 @@ export class WorkflowEngine implements OnModuleInit {
       .selectFrom('workflow_def')
       .select(['id', 'key', 'version', 'name', 'definition'])
       .where('enabled', '=', true)
-      .where(sql<boolean>`definition ? 'trigger'`)
+      .where(sql<boolean>`jsonb_exists(definition::jsonb, 'trigger')`)
       .orderBy('key')
       .execute();
     if (!defs.length) return false;
@@ -187,10 +187,10 @@ export class WorkflowEngine implements OnModuleInit {
   async start(trx: Tx, row: DefRow, documentId: string, actor: WorkflowActor, mode: 'auto' | 'manual'): Promise<string> {
     const doc = await trx.selectFrom('document').select(['status']).where('id', '=', documentId).where('deleted_at', 'is', null).forUpdate().executeTakeFirst();
     if (!doc) throw new AppError('NOT_FOUND', 'Document not found');
-    const allowed = mode === 'auto' ? ['filed'] : ['filed', 'active'];
-    if (!allowed.includes(doc.status)) throw new AppError('WORKFLOW_NOT_STARTABLE', `A workflow cannot start on a document that is ${doc.status}`, { status: doc.status });
     const running = await trx.selectFrom('workflow_instance').select('id').where('document_id', '=', documentId).where('status', '=', 'running').executeTakeFirst();
     if (running) throw new AppError('WORKFLOW_RUNNING', 'A workflow is already running on this document', { instanceId: running.id });
+    const allowed = mode === 'auto' ? ['filed'] : ['filed', 'active'];
+    if (!allowed.includes(doc.status)) throw new AppError('WORKFLOW_NOT_STARTABLE', `A workflow cannot start on a document that is ${doc.status}`, { documentStatus: doc.status });
     const def = parseStoredDefinition(row.definition);
     const ctx = await this.documentContext(trx, documentId);
     let result;

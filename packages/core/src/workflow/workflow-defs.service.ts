@@ -87,7 +87,10 @@ export class WorkflowDefsService {
       if (!admin) sel = sel.where('enabled', '=', true);
       else if (q.enabled !== undefined) sel = sel.where('enabled', '=', q.enabled);
       if (q.key) sel = sel.where('key', '=', q.key);
-      if (q.versions === 'latest') sel = sel.where(sql<boolean>`version = (select max(v.version) from workflow_def v where v.key = workflow_def.key)`);
+      if (q.versions === 'latest') {
+        // The latest version a viewer can see: admins the newest, others the newest enabled one.
+        sel = sel.where(admin ? sql<boolean>`version = (select max(v.version) from workflow_def v where v.key = workflow_def.key)` : sql<boolean>`version = (select max(v.version) from workflow_def v where v.key = workflow_def.key and v.enabled)`);
+      }
       if (cursor) sel = sel.where(sql<boolean>`(key, version) > (${cursor.k}, ${cursor.v})`);
       const rows = (await sel.orderBy('key').orderBy('version').limit(q.limit + 1).execute()) as Row[];
       const page = rows.slice(0, q.limit);
@@ -156,7 +159,7 @@ export class WorkflowDefsService {
 
   /** Enabled definition of a key (by key) for a manual start. */
   async enabledByKey(trx: Tx, key: string): Promise<{ id: string; key: string; version: number; name: string; definition: unknown }> {
-    const r = await trx.selectFrom('workflow_def').select(['id', 'key', 'version', 'name', 'definition', 'enabled']).where('key', '=', key).orderBy('version', 'desc').limit(1).executeTakeFirst();
+    const r = await trx.selectFrom('workflow_def').select(['id', 'key', 'version', 'name', 'definition', 'enabled']).where('key', '=', key).orderBy('enabled', 'desc').orderBy('version', 'desc').limit(1).executeTakeFirst();
     if (!r) throw new AppError('VALIDATION_FAILED', `Unknown workflow definition "${key}"`, { errors: [{ path: 'definitionKey', message: `Unknown workflow definition "${key}"` }] });
     if (!r.enabled) throw new AppError('WORKFLOW_DEFINITION_DISABLED', `The workflow definition "${key}" is disabled`);
     return r;

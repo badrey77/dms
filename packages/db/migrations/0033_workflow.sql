@@ -9,7 +9,8 @@ CREATE TABLE workflow_def (
   version     integer NOT NULL CHECK (version >= 1),
   name        text NOT NULL CHECK (length(name) BETWEEN 1 AND 200),
   description text,
-  definition  jsonb NOT NULL,
+  -- `json`, not `jsonb`: the order of steps and outcomes is part of the definition (task buttons, the admin view).
+  definition  json NOT NULL,
   -- Denormalised from definition.trigger for the auto-start lookup on document.filed.
   trigger_template_key text,
   enabled     boolean NOT NULL DEFAULT true,
