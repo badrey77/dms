@@ -75,7 +75,7 @@ test.describe('Phase 12 demo', () => {
 
   test.beforeAll(async ({ browser }) => {
     alice = await signedIn(browser, 'alice', /^Alice Martin ?, account menu$/);
-    maria = await signedIn(browser, 'maria', /^Maria Garcia ?, account menu$/);
+    maria = await signedIn(browser, 'maria', /^Maria Manager ?, account menu$/);
   });
   test.afterAll(async () => {
     await alice?.context.close();
@@ -94,7 +94,8 @@ test.describe('Phase 12 demo', () => {
     await openRow(page, 'Acme Corp', 'Finance');
     await expect(grid(page, 'Finance')).toBeVisible();
     await openRow(page, 'Finance', 'Invoice inbox');
-    await expect(grid(page, 'Invoice inbox')).toBeVisible();
+    // The probe that runs before trashes its invoices: the inbox can be empty, and an empty folder has no grid.
+    await expect(grid(page, 'Invoice inbox').or(page.getByText('This folder is empty'))).toBeVisible();
     await uploadThroughDialog(
       page,
       'Invoice inbox',
