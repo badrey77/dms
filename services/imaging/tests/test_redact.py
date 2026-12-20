@@ -96,7 +96,7 @@ def test_metadata_annotations_and_attachments_are_stripped(client: TestClient, s
     res = client.post("/redact", json={"source": source("meta.pdf"), "boxes": [], "languages": "eng", "output": OUT})
     assert res.status_code == 200, res.text
     out = store.get("dms-derived", res.json()["key"])
-    for marker in (b"SECRET-AUTHOR-4711", b"SECRET-TITLE-4711", utf16, "SECRET-TITLE-4711".encode("utf-16-be"), b"/Author", b"/Title", b"<x:xmpmeta", b"/Metadata", b"/Annots", b"/EmbeddedFile", b"/Names", b"/OpenAction", b"/JavaScript"):
+    for marker in (b"SECRET-AUTHOR-4711", b"SECRET-TITLE-4711", utf16, "SECRET-TITLE-4711".encode("utf-16-be"), b"/Author", b"/Title", b"/Creator", b"/Producer", b"/CreationDate", b"/ModDate", b"<x:xmpmeta", b"/Metadata", b"/Annots", b"/EmbeddedFile", b"/Names", b"/OpenAction", b"/JavaScript"):
         assert marker not in out, marker
     assert not re.search(rb"/Font\b", out)
 

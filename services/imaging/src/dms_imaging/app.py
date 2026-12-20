@@ -575,7 +575,7 @@ def create_app(settings: Settings | None = None, store: ObjectStore | None = Non
                     with ENGINE_LOCK:
                         buf = io.BytesIO()
                         out_pdf.save(buf)
-                        data = eng._fixed_creation_date(buf.getvalue())
+                        data = eng._blank_info(eng._fixed_creation_date(buf.getvalue()))
                 finally:
                     with ENGINE_LOCK:
                         out_pdf.close()

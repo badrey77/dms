@@ -292,6 +292,22 @@ _CREATION_DATE = re.compile(rb"/CreationDate\(D:\d{14}[^)]*\)")
 _FILE_ID = re.compile(rb"/ID\s*\[\s*<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>\s*\]")
 
 
+_INFO_REF = re.compile(rb"/Info\s+(\d+)\s+0\s+R")
+
+
+def _blank_info(pdf: bytes) -> bytes:
+    """Empty the document Info dictionary pdfium writes (`/CreationDate`, `/Creator(PDFium)`) in place: its keys become
+    spaces, so the byte length and the xref offsets stay valid and the trailer's /Info points to an empty dictionary.
+    Used by `/redact`, whose output carries no metadata at all."""
+    m = _INFO_REF.search(pdf)
+    if not m:
+        return pdf
+    obj = re.search(rb"(?<![0-9])" + m.group(1) + rb"\s+0\s+obj\s*<<(.*?)>>\s*endobj", pdf, re.S)
+    if not obj or b"<<" in obj.group(1):
+        return pdf
+    return pdf[: obj.start(1)] + b" " * (obj.end(1) - obj.start(1)) + pdf[obj.end(1) :]
+
+
 def _fixed_creation_date(pdf: bytes) -> bytes:
     """pdfium stamps the current time and a random file /ID; pin both (same byte lengths, so xref offsets stay
     valid) so re-runs produce the same bytes and therefore the same content-addressed key. The /ID becomes a

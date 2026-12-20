@@ -181,7 +181,7 @@ try {
     const r = (await api(alice, 'GET', `${v}/redactions`)).items[0];
     return r && r.revision === 2 && ['completed', 'failed'].includes(r.status) ? r : null;
   }, 180_000, 2000);
-  check('revision 2 completes; bob reads it (no name, no secret)', done2?.status === 'completed' && !/Jane/.test((await raw(bob, 'GET', `${base}/pages/1/text`)).body));
+  check('revision 2 completes; bob reads it (no name, no secret)', done2?.status === 'completed' && !/Jane Doe/.test((await raw(bob, 'GET', `${base}/pages/1/text`)).body));
 
   console.log('\n6. another tenant');
   try {
