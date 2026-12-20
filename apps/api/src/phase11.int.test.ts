@@ -516,3 +516,29 @@ describe('failures', () => {
     expect(app.get(ContentService)).toBeDefined();
   });
 });
+
+describe('older versions', () => {
+  it('a redacted older version stays redacted for bob whatever the client sends; a new version is redacted on its own', async () => {
+    await as('alice').post(`/api/v1/documents/${hr}/checkout`).expect(200);
+    const d = await as('alice').get(`/api/v1/documents/${hr}`).expect(200);
+    const uploadId = await upload('alice', Buffer.from('%PDF-1.7 LEAK PAGES=2 v2'), 'HR letter v2.pdf');
+    await as('alice').post(`/api/v1/documents/${hr}/checkin`).set('Idempotency-Key', randomUUID()).set('If-Match', d.headers.etag as string).send({ uploadId }).expect(202);
+    await queue.drain();
+    expect((await as('bob').get(`/api/v1/documents/${hr}`).expect(200)).body.currentVersion.versionNo).toBe(2);
+    const redactedPdf = (await bin(as('bob').get(`/api/v1/documents/${hr}/content?disposition=inline&version=1`)).expect(200)).body as Buffer;
+    expect(redactedPdf.toString('latin1')).toContain('redacted');
+    expect(redactedPdf.toString('latin1')).not.toContain(SSN);
+    for (const q of ['version=1', 'version=1&redacted=false', 'version=1&redacted=true']) {
+      const t = (await as('bob').get(`/api/v1/documents/${hr}/pages/1/text?${q}`).expect(200)).body;
+      expect(t.text, q).not.toContain(SSN);
+      expect(t.text, q).not.toContain(IBAN);
+    }
+    expect((await as('bob').get(`/api/v1/documents/${hr}/content?disposition=inline&version=1&original=true`).expect(403)).body.code).toBe('ACL_DENIED');
+    const dl = await as('bob').get(`/api/v1/documents/${hr}/content?disposition=attachment&version=1`).expect(302);
+    const got = await store.executePresigned({ method: 'GET', url: dl.headers.location! });
+    expect(Buffer.from(got.body!).equals(redactedPdf)).toBe(true);
+    // Redaction is per version: version 2 was never redacted, so it is served as it is (documented gap).
+    const v2 = (await as('bob').get(`/api/v1/documents/${hr}/renditions?version=2`).expect(200)).body;
+    expect(v2.redaction.state).toBe('none');
+  });
+});

@@ -37,6 +37,11 @@ Routes: `content`, `pages/{p}`, `thumbnail`, `pages/{p}/text`, `renditions/{kind
 | a revision completed | original by default; `?redacted=true` the latest redacted copy | latest redacted copy |
 
 * `?original=true` without `viewUnredacted`: `403 ACL_DENIED` (audited). Both flags: `400`. `?original=true` on a never redacted version is a plain read.
+* `?redacted=true` on a never redacted version is a plain read of the original too (there is nothing to hide; the response is not gated). On a version with
+  an open run and no completed revision it answers `409 REDACTION_PENDING`, also for viewers.
+* The choice is made on the server for the version addressed (`?version=n`, default the current one), whatever flags the client sends: a caller without
+  `viewUnredacted` gets the redacted copy of a redacted version, older versions included, and never the original. Redaction is per version: an older
+  version that was never redacted is served as it is.
 * `renditions/redacted_pdf` always the redacted PDF; `renditions/normalized_pdf` returns the redacted PDF to non-viewers.
 * Redacted PDF is image-only grayscale (text layer dropped, boxes burned in black, no Info/XMP/annotations/attachments); filename `<name>-redacted.pdf`.
 * Page images / thumbnails come from the redacted PDF; `size=zoom` renders lazily from it. OCR text/words of the redacted copy are the page text for non-viewers.
@@ -59,7 +64,8 @@ Viewers (`viewUnredacted` on the document's ACL) still match the original. Name,
 
 Domain events (aggregate `redaction_run`): `redaction.requested`, `redaction.started`, `redaction.applied`, `redaction.failed`; plus `rendition.created`
 for the redacted PDF and page images. SSE `/api/v1/me/stream` carries `document.changed` with `type: 'redaction.requested|started|applied|failed'` for holders of `readMeta`
-(payload `{documentId, versionNo, revision}`): refetch `GET .../renditions` and `GET .../redactions`.
+(SSE payload `{documentId, folderIds, type}`, the same shape as other `document.changed` messages; it carries no version or revision): refetch
+`GET .../renditions` and `GET .../redactions` of the document.
 
 ## 7. Errors
 
@@ -74,4 +80,6 @@ Worker job `redaction.run` (retry 3, 30 s, per-tenant concurrency 2). Transient 
 
 * Highlight/note annotation payload text, document name, tags and field values are not redacted (they are metadata, not content).
 * Apply is limited to versions of at most 100 pages.
+* Redaction applies to one version: a secret also present in another version stays readable there until that version is redacted too.
+* Find text returns the matched words and their page, no surrounding snippet.
 * The int tests use a fake sidecar that burns by text; the real burn-in is covered by the sidecar pytest and `pnpm demo:verify 11`.
