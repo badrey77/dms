@@ -123,7 +123,7 @@ export function TaskInboxPage() {
       {
         id: 'step',
         header: t('tasks.columnStep'),
-        sortValue: (x) => x.stepKey,
+        sortValue: (x) => `${x.workflow.name} ${x.workflow.runNo}`,
         cell: (x) => (
           <span className="text-fg">
             <bdi>{x.workflow.name}</bdi> <span className="text-muted">#{x.workflow.runNo}</span>
