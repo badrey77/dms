@@ -95,7 +95,9 @@ test.describe('Phase 12 demo', () => {
     await expect(grid(page, 'Finance')).toBeVisible();
     await openRow(page, 'Finance', 'Invoice inbox');
     // The probe that runs before trashes its invoices: the inbox can be empty, and an empty folder has no grid.
-    await expect(grid(page, 'Invoice inbox').or(page.getByText('This folder is empty'))).toBeVisible();
+    await expect(
+      grid(page, 'Invoice inbox').or(page.getByText('This folder is empty')),
+    ).toBeVisible();
     await uploadThroughDialog(
       page,
       'Invoice inbox',

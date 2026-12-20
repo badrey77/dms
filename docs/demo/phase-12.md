@@ -27,6 +27,9 @@ workflow definition **invoice-approval** (trigger: a document of the template *I
 The fixture is `tools/demo/fixtures/invoices/acme-4800.pdf` (invoice no INV-4800, vendor Acme SA, total 4 800,00; regenerate with `pnpm demo:fixtures:phase12`). It has a text
 layer, so extraction reads it at full confidence and it files without review. Sign in again if you were already signed in as `alice` before the seed (her group membership is new).
 
+Sign in at http://acme.localhost:8080 as `alice` / `demo` (Alice Martin, AP clerk), `maria` / `demo` (Maria Manager) or `admin` / `demo`. After the seed the
+**Invoice inbox** is empty ("This folder is empty"); filed invoices stay in it.
+
 ## Steps
 
 1. **Upload.** As `alice` / `demo`, drag `invoices/acme-4800.pdf` into **Finance / Invoice inbox**. Wait for it to be filed (the Invoice template is applied and
@@ -34,7 +37,7 @@ layer, so extraction reads it at full confidence and it files without review. Si
    API: `GET /api/v1/documents/{id}` `status: "in_workflow"`; `GET /api/v1/documents/{id}/workflows` shows run 1 with one open task.
 2. **Review.** Click **Tasks** in the side navigation (its badge counts your tasks plus your group queues). The task is assigned to the AP clerks group, so
    **Review invoice INV-4800** is in the **Queue** tab, not in **Mine**, until somebody takes it with **Claim** (it then moves to **Mine**; **Release** puts it back).
-   Open it: the document is embedded on the left, the metadata summary and the decision form on the right. Type `ok` in **Comment** and click **Approve** (completing an
+   The **Step** column shows the workflow and its run (`Invoice approval #1`); the task title carries the step. Open it: the document is embedded on the left, the metadata summary and the decision form on the right. Type `ok` in **Comment** and click **Approve** (completing an
    unclaimed task claims it). Expected: you are back in the inbox, a toast says "Review invoice INV-4800: Approve", and the workflow moves on.
    API: `GET /api/v1/tasks?view=queue`, `POST /api/v1/tasks/{id}/claim`, `POST .../comments {"body":"ok"}`, `POST .../complete {"outcome":"approve","comment":"ok"}`.
 3. **Manager.** Sign in as `maria` / `demo`. **Tasks → Mine** shows **Manager approval INV-4800**, with its due date and SLA text (an overdue task reads "Overdue 1 day" with
