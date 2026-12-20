@@ -248,6 +248,7 @@ function TaskDetail({ task }: { task: TaskDetailOutput }) {
               <span className="text-muted">{t('tasks.columnDue')}:</span>
               <Sla
                 dueAt={task.dueAt}
+                dueInMs={task.dueInMs}
                 overdue={task.overdue}
                 slaState={task.slaState}
                 escalatedTo={task.escalatedTo}

@@ -155,6 +155,7 @@ export function TaskInboxPage() {
           x.status === 'open' ? (
             <Sla
               dueAt={x.dueAt}
+              dueInMs={x.dueInMs}
               overdue={x.overdue}
               slaState={x.slaState}
               escalatedTo={x.escalatedTo}

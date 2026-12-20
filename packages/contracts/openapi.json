@@ -10509,6 +10509,19 @@
               "null"
             ]
           },
+          "dueInMs": {
+            "anyOf": [
+              {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Milliseconds from the server clock (the shifted workspace clock under DEV_CLOCK) to dueAt; negative when overdue, null without a due date. Word the distance with this, not the browser clock"
+          },
           "escalateAt": {
             "description": "When the escalation is (was) due",
             "type": [
@@ -10689,6 +10702,7 @@
           "completedAt",
           "dueAt",
           "overdue",
+          "dueInMs",
           "slaState",
           "remindAt",
           "escalateAt",
@@ -10890,6 +10904,19 @@
               "null"
             ]
           },
+          "dueInMs": {
+            "anyOf": [
+              {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Milliseconds from the server clock (the shifted workspace clock under DEV_CLOCK) to dueAt; negative when overdue, null without a due date. Word the distance with this, not the browser clock"
+          },
           "escalateAt": {
             "description": "When the escalation is (was) due",
             "type": [
@@ -11048,6 +11075,7 @@
           "completedAt",
           "dueAt",
           "overdue",
+          "dueInMs",
           "slaState",
           "remindAt",
           "escalateAt",

@@ -159,6 +159,7 @@ export class WorkflowViews {
         completedAt: r.completed_at ? r.completed_at.toISOString() : null,
         dueAt: r.due_at ? r.due_at.toISOString() : null,
         overdue: open && r.due_at !== null && r.due_at.getTime() < now.getTime(),
+        dueInMs: r.due_at ? r.due_at.getTime() - now.getTime() : null,
         slaState: slaState(r, now),
         remindAt: r.remind_at ? r.remind_at.toISOString() : null,
         escalateAt: r.escalate_at ? r.escalate_at.toISOString() : null,

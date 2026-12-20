@@ -12,6 +12,7 @@ import type { TaskOutputCompletedAt } from './taskOutputCompletedAt';
 import type { TaskOutputCompletedBy } from './taskOutputCompletedBy';
 import type { TaskOutputDelegatedFrom } from './taskOutputDelegatedFrom';
 import type { TaskOutputDueAt } from './taskOutputDueAt';
+import type { TaskOutputDueInMs } from './taskOutputDueInMs';
 import type { TaskOutputEscalateAt } from './taskOutputEscalateAt';
 import type { TaskOutputEscalatedAt } from './taskOutputEscalatedAt';
 import type { TaskOutputEscalatedTo } from './taskOutputEscalatedTo';
@@ -46,6 +47,8 @@ export interface TaskOutput {
   documentName: string;
   /** SLA due date (null: none) */
   dueAt: TaskOutputDueAt;
+  /** Milliseconds from the server clock (the shifted workspace clock under DEV_CLOCK) to dueAt; negative when overdue, null without a due date. Word the distance with this, not the browser clock */
+  dueInMs: TaskOutputDueInMs;
   /** When the escalation is (was) due */
   escalateAt: TaskOutputEscalateAt;
   escalatedAt: TaskOutputEscalatedAt;

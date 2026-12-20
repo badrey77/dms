@@ -145,6 +145,7 @@ export const Task = z
     completedAt: Iso.nullable(),
     dueAt: Iso.nullable().describe('SLA due date (null: none)'),
     overdue: z.boolean(),
+    dueInMs: z.number().int().nullable().describe('Milliseconds from the server clock (the shifted workspace clock under DEV_CLOCK) to dueAt; negative when overdue, null without a due date. Word the distance with this, not the browser clock'),
     slaState: SlaState.describe('on_time (no SLA, or plenty of time), due_soon (past the reminder point), overdue (past dueAt), escalated (the escalation fired; stays escalated)'),
     remindAt: Iso.nullable().describe('When the reminder is (was) due'),
     escalateAt: Iso.nullable().describe('When the escalation is (was) due'),

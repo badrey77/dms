@@ -1,8 +1,10 @@
 import { setMockUser } from '@dms/api-client/mocks';
-import { screen, waitFor, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { initI18n } from '../app/i18n';
 import { renderApp } from '../test/renderApp';
+import { Sla } from './tasks/Sla';
 
 /** Phase 13 screens on the acme mock tenant (`dms.mock.sample=phase12`): notification bell and settings, SLA states, delegate, bulk approve. */
 beforeEach(() => {
@@ -73,5 +75,14 @@ describe('SLA, delegate and bulk approve (T13.41)', () => {
     const results = await screen.findByTestId('bulk-results');
     expect(within(results).getByText('1 approved, 0 failed')).toBeInTheDocument();
     expect(within(results).getByText(/Manager approval INV-4790: approved/)).toBeInTheDocument();
+  });
+});
+
+describe('SLA wording follows the server clock (dueInMs)', () => {
+  it('under a shifted workspace clock the distance comes from the server, not the browser', async () => {
+    initI18n('en');
+    const dueAt = new Date(Date.now() + 2 * 86_400_000).toISOString(); // 2 days ahead of the browser's clock
+    render(<Sla dueAt={dueAt} dueInMs={-86_400_000} overdue slaState="overdue" escalatedTo={null} escalatedAt={null} />);
+    expect(await screen.findByText('Overdue 1 day')).toBeInTheDocument();
   });
 });

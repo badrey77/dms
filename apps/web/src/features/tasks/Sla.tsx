@@ -20,6 +20,7 @@ function span(ms: number, t: (key: string, o: { count: number }) => string): str
  */
 export function Sla({
   dueAt,
+  dueInMs,
   overdue,
   slaState,
   escalatedTo,
@@ -28,6 +29,8 @@ export function Sla({
   closed = false,
 }: {
   dueAt: string | null;
+  /** From the server clock (the shifted workspace clock in demos); the browser clock is the fallback. */
+  dueInMs?: number | null;
   overdue: boolean;
   /** The server's SLA state; when absent it is derived from `dueAt` and `overdue`. */
   slaState?: TaskOutput['slaState'];
@@ -51,7 +54,7 @@ export function Sla({
       </span>
     );
   }
-  const left = Date.parse(dueAt) - Date.now();
+  const left = dueInMs ?? Date.parse(dueAt) - Date.now();
   const tr = (k: string, o: { count: number }) => t(k, o);
   if (slaState === 'escalated') {
     const to = escalatedTo?.displayName ?? t('tasks.someone');

@@ -41,6 +41,9 @@ export const listDocumentWorkflowsResponseItemsItemTasksItemClaimedByIdRegExp = 
 export const listDocumentWorkflowsResponseItemsItemTasksItemCompletedByIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const listDocumentWorkflowsResponseItemsItemTasksItemDelegatedFromIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const listDocumentWorkflowsResponseItemsItemTasksItemDocumentIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const listDocumentWorkflowsResponseItemsItemTasksItemDueInMsMinOne = -9007199254740991;
+export const listDocumentWorkflowsResponseItemsItemTasksItemDueInMsMaxOne = 9007199254740991;
+
 export const listDocumentWorkflowsResponseItemsItemTasksItemEscalatedToIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const listDocumentWorkflowsResponseItemsItemTasksItemFolderIdRegExpOne = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const listDocumentWorkflowsResponseItemsItemTasksItemIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
@@ -124,6 +127,7 @@ export const listDocumentWorkflowsResponse = zod.object({
   "documentId": zod.string().uuid().regex(listDocumentWorkflowsResponseItemsItemTasksItemDocumentIdRegExp),
   "documentName": zod.string(),
   "dueAt": zod.string().nullable().describe('SLA due date (null: none)'),
+  "dueInMs": zod.union([zod.number().min(listDocumentWorkflowsResponseItemsItemTasksItemDueInMsMinOne).max(listDocumentWorkflowsResponseItemsItemTasksItemDueInMsMaxOne),zod.null()]).describe('Milliseconds from the server clock (the shifted workspace clock under DEV_CLOCK) to dueAt; negative when overdue, null without a due date. Word the distance with this, not the browser clock'),
   "escalateAt": zod.string().nullable().describe('When the escalation is (was) due'),
   "escalatedAt": zod.string().nullable(),
   "escalatedTo": zod.union([zod.object({
@@ -212,6 +216,9 @@ export const listTasksResponseItemsItemClaimedByIdRegExp = new RegExp('^([0-9a-f
 export const listTasksResponseItemsItemCompletedByIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const listTasksResponseItemsItemDelegatedFromIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const listTasksResponseItemsItemDocumentIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const listTasksResponseItemsItemDueInMsMinOne = -9007199254740991;
+export const listTasksResponseItemsItemDueInMsMaxOne = 9007199254740991;
+
 export const listTasksResponseItemsItemEscalatedToIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const listTasksResponseItemsItemFolderIdRegExpOne = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const listTasksResponseItemsItemIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
@@ -258,6 +265,7 @@ export const listTasksResponse = zod.object({
   "documentId": zod.string().uuid().regex(listTasksResponseItemsItemDocumentIdRegExp),
   "documentName": zod.string(),
   "dueAt": zod.string().nullable().describe('SLA due date (null: none)'),
+  "dueInMs": zod.union([zod.number().min(listTasksResponseItemsItemDueInMsMinOne).max(listTasksResponseItemsItemDueInMsMaxOne),zod.null()]).describe('Milliseconds from the server clock (the shifted workspace clock under DEV_CLOCK) to dueAt; negative when overdue, null without a due date. Word the distance with this, not the browser clock'),
   "escalateAt": zod.string().nullable().describe('When the escalation is (was) due'),
   "escalatedAt": zod.string().nullable(),
   "escalatedTo": zod.union([zod.object({
@@ -349,6 +357,9 @@ export const getTaskResponseDocumentVersionNoMinOne = -9007199254740991;
 export const getTaskResponseDocumentVersionNoMaxOne = 9007199254740991;
 
 export const getTaskResponseDocumentIdRegExpOne = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const getTaskResponseDueInMsMinOne = -9007199254740991;
+export const getTaskResponseDueInMsMaxOne = 9007199254740991;
+
 export const getTaskResponseEscalatedToIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const getTaskResponseFolderIdRegExpOne = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const getTaskResponseHistoryItemActorIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
@@ -366,6 +377,9 @@ export const getTaskResponseSiblingsItemClaimedByIdRegExp = new RegExp('^([0-9a-
 export const getTaskResponseSiblingsItemCompletedByIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const getTaskResponseSiblingsItemDelegatedFromIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const getTaskResponseSiblingsItemDocumentIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const getTaskResponseSiblingsItemDueInMsMinOne = -9007199254740991;
+export const getTaskResponseSiblingsItemDueInMsMaxOne = 9007199254740991;
+
 export const getTaskResponseSiblingsItemEscalatedToIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const getTaskResponseSiblingsItemFolderIdRegExpOne = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const getTaskResponseSiblingsItemIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
@@ -427,6 +441,7 @@ export const getTaskResponse = zod.object({
   "documentId": zod.string().uuid().regex(getTaskResponseDocumentIdRegExpOne),
   "documentName": zod.string(),
   "dueAt": zod.string().nullable().describe('SLA due date (null: none)'),
+  "dueInMs": zod.union([zod.number().min(getTaskResponseDueInMsMinOne).max(getTaskResponseDueInMsMaxOne),zod.null()]).describe('Milliseconds from the server clock (the shifted workspace clock under DEV_CLOCK) to dueAt; negative when overdue, null without a due date. Word the distance with this, not the browser clock'),
   "escalateAt": zod.string().nullable().describe('When the escalation is (was) due'),
   "escalatedAt": zod.string().nullable(),
   "escalatedTo": zod.union([zod.object({
@@ -491,6 +506,7 @@ export const getTaskResponse = zod.object({
   "documentId": zod.string().uuid().regex(getTaskResponseSiblingsItemDocumentIdRegExp),
   "documentName": zod.string(),
   "dueAt": zod.string().nullable().describe('SLA due date (null: none)'),
+  "dueInMs": zod.union([zod.number().min(getTaskResponseSiblingsItemDueInMsMinOne).max(getTaskResponseSiblingsItemDueInMsMaxOne),zod.null()]).describe('Milliseconds from the server clock (the shifted workspace clock under DEV_CLOCK) to dueAt; negative when overdue, null without a due date. Word the distance with this, not the browser clock'),
   "escalateAt": zod.string().nullable().describe('When the escalation is (was) due'),
   "escalatedAt": zod.string().nullable(),
   "escalatedTo": zod.union([zod.object({
@@ -557,6 +573,9 @@ export const claimTaskResponseDocumentVersionNoMinOne = -9007199254740991;
 export const claimTaskResponseDocumentVersionNoMaxOne = 9007199254740991;
 
 export const claimTaskResponseDocumentIdRegExpOne = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const claimTaskResponseDueInMsMinOne = -9007199254740991;
+export const claimTaskResponseDueInMsMaxOne = 9007199254740991;
+
 export const claimTaskResponseEscalatedToIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const claimTaskResponseFolderIdRegExpOne = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const claimTaskResponseHistoryItemActorIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
@@ -574,6 +593,9 @@ export const claimTaskResponseSiblingsItemClaimedByIdRegExp = new RegExp('^([0-9
 export const claimTaskResponseSiblingsItemCompletedByIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const claimTaskResponseSiblingsItemDelegatedFromIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const claimTaskResponseSiblingsItemDocumentIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const claimTaskResponseSiblingsItemDueInMsMinOne = -9007199254740991;
+export const claimTaskResponseSiblingsItemDueInMsMaxOne = 9007199254740991;
+
 export const claimTaskResponseSiblingsItemEscalatedToIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const claimTaskResponseSiblingsItemFolderIdRegExpOne = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const claimTaskResponseSiblingsItemIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
@@ -635,6 +657,7 @@ export const claimTaskResponse = zod.object({
   "documentId": zod.string().uuid().regex(claimTaskResponseDocumentIdRegExpOne),
   "documentName": zod.string(),
   "dueAt": zod.string().nullable().describe('SLA due date (null: none)'),
+  "dueInMs": zod.union([zod.number().min(claimTaskResponseDueInMsMinOne).max(claimTaskResponseDueInMsMaxOne),zod.null()]).describe('Milliseconds from the server clock (the shifted workspace clock under DEV_CLOCK) to dueAt; negative when overdue, null without a due date. Word the distance with this, not the browser clock'),
   "escalateAt": zod.string().nullable().describe('When the escalation is (was) due'),
   "escalatedAt": zod.string().nullable(),
   "escalatedTo": zod.union([zod.object({
@@ -699,6 +722,7 @@ export const claimTaskResponse = zod.object({
   "documentId": zod.string().uuid().regex(claimTaskResponseSiblingsItemDocumentIdRegExp),
   "documentName": zod.string(),
   "dueAt": zod.string().nullable().describe('SLA due date (null: none)'),
+  "dueInMs": zod.union([zod.number().min(claimTaskResponseSiblingsItemDueInMsMinOne).max(claimTaskResponseSiblingsItemDueInMsMaxOne),zod.null()]).describe('Milliseconds from the server clock (the shifted workspace clock under DEV_CLOCK) to dueAt; negative when overdue, null without a due date. Word the distance with this, not the browser clock'),
   "escalateAt": zod.string().nullable().describe('When the escalation is (was) due'),
   "escalatedAt": zod.string().nullable(),
   "escalatedTo": zod.union([zod.object({
@@ -793,6 +817,9 @@ export const completeTaskResponseDocumentVersionNoMinOne = -9007199254740991;
 export const completeTaskResponseDocumentVersionNoMaxOne = 9007199254740991;
 
 export const completeTaskResponseDocumentIdRegExpOne = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const completeTaskResponseDueInMsMinOne = -9007199254740991;
+export const completeTaskResponseDueInMsMaxOne = 9007199254740991;
+
 export const completeTaskResponseEscalatedToIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const completeTaskResponseFolderIdRegExpOne = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const completeTaskResponseHistoryItemActorIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
@@ -810,6 +837,9 @@ export const completeTaskResponseSiblingsItemClaimedByIdRegExp = new RegExp('^([
 export const completeTaskResponseSiblingsItemCompletedByIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const completeTaskResponseSiblingsItemDelegatedFromIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const completeTaskResponseSiblingsItemDocumentIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const completeTaskResponseSiblingsItemDueInMsMinOne = -9007199254740991;
+export const completeTaskResponseSiblingsItemDueInMsMaxOne = 9007199254740991;
+
 export const completeTaskResponseSiblingsItemEscalatedToIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const completeTaskResponseSiblingsItemFolderIdRegExpOne = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const completeTaskResponseSiblingsItemIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
@@ -871,6 +901,7 @@ export const completeTaskResponse = zod.object({
   "documentId": zod.string().uuid().regex(completeTaskResponseDocumentIdRegExpOne),
   "documentName": zod.string(),
   "dueAt": zod.string().nullable().describe('SLA due date (null: none)'),
+  "dueInMs": zod.union([zod.number().min(completeTaskResponseDueInMsMinOne).max(completeTaskResponseDueInMsMaxOne),zod.null()]).describe('Milliseconds from the server clock (the shifted workspace clock under DEV_CLOCK) to dueAt; negative when overdue, null without a due date. Word the distance with this, not the browser clock'),
   "escalateAt": zod.string().nullable().describe('When the escalation is (was) due'),
   "escalatedAt": zod.string().nullable(),
   "escalatedTo": zod.union([zod.object({
@@ -935,6 +966,7 @@ export const completeTaskResponse = zod.object({
   "documentId": zod.string().uuid().regex(completeTaskResponseSiblingsItemDocumentIdRegExp),
   "documentName": zod.string(),
   "dueAt": zod.string().nullable().describe('SLA due date (null: none)'),
+  "dueInMs": zod.union([zod.number().min(completeTaskResponseSiblingsItemDueInMsMinOne).max(completeTaskResponseSiblingsItemDueInMsMaxOne),zod.null()]).describe('Milliseconds from the server clock (the shifted workspace clock under DEV_CLOCK) to dueAt; negative when overdue, null without a due date. Word the distance with this, not the browser clock'),
   "escalateAt": zod.string().nullable().describe('When the escalation is (was) due'),
   "escalatedAt": zod.string().nullable(),
   "escalatedTo": zod.union([zod.object({
@@ -1005,6 +1037,9 @@ export const delegateTaskResponseClaimedByIdRegExp = new RegExp('^([0-9a-fA-F]{8
 export const delegateTaskResponseCompletedByIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const delegateTaskResponseDelegatedFromIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const delegateTaskResponseDocumentIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const delegateTaskResponseDueInMsMinOne = -9007199254740991;
+export const delegateTaskResponseDueInMsMaxOne = 9007199254740991;
+
 export const delegateTaskResponseEscalatedToIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const delegateTaskResponseFolderIdRegExpOne = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const delegateTaskResponseIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
@@ -1045,6 +1080,7 @@ export const delegateTaskResponse = zod.object({
   "documentId": zod.string().uuid().regex(delegateTaskResponseDocumentIdRegExp),
   "documentName": zod.string(),
   "dueAt": zod.string().nullable().describe('SLA due date (null: none)'),
+  "dueInMs": zod.union([zod.number().min(delegateTaskResponseDueInMsMinOne).max(delegateTaskResponseDueInMsMaxOne),zod.null()]).describe('Milliseconds from the server clock (the shifted workspace clock under DEV_CLOCK) to dueAt; negative when overdue, null without a due date. Word the distance with this, not the browser clock'),
   "escalateAt": zod.string().nullable().describe('When the escalation is (was) due'),
   "escalatedAt": zod.string().nullable(),
   "escalatedTo": zod.union([zod.object({
@@ -1101,6 +1137,9 @@ export const releaseTaskResponseDocumentVersionNoMinOne = -9007199254740991;
 export const releaseTaskResponseDocumentVersionNoMaxOne = 9007199254740991;
 
 export const releaseTaskResponseDocumentIdRegExpOne = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const releaseTaskResponseDueInMsMinOne = -9007199254740991;
+export const releaseTaskResponseDueInMsMaxOne = 9007199254740991;
+
 export const releaseTaskResponseEscalatedToIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const releaseTaskResponseFolderIdRegExpOne = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const releaseTaskResponseHistoryItemActorIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
@@ -1118,6 +1157,9 @@ export const releaseTaskResponseSiblingsItemClaimedByIdRegExp = new RegExp('^([0
 export const releaseTaskResponseSiblingsItemCompletedByIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const releaseTaskResponseSiblingsItemDelegatedFromIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const releaseTaskResponseSiblingsItemDocumentIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const releaseTaskResponseSiblingsItemDueInMsMinOne = -9007199254740991;
+export const releaseTaskResponseSiblingsItemDueInMsMaxOne = 9007199254740991;
+
 export const releaseTaskResponseSiblingsItemEscalatedToIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const releaseTaskResponseSiblingsItemFolderIdRegExpOne = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const releaseTaskResponseSiblingsItemIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
@@ -1179,6 +1221,7 @@ export const releaseTaskResponse = zod.object({
   "documentId": zod.string().uuid().regex(releaseTaskResponseDocumentIdRegExpOne),
   "documentName": zod.string(),
   "dueAt": zod.string().nullable().describe('SLA due date (null: none)'),
+  "dueInMs": zod.union([zod.number().min(releaseTaskResponseDueInMsMinOne).max(releaseTaskResponseDueInMsMaxOne),zod.null()]).describe('Milliseconds from the server clock (the shifted workspace clock under DEV_CLOCK) to dueAt; negative when overdue, null without a due date. Word the distance with this, not the browser clock'),
   "escalateAt": zod.string().nullable().describe('When the escalation is (was) due'),
   "escalatedAt": zod.string().nullable(),
   "escalatedTo": zod.union([zod.object({
@@ -1243,6 +1286,7 @@ export const releaseTaskResponse = zod.object({
   "documentId": zod.string().uuid().regex(releaseTaskResponseSiblingsItemDocumentIdRegExp),
   "documentName": zod.string(),
   "dueAt": zod.string().nullable().describe('SLA due date (null: none)'),
+  "dueInMs": zod.union([zod.number().min(releaseTaskResponseSiblingsItemDueInMsMinOne).max(releaseTaskResponseSiblingsItemDueInMsMaxOne),zod.null()]).describe('Milliseconds from the server clock (the shifted workspace clock under DEV_CLOCK) to dueAt; negative when overdue, null without a due date. Word the distance with this, not the browser clock'),
   "escalateAt": zod.string().nullable().describe('When the escalation is (was) due'),
   "escalatedAt": zod.string().nullable(),
   "escalatedTo": zod.union([zod.object({
@@ -1545,6 +1589,9 @@ export const cancelWorkflowResponseTasksItemClaimedByIdRegExp = new RegExp('^([0
 export const cancelWorkflowResponseTasksItemCompletedByIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const cancelWorkflowResponseTasksItemDelegatedFromIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const cancelWorkflowResponseTasksItemDocumentIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const cancelWorkflowResponseTasksItemDueInMsMinOne = -9007199254740991;
+export const cancelWorkflowResponseTasksItemDueInMsMaxOne = 9007199254740991;
+
 export const cancelWorkflowResponseTasksItemEscalatedToIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const cancelWorkflowResponseTasksItemFolderIdRegExpOne = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const cancelWorkflowResponseTasksItemIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
@@ -1627,6 +1674,7 @@ export const cancelWorkflowResponse = zod.object({
   "documentId": zod.string().uuid().regex(cancelWorkflowResponseTasksItemDocumentIdRegExp),
   "documentName": zod.string(),
   "dueAt": zod.string().nullable().describe('SLA due date (null: none)'),
+  "dueInMs": zod.union([zod.number().min(cancelWorkflowResponseTasksItemDueInMsMinOne).max(cancelWorkflowResponseTasksItemDueInMsMaxOne),zod.null()]).describe('Milliseconds from the server clock (the shifted workspace clock under DEV_CLOCK) to dueAt; negative when overdue, null without a due date. Word the distance with this, not the browser clock'),
   "escalateAt": zod.string().nullable().describe('When the escalation is (was) due'),
   "escalatedAt": zod.string().nullable(),
   "escalatedTo": zod.union([zod.object({
@@ -1701,6 +1749,9 @@ export const replyToWorkflowConnectorResponseTasksItemClaimedByIdRegExp = new Re
 export const replyToWorkflowConnectorResponseTasksItemCompletedByIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const replyToWorkflowConnectorResponseTasksItemDelegatedFromIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const replyToWorkflowConnectorResponseTasksItemDocumentIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const replyToWorkflowConnectorResponseTasksItemDueInMsMinOne = -9007199254740991;
+export const replyToWorkflowConnectorResponseTasksItemDueInMsMaxOne = 9007199254740991;
+
 export const replyToWorkflowConnectorResponseTasksItemEscalatedToIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const replyToWorkflowConnectorResponseTasksItemFolderIdRegExpOne = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const replyToWorkflowConnectorResponseTasksItemIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
@@ -1783,6 +1834,7 @@ export const replyToWorkflowConnectorResponse = zod.object({
   "documentId": zod.string().uuid().regex(replyToWorkflowConnectorResponseTasksItemDocumentIdRegExp),
   "documentName": zod.string(),
   "dueAt": zod.string().nullable().describe('SLA due date (null: none)'),
+  "dueInMs": zod.union([zod.number().min(replyToWorkflowConnectorResponseTasksItemDueInMsMinOne).max(replyToWorkflowConnectorResponseTasksItemDueInMsMaxOne),zod.null()]).describe('Milliseconds from the server clock (the shifted workspace clock under DEV_CLOCK) to dueAt; negative when overdue, null without a due date. Word the distance with this, not the browser clock'),
   "escalateAt": zod.string().nullable().describe('When the escalation is (was) due'),
   "escalatedAt": zod.string().nullable(),
   "escalatedTo": zod.union([zod.object({
