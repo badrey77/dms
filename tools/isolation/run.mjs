@@ -93,6 +93,16 @@ async function collectIds(admin) {
   // Phase 9: review items (the admin role holds review.process); an empty queue falls back to a random id.
   const review = await raw(admin, 'GET', '/api/v1/review-items?status=all&limit=5');
   ids.reviewItems = review.status === 200 ? review.json.items.map((i) => i.id) : [];
+  // Phase 12: workflow definitions, tasks (every task the admin can read) and the workflow runs of the first documents.
+  const defs = await raw(admin, 'GET', '/api/v1/workflow-defs?versions=all&limit=20');
+  ids.workflowDefs = defs.status === 200 ? defs.json.items.map((d) => d.id) : [];
+  const tasks = await raw(admin, 'GET', '/api/v1/tasks?view=all&status=all&limit=20');
+  ids.tasks = tasks.status === 200 ? tasks.json.items.map((t) => t.id) : [];
+  ids.workflows = [];
+  for (const d of ids.documents.slice(0, 20)) {
+    const w = await raw(admin, 'GET', `/api/v1/documents/${d}/workflows`);
+    if (w.status === 200) ids.workflows.push(...w.json.items.map((i) => i.id));
+  }
   return ids;
 }
 
