@@ -71,7 +71,7 @@ if (isMain) {
   Document            HR / HR letter   (page 1: the SSN and the IBAN)
   Find and redact     GET /api/v1/documents/{id}/versions/1/text/find?q=${SSN}   then draw/create the marks
   Apply               POST /api/v1/documents/{id}/versions/1/redactions/apply {"reason":"GDPR request"}   -> 202
-  Then                pnpm demo:verify 11   (automated version; run it on a fresh stack: it applies the redaction)
+  Then                pnpm demo:verify 11   (automated version: it uploads and redacts its own copies of the letter; the seeded HR letter stays unredacted)
 `);
   } catch (e) {
     console.error(`\n\x1b[31mdemo:phase11 failed: ${e.message}\x1b[0m`);
