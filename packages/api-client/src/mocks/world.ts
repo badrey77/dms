@@ -1,3 +1,4 @@
+import type { TaskCommentOutput, TaskOutput, WorkflowDefOutput, WorkflowInstanceOutput } from '../generated/model';
 import type { ActivityEntry, Annotation, ReviewItem, CaptureSource, MaintenanceRun, Document, DocumentVersion, IngestJob, Stamp, Upload, UserSummary } from '../generated/model';
 import type { FolderChildItem, IngestErrorCode, StageName } from '../phase1/types';
 import { RIGHT_PRESETS, type Right } from '../phase2/types';
@@ -114,7 +115,29 @@ export interface MockWorld {
   batches?: Map<string, MockBatch>;
   captureSources?: Map<string, CaptureSource>;
   maintenance?: MaintenanceRun[];
+  /** Phase 12: workflow definitions, runs and tasks (see mocks/phase12engine.ts). */
+  workflow?: WfState;
 }
+
+/** Phase 12: a task with the users who may act on it and its comments. */
+export interface WfTask {
+  task: TaskOutput;
+  /** User ids that may claim and complete it (the assignee, or the members of the group). */
+  candidates: string[];
+  comments: TaskCommentOutput[];
+  stepName: string;
+}
+
+export interface WfState {
+  defs: WorkflowDefOutput[];
+  instances: WorkflowInstanceOutput[];
+  tasks: WfTask[];
+  /** Document id -> field values the conditions read. */
+  fields: Record<string, Record<string, unknown>>;
+  /** Group id -> name and member user ids. */
+  groups: Array<{ id: string; name: string; members: string[] }>;
+}
+
 
 /** Phase 10: a bulk import as stored; counts and row states follow the clock (`dms.mock.batchMs`). */
 export interface MockBatch {
@@ -565,7 +588,7 @@ function tenantIdOffset(slug: string): number {
   return (h + 1) * 0x10000000;
 }
 
-export type MockSample = boolean | 'phase2' | 'phase3' | 'phase4' | 'phase5' | 'phase6' | 'phase8' | 'phase9';
+export type MockSample = boolean | 'phase2' | 'phase3' | 'phase4' | 'phase5' | 'phase6' | 'phase8' | 'phase9' | 'phase12';
 
 export function createWorld(tenant: MockTenant, folders: Map<string, MockFolderNode>, sample: MockSample): MockWorld {
   const world: MockWorld = {
@@ -584,13 +607,13 @@ export function createWorld(tenant: MockTenant, folders: Map<string, MockFolderN
     aclVersions: new Map(),
     aclIds: new Map(),
   };
-  if (sample === 'phase2' || sample === 'phase3' || sample === 'phase4' || sample === 'phase5' || sample === 'phase6' || sample === 'phase8' || sample === 'phase9') {
+  if (sample === 'phase2' || sample === 'phase3' || sample === 'phase4' || sample === 'phase5' || sample === 'phase6' || sample === 'phase8' || sample === 'phase9' || sample === 'phase12') {
     seedPhase2(world);
     if (sample !== 'phase2') seedPhase3(world);
-    if (sample === 'phase4' || sample === 'phase5' || sample === 'phase6' || sample === 'phase8' || sample === 'phase9') seedPhase4(world);
-    if (sample === 'phase5' || sample === 'phase6' || sample === 'phase8' || sample === 'phase9') seedPhase5(world);
-    if (sample === 'phase6' || sample === 'phase8' || sample === 'phase9') seedPhase6(world);
-    if (sample === 'phase8' || sample === 'phase9') seedPhase8(world);
+    if (sample === 'phase4' || sample === 'phase5' || sample === 'phase6' || sample === 'phase8' || sample === 'phase9' || sample === 'phase12') seedPhase4(world);
+    if (sample === 'phase5' || sample === 'phase6' || sample === 'phase8' || sample === 'phase9' || sample === 'phase12') seedPhase5(world);
+    if (sample === 'phase6' || sample === 'phase8' || sample === 'phase9' || sample === 'phase12') seedPhase6(world);
+    if (sample === 'phase8' || sample === 'phase9' || sample === 'phase12') seedPhase8(world);
     return world;
   }
   // Phase 1 seed (D-31): "everyone: Owner" on the root.
