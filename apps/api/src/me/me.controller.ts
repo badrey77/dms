@@ -36,7 +36,7 @@ export class MeController {
     operationId: 'streamMyEvents',
     summary:
       'Server-sent events for the signed-in user (T8.01): `ingest.updated` (own imports; every import for pipeline admins), `batch.updated` (bulk batches, same visibility), ' +
-      '`document.changed` and `folder.changed` (invalidation hints for what the user may read), `resync` (refetch everything), `ready`. ' +
+      '`document.changed` and `folder.changed` (invalidation hints for what the user may read), `task.updated` (a workflow task changed for the user: refetch tasks and counts), `resync` (refetch everything), `ready`. ' +
       'Cookie session. Heartbeat comment every 25 s; the server closes the stream every 15 minutes (EventSource reconnects; a request with Last-Event-ID gets `resync`).',
   })
   @ApiOkResponse({ description: 'text/event-stream', content: { 'text/event-stream': { schema: { type: 'string' } } } })

@@ -33,6 +33,8 @@
     "demo:phase9": "node tools/demo/phase9.mjs",
     "demo:phase10": "node tools/demo/phase10.mjs",
     "demo:phase11": "node tools/demo/phase11.mjs",
+    "demo:phase12": "node tools/demo/phase12.mjs",
+    "demo:fixtures:phase12": "node tools/demo/fixtures/make-phase12-fixtures.mjs",
     "demo:fixtures:phase11": "node tools/demo/fixtures/make-phase11-fixtures.mjs",
     "demo:send-mail": "node tools/demo/send-mail.mjs",
     "demo:fixtures:phase10": "node tools/demo/fixtures/make-phase10-fixtures.mjs",

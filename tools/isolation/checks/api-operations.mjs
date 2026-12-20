@@ -28,6 +28,9 @@ function pick(ids) {
     stamps: ids.stamps?.[0] ?? randomUUID(),
     operations: ids.operations?.[0] ?? randomUUID(),
     'review-items': ids.reviewItems?.[0] ?? randomUUID(),
+    'workflow-defs': ids.workflowDefs?.[0] ?? randomUUID(),
+    tasks: ids.tasks?.[0] ?? randomUUID(),
+    workflows: ids.workflows?.[0] ?? randomUUID(),
   };
 }
 
@@ -78,6 +81,11 @@ function bodyFor(opId, ids) {
     captureReviewValue: { fieldKey: 'probe', page: 1, x: 0.1, y: 0.1 },
     submitReviewItem: {},
     rejectReviewItem: { reason: 'tenant isolation probe' },
+    // Phase 12 (T12.02-T12.04)
+    startDocumentWorkflow: { definitionKey: 'probe' },
+    cancelWorkflow: { reason: 'tenant isolation probe' },
+    completeTask: { outcome: 'approve' },
+    addTaskComment: { body: 'probe' },
     createNamedAcl: { name: `probe-${randomUUID().slice(0, 8)}`, entries: [{ principalType: 'user', principalId: user, rights: ['readMeta'] }] },
   };
   return b[opId];
@@ -118,6 +126,9 @@ function leaks(body, ctx) {
     ...(ids.stamps ?? []),
     ...(ids.annotations ?? []),
     ...(ids.links ?? []),
+    ...(ids.workflowDefs ?? []),
+    ...(ids.tasks ?? []),
+    ...(ids.workflows ?? []),
     ids.aclId,
     ids.rootName,
     '@acme.test',

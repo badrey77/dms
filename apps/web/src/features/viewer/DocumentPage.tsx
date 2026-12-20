@@ -35,7 +35,9 @@ import { problemMessage } from '../../lib/problems';
 import { useSession } from '../auth/session';
 import { RenameDialog } from '../browse/ItemDialogs';
 import { invalidateDocument, invalidateFolder, useDocument } from '../documents/queries';
-import { DocumentStatusBadges, isProcessing } from '../documents/status';
+import { DocumentStatusBadges, LifecycleBadge, isProcessing } from '../documents/status';
+import { StartWorkflowDialog } from '../workflow/StartWorkflowDialog';
+import { WorkflowTab, canStartWorkflow, useDocumentWorkflows } from '../workflow/WorkflowTab';
 import { ForbiddenPage } from '../errors/ErrorPages';
 import { MoveDialog, TrashDialog } from '../files/MoveDialog';
 import { useItemOperations } from '../files/operations';
@@ -83,7 +85,7 @@ function InfoTab({ doc }: { doc: Document }) {
  * `409 REDACTION_PENDING` on a version whose first redacted copy is still being made), shows "Redaction in progress"
  * instead of it, and remounts the pages and the Text view when the copy on screen changes.
  */
-function RedactionGate({ rights, children }: { rights: readonly string[]; children: ReactNode }) {
+export function RedactionGate({ rights, children }: { rights: readonly string[]; children: ReactNode }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const r = useRedaction();
@@ -104,7 +106,8 @@ export function DocumentPage() {
   const { documentId = '' } = useParams();
   const [search, setSearch] = useSearchParams();
   const query = useDocument(documentId);
-  const [dialog, setDialog] = useState<null | 'checkin' | 'rename' | 'permissions' | 'move' | 'trash'>(null);
+  const [dialog, setDialog] = useState<null | 'checkin' | 'rename' | 'permissions' | 'move' | 'trash' | 'workflow'>(null);
+  const runs = useDocumentWorkflows(documentId);
   const [restoring, setRestoring] = useState<number | null>(null);
   const { preferences } = usePreferences();
   const navigate = useNavigate();
@@ -239,6 +242,7 @@ export function DocumentPage() {
               <span data-testid="current-version">v{viewingNo ?? '—'}</span>
             </StatusPill>
             <DocumentStatusBadges item={doc} meId={user.id} showStage />
+            <LifecycleBadge status={doc.status} />
             {lockActions}
             {canEditMeta && (
               <Button onPress={() => setDialog('rename')}>
@@ -249,7 +253,7 @@ export function DocumentPage() {
             {doc.rights.includes('download') && viewingNo && <DownloadMenu documentId={doc.id} viewingVersionNo={viewingNo} currentVersionNo={currentNo} />}
             <Menu
               aria-label={t('viewer.moreActions')}
-              onAction={(key) => setDialog(key as 'permissions' | 'move' | 'trash')}
+              onAction={(key) => setDialog(key as 'permissions' | 'move' | 'trash' | 'workflow')}
               trigger={
                 <Button aria-label={t('viewer.moreActions')}>
                   <Icon name="more" />
@@ -260,6 +264,12 @@ export function DocumentPage() {
                 <Icon name="shield" />
                 {t('permissions.open')}
               </MenuItem>
+              {canStartWorkflow(doc, runs.data?.items) && (
+                <MenuItem id="workflow" textValue={t('workflow.start')}>
+                  <Icon name="activity" />
+                  {t('workflow.start')}
+                </MenuItem>
+              )}
               {canEditMeta && (
                 <MenuItem id="move" textValue={t('ops.move.action')}>
                   <Icon name="move" />
@@ -350,6 +360,7 @@ export function DocumentPage() {
               <Tab id="metadata">{t('viewer.tabMetadata')}</Tab>
               <Tab id="versions">{t('viewer.tabVersions')}</Tab>
               <Tab id="annotations">{t('viewer.tabAnnotations')}</Tab>
+              <Tab id="workflow">{t('viewer.tabWorkflow')}</Tab>
               <Tab id="activity">{t('viewer.tabActivity')}</Tab>
             </TabList>
             <TabPanel id="info">
@@ -369,6 +380,9 @@ export function DocumentPage() {
             </TabPanel>
             <TabPanel id="annotations">
               <AnnotationsTab />
+            </TabPanel>
+            <TabPanel id="workflow">
+              <WorkflowTab doc={doc} />
             </TabPanel>
             <TabPanel id="activity">
               <ActivityTab documentId={doc.id} />
@@ -403,6 +417,7 @@ export function DocumentPage() {
           }}
         />
       )}
+      {dialog === 'workflow' && <StartWorkflowDialog document={doc} onClose={() => setDialog(null)} onStarted={() => setParam('tab', 'workflow')} />}
       {dialog === 'permissions' && (
         <PermissionsDialog kind="document" id={doc.id} name={doc.name} parentId={doc.folderId} onClose={() => setDialog(null)} />
       )}

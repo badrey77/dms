@@ -900,6 +900,94 @@ export interface WebSession {
   user_id: string;
 }
 
+export interface WorkflowDef {
+  created_at: Generated<Timestamp>;
+  created_by: string | null;
+  definition: Json;
+  description: string | null;
+  enabled: Generated<boolean>;
+  id: string;
+  key: string;
+  name: string;
+  row_version: Generated<number>;
+  tenant_id: string;
+  trigger_template_key: string | null;
+  updated_at: Generated<Timestamp>;
+  version: number;
+}
+
+export interface WorkflowEvent {
+  actor_id: string | null;
+  comment: string | null;
+  created_at: Generated<Timestamp>;
+  data: Json | null;
+  document_id: string;
+  id: string;
+  instance_id: string;
+  kind: string;
+  outcome: string | null;
+  seq: number;
+  step_key: string | null;
+  task_id: string | null;
+  tenant_id: string;
+}
+
+export interface WorkflowInstance {
+  created_at: Generated<Timestamp>;
+  def_id: string;
+  def_key: string;
+  def_name: string;
+  def_version: number;
+  document_id: string;
+  ended_at: Timestamp | null;
+  ended_by: string | null;
+  id: string;
+  result: string | null;
+  row_version: Generated<number>;
+  run_no: Generated<number>;
+  start_mode: string;
+  started_at: Generated<Timestamp>;
+  started_by: string | null;
+  state: Json;
+  status: Generated<string>;
+  tenant_id: string;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface WorkflowTask {
+  assignee_id: string;
+  assignee_type: string;
+  claimed_at: Timestamp | null;
+  claimed_by: string | null;
+  comment: string | null;
+  completed_at: Timestamp | null;
+  completed_by: string | null;
+  created_at: Generated<Timestamp>;
+  document_id: string;
+  due_at: Timestamp | null;
+  id: string;
+  instance_id: string;
+  outcome: string | null;
+  row_version: Generated<number>;
+  status: Generated<string>;
+  step_key: string;
+  task_key: string;
+  tenant_id: string;
+  title: string;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface WorkflowTaskComment {
+  author_id: string;
+  body: string;
+  created_at: Generated<Timestamp>;
+  document_id: string;
+  id: string;
+  instance_id: string;
+  task_id: string;
+  tenant_id: string;
+}
+
 export interface DB {
   acl: Acl;
   acl_entry: AclEntry;
@@ -963,4 +1051,9 @@ export interface DB {
   volume: Volume;
   volume_info: VolumeInfo;
   web_session: WebSession;
+  workflow_def: WorkflowDef;
+  workflow_event: WorkflowEvent;
+  workflow_instance: WorkflowInstance;
+  workflow_task: WorkflowTask;
+  workflow_task_comment: WorkflowTaskComment;
 }

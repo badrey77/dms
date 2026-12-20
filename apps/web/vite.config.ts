@@ -94,6 +94,8 @@ export default defineConfig(({ mode }) => {
       setupFiles: ['./src/test/setup.ts'],
       include: ['src/**/*.test.{ts,tsx}'],
       css: false,
+      // Multi-step jsdom flows run close to vitest's 5 s default when turbo runs every package's tests at once.
+      testTimeout: 15_000,
     },
   };
 });

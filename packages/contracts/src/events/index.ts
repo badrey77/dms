@@ -7,4 +7,5 @@ export * from './iam.js';
 export * from './metadata.js';
 export * from './annotations.js';
 export * from './redaction.js';
+export * from './workflow.js';
 export * from './tenancy.js';

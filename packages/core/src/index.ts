@@ -255,3 +255,11 @@ export { AutoFileService, LOOKUP_PORT, NOOP_LOOKUP, type LookupPort, type Templa
 export { ReviewService, REVIEW_PERMISSION, type ReviewResult } from './pipeline/autofile/review.service.js';
 export { ClassificationAdminService } from './pipeline/autofile/classification-admin.service.js';
 export { ClassifyStage, ExtractStage, ValidateStage, type ClassifyOutput, type ExtractOutput, type ProposedPayload } from './pipeline/stages/autofile.stages.js';
+
+// workflow (Phase 12)
+export { WorkflowModule } from './workflow/workflow.module.js';
+export { WorkflowEngine } from './workflow/workflow-engine.service.js';
+export { WorkflowDefsService, WORKFLOW_ADMIN_PERMISSION, type DefResult } from './workflow/workflow-defs.service.js';
+export { WorkflowService, type InstanceResult } from './workflow/workflow.service.js';
+export { TasksService, type TaskResult } from './workflow/tasks.service.js';
+export { DocumentFiledHooks } from './repository/filed-hooks.js';

@@ -10,6 +10,7 @@ import { useSignOut } from '../features/auth/useSignOut';
 import { TenantLogo } from '../features/tenant/branding';
 import { GlobalSearch } from '../features/search/GlobalSearch';
 import { useReviewCount } from '../features/review/queries';
+import { useTaskCounts } from '../features/tasks/queries';
 import { startRealtime } from '../lib/realtime';
 import { useOnlineStatus } from './useOnlineStatus';
 
@@ -147,11 +148,14 @@ function SideNav() {
   const { t } = useTranslation();
   const { can } = useAccess();
   const reviewCount = useReviewCount();
+  const taskCounts = useTaskCounts();
+  const taskBadge = (taskCounts?.mine ?? 0) + (taskCounts?.queue ?? 0);
   const items: NavItem[] = [
     { to: '/', label: t('nav.home'), icon: 'home', end: true },
     { to: '/browse', label: t('nav.browse'), icon: 'browse' },
     { to: '/search', label: t('nav.search'), icon: 'search', end: true },
     { to: '/search/saved', label: t('nav.savedSearches'), icon: 'bookmark' },
+    { to: '/tasks', label: t('nav.tasks'), icon: 'inbox' as const, badge: taskBadge, badgeLabel: t('nav.tasksBadge', { mine: taskCounts?.mine ?? 0, queue: taskCounts?.queue ?? 0 }) },
     ...(can('review.process') ? [{ to: '/review', label: t('nav.review'), icon: 'check' as const, badge: reviewCount, badgeLabel: t('nav.reviewBadge', { count: reviewCount }) }] : []),
     { to: '/uploads', label: t('nav.uploads'), icon: 'inbox' },
     { to: '/trash', label: t('nav.trash'), icon: 'trash' },
@@ -160,6 +164,7 @@ function SideNav() {
     ...(can('admin.users') ? [{ to: '/admin/users', label: t('nav.adminUsers'), icon: 'users' as const }] : []),
     ...(can('admin.roles') ? [{ to: '/admin/roles', label: t('nav.adminRoles'), icon: 'key' as const }] : []),
     ...(can('admin.acls') ? [{ to: '/admin/folders', label: t('nav.adminFolders'), icon: 'folder' as const }] : []),
+    ...(can('admin.workflows') ? [{ to: '/admin/workflows', label: t('nav.adminWorkflows'), icon: 'activity' as const }] : []),
     ...(can('admin.pipeline') ? [{ to: '/admin/pipeline', label: t('nav.adminPipeline'), icon: 'activity' as const }] : []),
     ...(can('admin.pipeline') ? [{ to: '/admin/capture-sources', label: t('nav.adminCaptureSources'), icon: 'inbox' as const }] : []),
     ...(can('admin.templates') ? [{ to: '/admin/templates', label: t('nav.adminTemplates'), icon: 'template' as const }] : []),
