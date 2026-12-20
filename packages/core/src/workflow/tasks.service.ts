@@ -269,6 +269,7 @@ export class TasksService {
 
   /** READ_META through the ACL or a workflow grant, without the denial audit of the access loader. */
   private async canRead(trx: Tx, documentId: string, me: Principal): Promise<boolean> {
+    // eslint-disable-next-line no-restricted-syntax -- read-only: the document's ACL id for the visibility check, without the access loader's denial audit (T13.03)
     const d = await trx.selectFrom('document').select('acl_id').where('id', '=', documentId).executeTakeFirst();
     if (!d) return false;
     const ps = this.authz.principalSetOf(me);
@@ -277,6 +278,7 @@ export class TasksService {
 
   /** Name and status only, for a caller who just lost access (their grant ended with the task): nothing else is disclosed. */
   private async bareDocument(trx: Tx, documentId: string): Promise<{ document: { name: string; status: string; templateId: null }; version: null }> {
+    // eslint-disable-next-line no-restricted-syntax -- read-only: name and status for a caller whose grant just ended (T13.03)
     const d = await trx.selectFrom('document').select(['name', 'status']).where('id', '=', documentId).executeTakeFirstOrThrow();
     return { document: { name: d.name, status: d.status, templateId: null }, version: null };
   }

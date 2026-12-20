@@ -278,6 +278,14 @@ export function enter(
     completedAt: null,
     dueAt: due === null ? null : iso(Date.now() + due),
     overdue: false,
+    slaState: 'on_time',
+    remindAt: null,
+    escalateAt: null,
+    escalationAction: null,
+    escalatedAt: null,
+    escalatedTo: null,
+    delegatedFrom: null,
+    canDelegate: false,
     createdAt: iso(),
     rowVersion: 1,
   };
@@ -323,6 +331,7 @@ export function startRun(
     tasks: [],
     history: [],
     canCancel: true,
+    awaiting: null,
     rowVersion: 1,
   };
   st.instances.push(inst);

@@ -204,7 +204,6 @@ async function file(name: string, invoice?: { no: string; amount: number }, by =
 }
 
 const status = async (doc: string) => (await as('alice').get(`/api/v1/documents/${doc}`).expect(200)).body.status as string;
-const defs = async () => (await as('admin').get('/api/v1/workflow-defs?versions=all').expect(200)).body.items as { id: string; key: string; version: number; enabled: boolean }[];
 interface T {
   id: string;
   title: string;
