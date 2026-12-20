@@ -1,6 +1,7 @@
 import { REALTIME_STREAM_URL, getGetPipelineStatsQueryKey, getIngestJobQueryKey, type IngestJob } from '@dms/api-client';
 import type { QueryClient } from '@tanstack/react-query';
 import { invalidateReview } from '../features/review/queries';
+import { invalidateTasks, invalidateWorkflowsOf } from '../features/tasks/queries';
 import { invalidateDocument, invalidateFolder } from '../features/documents/queries';
 
 /** `review.updated {reviewItemId, documentId, kind, status}` (docs/planning/phase9-interfaces.md §4): refreshes the review queue, the badge and an open item. */
@@ -81,10 +82,18 @@ export function startRealtime(qc: QueryClient, opts: RealtimeOptions = {}): () =
   // T10.40: a bulk import changed (status or counts): the batch, its rows and the lists refetch.
   const onBatch: Listener = () => void qc.invalidateQueries({ predicate: (q) => String(q.queryKey[0]).startsWith('/api/v1/ingest/batches') });
   const onReview: Listener = () => void invalidateReview(qc);
+  // Phase 12: `task.updated {taskId, documentId, kind, status}` re-reads the lists, the nav counts, an open task and the document's Workflow tab.
+  const onTask: Listener = (e) => {
+    void invalidateTasks(qc);
+    const m = parse<{ documentId?: string }>(e);
+    if (m?.documentId) void invalidateWorkflowsOf(qc, m.documentId);
+  };
   const onDocument: Listener = (e) => {
     const m = parse<DocumentChanged>(e);
     if (!m) return;
     void invalidateDocument(qc, m.documentId);
+    // Phase 12: `workflow.started|completed|cancelled` change the Workflow tab and the status.
+    if (m.type.startsWith('workflow.')) void invalidateWorkflowsOf(qc, m.documentId);
     // Phase 11: `redaction.requested|started|applied|failed` change the renditions, the runs and the marks' status.
     if (m.type.startsWith('redaction.')) {
       void qc.invalidateQueries({ predicate: (q) => String(q.queryKey[0]).startsWith(`/api/v1/documents/${m.documentId}/`) });
@@ -104,6 +113,7 @@ export function startRealtime(qc: QueryClient, opts: RealtimeOptions = {}): () =
     es.addEventListener('ingest.updated', onIngest);
     es.addEventListener('batch.updated', onBatch);
     es.addEventListener('review.updated', onReview);
+    es.addEventListener('task.updated', onTask);
     es.addEventListener('document.changed', onDocument);
     es.addEventListener('folder.changed', onFolder);
     es.addEventListener('resync', refreshActive);

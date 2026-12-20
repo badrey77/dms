@@ -59,3 +59,29 @@ export function DocumentStatusBadges({ item, meId, showStage = false }: { item: 
   if (pills.length === 0) return null;
   return <span className="inline-flex flex-wrap gap-1">{pills}</span>;
 }
+
+/**
+ * The workflow part of a document's lifecycle (T12.42): **In workflow** while a run is going, **Filed** after a reject or cancel, **Active**
+ * once approved. Text first; the pill only adds an icon and a tone. Other statuses are the job of `DocumentStatusBadges`.
+ */
+export function LifecycleBadge({ status }: { status?: DocumentStatusName }) {
+  const { t } = useTranslation();
+  if (status === 'in_workflow') {
+    return (
+      <span data-testid="lifecycle-badge">
+        <StatusPill tone="primary" icon="activity" className="normal-case">
+          {t('status.lifecycle.in_workflow')}
+        </StatusPill>
+      </span>
+    );
+  }
+  if (status === 'filed') return <StatusPill className="normal-case">{t('status.lifecycle.filed')}</StatusPill>;
+  if (status === 'active') {
+    return (
+      <StatusPill tone="success" icon="check" className="normal-case">
+        {t('status.lifecycle.active')}
+      </StatusPill>
+    );
+  }
+  return null;
+}

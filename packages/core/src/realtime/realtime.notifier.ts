@@ -33,7 +33,10 @@ export const REALTIME_FOLDER_EVENTS = ['folder.created', 'folder.renamed', 'fold
 export const REALTIME_REDACTION_EVENTS = ['redaction.requested', 'redaction.started', 'redaction.applied', 'redaction.failed'] as const;
 export const REALTIME_REVIEW_EVENTS = ['review.updated'] as const;
 export const REALTIME_BATCH_EVENTS = ['batch.updated'] as const;
-export const REALTIME_EVENT_TYPES: readonly string[] = [...REALTIME_INGEST_EVENTS, ...REALTIME_DOCUMENT_EVENTS, ...REALTIME_REDACTION_EVENTS, ...REALTIME_FOLDER_EVENTS, ...REALTIME_REVIEW_EVENTS, ...REALTIME_BATCH_EVENTS];
+/** Workflow runs reach the document's readers as `document.changed` (type `workflow.*`); tasks reach their assignees as `task.updated` (Phase 12). */
+export const REALTIME_WORKFLOW_EVENTS = ['workflow.started', 'workflow.completed', 'workflow.cancelled'] as const;
+export const REALTIME_TASK_EVENTS = ['task.created', 'task.claimed', 'task.released', 'task.completed', 'task.cancelled', 'task.commented'] as const;
+export const REALTIME_EVENT_TYPES: readonly string[] = [...REALTIME_INGEST_EVENTS, ...REALTIME_DOCUMENT_EVENTS, ...REALTIME_REDACTION_EVENTS, ...REALTIME_FOLDER_EVENTS, ...REALTIME_REVIEW_EVENTS, ...REALTIME_BATCH_EVENTS, ...REALTIME_WORKFLOW_EVENTS, ...REALTIME_TASK_EVENTS];
 
 /** What travels on the channel: ids only (NOTIFY payloads are limited to 8000 bytes). */
 export type RealtimeNotice =
@@ -41,6 +44,7 @@ export type RealtimeNotice =
   | { t: string; k: 'document'; e: string; d: string; a: string; f: string[] }
   | { t: string; k: 'batch'; e: 'updated'; b: string; u: string; st: string }
   | { t: string; k: 'review'; e: string; r: string; d: string; a: string; st: string }
+  | { t: string; k: 'task'; e: string; i: string; d: string; a: string; at: 'user' | 'group' | 'role'; ai: string; c: string | null; st: string }
   | { t: string; k: 'folder'; e: string; f: string; a: string; p: string[] };
 
 const uuid = (v: unknown): string | null => (typeof v === 'string' && /^[0-9a-f-]{36}$/i.test(v) ? v : null);
@@ -93,7 +97,16 @@ export class RealtimeNotifier {
       if (!doc) return null;
       return { t, k: 'review', e: typeof p.kind === 'string' ? p.kind : 'updated', r: reviewItemId, d: id, a: doc.aclId, st: typeof p.status === 'string' ? p.status : 'open' };
     }
-    if (env.type.startsWith('document.') || env.type.startsWith('redaction.')) {
+    if (env.type.startsWith('task.')) {
+      const taskId = uuid(p.taskId);
+      const id = uuid(p.documentId);
+      const assignee = uuid(p.assigneeId);
+      if (!taskId || !id || !assignee || (p.assigneeType !== 'user' && p.assigneeType !== 'group' && p.assigneeType !== 'role')) return null;
+      const doc = await documentPlacement(trx, id);
+      if (!doc) return null;
+      return { t, k: 'task', e: env.type.slice('task.'.length), i: taskId, d: id, a: doc.aclId, at: p.assigneeType, ai: assignee, c: uuid(p.claimedBy), st: typeof p.status === 'string' ? p.status : 'open' };
+    }
+    if (env.type.startsWith('document.') || env.type.startsWith('redaction.') || env.type.startsWith('workflow.')) {
       const id = uuid(p.documentId);
       if (!id) return null;
       const doc = await documentPlacement(trx, id);

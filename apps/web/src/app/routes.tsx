@@ -62,6 +62,15 @@ export const routes: RouteObject[] = [
                 path: 'review/:itemId',
                 lazy: async () => ({ Component: (await import('../features/review/ReviewWorkbenchPage')).ReviewWorkbenchPage }),
               },
+              {
+                // Task inbox S16 and task detail S17 (Phase 12).
+                path: 'tasks',
+                lazy: async () => ({ Component: (await import('../features/tasks/TaskInboxPage')).TaskInboxPage }),
+              },
+              {
+                path: 'tasks/:taskId',
+                lazy: async () => ({ Component: (await import('../features/tasks/TaskDetailPage')).TaskDetailPage }),
+              },
               { path: 'uploads', element: <MyUploadsPage /> },
               {
                 path: 'uploads/batches/:batchId',
@@ -86,6 +95,11 @@ export const routes: RouteObject[] = [
               {
                 path: 'admin/roles',
                 lazy: async () => ({ Component: (await import('../features/admin/AdminRolesPage')).AdminRolesPage }),
+              },
+              {
+                // Admin → Workflows A6 (T12.43, `admin.workflows`): definitions, enable / disable, read-only steps.
+                path: 'admin/workflows',
+                lazy: async () => ({ Component: (await import('../features/admin/AdminWorkflowsPage')).AdminWorkflowsPage }),
               },
               {
                 path: 'admin/pipeline',

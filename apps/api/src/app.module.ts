@@ -36,6 +36,9 @@ import { AclController } from './acl/acl.controller.js';
 import { IdentityAdminController } from './admin/identity-admin.controller.js';
 import { ClassificationAdminController } from './admin/classification-admin.controller.js';
 import { ReviewController } from './review/review.controller.js';
+import { WorkflowDefsController } from './workflow/workflow-defs.controller.js';
+import { WorkflowsController } from './workflow/workflows.controller.js';
+import { TasksController } from './workflow/tasks.controller.js';
 import { AuditController } from './audit/audit.controller.js';
 import { TenantAdminController } from './admin/tenant-admin.controller.js';
 import { PlatformController } from './platform/platform.controller.js';
@@ -76,6 +79,9 @@ export const API_CONTROLLERS = [
   Phase5AdminController,
   AnnotationsController,
   StampsController,
+  WorkflowDefsController,
+  WorkflowsController,
+  TasksController,
   OperationsController,
   ContentController,
   RedactionController,

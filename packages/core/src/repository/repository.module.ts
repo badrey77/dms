@@ -7,6 +7,7 @@ import { DocumentAccessService } from './document-access.service.js';
 import { DocumentsService } from './documents.service.js';
 import { FolderAccess } from './folder-access.js';
 import { FoldersService } from './folders.service.js';
+import { DocumentFiledHooks } from './filed-hooks.js';
 import { DocumentLifecycleService } from './lifecycle.service.js';
 import { RecentDocumentsService } from './recent-documents.service.js';
 import { DocumentLinksService } from './links.service.js';
@@ -23,6 +24,7 @@ import { VersionContentCopier } from '../content/version-content-copier.js';
     DocumentAccessService,
     DocumentsService,
     DocumentLifecycleService,
+    DocumentFiledHooks,
     CoreIngestService,
     ResourceAclService,
     RecentDocumentsService,
@@ -37,6 +39,7 @@ import { VersionContentCopier } from '../content/version-content-copier.js';
     DocumentAccessService,
     DocumentsService,
     DocumentLifecycleService,
+    DocumentFiledHooks,
     ResourceAclService,
     RecentDocumentsService,
     DocumentLinksService,

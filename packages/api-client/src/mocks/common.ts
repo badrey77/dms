@@ -1,3 +1,4 @@
+import { seedWorkflowDemo } from './phase12engine';
 import { seedReviewDemo } from './phase9seed';
 import { HttpResponse } from 'msw';
 import type { Problem } from '../generated/model';
@@ -82,7 +83,7 @@ const WORLD_KEY = (key: string) => `dms.mock.world.${key}`;
 
 function sampleKind(): MockSample {
   const v = storage().getItem('dms.mock.sample');
-  return v === 'phase2' || v === 'phase3' || v === 'phase4' || v === 'phase5' || v === 'phase6' || v === 'phase8' || v === 'phase9' ? v : v === '1';
+  return v === 'phase2' || v === 'phase3' || v === 'phase4' || v === 'phase5' || v === 'phase6' || v === 'phase8' || v === 'phase9' || v === 'phase12' ? v : v === '1';
 }
 
 /**
@@ -106,6 +107,7 @@ export function worldOf(tenant: MockTenant): MockWorld {
     if (!world) {
       world = createWorld(tenant, buildFolderStore(tenant, sample === true), sample);
       if (sample === 'phase9') seedReviewDemo(world);
+      if (sample === 'phase12') seedWorkflowDemo(world);
     }
     worlds.set(key, world);
   }

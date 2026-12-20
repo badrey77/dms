@@ -386,7 +386,7 @@ export function useListMyRecentDocuments<TData = Awaited<ReturnType<typeof listM
 
 
 /**
- * @summary Server-sent events for the signed-in user (T8.01): `ingest.updated` (own imports; every import for pipeline admins), `batch.updated` (bulk batches, same visibility), `document.changed` and `folder.changed` (invalidation hints for what the user may read), `resync` (refetch everything), `ready`. Cookie session. Heartbeat comment every 25 s; the server closes the stream every 15 minutes (EventSource reconnects; a request with Last-Event-ID gets `resync`).
+ * @summary Server-sent events for the signed-in user (T8.01): `ingest.updated` (own imports; every import for pipeline admins), `batch.updated` (bulk batches, same visibility), `document.changed` and `folder.changed` (invalidation hints for what the user may read), `task.updated` (a workflow task changed for the user: refetch tasks and counts), `resync` (refetch everything), `ready`. Cookie session. Heartbeat comment every 25 s; the server closes the stream every 15 minutes (EventSource reconnects; a request with Last-Event-ID gets `resync`).
  */
 export const streamMyEvents = (
     
@@ -457,7 +457,7 @@ export function useStreamMyEvents<TData = Awaited<ReturnType<typeof streamMyEven
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * @summary Server-sent events for the signed-in user (T8.01): `ingest.updated` (own imports; every import for pipeline admins), `batch.updated` (bulk batches, same visibility), `document.changed` and `folder.changed` (invalidation hints for what the user may read), `resync` (refetch everything), `ready`. Cookie session. Heartbeat comment every 25 s; the server closes the stream every 15 minutes (EventSource reconnects; a request with Last-Event-ID gets `resync`).
+ * @summary Server-sent events for the signed-in user (T8.01): `ingest.updated` (own imports; every import for pipeline admins), `batch.updated` (bulk batches, same visibility), `document.changed` and `folder.changed` (invalidation hints for what the user may read), `task.updated` (a workflow task changed for the user: refetch tasks and counts), `resync` (refetch everything), `ready`. Cookie session. Heartbeat comment every 25 s; the server closes the stream every 15 minutes (EventSource reconnects; a request with Last-Event-ID gets `resync`).
  */
 
 export function useStreamMyEvents<TData = Awaited<ReturnType<typeof streamMyEvents>>, TError = ErrorType<Problem>>(

@@ -51,6 +51,9 @@ const probes = {
   // Phase 11: isolation (redaction routes), then find-text, marks, apply, the leak checks as a Reader without viewUnredacted, search,
   // revision 2 (tools/demo/phase11-probe.mjs). Browser script: the UI stream's phase11.demo.ts.
   11: ['tools/demo/cross-tenant-probe.mjs', 'tools/isolation/run.mjs', 'tools/demo/phase11-probe.mjs'],
+  // Phase 12: isolation (workflow-defs, tasks, workflow runs), then the invoice-approval flow: auto-start on filing, group queue, claim, approve,
+  // manager reject with a required comment, restart as a new instance, Active (tools/demo/phase12-probe.mjs). Browser script: the UI stream's phase12.demo.ts.
+  12: ['tools/demo/cross-tenant-probe.mjs', 'tools/isolation/run.mjs', 'tools/demo/phase12-probe.mjs'],
 };
 for (const probe of probes[phase] ?? []) {
   console.log(`\n== Phase ${phase}: ${probe}`);

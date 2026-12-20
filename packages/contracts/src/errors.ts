@@ -66,6 +66,15 @@ export const ERROR_CODES = {
   REVIEW_CLAIMED: { status: 409, title: 'The review item is claimed by someone else' },
   REVIEW_NOT_CLAIMED: { status: 409, title: 'Claim the review item first (the claim may have expired)' },
   REVIEW_CLOSED: { status: 409, title: 'The review item is already resolved or rejected' },
+  // Phase 12: workflow approvals (D-24). Invalid definitions are 400 VALIDATION_FAILED with `errors[]` ({path, message}).
+  TASK_CLAIMED: { status: 409, title: 'The task is claimed by someone else' },
+  TASK_CLOSED: { status: 409, title: 'The task is already completed or cancelled' },
+  TASK_NOT_ELIGIBLE: { status: 403, title: 'You are not an assignee of this task' },
+  COMMENT_REQUIRED: { status: 422, title: 'A comment is required for this outcome' },
+  WORKFLOW_RUNNING: { status: 409, title: 'A workflow is already running on this document' },
+  WORKFLOW_NOT_STARTABLE: { status: 422, title: 'A workflow cannot be started on this document now' },
+  WORKFLOW_DEFINITION_DISABLED: { status: 422, title: 'The workflow definition is disabled' },
+  WORKFLOW_ASSIGNEE_UNRESOLVED: { status: 422, title: 'The workflow assignee could not be resolved' },
 } as const satisfies Record<string, { status: number; title: string }>;
 
 export type ErrorCode = keyof typeof ERROR_CODES;
