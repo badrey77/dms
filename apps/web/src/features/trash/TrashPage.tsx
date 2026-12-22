@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { PageHeader } from '../../app/PageHeader';
 import { problemMessage } from '../../lib/problems';
 import { invalidateDocument, invalidateFolder } from '../documents/queries';
+import { intlLocale } from '../../app/i18n';
 
 /**
  * Trash (T2.41): documents I deleted (`GET /documents?status=trashed&trashedBy=me`), newest first, with Restore.
@@ -16,7 +17,7 @@ export function TrashPage() {
   const qc = useQueryClient();
   const { toast } = useToast();
   const trash = useQuery({ queryKey: trashQueryKey, queryFn: ({ signal }) => listMyTrash({}, signal), staleTime: 0 });
-  const date = useMemo(() => new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium', timeStyle: 'short' }), [i18n.language]);
+  const date = useMemo(() => new Intl.DateTimeFormat(intlLocale(i18n.language), { dateStyle: 'medium', timeStyle: 'short' }), [i18n.language]);
 
   const restore = useMutation({
     mutationFn: (doc: TrashedDocument) => restoreDocument(doc.id),

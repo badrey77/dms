@@ -3,7 +3,7 @@ import { z } from 'zod';
 
 export const DENSITIES = ['comfortable', 'compact'] as const;
 export const THEMES = ['light', 'dark', 'system'] as const;
-export const LANGUAGES = ['en', 'fr'] as const;
+export const LANGUAGES = ['en', 'fr', 'ar'] as const;
 export const VIEWER_MODES = ['pages', 'text', 'both'] as const;
 
 /** Defaults: what a user who never changed anything gets. */

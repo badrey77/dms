@@ -3,6 +3,7 @@ import { Avatar, Button, Spinner } from '@dms/ui';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { problemMessage } from '../../lib/problems';
+import { intlLocale } from '../../app/i18n';
 
 const PAGE = 20;
 
@@ -24,7 +25,7 @@ export function ActivityTab({ documentId }: { documentId: string }) {
     getNextPageParam: (last: ActivityPage) => last.nextCursor,
     staleTime: 0,
   });
-  const date = new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium', timeStyle: 'short' });
+  const date = new Intl.DateTimeFormat(intlLocale(i18n.language), { dateStyle: 'medium', timeStyle: 'short' });
 
   if (activity.isPending) return <Spinner label={t('activity.loading')} />;
   if (activity.error) return <p className="m-0 text-danger">{problemMessage(activity.error, t)}</p>;

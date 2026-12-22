@@ -97,6 +97,13 @@
     -webkit-text-size-adjust: 100%;
     scroll-padding-top: 4rem; /* sticky top bar never hides focused items (SC 2.4.11) */
   }
+  /* Arabic interface: self-hosted IBM Plex Sans Arabic, taller lines (Arabic marks need the room). */
+  html:lang(ar) {
+    font-family: "IBM Plex Sans Arabic", var(--font-sans);
+    --text-xs--line-height: 1.6;
+    --text-sm--line-height: 1.75;
+    --text-base--line-height: 1.8;
+  }
   body {
     font-size: var(--text-sm);
     line-height: var(--text-sm--line-height);

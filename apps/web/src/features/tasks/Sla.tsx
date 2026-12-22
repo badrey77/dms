@@ -1,6 +1,7 @@
 import type { TaskOutput } from '@dms/api-client';
 import { Icon } from '@dms/ui';
 import { useTranslation } from 'react-i18next';
+import { intlLocale } from '../../app/i18n';
 
 const HOUR = 3600_000;
 const DAY = 24 * HOUR;
@@ -42,7 +43,7 @@ export function Sla({
 }) {
   const { t, i18n } = useTranslation();
   if (!dueAt) return <span className="text-muted">{t('tasks.sla.none')}</span>;
-  const when = new Intl.DateTimeFormat(i18n.language, {
+  const when = new Intl.DateTimeFormat(intlLocale(i18n.language), {
     dateStyle: 'medium',
     timeStyle: 'short',
   }).format(new Date(dueAt));
@@ -59,7 +60,7 @@ export function Sla({
   if (slaState === 'escalated') {
     const to = escalatedTo?.displayName ?? t('tasks.someone');
     const at = escalatedAt
-      ? new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(escalatedAt))
+      ? new Intl.DateTimeFormat(intlLocale(i18n.language), { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(escalatedAt))
       : '';
     return (
       <span className="inline-flex flex-col" data-sla="escalated" title={when}>

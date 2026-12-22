@@ -24,6 +24,7 @@ import { useTranslation } from 'react-i18next';
 import { problemMessage } from '../../lib/problems';
 import { documentHref } from '../viewer/paths';
 import { afterMetadataWrite, useFormMessages } from './queries';
+import { intlLocale } from '../../app/i18n';
 
 /** Debounced value (autocomplete requests). */
 function useDebounced<T>(value: T, ms = 150): T {
@@ -120,7 +121,7 @@ export function TagsSection({ documentId, meta, canEdit }: { documentId: string;
       ) : (
         <ul aria-label={t('metadata.tags.title')} className="m-0 p-0 list-none flex flex-wrap gap-1">
           {current.map((tag) => (
-            <li key={tag.id} className="inline-flex items-center gap-1 pl-2 pr-0.5 h-6 rounded-control bg-primary-tint text-primary text-sm border border-primary">
+            <li key={tag.id} className="inline-flex items-center gap-1 ps-2 pe-0.5 h-6 rounded-control bg-primary-tint text-primary text-sm border border-primary">
               {tag.name}
               {canEdit && (
                 <button
@@ -341,7 +342,7 @@ function ChangeLine({ change }: { change: HistoryChange }) {
   const { t, i18n } = useTranslation();
   const messages = useFormMessages();
   // Values are formatted with the field type at the time of the change (`template` and `tags` have none).
-  const fmt = (v: HistoryChange['before']) => formatFieldValue(change.type ? { type: change.type } : null, v, i18n.language, messages);
+  const fmt = (v: HistoryChange['before']) => formatFieldValue(change.type ? { type: change.type } : null, v, intlLocale(i18n.language), messages);
   const label = change.type ? change.label : change.field === 'template' ? t('metadata.template') : change.field === 'tags' ? t('metadata.tags.title') : change.field === 'links' ? t('metadata.links.title') : change.label;
   return (
     <div className="contents">
@@ -361,7 +362,7 @@ function ChangeLine({ change }: { change: HistoryChange }) {
 /** `GET /documents/{id}/metadata/history`: field, before → after, who, when; newest first, paged. */
 export function HistoryView({ documentId }: { documentId: string }) {
   const { t, i18n } = useTranslation();
-  const date = new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium', timeStyle: 'short' });
+  const date = new Intl.DateTimeFormat(intlLocale(i18n.language), { dateStyle: 'medium', timeStyle: 'short' });
   const history = useInfiniteQuery({
     queryKey: metadataHistoryQueryKey(documentId),
     queryFn: ({ pageParam, signal }) => getMetadataHistory(documentId, { cursor: pageParam }, signal),
@@ -376,7 +377,7 @@ export function HistoryView({ documentId }: { documentId: string }) {
     <div className="flex flex-col gap-3">
       <ol aria-label={t('metadata.history.list')} className="m-0 p-0 list-none flex flex-col gap-3">
         {entries.map((e) => (
-          <li key={e.id} className="border-l-2 border-subtle pl-3">
+          <li key={e.id} className="border-s-2 border-subtle ps-3">
             <p className="m-0 text-sm">
               <span className="font-semibold text-ink" data-testid="history-action">
                 {t(`metadata.history.actions.${e.action.replace('document.', '')}`, { defaultValue: e.action })}

@@ -145,7 +145,7 @@ export function ManifestImport({ onBack, onImported }: ManifestImportProps) {
       {failed && result.errors.length > 0 && (
         <section aria-label={t('manifest.errorsTitle')} className="flex flex-col gap-1">
           <h3 className="m-0 text-sm font-semibold text-ink">{t('manifest.errorsTitle')}</h3>
-          <ul className="m-0 pl-5 max-h-60 overflow-auto text-sm text-fg" data-testid="manifest-errors">
+          <ul className="m-0 ps-5 max-h-60 overflow-auto text-sm text-fg" data-testid="manifest-errors">
             {result.errors.slice(0, SHOWN_ERRORS).map((text, i) => (
               <li key={i}>
                 <bdi>{text}</bdi>

@@ -32,6 +32,7 @@ import { useAccess } from '../auth/access';
 import { useSession } from '../auth/session';
 import { ForbiddenPage } from '../errors/ErrorPages';
 import { InviteUserDialog } from './InviteUserDialog';
+import { intlLocale } from '../../app/i18n';
 
 /** Roles dialog: the user's role set as checkboxes; saves `PUT /users/{id}/roles {roleIds}`. */
 function UserRolesDialog({ user, onClose }: { user: AdminUser; onClose: () => void }) {
@@ -122,7 +123,7 @@ export function AdminUsersPage() {
     queryFn: ({ signal }) => listAdminUsers({ q: debounced || undefined }, signal),
     enabled: access.can('admin.users'),
   });
-  const date = useMemo(() => new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium' }), [i18n.language]);
+  const date = useMemo(() => new Intl.DateTimeFormat(intlLocale(i18n.language), { dateStyle: 'medium' }), [i18n.language]);
 
   const status = useMutation({
     mutationFn: ({ user, active }: { user: AdminUser; active: boolean }) => setUserStatus(user.id, active ? 'active' : 'disabled'),
@@ -141,7 +142,7 @@ export function AdminUsersPage() {
         cell: (u) => (
           <span className="flex flex-col">
             <span className="font-medium">{u.displayName}</span>
-            <span className="text-xs text-muted">{u.email}</span>
+            <span className="text-xs text-muted"><bdi dir="ltr">{u.email}</bdi></span>
           </span>
         ),
       },

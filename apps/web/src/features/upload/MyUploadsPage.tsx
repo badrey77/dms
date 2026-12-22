@@ -22,6 +22,7 @@ import { POLL_MS } from '../documents/queries';
 import { documentHref } from '../viewer/paths';
 import { BatchesSection } from './BatchesSection';
 import { StageTimeline } from './StageTimeline';
+import { intlLocale } from '../../app/i18n';
 
 const FILTERS = ['all', 'running', 'failed', 'completed', 'cancelled'] as const;
 type Filter = (typeof FILTERS)[number];
@@ -65,7 +66,7 @@ export function MyUploadsPage() {
     queryFn: ({ signal }) => listMyIngestJobs({ status }, signal),
     refetchInterval: (q) => (q.state.data?.items.some((j) => !isIngestFinal(j)) ? POLL_MS : false),
   });
-  const date = useMemo(() => new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium', timeStyle: 'short' }), [i18n.language]);
+  const date = useMemo(() => new Intl.DateTimeFormat(intlLocale(i18n.language), { dateStyle: 'medium', timeStyle: 'short' }), [i18n.language]);
 
   const act = useMutation({
     mutationFn: ({ job, action }: { job: IngestJob; action: 'retry' | 'cancel' }) => (action === 'retry' ? retryIngestJob(job.id) : cancelIngestJob(job.id)),

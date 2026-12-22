@@ -26,6 +26,7 @@ import { PageHeader } from '../../app/PageHeader';
 import { problemMessage } from '../../lib/problems';
 import { useAccess } from '../auth/access';
 import { ForbiddenPage } from '../errors/ErrorPages';
+import { intlLocale } from '../../app/i18n';
 
 interface StepJson {
   type: 'task' | 'parallel' | 'end';
@@ -149,7 +150,7 @@ export function AdminWorkflowsPage() {
     enabled: allowed || access.isLoading,
   });
   const date = useMemo(
-    () => new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium' }),
+    () => new Intl.DateTimeFormat(intlLocale(i18n.language), { dateStyle: 'medium' }),
     [i18n.language],
   );
 

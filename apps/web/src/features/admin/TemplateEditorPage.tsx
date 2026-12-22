@@ -397,7 +397,7 @@ function FieldList({
             >
               <Icon name="grip" />
             </button>
-            <span className="label-mono text-muted w-6 text-right" aria-hidden="true">
+            <span className="label-mono text-muted w-6 text-end" aria-hidden="true">
               {i + 1}
             </span>
             <span className="flex flex-col min-w-0 flex-1">
@@ -406,7 +406,7 @@ function FieldList({
                 {f.required && <span className="text-danger" aria-label={t('templates.field.required')}> *</span>}
               </span>
               <span className="text-xs text-muted">
-                <span className="font-mono">{f.key}</span> · {t(`templates.types.${f.type}`)}
+                <span dir="ltr" className="font-mono">{f.key}</span> · {t(`templates.types.${f.type}`)}
                 {f.multi ? ` · ${t('templates.field.multi')}` : ''}
                 {f.multiline ? ` · ${t('templates.field.multiline')}` : ''}
                 {f.validation.regex ? ` · ${f.validation.regex}` : ''}
@@ -648,7 +648,7 @@ function Editor({ loaded }: { loaded: WithEtag<FormTemplate> | null }) {
           {isVersionConflict(save.error) ? (
             t('templates.conflictBody')
           ) : server.list.length ? (
-            <ul className="m-0 pl-4">
+            <ul className="m-0 ps-4">
               {server.list.map((m, i) => (
                 <li key={i}>{m}</li>
               ))}

@@ -14,6 +14,7 @@ import { PageHeader } from '../../app/PageHeader';
 import { problemMessage } from '../../lib/problems';
 import { useAccess } from '../auth/access';
 import { ForbiddenPage } from '../errors/ErrorPages';
+import { intlLocale } from '../../app/i18n';
 
 const DURATIONS = [60, 240, 1440, 10_080] as const;
 const TONE: Record<SupportGrant['status'], PillTone> = { requested: 'warning', approved: 'success', denied: 'neutral', revoked: 'neutral', expired: 'neutral' };
@@ -82,7 +83,7 @@ export function AdminSupportAccessPage() {
   const fail = (e: unknown) => toast({ tone: 'danger', title: t('support.failed'), description: problemMessage(e, t) });
   const deny = useDenySupportAccess({ mutation: { onSuccess: () => done(t('support.denied')), onError: fail } });
   const revoke = useRevokeTenantSupportAccess({ mutation: { onSuccess: () => done(t('support.revoked')), onError: fail } });
-  const date = useMemo(() => new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium', timeStyle: 'short' }), [i18n.language]);
+  const date = useMemo(() => new Intl.DateTimeFormat(intlLocale(i18n.language), { dateStyle: 'medium', timeStyle: 'short' }), [i18n.language]);
   const when = (iso: string | null | undefined) => (iso ? date.format(new Date(iso)) : t('app.none'));
 
   const columns = useMemo<DataTableColumn<SupportGrant>[]>(

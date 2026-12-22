@@ -5,6 +5,7 @@ import { PageHeader } from '../../app/PageHeader';
 import { problemMessage } from '../../lib/problems';
 import { useAccess } from '../auth/access';
 import { ForbiddenPage } from '../errors/ErrorPages';
+import { intlLocale } from '../../app/i18n';
 
 export function formatSize(bytes: number, locale: string) {
   const units = ['B', 'KB', 'MB', 'GB', 'TB'];
@@ -23,12 +24,12 @@ export function AdminUsagePage() {
   const access = useAccess();
   const allowed = access.can('admin.tenant');
   const usage = useGetTenantUsage({ query: { enabled: allowed || access.isLoading, refetchInterval: 60_000, staleTime: 0 } });
-  const nf = new Intl.NumberFormat(i18n.language);
-  const pf = new Intl.NumberFormat(i18n.language, { style: 'percent', maximumFractionDigits: 0 });
+  const nf = new Intl.NumberFormat(intlLocale(i18n.language));
+  const pf = new Intl.NumberFormat(intlLocale(i18n.language), { style: 'percent', maximumFractionDigits: 0 });
 
   if (!access.isLoading && !allowed) return <ForbiddenPage />;
 
-  const figure = (m: UsageMeterOutput, value: number) => (m.metric === 'storageBytes' ? formatSize(value, i18n.language) : nf.format(value));
+  const figure = (m: UsageMeterOutput, value: number) => (m.metric === 'storageBytes' ? formatSize(value, intlLocale(i18n.language)) : nf.format(value));
   const row = (m: UsageMeterOutput) => {
     const label = t(`usage.metrics.${m.metric}`);
     const text =
@@ -76,8 +77,8 @@ export function AdminUsagePage() {
             <h2 id="usage-limits" className="m-0 mb-2 text-base font-semibold text-ink">
               {t('usage.limits')}
             </h2>
-            <ul className="m-0 pl-5 text-sm flex flex-col gap-1">
-              <li>{t('usage.maxFile', { size: formatSize(usage.data.quota.maxFileBytes, i18n.language) })}</li>
+            <ul className="m-0 ps-5 text-sm flex flex-col gap-1">
+              <li>{t('usage.maxFile', { size: formatSize(usage.data.quota.maxFileBytes, intlLocale(i18n.language)) })}</li>
               <li>{t('usage.filesPerBatch', { count: usage.data.quota.filesPerBatch })}</li>
               <li>{t('usage.apiRate', { count: usage.data.quota.apiRatePerMinute })}</li>
             </ul>

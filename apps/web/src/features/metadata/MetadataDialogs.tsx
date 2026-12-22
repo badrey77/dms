@@ -15,6 +15,7 @@ import { useId, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { problemMessage } from '../../lib/problems';
 import { useFormMessages } from './queries';
+import { intlLocale } from '../../app/i18n';
 
 /* ------------------------------------------------------------------ conflict (412) */
 
@@ -45,8 +46,8 @@ export function ConflictDialog({ documentId, fields, mine, onReload, onOverwrite
   const rows = fields
     .filter((f) => !f.retired)
     .map((f) => {
-      const a = formatFieldValue(f, theirs?.values[f.key], i18n.language, messages);
-      const b = formatFieldValue(f, mine[f.key], i18n.language, messages);
+      const a = formatFieldValue(f, theirs?.values[f.key], intlLocale(i18n.language), messages);
+      const b = formatFieldValue(f, mine[f.key], intlLocale(i18n.language), messages);
       return { f, theirs: a, mine: b, differs: a !== b };
     });
   const by = theirs?.updatedBy?.displayName;
@@ -100,11 +101,11 @@ export function ConflictDialog({ documentId, fields, mine, onReload, onOverwrite
           <table className="w-full text-sm border-collapse mt-2">
             <caption className="sr-only">{t('metadata.conflict.tableCaption')}</caption>
             <thead>
-              <tr className="text-left">
-                <th scope="col" className="label-mono text-muted py-1 pr-3">
+              <tr className="text-start">
+                <th scope="col" className="label-mono text-muted py-1 pe-3">
                   {t('metadata.conflict.field')}
                 </th>
-                <th scope="col" className="label-mono text-muted py-1 pr-3">
+                <th scope="col" className="label-mono text-muted py-1 pe-3">
                   {by ? t('metadata.conflict.theirsBy', { name: by }) : t('metadata.conflict.theirs')}
                 </th>
                 <th scope="col" className="label-mono text-muted py-1">
@@ -115,11 +116,11 @@ export function ConflictDialog({ documentId, fields, mine, onReload, onOverwrite
             <tbody>
               {rows.map((r) => (
                 <tr key={r.f.key} className={r.differs ? 'bg-warning-tint' : undefined} data-testid={`conflict-row-${r.f.key}`}>
-                  <th scope="row" className="text-left font-medium text-ink py-1.5 pr-3 align-top border-t border-subtle">
+                  <th scope="row" className="text-start font-medium text-ink py-1.5 pe-3 align-top border-t border-subtle">
                     {r.f.label}
                     {r.differs && <span className="block text-xs font-normal text-warning">{t('metadata.conflict.differs')}</span>}
                   </th>
-                  <td className="py-1.5 pr-3 align-top border-t border-subtle">{r.theirs}</td>
+                  <td className="py-1.5 pe-3 align-top border-t border-subtle">{r.theirs}</td>
                   <td className="py-1.5 align-top border-t border-subtle">{r.mine}</td>
                 </tr>
               ))}
@@ -202,10 +203,10 @@ export function TemplateChangeDialog({ current, targetId, isPending, error, onCo
           </p>
           {withValues.length > 0 ? (
             <table className="w-full text-sm border-collapse">
-              <caption className="text-left label-mono text-muted pb-2">{t('metadata.change.mappingCaption')}</caption>
+              <caption className="text-start label-mono text-muted pb-2">{t('metadata.change.mappingCaption')}</caption>
               <thead>
-                <tr className="text-left">
-                  <th scope="col" className="label-mono text-muted py-1 pr-3">
+                <tr className="text-start">
+                  <th scope="col" className="label-mono text-muted py-1 pe-3">
                     {t('metadata.change.newField', { name: to.name })}
                   </th>
                   <th scope="col" className="label-mono text-muted py-1">
@@ -221,7 +222,7 @@ export function TemplateChangeDialog({ current, targetId, isPending, error, onCo
                     const selectId = `${idBase}-${nf.key}`;
                     return (
                       <tr key={nf.key}>
-                        <th scope="row" className="text-left font-medium text-ink py-1.5 pr-3 border-t border-subtle">
+                        <th scope="row" className="text-start font-medium text-ink py-1.5 pe-3 border-t border-subtle">
                           <label htmlFor={selectId}>{nf.label}</label>
                           <span className="block text-xs text-muted font-normal">{t(`templates.types.${nf.type}`)}</span>
                         </th>
@@ -243,7 +244,7 @@ export function TemplateChangeDialog({ current, targetId, isPending, error, onCo
                             <option value="">{choices.length ? t('metadata.change.leaveEmpty') : t('metadata.change.noCompatible')}</option>
                             {choices.map((of) => (
                               <option key={of.key} value={of.key}>
-                                {of.label}: {formatFieldValue(of, current.values[of.key], i18n.language, messages)}
+                                {of.label}: {formatFieldValue(of, current.values[of.key], intlLocale(i18n.language), messages)}
                               </option>
                             ))}
                           </select>
@@ -258,10 +259,10 @@ export function TemplateChangeDialog({ current, targetId, isPending, error, onCo
           )}
           {dropped.length > 0 && (
             <Banner tone="warning" title={t('metadata.change.droppedTitle', { count: dropped.length })}>
-              <ul className="m-0 pl-4">
+              <ul className="m-0 ps-4">
                 {dropped.map((f) => (
                   <li key={f.key}>
-                    {f.label}: {formatFieldValue(f, current.values[f.key], i18n.language, messages)}
+                    {f.label}: {formatFieldValue(f, current.values[f.key], intlLocale(i18n.language), messages)}
                   </li>
                 ))}
               </ul>

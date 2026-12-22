@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { problemMessage } from '../../lib/problems';
+import { intlLocale } from '../../app/i18n';
 
 const KINDS: MaintenanceKind[] = ['gc', 'scrub'];
 const tone = (s: MaintenanceRun['status']): PillTone => (s === 'ok' ? 'success' : s === 'error' ? 'danger' : 'pipeline');
@@ -14,7 +15,7 @@ export function MaintenanceSection() {
   const qc = useQueryClient();
   const { toast } = useToast();
   const runs = useListMaintenanceRuns({ query: { refetchInterval: (q) => (q.state.data?.items.some((r) => r.status === 'running') ? 3000 : false) } });
-  const date = useMemo(() => new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium', timeStyle: 'short' }), [i18n.language]);
+  const date = useMemo(() => new Intl.DateTimeFormat(intlLocale(i18n.language), { dateStyle: 'medium', timeStyle: 'short' }), [i18n.language]);
   const run = useRunMaintenance({
     mutation: {
       onSuccess: async (_d, { kind }) => {

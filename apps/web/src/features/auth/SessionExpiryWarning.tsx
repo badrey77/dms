@@ -54,7 +54,7 @@ export function SessionExpiryWarning() {
   };
 
   return (
-    <div className="fixed top-16 left-1/2 -translate-x-1/2 z-40 w-[min(40rem,calc(100vw-2rem))] signature bg-surface">
+    <div className="fixed top-16 inset-x-0 mx-auto z-40 w-[min(40rem,calc(100vw-2rem))] signature bg-surface">
       <Banner
         tone="warning"
         role="alert"

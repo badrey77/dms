@@ -43,6 +43,15 @@ describe('realm template (infra/keycloak/tenant-realm-template.json)', () => {
     expect(web.attributes['pkce.code.challenge.method']).toBe('S256');
   });
 
+  it('enables the login languages en, fr and ar (Arabic is right to left)', async () => {
+    const realm = renderRealmTemplate(await loadRealmTemplate(), {
+      slug: 'acme', tenantName: 'Acme', clientSecret: 's', smtpHost: 'h', smtpPort: '1', sslRequired: 'none', origins: ['http://acme.localhost:8080'],
+    }) as { internationalizationEnabled: boolean; supportedLocales: string[]; defaultLocale: string };
+    expect(realm.internationalizationEnabled).toBe(true);
+    expect(realm.supportedLocales).toEqual(['en', 'fr', 'ar']);
+    expect(realm.defaultLocale).toBe('en');
+  });
+
   it('fails on an unknown placeholder', () => {
     expect(() =>
       renderRealmTemplate({ x: '${nope}' }, { slug: 'a', tenantName: 'A', clientSecret: 's', smtpHost: 'h', smtpPort: '1', sslRequired: 'none', origins: [] }),

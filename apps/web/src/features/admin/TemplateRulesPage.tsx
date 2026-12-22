@@ -33,6 +33,7 @@ import {
   type RulesDraft,
 } from './autofileModel';
 import { templateHref } from './AdminTemplatesPage';
+import { intlLocale } from '../../app/i18n';
 
 const ChoiceSelect = ({ label, value, onChange, items }: { label: string; value: string; onChange: (v: string) => void; items: Array<{ id: string; label: string }> }) => (
   <Select label={label} selectedKey={value} onSelectionChange={(k) => onChange(String(k))} items={items}>
@@ -283,7 +284,7 @@ function FieldHints({
   return (
     <details className="border border-subtle rounded-card p-3" data-testid={`hints-${field.key}`}>
       <summary className="cursor-pointer font-medium text-ink">
-        {field.label} <span className="text-xs text-muted font-mono">{field.key}</span>
+        {field.label} <span dir="ltr" className="text-xs text-muted font-mono">{field.key}</span>
       </summary>
       <div className="flex flex-col gap-3 mt-3">
         {tf(t('rules.manifestKey'), 'manifestKey', 'manifestKey', 'w-64', t('rules.manifestKeyHelp'))}
@@ -355,7 +356,7 @@ function TestSection({ template }: { template: Template }) {
     mutationFn: () => testClassificationRules({ documentId: doc!.id, templateId: template.id, extract: true }),
     onSuccess: setResult,
   });
-  const pct = new Intl.NumberFormat(i18n.language, { style: 'percent', maximumFractionDigits: 0 });
+  const pct = new Intl.NumberFormat(intlLocale(i18n.language), { style: 'percent', maximumFractionDigits: 0 });
   return (
     <section aria-labelledby="rules-test" className="flex flex-col gap-3 bg-surface border border-subtle rounded-card p-4">
       <h2 id="rules-test" className="m-0 text-base font-semibold text-ink">
@@ -385,7 +386,7 @@ function TestSection({ template }: { template: Template }) {
           <p className="m-0 font-medium text-ink">{result.best ? t('rules.testBest', { name: result.best.name, percent: pct.format(result.best.confidence) }) : t('rules.testNone')}</p>
           <table className="text-sm border-collapse">
             <thead>
-              <tr className="text-left text-muted">
+              <tr className="text-start text-muted">
                 <th scope="col" className="pe-4 py-1 font-medium">{t('rules.testTemplate')}</th>
                 <th scope="col" className="pe-4 py-1 font-medium">{t('rules.testConfidence')}</th>
                 <th scope="col" className="pe-4 py-1 font-medium">{t('rules.threshold')}</th>
@@ -395,7 +396,7 @@ function TestSection({ template }: { template: Template }) {
             <tbody>
               {result.candidates.map((c) => (
                 <tr key={c.templateId} className="border-t border-subtle">
-                  <th scope="row" className="pe-4 py-1 text-left font-medium text-ink"><bdi>{c.name}</bdi></th>
+                  <th scope="row" className="pe-4 py-1 text-start font-medium text-ink"><bdi>{c.name}</bdi></th>
                   <td className="pe-4 py-1">{pct.format(c.confidence)}</td>
                   <td className="pe-4 py-1">{pct.format(c.threshold)}</td>
                   <td className="py-1"><bdi>{c.matches.map((m) => m.rule).join(', ') || '–'}</bdi></td>
