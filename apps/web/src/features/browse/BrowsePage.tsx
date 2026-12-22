@@ -49,6 +49,7 @@ import { DMS_ITEMS_TYPE, FolderTree } from './FolderTree';
 import { NewFolderDialog, RenameDialog } from './ItemDialogs';
 import { FolderOcrDialog } from './FolderOcrDialog';
 import { browseHref } from './paths';
+import { intlLocale } from '../../app/i18n';
 
 const PAGE_SIZE = 200;
 const COLUMNS_KEY = 'dms.browse.columns';
@@ -132,7 +133,7 @@ function DetailsPanel({
   const { t, i18n } = useTranslation();
   const { user } = useSession();
   const doc = useDocument(item?.kind === 'document' ? item.id : undefined);
-  const date = new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium', timeStyle: 'short' });
+  const date = new Intl.DateTimeFormat(intlLocale(i18n.language), { dateStyle: 'medium', timeStyle: 'short' });
 
   if (!item) {
     return (
@@ -265,7 +266,7 @@ export function BrowsePage() {
     [navigate, root.data?.id],
   );
 
-  const date = useMemo(() => new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium', timeStyle: 'short' }), [i18n.language]);
+  const date = useMemo(() => new Intl.DateTimeFormat(intlLocale(i18n.language), { dateStyle: 'medium', timeStyle: 'short' }), [i18n.language]);
   const columns = useMemo<DataTableColumn<FolderChildItem>[]>(
     () => [
       {

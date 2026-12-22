@@ -43,6 +43,7 @@ import {
 } from './queries';
 import { DelegateDialog } from './DelegateDialog';
 import { Sla } from './Sla';
+import { intlLocale } from '../../app/i18n';
 
 /** A metadata value as text: money as "4 800 EUR", lists joined, anything else as is. */
 function fieldText(v: unknown, locale: string): string {
@@ -101,7 +102,7 @@ function TaskDetail({ task }: { task: TaskDetailOutput }) {
   const [conflict, setConflict] = useState<Conflict>(null);
   const [view, setView] = useState<ViewMode | null>(null);
   const [delegating, setDelegating] = useState(false);
-  const date = new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium', timeStyle: 'short' });
+  const date = new Intl.DateTimeFormat(intlLocale(i18n.language), { dateStyle: 'medium', timeStyle: 'short' });
   const open = task.status === 'open';
 
   const refresh = () => {
@@ -334,7 +335,7 @@ function TaskDetail({ task }: { task: TaskDetailOutput }) {
                 ...fields.map(([k, v]) => ({
                   key: `f-${k}`,
                   label: humanize(k),
-                  value: fieldText(v, i18n.language),
+                  value: fieldText(v, intlLocale(i18n.language)),
                 })),
               ]}
             />

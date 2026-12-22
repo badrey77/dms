@@ -18,7 +18,7 @@ export function PageTitle({ title, before, actions }: { title: string; before?: 
         <h1 ref={ref} tabIndex={-1} className="m-0 text-xl font-semibold text-ink outline-none truncate">
           {title}
         </h1>
-        {actions && <div className="ml-auto flex gap-2">{actions}</div>}
+        {actions && <div className="ms-auto flex gap-2">{actions}</div>}
       </div>
     </div>
   );

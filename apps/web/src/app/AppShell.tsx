@@ -28,7 +28,7 @@ function SkipLink() {
   return (
     <a
       href="#main"
-      className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:px-3 focus:py-2 focus:bg-surface focus:text-ink focus:signature"
+      className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:start-2 focus:z-50 focus:px-3 focus:py-2 focus:bg-surface focus:text-ink focus:signature"
     >
       {t('app.skipToContent')}
     </a>
@@ -51,7 +51,7 @@ function UserMenu() {
       header={
         <>
           <p className="m-0 font-semibold text-ink">{user.displayName}</p>
-          <p className="m-0 text-muted">{user.email}</p>
+          <p className="m-0 text-muted"><bdi dir="ltr">{user.email}</bdi></p>
         </>
       }
       trigger={
@@ -91,7 +91,7 @@ function TopBar() {
         </span>
         <span className="label-mono text-ink">{t('app.name')}</span>
       </a>
-      <span className="h-6 border-l border-subtle" aria-hidden="true" />
+      <span className="h-6 border-s border-subtle" aria-hidden="true" />
       <p className="m-0 flex items-center gap-2 min-w-0">
         <span className="sr-only">{t('app.workspace')}: </span>
         <TenantLogo className="w-6 h-6 shrink-0" />
@@ -130,7 +130,7 @@ function NavList({ items, labelledBy }: { items: NavItem[]; labelledBy?: string 
             end={item.end}
             className={({ isActive }) =>
               cx(
-                'flex items-center gap-3 h-control px-2 rounded-control no-underline border-l-[3px]',
+                'flex items-center gap-3 h-control px-2 rounded-control no-underline border-s-[3px]',
                 isActive ? 'bg-selected text-ink font-semibold border-ink' : 'text-fg border-transparent hover:bg-hover',
               )
             }
@@ -185,7 +185,7 @@ function SideNav() {
       : []),
   ];
   return (
-    <nav aria-label={t('nav.main')} className="w-14 md:w-56 shrink-0 border-r border-subtle bg-surface py-3 flex flex-col gap-4">
+    <nav aria-label={t('nav.main')} className="w-14 md:w-56 shrink-0 border-e border-subtle bg-surface py-3 flex flex-col gap-4">
       <NavList items={items} />
       {admin.length > 0 && (
         <div className="flex flex-col gap-1">
@@ -204,7 +204,7 @@ function OfflineBanner() {
   const online = useOnlineStatus();
   if (online) return null;
   return (
-    <Banner tone="warning" className="rounded-none border-l-0 border-b">
+    <Banner tone="warning" className="rounded-none border-s-0 border-b">
       {t('errors.offlineBanner')}
     </Banner>
   );

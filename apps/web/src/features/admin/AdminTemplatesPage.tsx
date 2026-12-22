@@ -8,6 +8,7 @@ import { problemMessage } from '../../lib/problems';
 import { useAccess } from '../auth/access';
 import { ForbiddenPage } from '../errors/ErrorPages';
 import { useTemplates } from '../metadata/queries';
+import { intlLocale } from '../../app/i18n';
 
 export const templateHref = (id: string) => `/admin/templates/${encodeURIComponent(id)}`;
 
@@ -18,7 +19,7 @@ export function AdminTemplatesPage() {
   const navigate = useNavigate();
   const allowed = access.can('admin.templates');
   const templates = useTemplates(true);
-  const date = useMemo(() => new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium' }), [i18n.language]);
+  const date = useMemo(() => new Intl.DateTimeFormat(intlLocale(i18n.language), { dateStyle: 'medium' }), [i18n.language]);
   const columns = useMemo<DataTableColumn<TemplateSummary>[]>(
     () => [
       {
@@ -35,7 +36,7 @@ export function AdminTemplatesPage() {
           </span>
         ),
       },
-      { id: 'key', header: t('templates.key'), sortValue: (r) => r.key, cell: (r) => <span className="font-mono text-xs">{r.key}</span> },
+      { id: 'key', header: t('templates.key'), sortValue: (r) => r.key, cell: (r) => <span dir="ltr" className="font-mono text-xs">{r.key}</span> },
       { id: 'fields', header: t('templates.columnFields'), align: 'end', sortValue: (r) => r.fieldCount, cell: (r) => r.fieldCount },
       {
         id: 'status',

@@ -109,7 +109,7 @@ export function AnnotationToolbar({ page, showText, textRoot }: AnnotationToolba
         </Button>
       ))}
       {api.tool === 'stamp' && api.stamps.length > 0 && (
-        <span className="ml-1 inline-flex items-center gap-1 [&_label]:sr-only">
+        <span className="ms-1 inline-flex items-center gap-1 [&_label]:sr-only">
           <StampSelect
             stamps={api.stamps}
             value={api.stampId}
@@ -120,14 +120,14 @@ export function AnnotationToolbar({ page, showText, textRoot }: AnnotationToolba
         </span>
       )}
       {api.tool !== 'select' && (
-        <Button onPress={addToPage} className="ml-1">
+        <Button onPress={addToPage} className="ms-1">
           <Icon name="plus" />
           {t('annotations.addToPage', { page })}
         </Button>
       )}
       {api.canAnnotate && showText && (
         <>
-          <span className="h-5 border-l border-subtle mx-1" aria-hidden="true" />
+          <span className="h-5 border-s border-subtle mx-1" aria-hidden="true" />
           <Button isDisabled={!hasSelection} onPress={() => fromSelection('highlight')}>
             <Icon name="highlighter" />
             {t('annotations.highlightSelection')}

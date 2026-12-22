@@ -15,6 +15,7 @@ import { useParams, useSearchParams } from 'react-router';
 import { PageHeader } from '../../app/PageHeader';
 import { problemMessage } from '../../lib/problems';
 import { documentHref } from '../viewer/paths';
+import { intlLocale } from '../../app/i18n';
 
 const STATES = ['queued', 'running', 'review', 'completed', 'failed', 'cancelled'] as const;
 const FILTERS = ['all', 'failed', 'running', 'queued', 'review', 'completed', 'cancelled'] as const;
@@ -42,7 +43,7 @@ export function BatchPage() {
   const [search, setSearch] = useSearchParams();
   const raw = search.get('state') as Filter | null;
   const filter: Filter = raw && FILTERS.includes(raw) ? raw : 'all';
-  const nf = new Intl.NumberFormat(i18n.language);
+  const nf = new Intl.NumberFormat(intlLocale(i18n.language));
 
   const batch = useQuery({
     queryKey: getGetIngestBatchQueryKey(batchId),
@@ -156,7 +157,7 @@ export function BatchPage() {
           <h2 id="batch-rows" className="m-0 text-base font-semibold text-ink">
             {t('batches.rows')}
           </h2>
-          <div className="ml-auto">
+          <div className="ms-auto">
             <Select
               label={t('batches.filter')}
               selectedKey={filter}

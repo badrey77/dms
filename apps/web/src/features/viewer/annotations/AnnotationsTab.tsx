@@ -90,7 +90,7 @@ export function AnnotationsTab() {
                   data-annotation-row
                   aria-current={selected ? 'true' : undefined}
                   onClick={() => api.select(a.id, true)}
-                  className={`flex-1 min-w-0 flex items-start gap-2 text-left p-1 rounded-control bg-transparent border-0 cursor-pointer text-ink hover:bg-hover ${selected ? 'bg-selected' : ''}`}
+                  className={`flex-1 min-w-0 flex items-start gap-2 text-start p-1 rounded-control bg-transparent border-0 cursor-pointer text-ink hover:bg-hover ${selected ? 'bg-selected' : ''}`}
                 >
                   <Icon
                     name={TOOL_ICONS[a.type === 'redaction' ? 'redaction' : a.type]}
@@ -99,12 +99,12 @@ export function AnnotationsTab() {
                   <span className="flex flex-col min-w-0">
                     <span className="font-medium">
                       {type}
-                      {isApplied(a) && <span className="ml-2 text-xs text-muted">{t('annotations.applied')}</span>}
+                      {isApplied(a) && <span className="ms-2 text-xs text-muted">{t('annotations.applied')}</span>}
                       {isPending(a) && (
-                        <span className="ml-2 text-xs text-danger">{t('annotations.pending')}</span>
+                        <span className="ms-2 text-xs text-danger">{t('annotations.pending')}</span>
                       )}
                       {api.hidden.has(a.type) && (
-                        <span className="ml-2 text-xs text-muted">{t('annotations.hidden')}</span>
+                        <span className="ms-2 text-xs text-muted">{t('annotations.hidden')}</span>
                       )}
                     </span>
                     <span className="text-xs text-muted">

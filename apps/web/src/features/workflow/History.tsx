@@ -1,6 +1,7 @@
 import type { WorkflowHistoryEventOutput } from '@dms/api-client';
 import { Avatar } from '@dms/ui';
 import { useTranslation } from 'react-i18next';
+import { intlLocale } from '../../app/i18n';
 
 const humanize = (s: string) => s.replace(/_/g, ' ').replace(/^\w/, (c) => c.toUpperCase());
 
@@ -24,7 +25,7 @@ export function HistoryList({
 }) {
   const { t, i18n } = useTranslation();
   const outcomeLabel = useOutcomeLabel();
-  const date = new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium', timeStyle: 'short' });
+  const date = new Intl.DateTimeFormat(intlLocale(i18n.language), { dateStyle: 'medium', timeStyle: 'short' });
   return (
     <ol className="m-0 p-0 list-none flex flex-col" aria-label={label}>
       {events.map((e) => {

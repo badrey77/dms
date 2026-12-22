@@ -5,6 +5,7 @@ import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { problemMessage } from '../../lib/problems';
 import { batchActive, batchLabel } from './BatchPage';
+import { intlLocale } from '../../app/i18n';
 
 const tone = (s: IngestBatch['status']): PillTone => (s === 'failed' ? 'danger' : s === 'completed' ? 'success' : s === 'cancelled' ? 'neutral' : 'pipeline');
 
@@ -17,7 +18,7 @@ export function BatchesSection() {
     queryFn: ({ signal }) => listIngestBatches(params, undefined, signal),
     refetchInterval: (q) => (q.state.data?.items.some(batchActive) ? 3000 : false),
   });
-  const date = useMemo(() => new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium', timeStyle: 'short' }), [i18n.language]);
+  const date = useMemo(() => new Intl.DateTimeFormat(intlLocale(i18n.language), { dateStyle: 'medium', timeStyle: 'short' }), [i18n.language]);
   const columns = useMemo<DataTableColumn<IngestBatch>[]>(
     () => [
       {

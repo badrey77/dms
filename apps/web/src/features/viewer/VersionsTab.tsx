@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { problemMessage } from '../../lib/problems';
 import { invalidateDocument, invalidateFolder } from '../documents/queries';
 import { compareHref, documentHref } from './paths';
+import { intlLocale } from '../../app/i18n';
 
 export interface VersionsTabProps {
   documentId: string;
@@ -74,7 +75,7 @@ function CompareEntry({ documentId, versionNos }: { documentId: string; versionN
 export function VersionsTab({ documentId, currentVersionNo, viewingVersionNo, canRestore, onRestore }: VersionsTabProps) {
   const { t, i18n } = useTranslation();
   const versions = useListDocumentVersions(documentId);
-  const date = new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium', timeStyle: 'short' });
+  const date = new Intl.DateTimeFormat(intlLocale(i18n.language), { dateStyle: 'medium', timeStyle: 'short' });
 
   if (versions.isPending) return <Spinner label={t('viewer.loadingVersions')} />;
   if (versions.error) return <p className="m-0 text-danger">{problemMessage(versions.error, t)}</p>;
@@ -110,7 +111,7 @@ export function VersionsTab({ documentId, currentVersionNo, viewingVersionNo, ca
             <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
               {v.originalFilename && <span className="truncate">{v.originalFilename}</span>}
               {v.pageCount != null && <span>{t('viewer.pageCount', { count: v.pageCount })}</span>}
-              <span className="ml-auto flex gap-1">
+              <span className="ms-auto flex gap-1">
                 {canRestore && !isCurrent && (
                   <Button variant="ghost" className="h-7 px-2 text-xs" onPress={() => onRestore(v.versionNo)}>
                     <Icon name="restore" size={14} />

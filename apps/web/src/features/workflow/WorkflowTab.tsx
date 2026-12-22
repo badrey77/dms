@@ -14,6 +14,7 @@ import { invalidateDocument } from '../documents/queries';
 import { invalidateTasks, invalidateWorkflowsOf, taskHref } from '../tasks/queries';
 import { HistoryList } from './History';
 import { StartWorkflowDialog } from './StartWorkflowDialog';
+import { intlLocale } from '../../app/i18n';
 
 export function useDocumentWorkflows(documentId: string) {
   return useQuery({
@@ -68,7 +69,7 @@ export function WorkflowTab({ doc }: { doc: Document }) {
   const runs = useDocumentWorkflows(doc.id);
   const [starting, setStarting] = useState(false);
   const [cancelling, setCancelling] = useState<WorkflowInstanceOutput | null>(null);
-  const date = new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium', timeStyle: 'short' });
+  const date = new Intl.DateTimeFormat(intlLocale(i18n.language), { dateStyle: 'medium', timeStyle: 'short' });
 
   const cancel = useMutation({
     mutationFn: (run: WorkflowInstanceOutput) => cancelWorkflow(run.id, {}),
