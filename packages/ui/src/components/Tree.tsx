@@ -70,7 +70,7 @@ export function TreeItem({
       <TreeItemContent>
         {({ hasChildItems, isExpanded, level }) => (
           <div
-            className={cx('flex items-center gap-1 min-h-8 pr-2 border-l-[3px]', isCurrent ? 'border-ink' : 'border-transparent')}
+            className={cx('flex items-center gap-1 min-h-8 pe-2 border-s-[3px]', isCurrent ? 'border-ink' : 'border-transparent')}
             style={{ paddingInlineStart: `${level - 1 + 0.25}rem` }}
           >
             {hasChildItems ? (
@@ -86,7 +86,7 @@ export function TreeItem({
             )}
             <Icon name={isExpanded ? expandedIcon : icon} size={16} className="shrink-0 text-muted" />
             <span className="truncate">{title}</span>
-            {isLoading && <Spinner label={loadingLabel} size={14} className="ml-1" />}
+            {isLoading && <Spinner label={loadingLabel} size={14} className="ms-1" />}
           </div>
         )}
       </TreeItemContent>

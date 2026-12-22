@@ -555,7 +555,7 @@ export function DynamicFieldInput({ field, value, error, inputId, messages, onCh
                 value={money.amount}
                 onChange={(e) => onChange({ ...money, amount: e.target.value })}
                 onBlur={onBlur}
-                className={inputClass(invalid, 'tabular-nums text-right')}
+                className={inputClass(invalid, 'tabular-nums text-end')}
               />
               <span id={curId} className="label-mono text-muted">
                 {money.currency}
@@ -723,7 +723,7 @@ function PrincipalField({
       {multi && chosen.length > 0 && (
         <ul aria-label={field.label} className="m-0 p-0 list-none flex flex-wrap gap-1 order-2">
           {chosen.map((p) => (
-            <li key={p.id} className="inline-flex items-center gap-1 pl-2 pr-0.5 h-6 rounded-control bg-selected text-sm text-ink">
+            <li key={p.id} className="inline-flex items-center gap-1 ps-2 pe-0.5 h-6 rounded-control bg-selected text-sm text-ink">
               {p.displayName}
               <button
                 type="button"
@@ -837,7 +837,7 @@ export function DynamicForm({ form, onSubmit, id, searchPrincipals, children, cl
         <h3 id={`${formId}-summary`} className="m-0 mb-1 text-sm font-semibold text-danger">
           {form.messages.summary(errorKeys.length)}
         </h3>
-        <ul className="m-0 pl-4 text-sm">
+        <ul className="m-0 ps-4 text-sm">
           {errorKeys.map((k) => (
             <li key={k}>
               <a

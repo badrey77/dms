@@ -67,7 +67,7 @@ export function ToastProvider({ children, label = 'Notifications', dismissLabel 
   return (
     <ToastContext.Provider value={value}>
       {children}
-      <section aria-label={label} className="fixed bottom-4 right-4 z-50 flex flex-col gap-2 w-[min(24rem,calc(100vw-2rem))]">
+      <section aria-label={label} className="fixed bottom-4 end-4 z-50 flex flex-col gap-2 w-[min(24rem,calc(100vw-2rem))]">
         <div aria-live="polite" aria-relevant="additions" className="flex flex-col gap-2">
           {polite.map((t) => (
             <ToastItem key={t.id} entry={t} onDismiss={dismiss} dismissLabel={dismissLabel} />
@@ -84,10 +84,10 @@ export function ToastProvider({ children, label = 'Notifications', dismissLabel 
 }
 
 const toneBar: Record<Tone, string> = {
-  info: 'border-l-primary',
-  success: 'border-l-success-fill',
-  warning: 'border-l-warning-fill',
-  danger: 'border-l-danger',
+  info: 'border-s-primary',
+  success: 'border-s-success-fill',
+  warning: 'border-s-warning-fill',
+  danger: 'border-s-danger',
 };
 
 function ToastItem({ entry, onDismiss, dismissLabel }: { entry: ToastEntry; onDismiss: (id: number) => void; dismissLabel: string }) {
@@ -103,7 +103,7 @@ function ToastItem({ entry, onDismiss, dismissLabel }: { entry: ToastEntry; onDi
 
   return (
     <div
-      className={cx('signature bg-surface border-l-8 flex items-start gap-3 p-3 animate-fade-in', toneBar[tone])}
+      className={cx('signature bg-surface border-s-8 flex items-start gap-3 p-3 animate-fade-in', toneBar[tone])}
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
       onFocus={() => setPaused(true)}

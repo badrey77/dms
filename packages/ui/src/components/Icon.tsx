@@ -70,7 +70,12 @@ export interface IconProps extends Omit<SVGProps<SVGSVGElement>, 'name'> {
   size?: number;
 }
 
-export function Icon({ name, size = 16, ...rest }: IconProps) {
+/** Icons whose meaning is a direction: they are flipped when the interface is right to left. */
+const MIRROR = 'rtl:-scale-x-100';
+const DIRECTIONAL = new Set<IconName>(['chevron-left', 'chevron-right', 'arrow-left']);
+
+export function Icon({ name, size = 16, className, ...rest }: IconProps) {
+  const cls = DIRECTIONAL.has(name) ? [MIRROR, className].filter(Boolean).join(' ') : className;
   return (
     <svg
       width={size}
@@ -83,6 +88,7 @@ export function Icon({ name, size = 16, ...rest }: IconProps) {
       strokeLinejoin="round"
       aria-hidden="true"
       focusable="false"
+      className={cls}
       {...rest}
     >
       <path d={paths[name]} />
