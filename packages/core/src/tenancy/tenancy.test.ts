@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { loadRealmTemplate, renderRealmTemplate } from './realm-template.js';
+import { loadRealmTemplate, realmUpgradePatch, renderRealmTemplate } from './realm-template.js';
 import { TenantDirectory } from './tenant-directory.service.js';
 import { validateSlug } from './types.js';
 import { displayPath, pathLabel } from '../repository/folder-paths.js';
@@ -63,5 +63,23 @@ describe('folder paths', () => {
   it('uses dashless uuids as ltree labels and names for display', () => {
     expect(pathLabel('0190f1d2-0000-7000-8000-000000000001')).toBe('0190f1d2000070008000000000000001');
     expect(displayPath(['Acme Corp', 'Finance'])).toBe('/Acme Corp/Finance');
+  });
+});
+
+describe('realmUpgradePatch (existing realms get the template v2 login languages)', () => {
+  it('upgrades a v1 realm to en/fr/ar and keeps its own locales, default and attributes', async () => {
+    const template = await loadRealmTemplate();
+    const up = realmUpgradePatch(template, { attributes: { 'dms.tenantSlug': 'acme' }, supportedLocales: ['de'], defaultLocale: 'de' });
+    expect(up).toMatchObject({ from: 1, to: 2 });
+    expect(up!.patch).toMatchObject({
+      loginTheme: 'dms',
+      internationalizationEnabled: true,
+      supportedLocales: ['de', 'en', 'fr', 'ar'],
+      defaultLocale: 'de',
+      attributes: { 'dms.tenantSlug': 'acme', 'dms.templateVersion': '2' },
+    });
+  });
+  it('leaves a current realm alone', async () => {
+    expect(realmUpgradePatch(await loadRealmTemplate(), { attributes: { 'dms.templateVersion': '2' } })).toBeNull();
   });
 });

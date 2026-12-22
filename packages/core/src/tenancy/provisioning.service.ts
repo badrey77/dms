@@ -16,7 +16,7 @@ import { PlatformAuditService } from './platform-audit.service.js';
 import { QuotaService } from './quota.service.js';
 import { TenantIdentityService, EmailTakenInIdpError } from './tenant-identity.service.js';
 import { PlatformDbService } from './platform-db.js';
-import { loadRealmTemplate, renderRealmTemplate } from './realm-template.js';
+import { loadRealmTemplate, realmUpgradePatch, renderRealmTemplate } from './realm-template.js';
 import { SecretRefs } from './secret-refs.js';
 import { TenantDirectory } from './tenant-directory.service.js';
 import { validateSlug } from './types.js';
@@ -92,6 +92,19 @@ export class ProvisioningService {
     private readonly mailer: Mailer,
     @Optional() @Inject(TENANT_KMS_PORT) private readonly kms: TenantKmsPort = NOOP_TENANT_KMS,
   ) {}
+
+  /**
+   * Bring a realm provisioned from an older template up to date (re-running provisioning is the upgrade path).
+   * Only the settings a template version introduced are applied, never the whole template: clients, secrets,
+   * users and admin-console edits stay. v2: login localization (en/fr/ar) and the DMS login theme.
+   */
+  async upgradeRealm(realm: string): Promise<boolean> {
+    const up = realmUpgradePatch(await loadRealmTemplate(), await this.keycloak.getRealm(realm));
+    if (!up) return false;
+    await this.keycloak.updateRealm(realm, up.patch);
+    this.#log.log(`Realm ${realm}: template v${up.from} -> v${up.to}`);
+    return true;
+  }
 
   realmName(slug: string): string {
     return `t-${slug}`;
@@ -218,6 +231,7 @@ export class ProvisioningService {
     if (await this.keycloak.realmExists(realm)) {
       clientSecret = await this.keycloak.clientSecret(realm, WEB_CLIENT_ID);
       if (!clientSecret) throw new AppError('CONFLICT', `Realm ${realm} exists without client ${WEB_CLIENT_ID}`);
+      if (await this.upgradeRealm(realm)) changed.realm = true;
     } else {
       clientSecret = randomToken(32);
       const template = await loadRealmTemplate();
