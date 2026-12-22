@@ -6,4 +6,4 @@
  * OpenAPI spec version: 0.1.0
  */
 
-export type PreferencesLanguage = 'en' | 'fr' | null;
+export type PreferencesLanguage = 'en' | 'fr' | 'ar' | null;

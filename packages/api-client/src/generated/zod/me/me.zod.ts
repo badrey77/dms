@@ -33,7 +33,7 @@ export const getMeResponse = zod.object({
 }),
   "dateFormat": zod.enum(['locale', 'iso']),
   "density": zod.enum(['comfortable', 'compact']),
-  "language": zod.union([zod.enum(['en', 'fr']),zod.null()]),
+  "language": zod.union([zod.enum(['en', 'fr', 'ar']),zod.null()]),
   "theme": zod.enum(['light', 'dark', 'system']),
   "viewer": zod.object({
   "defaultMode": zod.enum(['pages', 'text', 'both']),
@@ -73,7 +73,7 @@ export const getMyPreferencesResponse = zod.object({
 }),
   "dateFormat": zod.enum(['locale', 'iso']),
   "density": zod.enum(['comfortable', 'compact']),
-  "language": zod.union([zod.enum(['en', 'fr']),zod.null()]),
+  "language": zod.union([zod.enum(['en', 'fr', 'ar']),zod.null()]),
   "theme": zod.enum(['light', 'dark', 'system']),
   "viewer": zod.object({
   "defaultMode": zod.enum(['pages', 'text', 'both']),
@@ -102,7 +102,7 @@ export const updateMyPreferencesBody = zod.object({
 }).optional(),
   "dateFormat": zod.union([zod.enum(['locale', 'iso']),zod.null()]).optional(),
   "density": zod.union([zod.enum(['comfortable', 'compact']),zod.null()]).optional(),
-  "language": zod.union([zod.enum(['en', 'fr']),zod.null()]).optional(),
+  "language": zod.union([zod.enum(['en', 'fr', 'ar']),zod.null()]).optional(),
   "theme": zod.union([zod.enum(['light', 'dark', 'system']),zod.null()]).optional(),
   "viewer": zod.object({
   "defaultMode": zod.union([zod.enum(['pages', 'text', 'both']),zod.null()]).optional(),
@@ -124,7 +124,7 @@ export const updateMyPreferencesResponse = zod.object({
 }),
   "dateFormat": zod.enum(['locale', 'iso']),
   "density": zod.enum(['comfortable', 'compact']),
-  "language": zod.union([zod.enum(['en', 'fr']),zod.null()]),
+  "language": zod.union([zod.enum(['en', 'fr', 'ar']),zod.null()]),
   "theme": zod.enum(['light', 'dark', 'system']),
   "viewer": zod.object({
   "defaultMode": zod.enum(['pages', 'text', 'both']),

@@ -59,6 +59,9 @@ export function PreferencesPage() {
             <Radio value="fr">
               <span lang="fr">Français</span>
             </Radio>
+            <Radio value="ar">
+              <span lang="ar">العربية</span>
+            </Radio>
           </RadioGroup>
 
           <RadioGroup
