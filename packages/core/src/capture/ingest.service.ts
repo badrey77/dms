@@ -568,7 +568,7 @@ export class IngestService {
           from ingest_job where completed_at > now() - interval '24 hours'`.execute(trx),
         sql<{ t: Date | null }>`select min(created_at) as t from ingest_job where status = 'queued'`.execute(trx),
         sql<{ stage: string; secs: number }>`
-          select stage, avg(extract(epoch from finished_at - started_at))::float8 as secs from ingest_stage_run
+          select stage, avg(greatest(0, extract(epoch from finished_at - started_at)))::float8 as secs from ingest_stage_run -- clamped at 0: start and finish come from different process clocks
           where status = 'done' and finished_at > now() - interval '24 hours' group by stage`.execute(trx),
         sql<{ n: string }>`
           select count(*)::text as n from rendition

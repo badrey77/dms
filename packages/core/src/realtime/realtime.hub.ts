@@ -13,6 +13,7 @@ export type RealtimeMessage =
   | { event: 'batch.updated'; data: { batchId: string; status: string } }
   | { event: 'review.updated'; data: { reviewItemId: string; documentId: string; kind: string; status: string } }
   | { event: 'task.updated'; data: { taskId: string; documentId: string; kind: string; status: string } }
+  | { event: 'notification.created'; data: { notificationId: string } }
   | { event: 'document.changed'; data: { documentId: string; folderIds: string[]; type: string } }
   | { event: 'folder.changed'; data: { folderId: string; parentIds: string[]; type: string } }
   | { event: 'resync'; data: { reason: string } };
@@ -127,14 +128,19 @@ export class RealtimeHub implements OnApplicationShutdown {
     }
     const set = this.#byTenant.get(n.t);
     if (!set) return;
-    const key = n.k === 'ingest' ? `i:${n.j}` : n.k === 'batch' ? `b:${n.b}` : n.k === 'document' ? `d:${n.d}` : n.k === 'review' ? `r:${n.r}` : n.k === 'task' ? `t:${n.i}` : `f:${n.f}`;
+    const key = n.k === 'ingest' ? `i:${n.j}` : n.k === 'batch' ? `b:${n.b}` : n.k === 'document' ? `d:${n.d}` : n.k === 'review' ? `r:${n.r}` : n.k === 'task' ? `t:${n.i}` : n.k === 'notification' ? `n:${n.n}` : `f:${n.f}`;
     for (const e of set) {
       // Cheap, DB-free checks first: an ingest update is for the submitter and pipeline admins only.
       if ((n.k === 'ingest' || n.k === 'batch') && n.u !== e.sub.principal.userId && !canSeeAllIngest(e.sub.principal)) continue;
       // Review updates go to reviewers only (the ACL check follows at flush).
       if (n.k === 'review' && !e.sub.principal.permissions.includes('review.process')) continue;
       // Task updates go to the assignees (a user, members of the group, holders of the role) and the claimer.
-      if (n.k === 'task' && !(n.c === e.sub.principal.userId || (n.at === 'user' ? n.ai === e.sub.principal.userId : n.at === 'group' ? e.sub.principal.groupIds.includes(n.ai) : e.sub.principal.roleIds.includes(n.ai)))) continue;
+      if (n.k === 'notification' && n.u !== e.sub.principal.userId) continue;
+      if (n.k === 'task') {
+        const p = e.sub.principal;
+        const holds = (type: string, id: string) => (type === 'user' ? id === p.userId : type === 'group' ? p.groupIds.includes(id) : p.roleIds.includes(id));
+        if (!(n.c === p.userId || holds(n.at, n.ai) || (n.pt && n.pi && holds(n.pt, n.pi)))) continue;
+      }
       if (e.pending.size >= MAX_PENDING) {
         e.pending.clear();
         e.sub.send({ event: 'resync', data: { reason: 'too many changes' } });
@@ -151,7 +157,7 @@ export class RealtimeHub implements OnApplicationShutdown {
     e.pending.clear();
     let readable: Set<string> | undefined;
     try {
-      if (notices.some((n) => n.k !== 'ingest' && n.k !== 'batch')) {
+      if (notices.some((n) => n.k !== 'ingest' && n.k !== 'batch' && n.k !== 'notification')) {
         const { principal, tenant } = e.sub;
         readable = new Set(
           await this.ctx.runForTenant(
@@ -172,7 +178,13 @@ export class RealtimeHub implements OnApplicationShutdown {
       } else if (n.k === 'batch') {
         e.sub.send({ event: 'batch.updated', data: { batchId: n.b, status: n.st } });
       } else if (n.k === 'task') {
-        if (readable?.has(n.a)) e.sub.send({ event: 'task.updated', data: { taskId: n.i, documentId: n.d, kind: n.e, status: n.st } });
+        // A holder of the task always hears of it: a workflow grant (delegation, escalation) makes the document readable, and a task
+        // that just left them (previous assignee) may no longer be.
+        const { principal: p } = e.sub;
+        const direct = n.c === p.userId || (n.at === 'user' && n.ai === p.userId) || (n.pt === 'user' && n.pi === p.userId);
+        if (direct || readable?.has(n.a)) e.sub.send({ event: 'task.updated', data: { taskId: n.i, documentId: n.d, kind: n.e, status: n.st } });
+      } else if (n.k === 'notification') {
+        e.sub.send({ event: 'notification.created', data: { notificationId: n.n } });
       } else if (n.k === 'review') {
         if (readable?.has(n.a)) e.sub.send({ event: 'review.updated', data: { reviewItemId: n.r, documentId: n.d, kind: n.e, status: n.st } });
       } else if (readable?.has(n.a)) {

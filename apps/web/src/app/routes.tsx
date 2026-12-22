@@ -71,6 +71,15 @@ export const routes: RouteObject[] = [
                 path: 'tasks/:taskId',
                 lazy: async () => ({ Component: (await import('../features/tasks/TaskDetailPage')).TaskDetailPage }),
               },
+              {
+                // Notifications and their settings (Phase 13).
+                path: 'notifications',
+                lazy: async () => ({ Component: (await import('../features/notifications/NotificationsPage')).NotificationsPage }),
+              },
+              {
+                path: 'settings/notifications',
+                lazy: async () => ({ Component: (await import('../features/notifications/NotificationSettingsPage')).NotificationSettingsPage }),
+              },
               { path: 'uploads', element: <MyUploadsPage /> },
               {
                 path: 'uploads/batches/:batchId',

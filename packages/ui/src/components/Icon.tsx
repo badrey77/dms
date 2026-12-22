@@ -60,6 +60,7 @@ const paths = {
   stamp: 'M9 3h6v6l2 3H7l2-3zM5 16h14v4H5z',
   square: 'M5 5h14v14H5z',
   redact: 'M4 6h16v12H4zM4 14l8-8M10 18l10-10',
+  bell: 'M6 16v-5a6 6 0 0 1 12 0v5l2 2H4zM10 21h4',
 } as const;
 
 export type IconName = keyof typeof paths;

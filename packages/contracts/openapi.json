@@ -1261,6 +1261,61 @@
         ],
         "type": "object"
       },
+      "BulkCompleteTasksRequest": {
+        "properties": {
+          "comment": {
+            "maxLength": 4000,
+            "type": "string"
+          },
+          "outcome": {
+            "pattern": "^[a-z][a-z0-9_]{0,31}$",
+            "type": "string"
+          },
+          "taskIds": {
+            "items": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            },
+            "maxItems": 50,
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "taskIds",
+          "outcome"
+        ],
+        "type": "object"
+      },
+      "BulkCompleteTasksResponse_Output": {
+        "additionalProperties": false,
+        "properties": {
+          "completed": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "failed": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "results": {
+            "description": "One entry per requested id, in request order",
+            "items": {
+              "$ref": "#/components/schemas/BulkTaskResult_Output"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "results",
+          "completed",
+          "failed"
+        ],
+        "type": "object"
+      },
       "BulkRetryRequest": {
         "additionalProperties": false,
         "properties": {
@@ -1330,6 +1385,43 @@
         "required": [
           "retried",
           "skipped"
+        ],
+        "type": "object"
+      },
+      "BulkTaskResult_Output": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "description": "Problem code of a failure (TASK_NOT_ELIGIBLE, TASK_CLOSED, TASK_CLAIMED, COMMENT_REQUIRED, VALIDATION_FAILED, NOT_FOUND)",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "enum": [
+              "completed",
+              "failed"
+            ],
+            "type": "string"
+          },
+          "taskId": {
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "taskId",
+          "status",
+          "code",
+          "message"
         ],
         "type": "object"
       },
@@ -2712,6 +2804,23 @@
         ],
         "type": "object"
       },
+      "DelegateTaskRequest": {
+        "properties": {
+          "comment": {
+            "maxLength": 1000,
+            "type": "string"
+          },
+          "toUserId": {
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "toUserId"
+        ],
+        "type": "object"
+      },
       "Document": {
         "properties": {
           "createdAt": {
@@ -3414,6 +3523,35 @@
           "principal",
           "rights",
           "aclRights"
+        ],
+        "type": "object"
+      },
+      "ExternalReplyRequest": {
+        "properties": {
+          "data": {
+            "additionalProperties": {},
+            "description": "Free JSON stored in the history",
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "requestId": {
+            "description": "The request being answered (from the connector_requested event); checked when sent",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          },
+          "result": {
+            "enum": [
+              "ok",
+              "error"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "result"
         ],
         "type": "object"
       },
@@ -5780,6 +5918,164 @@
         ],
         "type": "object"
       },
+      "NotificationPage_Output": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Notification_Output"
+            },
+            "type": "array"
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "unreadCount": {
+            "description": "All unread notifications of the user, regardless of the filter",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor",
+          "unreadCount"
+        ],
+        "type": "object"
+      },
+      "NotificationSetting_Output": {
+        "additionalProperties": false,
+        "properties": {
+          "email": {
+            "type": "boolean"
+          },
+          "eventType": {
+            "enum": [
+              "task.assigned",
+              "task.reminder",
+              "task.escalated",
+              "task.delegated",
+              "workflow.completed",
+              "workflow.rejected"
+            ],
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "eventType",
+          "label",
+          "email"
+        ],
+        "type": "object"
+      },
+      "NotificationSettings_Output": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/NotificationSetting_Output"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "Notification_Output": {
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "documentId": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "eventType": {
+            "enum": [
+              "task.assigned",
+              "task.reminder",
+              "task.escalated",
+              "task.delegated",
+              "workflow.completed",
+              "workflow.rejected"
+            ],
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          },
+          "link": {
+            "description": "Deep link inside the app, e.g. /tasks/{id} or /documents/{id}",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "read": {
+            "type": "boolean"
+          },
+          "readAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "taskId": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "eventType",
+          "title",
+          "body",
+          "link",
+          "documentId",
+          "taskId",
+          "read",
+          "readAt",
+          "createdAt"
+        ],
+        "type": "object"
+      },
       "OcrLanguage": {
         "maxLength": 40,
         "pattern": "^(auto|[a-z]{3}(\\+[a-z]{3})*)$",
@@ -7203,6 +7499,26 @@
           "filesPerBatch",
           "ingestConcurrency",
           "apiRatePerMinute"
+        ],
+        "type": "object"
+      },
+      "ReadAllNotificationsResponse_Output": {
+        "additionalProperties": false,
+        "properties": {
+          "unreadCount": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "updated": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "updated",
+          "unreadCount"
         ],
         "type": "object"
       },
@@ -10006,6 +10322,10 @@
             "description": "Open, you are an assignee (or the claimer) and nobody else holds the claim",
             "type": "boolean"
           },
+          "canDelegate": {
+            "description": "Open and you are an assignee (not blocked by another claimer) or hold admin.workflows",
+            "type": "boolean"
+          },
           "claimedBy": {
             "anyOf": [
               {
@@ -10087,6 +10407,35 @@
           "createdAt": {
             "type": "string"
           },
+          "delegatedFrom": {
+            "anyOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "displayName": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "id": {
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "displayName"
+                ],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who delegated the task to the current assignee"
+          },
           "document": {
             "additionalProperties": false,
             "properties": {
@@ -10160,6 +10509,59 @@
               "null"
             ]
           },
+          "dueInMs": {
+            "anyOf": [
+              {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Milliseconds from the server clock (the shifted workspace clock under DEV_CLOCK) to dueAt; negative when overdue, null without a due date. Word the distance with this, not the browser clock"
+          },
+          "escalateAt": {
+            "description": "When the escalation is (was) due",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "escalatedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "escalatedTo": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TaskAssignee_Output"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The escalation target of an `escalate` action: it may also act on the task. For `reassign` the assignee is replaced instead"
+          },
+          "escalationAction": {
+            "anyOf": [
+              {
+                "enum": [
+                  "remind",
+                  "reassign",
+                  "escalate"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the escalation does (null: no escalation configured)"
+          },
           "folderId": {
             "anyOf": [
               {
@@ -10191,6 +10593,7 @@
           "instanceStatus": {
             "enum": [
               "running",
+              "awaiting_external",
               "completed",
               "cancelled"
             ],
@@ -10211,6 +10614,13 @@
           "overdue": {
             "type": "boolean"
           },
+          "remindAt": {
+            "description": "When the reminder is (was) due",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "rowVersion": {
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
@@ -10222,6 +10632,16 @@
               "$ref": "#/components/schemas/Task_Output"
             },
             "type": "array"
+          },
+          "slaState": {
+            "description": "on_time (no SLA, or plenty of time), due_soon (past the reminder point), overdue (past dueAt), escalated (the escalation fired; stays escalated)",
+            "enum": [
+              "on_time",
+              "due_soon",
+              "overdue",
+              "escalated"
+            ],
+            "type": "string"
           },
           "status": {
             "enum": [
@@ -10282,6 +10702,15 @@
           "completedAt",
           "dueAt",
           "overdue",
+          "dueInMs",
+          "slaState",
+          "remindAt",
+          "escalateAt",
+          "escalationAction",
+          "escalatedAt",
+          "escalatedTo",
+          "delegatedFrom",
+          "canDelegate",
           "createdAt",
           "rowVersion",
           "document",
@@ -10350,6 +10779,10 @@
           },
           "canComplete": {
             "description": "Open, you are an assignee (or the claimer) and nobody else holds the claim",
+            "type": "boolean"
+          },
+          "canDelegate": {
+            "description": "Open and you are an assignee (not blocked by another claimer) or hold admin.workflows",
             "type": "boolean"
           },
           "claimedBy": {
@@ -10427,6 +10860,35 @@
           "createdAt": {
             "type": "string"
           },
+          "delegatedFrom": {
+            "anyOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "displayName": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "id": {
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "displayName"
+                ],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who delegated the task to the current assignee"
+          },
           "documentId": {
             "format": "uuid",
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
@@ -10441,6 +10903,59 @@
               "string",
               "null"
             ]
+          },
+          "dueInMs": {
+            "anyOf": [
+              {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Milliseconds from the server clock (the shifted workspace clock under DEV_CLOCK) to dueAt; negative when overdue, null without a due date. Word the distance with this, not the browser clock"
+          },
+          "escalateAt": {
+            "description": "When the escalation is (was) due",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "escalatedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "escalatedTo": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TaskAssignee_Output"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The escalation target of an `escalate` action: it may also act on the task. For `reassign` the assignee is replaced instead"
+          },
+          "escalationAction": {
+            "anyOf": [
+              {
+                "enum": [
+                  "remind",
+                  "reassign",
+                  "escalate"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the escalation does (null: no escalation configured)"
           },
           "folderId": {
             "anyOf": [
@@ -10479,10 +10994,27 @@
           "overdue": {
             "type": "boolean"
           },
+          "remindAt": {
+            "description": "When the reminder is (was) due",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "rowVersion": {
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
+          },
+          "slaState": {
+            "description": "on_time (no SLA, or plenty of time), due_soon (past the reminder point), overdue (past dueAt), escalated (the escalation fired; stays escalated)",
+            "enum": [
+              "on_time",
+              "due_soon",
+              "overdue",
+              "escalated"
+            ],
+            "type": "string"
           },
           "status": {
             "enum": [
@@ -10543,6 +11075,15 @@
           "completedAt",
           "dueAt",
           "overdue",
+          "dueInMs",
+          "slaState",
+          "remindAt",
+          "escalateAt",
+          "escalationAction",
+          "escalatedAt",
+          "escalatedTo",
+          "delegatedFrom",
+          "canDelegate",
           "createdAt",
           "rowVersion"
         ],
@@ -11505,6 +12046,42 @@
             "type": "string"
           }
         },
+        "type": "object"
+      },
+      "UpdateNotificationSettingsRequest": {
+        "properties": {
+          "items": {
+            "items": {
+              "properties": {
+                "email": {
+                  "type": "boolean"
+                },
+                "eventType": {
+                  "enum": [
+                    "task.assigned",
+                    "task.reminder",
+                    "task.escalated",
+                    "task.delegated",
+                    "workflow.completed",
+                    "workflow.rejected"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "eventType",
+                "email"
+              ],
+              "type": "object"
+            },
+            "maxItems": 20,
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
         "type": "object"
       },
       "UpdatePlatformTenant": {
@@ -12855,7 +13432,14 @@
               "task_completed",
               "task_cancelled",
               "completed",
-              "cancelled"
+              "cancelled",
+              "task_reminded",
+              "task_overdue",
+              "task_escalated",
+              "task_reassigned",
+              "task_delegated",
+              "external_requested",
+              "external_replied"
             ],
             "type": "string"
           },
@@ -12933,6 +13517,36 @@
       "WorkflowInstance_Output": {
         "additionalProperties": false,
         "properties": {
+          "awaiting": {
+            "anyOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "connector": {
+                    "type": "string"
+                  },
+                  "requestId": {
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "type": "string"
+                  },
+                  "requestedAt": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "connector",
+                  "requestId",
+                  "requestedAt"
+                ],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set while status is awaiting_external"
+          },
           "canCancel": {
             "type": "boolean"
           },
@@ -13057,6 +13671,7 @@
           "status": {
             "enum": [
               "running",
+              "awaiting_external",
               "completed",
               "cancelled"
             ],
@@ -13087,6 +13702,7 @@
           "tasks",
           "history",
           "canCancel",
+          "awaiting",
           "rowVersion"
         ],
         "type": "object"
@@ -21728,6 +22344,88 @@
         ]
       }
     },
+    "/api/v1/me/notification-settings": {
+      "get": {
+        "operationId": "getNotificationSettings",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationSettings_Output"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not authenticated (UNAUTHENTICATED)"
+          }
+        },
+        "summary": "My email preference per event type (default on); the in-app bell always receives them",
+        "tags": [
+          "notifications"
+        ]
+      },
+      "put": {
+        "operationId": "updateNotificationSettings",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateNotificationSettingsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationSettings_Output"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid request (VALIDATION_FAILED)"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not authenticated (UNAUTHENTICATED)"
+          }
+        },
+        "summary": "Set the email preference of the given event types; others keep theirs. Answers with all settings",
+        "tags": [
+          "notifications"
+        ]
+      }
+    },
     "/api/v1/me/preferences": {
       "get": {
         "operationId": "getMyPreferences",
@@ -21973,6 +22671,166 @@
         "summary": "Server-sent events for the signed-in user (T8.01): `ingest.updated` (own imports; every import for pipeline admins), `batch.updated` (bulk batches, same visibility), `document.changed` and `folder.changed` (invalidation hints for what the user may read), `task.updated` (a workflow task changed for the user: refetch tasks and counts), `resync` (refetch everything), `ready`. Cookie session. Heartbeat comment every 25 s; the server closes the stream every 15 minutes (EventSource reconnects; a request with Last-Event-ID gets `resync`).",
         "tags": [
           "me"
+        ]
+      }
+    },
+    "/api/v1/notifications": {
+      "get": {
+        "operationId": "listNotifications",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "unread",
+            "required": false,
+            "schema": {
+              "enum": [
+                "true",
+                "false"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "maxLength": 512,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationPage_Output"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid request (VALIDATION_FAILED)"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not authenticated (UNAUTHENTICATED)"
+          }
+        },
+        "summary": "My notifications, newest first, with the unread count (the bell badge). `unread=true` filters; deep links are in `link` (/tasks/{id}, /documents/{id})",
+        "tags": [
+          "notifications"
+        ]
+      }
+    },
+    "/api/v1/notifications/read-all": {
+      "post": {
+        "operationId": "readAllNotifications",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadAllNotificationsResponse_Output"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not authenticated (UNAUTHENTICATED)"
+          }
+        },
+        "summary": "Mark all my notifications read",
+        "tags": [
+          "notifications"
+        ]
+      }
+    },
+    "/api/v1/notifications/{id}/read": {
+      "post": {
+        "operationId": "readNotification",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Notification_Output"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not authenticated (UNAUTHENTICATED)"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not found, or no READ_META right (NOT_FOUND, TENANT_NOT_FOUND)"
+          }
+        },
+        "summary": "Mark one of my notifications read (idempotent); 404 for anybody else's",
+        "tags": [
+          "notifications"
         ]
       }
     },
@@ -24699,6 +25557,58 @@
         ]
       }
     },
+    "/api/v1/tasks/bulk-complete": {
+      "post": {
+        "operationId": "bulkCompleteTasks",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkCompleteTasksRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BulkCompleteTasksResponse_Output"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid request (VALIDATION_FAILED)"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not authenticated (UNAUTHENTICATED)"
+          }
+        },
+        "summary": "Complete up to 50 tasks with one outcome. Each task is its own transaction (each completion is audited as task.completed): the response is always 200 with one result per id, `completed` or `failed` with the problem code (TASK_NOT_ELIGIBLE, TASK_CLOSED, TASK_CLAIMED, COMMENT_REQUIRED, VALIDATION_FAILED, NOT_FOUND)",
+        "tags": [
+          "workflow"
+        ]
+      }
+    },
     "/api/v1/tasks/{id}": {
       "get": {
         "operationId": "getTask",
@@ -25044,6 +25954,128 @@
           }
         },
         "summary": "Complete the task with one of its outcomes (see `outcomes`); the instance advances in the same transaction. 422 COMMENT_REQUIRED when the outcome needs a comment, 403 TASK_NOT_ELIGIBLE, 409 TASK_CLAIMED / TASK_CLOSED",
+        "tags": [
+          "workflow"
+        ]
+      }
+    },
+    "/api/v1/tasks/{id}/delegate": {
+      "post": {
+        "operationId": "delegateTask",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "ETag of the task, W/\"<rowVersion>\"; checked when sent",
+            "in": "header",
+            "name": "If-Match",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DelegateTaskRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Task_Output"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid request (VALIDATION_FAILED)"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not authenticated (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden (ACL_DENIED, FORBIDDEN, CSRF_TOKEN_INVALID, TENANT_SUSPENDED)"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not found, or no READ_META right (NOT_FOUND, TENANT_NOT_FOUND)"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT)"
+          },
+          "412": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "ETag mismatch (VERSION_CONFLICT)"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable (IDEMPOTENCY_KEY_REUSED; METADATA_INVALID with errors[] = {path, field, code, message})"
+          }
+        },
+        "summary": "Hand an open task to another user: an assignee or escalation target (not while someone else holds the claim), or admin.workflows. The target must be an active user other than the current assignee (400 unknown user, 422 DELEGATE_NOT_ELIGIBLE). They are notified and get read access to the document until the task closes. Answers with the Task (the caller may lose access to the document)",
         "tags": [
           "workflow"
         ]
@@ -28325,6 +29357,99 @@
           }
         },
         "summary": "Cancel a running workflow (START_WORKFLOW on the document, or admin.workflows): open tasks are cancelled and the document returns to `filed`",
+        "tags": [
+          "workflow"
+        ]
+      }
+    },
+    "/api/v1/workflows/{id}/external-reply": {
+      "post": {
+        "operationId": "replyToWorkflowConnector",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExternalReplyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowInstance_Output"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid request (VALIDATION_FAILED)"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not authenticated (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden (ACL_DENIED, FORBIDDEN, CSRF_TOKEN_INVALID, TENANT_SUSPENDED)"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not found, or no READ_META right (NOT_FOUND, TENANT_NOT_FOUND)"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT)"
+          }
+        },
+        "summary": "Answer the external request of a workflow that is `awaiting_external` (the `workflow.connector_requested` event carries `requestId`): the workflow continues on `ok`, or follows the step's onError route on `error`. admin.workflows or START_WORKFLOW on the document. 409 WORKFLOW_NOT_AWAITING (not waiting, or a stale requestId), 400 when an error reply has no onError route",
         "tags": [
           "workflow"
         ]

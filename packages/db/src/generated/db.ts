@@ -51,6 +51,19 @@ export interface AclEntry {
   tenant_id: string;
 }
 
+export interface AclGrant {
+  created_at: Generated<Timestamp>;
+  document_id: string;
+  id: string;
+  principal_id: string;
+  principal_type: string;
+  revoked_at: Timestamp | null;
+  rights: number;
+  source: Generated<string>;
+  source_id: string;
+  tenant_id: string;
+}
+
 export interface Annotation {
   author_id: string | null;
   color: string | null;
@@ -134,6 +147,13 @@ export interface CaptureSource {
   run_as_user_id: string;
   secret_ref: string | null;
   target_folder_id: string;
+  tenant_id: string;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface DevClock {
+  id: Generated<string>;
+  offset_ms: Generated<Int8>;
   tenant_id: string;
   updated_at: Generated<Timestamp>;
 }
@@ -391,6 +411,33 @@ export interface MaintenanceRun {
   stats: Generated<Json>;
   status: Generated<string>;
   tenant_id: string;
+}
+
+export interface Notification {
+  body: string | null;
+  created_at: Generated<Timestamp>;
+  document_id: string | null;
+  email_status: Generated<string>;
+  emailed_at: Timestamp | null;
+  event_type: string;
+  id: string;
+  in_app: Generated<boolean>;
+  link: string | null;
+  read_at: Timestamp | null;
+  task_id: string | null;
+  tenant_id: string;
+  title: string;
+  user_id: string;
+}
+
+export interface NotificationSetting {
+  email: Generated<boolean>;
+  event_type: string;
+  id: Generated<string>;
+  in_app: Generated<boolean>;
+  tenant_id: string;
+  updated_at: Generated<Timestamp>;
+  user_id: string;
 }
 
 export interface Operation {
@@ -941,6 +988,7 @@ export interface WorkflowInstance {
   document_id: string;
   ended_at: Timestamp | null;
   ended_by: string | null;
+  external: Json | null;
   id: string;
   result: string | null;
   row_version: Generated<number>;
@@ -963,11 +1011,20 @@ export interface WorkflowTask {
   completed_at: Timestamp | null;
   completed_by: string | null;
   created_at: Generated<Timestamp>;
+  delegated_from: string | null;
   document_id: string;
   due_at: Timestamp | null;
+  escalate_at: Timestamp | null;
+  escalated_at: Timestamp | null;
+  escalated_to_id: string | null;
+  escalated_to_type: string | null;
+  escalation: Json | null;
   id: string;
   instance_id: string;
   outcome: string | null;
+  overdue_at: Timestamp | null;
+  remind_at: Timestamp | null;
+  reminded_at: Timestamp | null;
   row_version: Generated<number>;
   status: Generated<string>;
   step_key: string;
@@ -991,12 +1048,14 @@ export interface WorkflowTaskComment {
 export interface DB {
   acl: Acl;
   acl_entry: AclEntry;
+  acl_grant: AclGrant;
   annotation: Annotation;
   audit_event: AuditEvent;
   audit_seal: AuditSeal;
   break_glass_grant: BreakGlassGrant;
   capture_seen: CaptureSeen;
   capture_source: CaptureSource;
+  dev_clock: DevClock;
   document: Document;
   document_link: DocumentLink;
   document_lock: DocumentLock;
@@ -1014,6 +1073,8 @@ export interface DB {
   ingest_job: IngestJob;
   ingest_stage_run: IngestStageRun;
   maintenance_run: MaintenanceRun;
+  notification: Notification;
+  notification_setting: NotificationSetting;
   operation: Operation;
   operation_item: OperationItem;
   outbox_event: OutboxEvent;

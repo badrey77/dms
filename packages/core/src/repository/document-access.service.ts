@@ -8,6 +8,7 @@ import { RequestContext } from '../context/request-context.js';
 import { AuthorizationService } from '../iam/authorization.service.js';
 import { AppError } from '../platform/errors.js';
 import { TenantDb } from '../platform/database.js';
+import { WORKFLOW_GRANT_RIGHTS, grantMask } from './acl-grants.js';
 import { RecentDocumentsService } from './recent-documents.service.js';
 
 export interface DocumentRecord {
@@ -113,7 +114,10 @@ export class DocumentAccessService {
     const document = await selectDocument(trx, documentId, opts.forUpdate ?? false);
     if (!document) throw new AppError('NOT_FOUND', 'Document not found');
     const lock = await selectLock(trx, documentId);
-    const acl = await this.authz.maskForAcl(trx, document.aclId, this.authz.principalSetOf(principal));
+    const ps = this.authz.principalSetOf(principal);
+    let acl = await this.authz.maskForAcl(trx, document.aclId, ps);
+    // Temporary workflow grants (T13.03): the assignee of an open task may read the document even without ACL rights.
+    if ((acl & WORKFLOW_GRANT_RIGHTS) !== WORKFLOW_GRANT_RIGHTS) acl |= await grantMask(trx, documentId, ps);
     const glass = this.authz.hasPermission(principal, 'acl.break_glass') && (await hasBreakGlassGrant(trx, principal.userId, documentId));
     const mask = applyDocumentOverlays(withBreakGlass(acl, glass), {
       status: document.status,

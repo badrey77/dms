@@ -2,7 +2,7 @@ import { Body, Controller, Get, HttpCode, Param, Post, Res } from '@nestjs/commo
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
 import { ZodResponse, createZodDto } from 'nestjs-zod';
-import { CancelWorkflowRequest, DocumentIdParam, StartWorkflowRequest, WorkflowIdParam, WorkflowInstance, WorkflowInstanceList, toETag } from '@dms/contracts';
+import { CancelWorkflowRequest, DocumentIdParam, ExternalReplyRequest, StartWorkflowRequest, WorkflowIdParam, WorkflowInstance, WorkflowInstanceList, toETag } from '@dms/contracts';
 import { WorkflowService } from '@dms/core';
 import { Audited } from '../http/audited.js';
 import { ApiProblem } from '../http/openapi.decorators.js';
@@ -14,6 +14,7 @@ class WorkflowInstanceDto extends createZodDto(WorkflowInstance) {}
 class WorkflowInstanceListDto extends createZodDto(WorkflowInstanceList) {}
 class StartWorkflowRequestDto extends createZodDto(StartWorkflowRequest) {}
 class CancelWorkflowRequestDto extends createZodDto(CancelWorkflowRequest) {}
+class ExternalReplyRequestDto extends createZodDto(ExternalReplyRequest) {}
 
 /** Workflow runs on a document (T12.03): history for readers, start and cancel with `START_WORKFLOW`. */
 @ApiTags('workflow')
@@ -52,6 +53,22 @@ export class WorkflowsController {
   @ApiProblem(400, 401, 403, 404, 409)
   async cancel(@Param() p: WorkflowIdParamDto, @Body() body: CancelWorkflowRequestDto, @Res({ passthrough: true }) res: Response): Promise<WorkflowInstanceDto> {
     const r = await this.workflows.cancel(p.id, body);
+    res.setHeader('ETag', toETag(r.etag));
+    return r.item;
+  }
+
+  @Post('workflows/:id/external-reply')
+  @HttpCode(200)
+  @Audited('workflow.connector_replied')
+  @ApiOperation({
+    operationId: 'replyToWorkflowConnector',
+    summary:
+      'Answer the external request of a workflow that is `awaiting_external` (the `workflow.connector_requested` event carries `requestId`): the workflow continues on `ok`, or follows the step\'s onError route on `error`. admin.workflows or START_WORKFLOW on the document. 409 WORKFLOW_NOT_AWAITING (not waiting, or a stale requestId), 400 when an error reply has no onError route',
+  })
+  @ZodResponse({ status: 200, type: WorkflowInstanceDto })
+  @ApiProblem(400, 401, 403, 404, 409)
+  async externalReply(@Param() p: WorkflowIdParamDto, @Body() body: ExternalReplyRequestDto, @Res({ passthrough: true }) res: Response): Promise<WorkflowInstanceDto> {
+    const r = await this.workflows.externalReply(p.id, body);
     res.setHeader('ETag', toETag(r.etag));
     return r.item;
   }

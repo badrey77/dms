@@ -18,6 +18,8 @@ export * from './generated/endpoints/redactions/redactions';
 export { listDocumentRenditions, getListDocumentRenditionsQueryKey, useListDocumentRenditions } from './generated/endpoints/content/content';
 // Phase 12: workflow definitions, runs on a document and the task inbox (T12.02 to T12.04).
 export * from './generated/endpoints/workflow/workflow';
+// Phase 13: notifications, settings (T13.02).
+export * from './generated/endpoints/notifications/notifications';
 // Hand-written: endpoints not in the contract yet (uploads, ingest, content) + ETag-aware reads.
 export * from './phase1/types';
 export * from './phase1/api';

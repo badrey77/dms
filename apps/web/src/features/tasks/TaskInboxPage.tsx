@@ -14,14 +14,17 @@ import {
   Tabs,
   useToast,
   type DataTableColumn,
+  type Selection,
 } from '@dms/ui';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router';
 import { PageHeader } from '../../app/PageHeader';
 import { problemMessage } from '../../lib/problems';
 import { documentHref } from '../viewer/paths';
+import { BulkApproveDialog } from './BulkApproveDialog';
+import { DelegateDialog } from './DelegateDialog';
 import { invalidateTasks, isTaskClaimed, isTaskClosed, taskHref, useTaskList } from './queries';
 import { Sla } from './Sla';
 
@@ -74,6 +77,14 @@ export function TaskInboxPage() {
   const list = useTaskList(paramsFor(view));
   // Counts ignore the filters, so they are the same whatever tab is shown.
   const counts = list.data?.counts;
+  const [selected, setSelected] = useState<Selection>(new Set());
+  const [delegating, setDelegating] = useState<TaskOutput | null>(null);
+  const [bulkOpen, setBulkOpen] = useState(false);
+  const items = list.data?.items;
+  const selectedTasks = useMemo(
+    () => (items ?? []).filter((x) => selected === 'all' || selected.has(x.id)),
+    [items, selected],
+  );
 
   const claim = useMutation({
     mutationFn: (task: TaskOutput) => claimTask(task.id),
@@ -142,7 +153,14 @@ export function TaskInboxPage() {
         sortValue: (x) => x.dueAt ?? '9999',
         cell: (x) =>
           x.status === 'open' ? (
-            <Sla dueAt={x.dueAt} overdue={x.overdue} />
+            <Sla
+              dueAt={x.dueAt}
+              dueInMs={x.dueInMs}
+              overdue={x.overdue}
+              slaState={x.slaState}
+              escalatedTo={x.escalatedTo}
+              escalatedAt={x.escalatedAt}
+            />
           ) : (
             <StatusPill
               tone={x.outcome === 'reject' ? 'danger' : 'success'}
@@ -165,6 +183,14 @@ export function TaskInboxPage() {
                 aria-label={t('tasks.claimTask', { title: x.title })}
               >
                 {t('tasks.claim')}
+              </Button>
+            )}
+            {x.canDelegate && x.status === 'open' && (
+              <Button
+                onPress={() => setDelegating(x)}
+                aria-label={t('tasks.delegateTask', { title: x.title })}
+              >
+                {t('tasks.delegate')}
               </Button>
             )}
             <Button
@@ -223,18 +249,51 @@ export function TaskInboxPage() {
                 />
               </div>
             ) : (
+              <div className="flex flex-col gap-2">
+                {v === 'mine' && (
+                  <div className="flex items-center gap-3">
+                    <Button
+                      variant="primary"
+                      isDisabled={selectedTasks.length === 0}
+                      onPress={() => setBulkOpen(true)}
+                      data-testid="bulk-approve"
+                    >
+                      {t('tasks.bulk.action', { count: selectedTasks.length })}
+                    </Button>
+                    <span className="text-xs text-muted">{t('tasks.bulk.hint')}</span>
+                  </div>
+                )}
               <DataTable
                 aria-label={t(`tasks.view.${v}`)}
+                {...(v === 'mine'
+                  ? {
+                      selectionMode: 'multiple' as const,
+                      showCheckboxes: true,
+                      selectedKeys: selected,
+                      onSelectionChange: setSelected,
+                    }
+                  : {})}
                 columns={columns}
                 rows={list.data.items}
                 getRowId={(x) => x.id}
                 getRowText={(x) => x.title}
                 defaultSortDescriptor={{ column: 'due', direction: 'ascending' }}
               />
+              </div>
             )}
           </TabPanel>
         ))}
       </Tabs>
+      {delegating && (
+        <DelegateDialog task={delegating} onClose={() => setDelegating(null)} />
+      )}
+      {bulkOpen && (
+        <BulkApproveDialog
+          tasks={selectedTasks}
+          onClose={() => setBulkOpen(false)}
+          onDone={() => setSelected(new Set())}
+        />
+      )}
     </div>
   );
 }

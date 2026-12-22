@@ -1987,7 +1987,10 @@
       "days_one": "{{count}} jour",
       "days_other": "{{count}} jours",
       "hours_one": "{{count}} heure",
-      "hours_other": "{{count}} heures"
+      "hours_other": "{{count}} heures",
+      "escalated": "Escaladée · en retard de {{span}}",
+      "escalatedTo": "Escaladée à {{name}} le {{time}}",
+      "escalatedToShort": "Escaladée à {{name}}"
     },
     "status": {
       "open": "Ouverte",
@@ -2018,7 +2021,47 @@
     "notAssignee": "Cette tâche est assignée à quelqu'un d'autre. Vous pouvez la lire mais pas décider.",
     "notFoundTitle": "Tâche introuvable",
     "notFoundBody": "Elle n'existe pas, ou vous ne pouvez pas voir son document.",
-    "loadFailed": "Impossible de charger la tâche"
+    "loadFailed": "Impossible de charger la tâche",
+    "delegate": "Déléguer…",
+    "delegateTask": "Déléguer {{title}}",
+    "delegated": "{{title}} déléguée à {{name}}",
+    "delegatedFrom": "Déléguée par {{name}}",
+    "delegateTitle": "Déléguer « {{title}} »",
+    "delegateIntro": "La tâche devient celle de l'autre personne : elle quitte vos listes et la personne peut ouvrir le document tant que la tâche est ouverte.",
+    "delegateTo": "Déléguer à",
+    "delegatePlaceholder": "Rechercher une personne",
+    "delegateComment": "Commentaire (facultatif)",
+    "delegateConfirm": "Déléguer",
+    "delegateNotEligible": "{{name}} ne peut pas prendre cette tâche (compte désactivé, ou déjà responsable). Choisissez quelqu'un d'autre.",
+    "delegateInvalid": "Cette personne est introuvable. Choisissez quelqu'un dans la liste.",
+    "delegateFailed": "Impossible de déléguer {{title}}",
+    "bulk": {
+      "action_one": "Approuver la sélection ({{count}})",
+      "action_other": "Approuver la sélection ({{count}})",
+      "hint": "Cochez des tâches pour en approuver plusieurs d'un coup.",
+      "title_one": "Approuver {{count}} tâche",
+      "title_other": "Approuver {{count}} tâches",
+      "confirm_one": "Approuver {{count}} tâche",
+      "confirm_other": "Approuver {{count}} tâches",
+      "intro_one": "Approuver la tâche sélectionnée ? Le commentaire (facultatif) y est ajouté.",
+      "intro_other": "Approuver les {{count}} tâches sélectionnées ? Le commentaire (facultatif) est ajouté à chacune.",
+      "comment": "Commentaire (facultatif)",
+      "close": "Fermer",
+      "summary": "{{completed}} approuvées, {{failed}} en échec",
+      "approved": "Approuvées",
+      "failedList": "En échec",
+      "itemApproved": "{{title}} : approuvée",
+      "itemFailed": "{{title}} : {{reason}}",
+      "code": {
+        "TASK_NOT_ELIGIBLE": "vous n'êtes pas responsable de cette tâche",
+        "TASK_CLOSED": "la tâche est déjà terminée ou annulée",
+        "TASK_CLAIMED": "quelqu'un d'autre l'a prise",
+        "COMMENT_REQUIRED": "un commentaire est obligatoire",
+        "VALIDATION_FAILED": "cette tâche ne peut pas être approuvée ainsi",
+        "NOT_FOUND": "tâche introuvable",
+        "UNKNOWN": "une erreur est survenue"
+      }
+    }
   },
   "workflow": {
     "start": "Lancer un workflow",
@@ -2105,5 +2148,27 @@
       "parallel": "{{count}} tâches en même temps, mode {{mode}} ; approuvé : {{approve}}, rejeté : {{reject}}",
       "result": "Termine l'exécution comme {{result}}"
     }
+  },
+  "notifications": {
+    "title": "Notifications",
+    "bell": "Notifications",
+    "bellUnread_one": "Notifications, {{count}} non lue",
+    "bellUnread_other": "Notifications, {{count}} non lues",
+    "markAllRead": "Tout marquer comme lu",
+    "emptyTitle": "Aucune notification",
+    "emptyBody": "Les affectations, rappels et escalades apparaissent ici.",
+    "viewAll": "Tout voir",
+    "settings": "Paramètres de notification",
+    "settingsTitle": "Paramètres de notification",
+    "settingsIntro": "La cloche reçoit toujours ces notifications. Choisissez celles qui vous sont aussi envoyées par e-mail.",
+    "emailLegend": "M'envoyer un e-mail quand",
+    "saved": "Paramètres de notification enregistrés",
+    "saveFailed": "Impossible d'enregistrer les paramètres de notification",
+    "read": "Lue",
+    "unread": "Non lue",
+    "intro": "Tout ce qui demande votre attention, du plus récent au plus ancien.",
+    "showAll": "Tout afficher",
+    "showUnread": "Non lues seulement",
+    "panel": "Dernières notifications"
   }
 }

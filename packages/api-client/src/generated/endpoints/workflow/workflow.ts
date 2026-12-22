@@ -26,15 +26,20 @@ import type {
 
 import type {
   AddTaskCommentRequest,
+  BulkCompleteTasksRequest,
+  BulkCompleteTasksResponseOutput,
   CancelWorkflowRequest,
   CompleteTaskRequest,
   CreateWorkflowDefRequest,
+  DelegateTaskRequest,
+  ExternalReplyRequest,
   ListTasksParams,
   ListWorkflowDefsParams,
   Problem,
   StartWorkflowRequest,
   TaskCommentOutput,
   TaskDetailOutput,
+  TaskOutput,
   TaskPageOutput,
   ValidateWorkflowDefRequest,
   WorkflowDefOutput,
@@ -307,6 +312,70 @@ export function useListTasks<TData = Awaited<ReturnType<typeof listTasks>>, TErr
 
 
 /**
+ * @summary Complete up to 50 tasks with one outcome. Each task is its own transaction (each completion is audited as task.completed): the response is always 200 with one result per id, `completed` or `failed` with the problem code (TASK_NOT_ELIGIBLE, TASK_CLOSED, TASK_CLAIMED, COMMENT_REQUIRED, VALIDATION_FAILED, NOT_FOUND)
+ */
+export const bulkCompleteTasks = (
+    bulkCompleteTasksRequest: BodyType<BulkCompleteTasksRequest>,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+      
+      
+      return apiFetch<BulkCompleteTasksResponseOutput>(
+      {url: `/api/v1/tasks/bulk-complete`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: bulkCompleteTasksRequest, signal
+    },
+      options);
+    }
+  
+
+
+export const getBulkCompleteTasksMutationOptions = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof bulkCompleteTasks>>, TError,{data: BodyType<BulkCompleteTasksRequest>}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof bulkCompleteTasks>>, TError,{data: BodyType<BulkCompleteTasksRequest>}, TContext> => {
+
+const mutationKey = ['bulkCompleteTasks'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof bulkCompleteTasks>>, {data: BodyType<BulkCompleteTasksRequest>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  bulkCompleteTasks(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type BulkCompleteTasksMutationResult = NonNullable<Awaited<ReturnType<typeof bulkCompleteTasks>>>
+    export type BulkCompleteTasksMutationBody = BodyType<BulkCompleteTasksRequest>
+    export type BulkCompleteTasksMutationError = ErrorType<Problem>
+
+    /**
+ * @summary Complete up to 50 tasks with one outcome. Each task is its own transaction (each completion is audited as task.completed): the response is always 200 with one result per id, `completed` or `failed` with the problem code (TASK_NOT_ELIGIBLE, TASK_CLOSED, TASK_CLAIMED, COMMENT_REQUIRED, VALIDATION_FAILED, NOT_FOUND)
+ */
+export const useBulkCompleteTasks = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof bulkCompleteTasks>>, TError,{data: BodyType<BulkCompleteTasksRequest>}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof bulkCompleteTasks>>,
+        TError,
+        {data: BodyType<BulkCompleteTasksRequest>},
+        TContext
+      > => {
+
+      const mutationOptions = getBulkCompleteTasksMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * @summary One task with its document summary and metadata, sibling tasks of the step, instance history and comments
  */
 export const getTask = (
@@ -587,6 +656,71 @@ export const useCompleteTask = <TError = ErrorType<Problem>,
       > => {
 
       const mutationOptions = getCompleteTaskMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * @summary Hand an open task to another user: an assignee or escalation target (not while someone else holds the claim), or admin.workflows. The target must be an active user other than the current assignee (400 unknown user, 422 DELEGATE_NOT_ELIGIBLE). They are notified and get read access to the document until the task closes. Answers with the Task (the caller may lose access to the document)
+ */
+export const delegateTask = (
+    id: string,
+    delegateTaskRequest: BodyType<DelegateTaskRequest>,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+      
+      
+      return apiFetch<TaskOutput>(
+      {url: `/api/v1/tasks/${id}/delegate`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: delegateTaskRequest, signal
+    },
+      options);
+    }
+  
+
+
+export const getDelegateTaskMutationOptions = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof delegateTask>>, TError,{id: string;data: BodyType<DelegateTaskRequest>}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof delegateTask>>, TError,{id: string;data: BodyType<DelegateTaskRequest>}, TContext> => {
+
+const mutationKey = ['delegateTask'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof delegateTask>>, {id: string;data: BodyType<DelegateTaskRequest>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  delegateTask(id,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DelegateTaskMutationResult = NonNullable<Awaited<ReturnType<typeof delegateTask>>>
+    export type DelegateTaskMutationBody = BodyType<DelegateTaskRequest>
+    export type DelegateTaskMutationError = ErrorType<Problem>
+
+    /**
+ * @summary Hand an open task to another user: an assignee or escalation target (not while someone else holds the claim), or admin.workflows. The target must be an active user other than the current assignee (400 unknown user, 422 DELEGATE_NOT_ELIGIBLE). They are notified and get read access to the document until the task closes. Answers with the Task (the caller may lose access to the document)
+ */
+export const useDelegateTask = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof delegateTask>>, TError,{id: string;data: BodyType<DelegateTaskRequest>}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof delegateTask>>,
+        TError,
+        {id: string;data: BodyType<DelegateTaskRequest>},
+        TContext
+      > => {
+
+      const mutationOptions = getDelegateTaskMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }
@@ -1151,6 +1285,71 @@ export const useCancelWorkflow = <TError = ErrorType<Problem>,
       > => {
 
       const mutationOptions = getCancelWorkflowMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * @summary Answer the external request of a workflow that is `awaiting_external` (the `workflow.connector_requested` event carries `requestId`): the workflow continues on `ok`, or follows the step's onError route on `error`. admin.workflows or START_WORKFLOW on the document. 409 WORKFLOW_NOT_AWAITING (not waiting, or a stale requestId), 400 when an error reply has no onError route
+ */
+export const replyToWorkflowConnector = (
+    id: string,
+    externalReplyRequest: BodyType<ExternalReplyRequest>,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+      
+      
+      return apiFetch<WorkflowInstanceOutput>(
+      {url: `/api/v1/workflows/${id}/external-reply`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: externalReplyRequest, signal
+    },
+      options);
+    }
+  
+
+
+export const getReplyToWorkflowConnectorMutationOptions = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof replyToWorkflowConnector>>, TError,{id: string;data: BodyType<ExternalReplyRequest>}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof replyToWorkflowConnector>>, TError,{id: string;data: BodyType<ExternalReplyRequest>}, TContext> => {
+
+const mutationKey = ['replyToWorkflowConnector'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof replyToWorkflowConnector>>, {id: string;data: BodyType<ExternalReplyRequest>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  replyToWorkflowConnector(id,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReplyToWorkflowConnectorMutationResult = NonNullable<Awaited<ReturnType<typeof replyToWorkflowConnector>>>
+    export type ReplyToWorkflowConnectorMutationBody = BodyType<ExternalReplyRequest>
+    export type ReplyToWorkflowConnectorMutationError = ErrorType<Problem>
+
+    /**
+ * @summary Answer the external request of a workflow that is `awaiting_external` (the `workflow.connector_requested` event carries `requestId`): the workflow continues on `ok`, or follows the step's onError route on `error`. admin.workflows or START_WORKFLOW on the document. 409 WORKFLOW_NOT_AWAITING (not waiting, or a stale requestId), 400 when an error reply has no onError route
+ */
+export const useReplyToWorkflowConnector = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof replyToWorkflowConnector>>, TError,{id: string;data: BodyType<ExternalReplyRequest>}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof replyToWorkflowConnector>>,
+        TError,
+        {id: string;data: BodyType<ExternalReplyRequest>},
+        TContext
+      > => {
+
+      const mutationOptions = getReplyToWorkflowConnectorMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

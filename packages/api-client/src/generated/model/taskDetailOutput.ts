@@ -11,14 +11,22 @@ import type { TaskDetailOutputComment } from './taskDetailOutputComment';
 import type { TaskCommentOutput } from './taskCommentOutput';
 import type { TaskDetailOutputCompletedAt } from './taskDetailOutputCompletedAt';
 import type { TaskDetailOutputCompletedBy } from './taskDetailOutputCompletedBy';
+import type { TaskDetailOutputDelegatedFrom } from './taskDetailOutputDelegatedFrom';
 import type { TaskDetailOutputDocument } from './taskDetailOutputDocument';
 import type { TaskDetailOutputDueAt } from './taskDetailOutputDueAt';
+import type { TaskDetailOutputDueInMs } from './taskDetailOutputDueInMs';
+import type { TaskDetailOutputEscalateAt } from './taskDetailOutputEscalateAt';
+import type { TaskDetailOutputEscalatedAt } from './taskDetailOutputEscalatedAt';
+import type { TaskDetailOutputEscalatedTo } from './taskDetailOutputEscalatedTo';
+import type { TaskDetailOutputEscalationAction } from './taskDetailOutputEscalationAction';
 import type { TaskDetailOutputFolderId } from './taskDetailOutputFolderId';
 import type { WorkflowHistoryEventOutput } from './workflowHistoryEventOutput';
 import type { TaskDetailOutputInstanceStatus } from './taskDetailOutputInstanceStatus';
 import type { TaskDetailOutputOutcome } from './taskDetailOutputOutcome';
 import type { TaskOutcomeOutput } from './taskOutcomeOutput';
+import type { TaskDetailOutputRemindAt } from './taskDetailOutputRemindAt';
 import type { TaskOutput } from './taskOutput';
+import type { TaskDetailOutputSlaState } from './taskDetailOutputSlaState';
 import type { TaskDetailOutputStatus } from './taskDetailOutputStatus';
 import type { TaskDetailOutputWorkflow } from './taskDetailOutputWorkflow';
 
@@ -28,6 +36,8 @@ export interface TaskDetailOutput {
   canClaim: boolean;
   /** Open, you are an assignee (or the claimer) and nobody else holds the claim */
   canComplete: boolean;
+  /** Open and you are an assignee (not blocked by another claimer) or hold admin.workflows */
+  canDelegate: boolean;
   claimedBy: TaskDetailOutputClaimedBy;
   claimedByMe: boolean;
   /** The comment given on completion */
@@ -36,12 +46,23 @@ export interface TaskDetailOutput {
   completedAt: TaskDetailOutputCompletedAt;
   completedBy: TaskDetailOutputCompletedBy;
   createdAt: string;
+  /** Who delegated the task to the current assignee */
+  delegatedFrom: TaskDetailOutputDelegatedFrom;
   document: TaskDetailOutputDocument;
   /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   documentId: string;
   documentName: string;
   /** SLA due date (null: none) */
   dueAt: TaskDetailOutputDueAt;
+  /** Milliseconds from the server clock (the shifted workspace clock under DEV_CLOCK) to dueAt; negative when overdue, null without a due date. Word the distance with this, not the browser clock */
+  dueInMs: TaskDetailOutputDueInMs;
+  /** When the escalation is (was) due */
+  escalateAt: TaskDetailOutputEscalateAt;
+  escalatedAt: TaskDetailOutputEscalatedAt;
+  /** The escalation target of an `escalate` action: it may also act on the task. For `reassign` the assignee is replaced instead */
+  escalatedTo: TaskDetailOutputEscalatedTo;
+  /** What the escalation does (null: no escalation configured) */
+  escalationAction: TaskDetailOutputEscalationAction;
   folderId: TaskDetailOutputFolderId;
   history: WorkflowHistoryEventOutput[];
   /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
@@ -52,6 +73,8 @@ export interface TaskDetailOutput {
   outcome: TaskDetailOutputOutcome;
   outcomes: TaskOutcomeOutput[];
   overdue: boolean;
+  /** When the reminder is (was) due */
+  remindAt: TaskDetailOutputRemindAt;
   /**
    * @minimum -9007199254740991
    * @maximum 9007199254740991
@@ -59,6 +82,8 @@ export interface TaskDetailOutput {
   rowVersion: number;
   /** The other tasks of the same step (parallel steps) */
   siblings: TaskOutput[];
+  /** on_time (no SLA, or plenty of time), due_soon (past the reminder point), overdue (past dueAt), escalated (the escalation fired; stays escalated) */
+  slaState: TaskDetailOutputSlaState;
   status: TaskDetailOutputStatus;
   stepKey: string;
   title: string;

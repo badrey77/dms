@@ -41,6 +41,7 @@ import {
   setTaskDetail,
   useTask,
 } from './queries';
+import { DelegateDialog } from './DelegateDialog';
 import { Sla } from './Sla';
 
 /** A metadata value as text: money as "4 800 EUR", lists joined, anything else as is. */
@@ -99,6 +100,7 @@ function TaskDetail({ task }: { task: TaskDetailOutput }) {
   const [needs, setNeeds] = useState<string | null>(null);
   const [conflict, setConflict] = useState<Conflict>(null);
   const [view, setView] = useState<ViewMode | null>(null);
+  const [delegating, setDelegating] = useState(false);
   const date = new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium', timeStyle: 'short' });
   const open = task.status === 'open';
 
@@ -244,7 +246,16 @@ function TaskDetail({ task }: { task: TaskDetailOutput }) {
             </p>
             <div className="flex items-center gap-2 text-sm">
               <span className="text-muted">{t('tasks.columnDue')}:</span>
-              <Sla dueAt={task.dueAt} overdue={task.overdue} closed={!open} />
+              <Sla
+                dueAt={task.dueAt}
+                dueInMs={task.dueInMs}
+                overdue={task.overdue}
+                slaState={task.slaState}
+                escalatedTo={task.escalatedTo}
+                escalatedAt={task.escalatedAt}
+                showEscalation
+                closed={!open}
+              />
             </div>
             <p className="m-0 text-sm text-fg">
               {t('tasks.columnAssignee')}:{' '}
@@ -252,6 +263,11 @@ function TaskDetail({ task }: { task: TaskDetailOutput }) {
               {task.claimedBy &&
                 ` · ${task.claimedByMe ? t('tasks.claimedByYou') : t('tasks.claimedBy', { name: task.claimedBy.displayName ?? t('tasks.someone') })}`}
             </p>
+            {task.delegatedFrom && (
+              <p className="m-0 text-sm text-fg" data-testid="task-delegated-from">
+                {t('tasks.delegatedFrom', { name: task.delegatedFrom.displayName ?? t('tasks.someone') })}
+              </p>
+            )}
           </div>
 
           {conflict === 'claimed' && (
@@ -344,6 +360,13 @@ function TaskDetail({ task }: { task: TaskDetailOutput }) {
                   </Button>
                 </div>
               )}
+              {task.canDelegate && (
+                <div>
+                  <Button onPress={() => setDelegating(true)} isDisabled={busy} data-testid="delegate">
+                    {t('tasks.delegate')}
+                  </Button>
+                </div>
+              )}
               {task.canComplete && (
                 <form
                   onSubmit={submit}
@@ -432,6 +455,16 @@ function TaskDetail({ task }: { task: TaskDetailOutput }) {
           </section>
         </aside>
       </div>
+      {delegating && (
+        <DelegateDialog
+          task={task}
+          onClose={() => setDelegating(false)}
+          onDone={() => {
+            refresh();
+            void navigate('/tasks');
+          }}
+        />
+      )}
     </div>
   );
 }
