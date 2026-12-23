@@ -52,6 +52,11 @@ export const envSchema = z.object({
   KEYCLOAK_ADMIN_PASSWORD: z.string().default('admin'),
   KEYCLOAK_SMTP_HOST: z.string().default('mailpit'),
   KEYCLOAK_SMTP_PORT: z.coerce.number().int().default(1025),
+  /** devMS: real SMTP for the tenant realms' mails (password reset, invitations). Unset = dev defaults (Mailpit, no auth). */
+  KEYCLOAK_SMTP_FROM: z.string().optional(),
+  KEYCLOAK_SMTP_USER: z.string().optional(),
+  KEYCLOAK_SMTP_PASSWORD: z.string().optional(),
+  KEYCLOAK_SMTP_SECURITY: z.enum(['none', 'starttls', 'ssl']).default('none'),
   /** Phase 13: dev-only clock (`POST /api/v1/dev/clock`, offset kept in `dev_clock`). Never enable in production. */
   DEV_CLOCK: bool.default(false),
   /** Phase 7: SMTP used by the API itself (first-admin "workspace ready" email), Mailpit in dev. */

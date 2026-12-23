@@ -1,0 +1,160 @@
+# devMS: a small DMS in one command
+
+devMS installs a smaller but functional, production-grade DMS on a single server for **testing or a small business**: one
+company, HTTPS, backups, restart at boot. It is the DevStack of this DMS: you write a 4-line config file, run one script.
+
+| | |
+|---|---|
+| Linux | `deploy/devms/devms.sh` (Ubuntu 24.04 or Debian 12, as root) |
+| Windows | `deploy/devms/devms.ps1` (Windows 10 21H2+, 11, Server 2022/2025; WSL2 underneath) |
+| Config | `devms.conf` (same file on both), sample: `devms.conf.example` |
+| Installed to | `/opt/devms` (config, `secrets.env`, logs); data in `DEVMS_DATA_DIR` (default `/opt/devms/data`) |
+
+What runs: web, api, worker, PostgreSQL, MinIO, Keycloak (production mode), imaging (OCR: English, optional Arabic),
+Gotenberg, optional ClamAV, and **Caddy** in front (HTTPS, Let's Encrypt). Not installed: mail catchers, demo data, dev clock,
+build tools. The platform console (operator UI) is installed but **off** until you run `devms platform on`.
+
+## Quick start (Linux)
+
+```bash
+# 1. get the bundle (or use a checkout of the repository: deploy/devms)
+cp devms.conf.example devms.conf
+$EDITOR devms.conf          # 4 required keys: DEVMS_DOMAIN, DEVMS_ADMIN_EMAIL, DEVMS_COMPANY, DEVMS_COMPANY_SLUG
+sudo ./devms.sh install     # add --dry-run first to see the plan, --yes for non-interactive runs
+```
+
+At the end it prints the company URL and the admin's **one-time password** (shown once, never stored). You are asked to
+choose a new password at first sign-in. Everything else (database passwords, Keycloak admin, session keys, platform operator)
+is generated randomly into `/opt/devms/secrets.env` (root only). There are no default passwords anywhere.
+
+Offline or private-registry installs:
+
+```bash
+node tools/devms/save-images.mjs --version 1.0.0          # on a machine with Docker + the repository
+#   -> .tmp/devms/devms-images.tar (docker save) and devms-bundle.tar.gz (deploy/devms + assets)
+tar xzf devms-bundle.tar.gz && cd devms && cp devms.conf.example devms.conf && $EDITOR devms.conf
+sudo bash devms.sh install --images ../devms-images.tar
+```
+
+For a private registry set `DEVMS_REGISTRY` and `DEVMS_REGISTRY_TOKEN`.
+
+## Quick start (Windows)
+
+From an **elevated** PowerShell, in the folder with `devms.ps1` and `devms.conf`:
+
+```powershell
+.\devms.ps1 install -DryRun        # the plan and the read-only checks
+.\devms.ps1 install                # may enable WSL features and ask for ONE reboot: re-run it afterwards
+```
+
+It creates a dedicated WSL2 distro `devms` (Ubuntu 24.04 official root filesystem, SHA256-checked, `-DistroName` to change the
+name), runs Docker Engine inside it (not Docker Desktop), enables systemd, and runs `devms.sh` there. On the Windows side it
+adds port forwarding (`netsh interface portproxy`, refreshed at boot) or uses mirrored networking, Windows Firewall rules for
+the two ports, and a scheduled task that starts the distro at boot and keeps it alive.
+
+Rules it follows: it never runs `wsl --shutdown` (that would stop your other distros and Docker Desktop; it only uses
+`wsl --terminate devms`); it never edits `%UserProfile%\.wslconfig` unless you pass `-ConfigureWslNetworking` (Windows 11
+22H2+: mirrored networking, affects every distro, takes effect after you restart WSL yourself). If Docker Desktop or IIS holds
+port 80/443 the install stops and tells you which process it is. The scheduled task runs under the account that installed
+(WSL distros belong to a Windows user). WSL2 gives a distro 50% of the host RAM by default: use a 16 GB host, or set `memory=`
+in `.wslconfig`.
+
+All other commands take the same names: `.\devms.ps1 status`, `logs`, `backup`, ... (they run `devms` inside the distro).
+
+## DNS and hostnames
+
+With `DEVMS_DOMAIN=dms.example.com` and slug `acme`:
+
+| Name | Purpose |
+|---|---|
+| `acme.dms.example.com` | the company workspace |
+| `auth.dms.example.com` | sign-in (Keycloak) |
+| `s3.dms.example.com` | object storage, used by the browser for uploads/downloads (presigned URLs) |
+| `platform.dms.example.com` | platform console, only after `devms platform on` |
+
+Create four A records to the server's public address, or one wildcard `*.dms.example.com`. Ports 80 and 443 must reach the
+server (Let's Encrypt HTTP-01; certificates are requested on demand, per hostname, and only for names the API says exist, so
+no wildcard certificate/DNS-01 is needed). Behind a NAT/router, forward 80 and 443. If you change `DEVMS_HTTP_PORT`/`DEVMS_HTTPS_PORT`,
+URLs carry `:port` and Let's Encrypt still needs port 80 to reach Caddy's HTTP port (forward 80 to it).
+
+## Test mode (no DNS, no public address)
+
+`DEVMS_DOMAIN=test` uses names such as `acme.192-168-1-20.nip.io` (nip.io resolves them to the embedded IP; set
+`DEVMS_TEST_IP` to override the detected address). The script generates its own certificate authority and a wildcard certificate;
+browsers will warn until you trust `/opt/devms/certs/ca.crt` (the install prints the commands for Linux, macOS, Windows, Firefox).
+On Windows, test mode uses the Windows host's LAN IP and prints the `certutil` command.
+
+## Commands
+
+```
+devms.sh install [--images FILE] [--config FILE]   install / repair / re-run safely (never regenerates secrets)
+devms status | logs [service] | start | stop
+devms upgrade [version]    backup, pull (or --images), migrate, restart
+devms backup | restore <file>
+devms platform on|off
+devms uninstall [--purge]  keeps your data unless --purge
+devms version | help
+Options: --yes  --dry-run  --skip-checks  --no-backup  --config FILE  --images FILE
+```
+
+`install` is idempotent: re-running it repairs, applies a changed `devms.conf`, and upgrades if `DEVMS_VERSION` changed.
+The install log is `/opt/devms/logs/install-<timestamp>.log`.
+
+## Configuration
+
+Required: `DEVMS_DOMAIN`, `DEVMS_ADMIN_EMAIL`, `DEVMS_COMPANY`, `DEVMS_COMPANY_SLUG`. Optional (defaults):
+`DEVMS_VERSION=latest`, `DEVMS_DATA_DIR=/opt/devms/data`, `DEVMS_LANG=en` (en|fr|ar), `DEVMS_SMTP_URL=` (empty: e-mail off),
+`DEVMS_OCR_ARABIC=on`, `DEVMS_BACKUP=on`, `DEVMS_CLAMAV=auto` (on from 16 GB RAM), `DEVMS_IMAP=off`, `DEVMS_HTTP_PORT=80`,
+`DEVMS_HTTPS_PORT=443`, `DEVMS_REGISTRY=ghcr.io/badrey77`, `DEVMS_REGISTRY_TOKEN=`, `DEVMS_TEST_IP=`. Every key is validated and
+errors name the key and the rule. The file is parsed, never executed; environment variables of the same names override it.
+
+E-mail: `DEVMS_SMTP_URL=smtp://user:pass@host:587` (STARTTLS) or `smtps://...:465`, optional `?from=dms@example.com`; used for
+Keycloak mails (password reset, invitations). The API's own mails (workspace ready, workflow notifications) use a plain
+unauthenticated SMTP relay only: they work when the URL is a relay on port 25 without credentials and are skipped otherwise.
+
+## Backup, restore, upgrade
+
+* `devms backup` writes `<data>/backups/devms-<timestamp>.tar.gz`: `pg_dump` of the application and Keycloak databases, a
+  mirror of the MinIO buckets, and the config + `secrets.env`. **It contains secrets**: store it privately and off the server.
+  A systemd timer runs it nightly at about 02:30 when `DEVMS_BACKUP=on`; the 7 newest are kept.
+* `devms restore <file>` asks for confirmation, replaces the databases and documents, and adopts the data-bound secrets
+  of the backup (session key, MinIO KMS key, Keycloak admin, platform operator). Install devMS first (same `devms.conf`) on a new
+  server, then restore.
+* `devms upgrade [version]` backs up, pulls the new images (or `--images`), runs migrations, restarts. Roll back with `restore`.
+* Keep a copy of `secrets.env` and the MinIO KMS key: without them stored documents cannot be decrypted.
+
+## Sizing
+
+Minimum: 4 CPU, 8 GB RAM, 50 GB disk (the stack is sized to fit 8 GB: roughly Postgres 1 GB, Keycloak 1.2 GB, API 1 GB,
+worker 1.2 GB, imaging 1 GB, Gotenberg 1 GB, MinIO 0.75 GB, small web/Caddy). 16 GB recommended: enables ClamAV (3 GB, signature
+database) and leaves room for OCR bursts. Disk grows with documents, plus 7 backups of everything.
+
+## Security notes
+
+* Only Caddy publishes ports. PostgreSQL, MinIO's console, Keycloak and the API are on the internal Docker network.
+* The Keycloak admin console and `master` realm answer only to private-network source addresses (through Caddy); on Windows/WSL the
+  source is always private, so there treat `auth.<domain>/admin` as reachable from the LAN and rely on the generated admin password.
+* `/internal/*` (the certificate `ask` endpoint) and `/metrics` are never served through Caddy.
+* Platform operator: user `operator`, password `PLATFORM_OPERATOR_PASSWORD` in `secrets.env`, console off by default.
+
+## Troubleshooting
+
+| Symptom | Check |
+|---|---|
+| Preflight says "port 80 in use" | stop the other web server, or change `DEVMS_HTTP_PORT`; on Windows Docker Desktop/IIS |
+| Browser certificate error (real domain) | `devms logs caddy`: DNS not yet pointing here, or port 80 not reachable |
+| Browser certificate error (test mode) | trust `/opt/devms/certs/ca.crt` |
+| Sign-in redirects fail / "invalid redirect" | the URL must be exactly the printed one (same host and port) |
+| An upload fails in the browser | `s3.<domain>` must resolve and be reachable like the company host |
+| A service restarts | `devms status`, `devms logs <service>` (api, worker, keycloak, imaging...) |
+| Forgot the admin password | Keycloak admin (`auth.<domain>/admin`, user `admin`, password in `secrets.env`), realm `t-<slug>`, reset the user |
+| Install interrupted | just re-run `install`: it resumes and keeps secrets |
+
+## Developing devMS itself
+
+* Release images: tag `v1.2.3` runs `.github/workflows/release-images.yml` (api, worker, web, console, imaging; amd64, arm64 optional).
+* Bootstrap CLI in the API image: `node dist/cli/devms-bootstrap.js --slug S --name N --admin-email E --lang en` (idempotent; creates
+  the `platform` realm with its operator when `DEVMS_OPERATOR_PASSWORD` is set, the tenant, its Keycloak realm and the first admin with a
+  temporary password; prints `KEY=value` lines).
+* Tests: `bash deploy/devms/tests/run.sh` (config/rendering, no Docker), shellcheck on `devms.sh`, Pester on `devms.ps1`
+  (`Invoke-Pester deploy\devms\tests`), `node --test tools/devms`.

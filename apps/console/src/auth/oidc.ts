@@ -8,8 +8,20 @@ export const MOCK = import.meta.env.VITE_MOCK === '1';
 export const CLIENT_ID = 'dms-console';
 export const CALLBACK_PATH = '/signin-callback'; // not under /auth/: the edge routes that prefix to the API
 
-/** Public issuer of the platform realm; override with `VITE_PLATFORM_ISSUER` for another Keycloak host. */
-export const ISSUER: string = import.meta.env.VITE_PLATFORM_ISSUER ?? 'http://auth.localhost:8180/realms/platform';
+const DEV_ISSUER = 'http://auth.localhost:8180/realms/platform';
+
+/**
+ * Public issuer of the platform realm. `VITE_PLATFORM_ISSUER` (build time) wins; on `platform.<domain>` (devMS, any
+ * domain but `localhost`) it is `auth.<domain>` on the same scheme and port; otherwise the dev stack's Keycloak.
+ */
+export function platformIssuer(loc: { protocol: string; hostname: string; port: string }, override?: string): string {
+  if (override) return override;
+  const m = /^platform\.(.+)$/.exec(loc.hostname);
+  if (m && m[1] !== 'localhost') return `${loc.protocol}//auth.${m[1]}${loc.port ? `:${loc.port}` : ''}/realms/platform`;
+  return DEV_ISSUER;
+}
+
+export const ISSUER: string = platformIssuer(typeof location === 'undefined' ? { protocol: 'http:', hostname: 'platform.localhost', port: '' } : location, import.meta.env.VITE_PLATFORM_ISSUER);
 
 const KEY = 'dms.console.tokens';
 const PENDING = 'dms.console.pkce';

@@ -25,7 +25,7 @@
   "smtpServer": {
     "host": "${smtpHost}",
     "port": "${smtpPort}",
-    "from": "no-reply@${slug}.dms.localhost",
+    "from": "${smtpFrom}",
     "fromDisplayName": "${tenantName}"
   },
   "groups": [{ "name": "everyone-local" }],
