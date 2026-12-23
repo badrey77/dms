@@ -128,11 +128,13 @@ export function DocumentViewer({
   /* ---------------------------------------------------------------- find */
   const found = useFindInDocument(documentId, versionNo, pageCount, query);
   const hits = found.hits;
-  useEffect(() => {
+  // A new result set picks the first hit from the current page. Adjusted during render (only when the result set changes, not on
+  // every page change), not in an effect: an effect left one or more renders showing "0 of N", for seconds on a loaded machine.
+  const [hitsFor, setHitsFor] = useState<typeof hits | null>(null); // null: also on mount (a find from the URL)
+  if (hitsFor !== hits) {
+    setHitsFor(hits);
     setActiveHit(hits.length > 0 ? firstHitFrom(hits, current) : -1);
-    // Only when the result set changes, not on every page change.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hits]);
+  }
 
   const { pageHits, textHits } = useMemo(() => {
     const pageHits = new Map<number, PageHit[]>();
