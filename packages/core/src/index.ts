@@ -269,3 +269,9 @@ export { NotificationsService, NotificationMailer } from './workflow/notificatio
 export { Clock, SystemClock, FixedClock, DevClock } from './platform/clock.js';
 export { grantMask, grantForTask, revokeForTask, WORKFLOW_GRANT_RIGHTS } from './repository/acl-grants.js';
 export { DocumentFiledHooks } from './repository/filed-hooks.js';
+// records management (Phase 14)
+export { RecordsModule } from './records/records.module.js';
+export { RetentionService, RETENTION_RECOMPUTE, RECORDS_ADMIN_PERMISSION, type RecomputeScope } from './records/retention.service.js';
+export { HoldsService, LEGAL_HOLD_PERMISSION } from './records/holds.service.js';
+export { RecordsService, RECORDS_EVENT_TYPES } from './records/records.service.js';
+export { activeHoldsOf, assertDocumentGuard, documentActions, frozenError, heldError } from './repository/record-guards.js';

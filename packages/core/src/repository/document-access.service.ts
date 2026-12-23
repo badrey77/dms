@@ -1,12 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { applyDocumentOverlays, decide, withBreakGlass } from '@dms/domain/acl';
 import type { DocumentStatus } from '@dms/domain/lifecycle';
-import { fromWireNames, toWireNames, type RightName } from '@dms/domain/rights';
+import { Rights, fromWireNames, toWireNames, type RightName } from '@dms/domain/rights';
 import { sql, type Tx } from '@dms/db';
 import { AuditService } from '../audit/audit.service.js';
 import { RequestContext } from '../context/request-context.js';
 import { AuthorizationService } from '../iam/authorization.service.js';
 import { AppError } from '../platform/errors.js';
+import { assertDocumentGuard, type GuardKind } from './record-guards.js';
 import { TenantDb } from '../platform/database.js';
 import { WORKFLOW_GRANT_RIGHTS, grantMask } from './acl-grants.js';
 import { RecentDocumentsService } from './recent-documents.service.js';
@@ -81,6 +82,12 @@ export interface LoadOptions {
   forUpdate?: boolean;
   /** Evaluate rights without the "locked by someone else" overlay (checkout needs the raw right to report 409). */
   ignoreLock?: boolean;
+  /**
+   * Records guard (T14.03/T14.04): once the caller may read the document, refuse with 409 RECORD_FROZEN (records:
+   * content, metadata and delete) or LEGAL_HOLD_ACTIVE (`delete`) before the rights check, so the caller learns why
+   * instead of a bare 403 from the record overlay.
+   */
+  guard?: GuardKind;
 }
 
 export function requiredMask(r: RequiredRights): number {
@@ -128,6 +135,7 @@ export class DocumentAccessService {
       seesCapture: this.authz.hasPermission(principal, 'capture.review'),
     });
     const need = requiredMask(required);
+    if (opts.guard && (mask & Rights.READ_META) !== 0) await assertDocumentGuard(trx, document, opts.guard);
     const decision = decide(mask, need);
     if (decision !== 'allow') {
       await this.audit.recordDenied({

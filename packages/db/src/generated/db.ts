@@ -164,8 +164,12 @@ export interface Document {
   created_at: Generated<Timestamp>;
   created_by: string | null;
   current_version_id: string | null;
+  declared_at: Timestamp | null;
+  declared_by: string | null;
   deleted_at: Timestamp | null;
+  disposition_due_at: Timestamp | null;
   failure_reason: string | null;
+  filed_at: Timestamp | null;
   folder_id: string;
   id: string;
   ingest_job_id: string | null;
@@ -177,6 +181,11 @@ export interface Document {
   name: string;
   previous_status: DocStatus | null;
   processing_stage: string | null;
+  retention_computed_at: Timestamp | null;
+  retention_schedule_id: string | null;
+  retention_source: string | null;
+  retention_source_id: string | null;
+  retention_start_at: Timestamp | null;
   row_version: Generated<number>;
   status: DocStatus;
   template_id: string | null;
@@ -402,6 +411,32 @@ export interface IngestStageRun {
   tenant_id: string;
 }
 
+export interface LegalHold {
+  created_at: Generated<Timestamp>;
+  created_by: string | null;
+  description: string | null;
+  id: string;
+  name: string;
+  reconciled_at: Timestamp | null;
+  release_reason: string | null;
+  released_at: Timestamp | null;
+  released_by: string | null;
+  row_version: Generated<number>;
+  scope: Json;
+  status: Generated<string>;
+  tenant_id: string;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface LegalHoldItem {
+  added_at: Generated<Timestamp>;
+  document_id: string;
+  hold_id: string;
+  id: string;
+  source: string;
+  tenant_id: string;
+}
+
 export interface MaintenanceRun {
   error: string | null;
   finished_at: Timestamp | null;
@@ -576,6 +611,32 @@ export interface RenditionClaim {
   version_id: string;
 }
 
+export interface RetentionAssignment {
+  created_at: Generated<Timestamp>;
+  created_by: string | null;
+  id: string;
+  schedule_id: string;
+  target_id: string;
+  target_type: string;
+  tenant_id: string;
+}
+
+export interface RetentionSchedule {
+  action: string;
+  approval_required: Generated<boolean>;
+  code: string;
+  created_at: Generated<Timestamp>;
+  created_by: string | null;
+  description: string | null;
+  id: string;
+  name: string;
+  period: string;
+  row_version: Generated<number>;
+  tenant_id: string;
+  trigger_event: string;
+  updated_at: Generated<Timestamp>;
+}
+
 export interface ReviewItem {
   claimed_at: Timestamp | null;
   claimed_by: string | null;
@@ -714,6 +775,7 @@ export interface Template {
   classification_rules: Json | null;
   created_at: Generated<Timestamp>;
   created_by: string | null;
+  default_retention_schedule_id: string | null;
   description: string | null;
   doc_type: string | null;
   extraction_hints: Json | null;
@@ -1072,6 +1134,8 @@ export interface DB {
   ingest_item: IngestItem;
   ingest_job: IngestJob;
   ingest_stage_run: IngestStageRun;
+  legal_hold: LegalHold;
+  legal_hold_item: LegalHoldItem;
   maintenance_run: MaintenanceRun;
   notification: Notification;
   notification_setting: NotificationSetting;
@@ -1085,6 +1149,8 @@ export interface DB {
   redaction_run: RedactionRun;
   rendition: Rendition;
   rendition_claim: RenditionClaim;
+  retention_assignment: RetentionAssignment;
+  retention_schedule: RetentionSchedule;
   review_item: ReviewItem;
   role: Role;
   saved_search: SavedSearch;

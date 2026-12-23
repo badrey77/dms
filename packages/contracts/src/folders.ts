@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { OcrLanguage } from './ingest/ingest.js';
 import { UserSummarySchema } from './iam.js';
 import { PageQuerySchema, cursorPage } from './pagination.js';
+import { DocumentActionsSchema, HoldRefSchema } from './records-shared.js';
 import { RightsSchema } from './rights.js';
 
 /**
@@ -59,6 +60,12 @@ export const FolderChildSchema = z
     failureReason: z.string().nullable().optional(),
     lock: ChildLockSchema.nullable().optional(),
     legalHold: z.boolean().optional(),
+    /** Active legal holds on the document (T14.04); document rows only. `legalHold` stays the boolean. */
+    holds: z.array(HoldRefSchema).optional(),
+    /** Declared record: content and metadata are frozen (T14.03). */
+    isRecord: z.boolean().optional(),
+    /** Per-action guards with reason codes (T14.04); document rows only. */
+    actions: DocumentActionsSchema.optional(),
     currentVersionNo: z.number().int().nullable().optional(),
     mime: z.string().nullable().optional(),
     pageCount: z.number().int().nullable().optional(),

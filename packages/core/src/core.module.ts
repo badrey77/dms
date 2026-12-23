@@ -16,6 +16,7 @@ import { RealtimeModule } from './realtime/realtime.module.js';
 import { SearchModule } from './search/search.module.js';
 import { AnnotationsModule } from './annotations/annotations.module.js';
 import { WorkflowModule } from './workflow/workflow.module.js';
+import { RecordsModule } from './records/records.module.js';
 import { TenancyModule } from './tenancy/tenancy.module.js';
 
 export interface CoreModuleOptions {
@@ -63,9 +64,10 @@ export class CoreModule {
         RealtimeModule,
         AnnotationsModule,
         WorkflowModule,
+        RecordsModule,
         AuditLogModule,
       ],
-      exports: [TenancyModule, IamModule, AuditModule, RepositoryModule, MetadataModule, SearchModule, RealtimeModule, AnnotationsModule, WorkflowModule, AuditLogModule],
+      exports: [TenancyModule, IamModule, AuditModule, RepositoryModule, MetadataModule, SearchModule, RealtimeModule, AnnotationsModule, WorkflowModule, RecordsModule, AuditLogModule],
     };
   }
 }
