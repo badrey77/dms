@@ -246,7 +246,7 @@ export class SearchService {
    * a hold covers documents its creator may not read. Capped at `cap` ids. Not exposed over HTTP.
    */
   async matchingDocumentIds(trx: Tx, req: Pick<SearchRequest, 'q' | 'filters' | 'folderId'>, cap = 20_000): Promise<string[]> {
-    const scopePath = req.folderId ? ((await trx.selectFrom('folder').select('path').where('id', '=', req.folderId).executeTakeFirst())?.path as string | undefined) ?? null : null;
+    const scopePath = req.folderId ? ((await sql<{ path: string }>`select path::text as path from folder where id = ${req.folderId}::uuid`.execute(trx)).rows[0]?.path ?? null) : null;
     if (req.folderId && scopePath === null) return [];
     const compiled = await new SearchCompiler(await this.catalog(trx)).compile(req.q, req.filters, { fuzzy: false });
     const acls = (await trx.selectFrom('acl').select('id').execute()).map((a) => a.id);

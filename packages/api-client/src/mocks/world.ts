@@ -288,6 +288,9 @@ export function createDoc(world: MockWorld, input: NewDocInput): MockDoc {
       currentVersion: version,
       lock: null,
       legalHold: false,
+      holds: [],
+      isRecord: false,
+      actions: openActions(),
       failureReason: null,
       rights: [...ALL_RIGHTS],
       template: null,
@@ -328,6 +331,12 @@ export function addVersion(world: MockWorld, md: MockDoc, input: { contentType: 
   touch(md);
   addActivity(world, md, 'document.checked_in', input.by, versionNo, input.comment ? { comment: input.comment } : {});
   return version;
+}
+
+/** Every guarded action allowed (no hold, no record), the default of a mock document (Phase 14). */
+export function openActions(): Document['actions'] {
+  const ok = { allowed: true, reason: null };
+  return { delete: ok, checkOut: ok, checkIn: ok, editContent: ok, editMetadata: ok, redact: ok, restoreVersion: ok };
 }
 
 export function toChildItem(md: MockDoc, rights: Right[] = md.doc.rights): FolderChildItem {
