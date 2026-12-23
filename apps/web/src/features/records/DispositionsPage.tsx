@@ -13,11 +13,12 @@ import { Banner, Button, DataTable, Dialog, EmptyState, Icon, Spinner, StatusPil
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate, useParams } from 'react-router';
+import { Link, useNavigate, useParams } from 'react-router';
 import { intlLocale } from '../../app/i18n';
 import { PageHeader } from '../../app/PageHeader';
 import { problemMessage } from '../../lib/problems';
 import { useAccess } from '../auth/access';
+import { documentHref } from '../viewer/paths';
 import { ForbiddenPage } from '../errors/ErrorPages';
 import { dispositionReasonText } from './guards';
 
@@ -154,7 +155,7 @@ function BatchDetail({ id, canApprove }: { id: string; canApprove: boolean }) {
   const num = useMemo(() => new Intl.NumberFormat(intlLocale(i18n.language)), [i18n.language]);
   const itemColumns = useMemo<DataTableColumn<DispositionItemOutput>[]>(
     () => [
-      { id: 'name', header: t('records.dueList.document'), isRowHeader: true, minWidth: 200, cell: (r) => <bdi className="font-medium text-ink">{r.name}</bdi> },
+      { id: 'name', header: t('records.dueList.document'), isRowHeader: true, minWidth: 200, cell: (r) => <Link to={documentHref(r.documentId)} className="font-medium text-ink underline-offset-2 hover:underline"><bdi>{r.name}</bdi></Link> },
       { id: 'folder', header: t('records.impact.folder'), cell: (r) => <bdi dir="ltr">{r.folderPath}</bdi> },
       { id: 'schedule', header: t('records.dueList.schedule'), cell: (r) => <bdi>{r.scheduleCode}</bdi> },
       { id: 'status', header: t('records.dueList.state'), minWidth: 220, cell: (r) => <span>{t(`records.disp.itemStatus.${r.status}`)}{r.reason ? `: ${dispositionReasonText(t, i18n.language, r.reason)}` : ''}</span> },

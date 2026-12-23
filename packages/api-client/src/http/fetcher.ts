@@ -168,6 +168,8 @@ export async function apiFetch<T>(config: RequestConfig, options?: RequestInit, 
   if (res.status === 204 || res.headers.get('content-length') === '0') return undefined as T;
   const type = res.headers.get('content-type') ?? '';
   if (type.includes('json')) return (await res.json()) as T;
+  // Binary bodies (PDF certificates, file content) are returned as a Blob: reading them as text would corrupt them.
+  if (type && !type.startsWith('text/') && !type.includes('xml')) return (await res.blob()) as T;
   return (await res.text()) as T;
 }
 
