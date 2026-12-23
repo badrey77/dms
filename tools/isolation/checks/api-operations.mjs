@@ -36,6 +36,7 @@ function pick(ids) {
     notifications: randomUUID(),
     'retention-schedules': ids.retentionSchedules?.[0] ?? randomUUID(),
     'legal-holds': ids.legalHolds?.[0] ?? randomUUID(),
+    dispositions: ids.dispositions?.[0] ?? randomUUID(),
   };
 }
 
@@ -103,6 +104,9 @@ function bodyFor(opId, ids) {
     updateLegalHold: { name: 'probe' },
     releaseLegalHold: { reason: 'tenant isolation probe' },
     declareRecord: {},
+    // Phase 15 (T15.01-T15.03)
+    approveDisposition: { confirm: 'tenant isolation probe' },
+    rejectDisposition: { reason: 'tenant isolation probe' },
     createNamedAcl: { name: `probe-${randomUUID().slice(0, 8)}`, entries: [{ principalType: 'user', principalId: user, rights: ['readMeta'] }] },
   };
   return b[opId];
@@ -148,6 +152,7 @@ function leaks(body, ctx) {
     ...(ids.workflows ?? []),
     ...(ids.retentionSchedules ?? []),
     ...(ids.legalHolds ?? []),
+    ...(ids.dispositions ?? []),
     ids.aclId,
     ids.rootName,
     '@acme.test',

@@ -2,13 +2,13 @@
 /**
  * `pnpm demo:clock +3d` / `pnpm demo:clock reset` (T13.01, T13.90): shifts the demo workspace's clock through the dev-only route
  * `POST /api/v1/dev/clock` (the API and the worker run with DEV_CLOCK=1 in the demo compose) and evaluates the SLAs right away.
- * The offset is relative to the real time (+3d twice is still +3d); units d, h, m (`+36h`, `-1d`, `+90m`).
+ * The offset is relative to the real time (+3d twice is still +3d); units y (365.25 days), d, h, m (`+8y`, `+36h`, `-1d`, `+90m`).
  */
 import { raw, signIn } from './session.mjs';
 
 const arg = process.argv[2];
-if (!arg || !(arg === 'reset' || /^[+-]\d{1,4}[dhm]$/.test(arg))) {
-  console.error('usage: pnpm demo:clock +3d | -2h | +90m | reset');
+if (!arg || !(arg === 'reset' || /^[+-]\d{1,4}[ydhm]$/.test(arg))) {
+  console.error('usage: pnpm demo:clock +3d | -2h | +90m | +8y | reset');
   process.exit(2);
 }
 const admin = await signIn('acme', 'admin');

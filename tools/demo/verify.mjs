@@ -61,6 +61,10 @@ const probes = {
   // declare record and every frozen path (409 RECORD_FROZEN), a legal hold on a folder and every refused delete (409 LEGAL_HOLD_ACTIVE), release
   // (tools/demo/phase14-probe.mjs). Browser script: the UI stream's phase14.demo.ts.
   14: ['tools/demo/cross-tenant-probe.mjs', 'tools/isolation/run.mjs', 'tools/demo/phase14-probe.mjs'],
+  // Phase 15: isolation (dispositions, due list, audit export), then the due list with a held document, a batch with typed approval executed by the worker,
+  // the stub and certificate, the dev GC, release and sweep again, and the audit explorer (filter, CSV export, verify) as audrey (tools/demo/phase15-probe.mjs).
+  // Browser script: the UI stream's phase15.demo.ts.
+  15: ['tools/demo/cross-tenant-probe.mjs', 'tools/isolation/run.mjs', 'tools/demo/phase15-probe.mjs'],
 };
 for (const probe of probes[phase] ?? []) {
   console.log(`\n== Phase ${phase}: ${probe}`);
