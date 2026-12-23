@@ -3,6 +3,9 @@
   "displayName": "${tenantName}",
   "displayNameHtml": "${tenantName}",
   "loginTheme": "dms",
+  "internationalizationEnabled": true,
+  "supportedLocales": ["en", "fr", "ar"],
+  "defaultLocale": "en",
   "enabled": true,
   "sslRequired": "${sslRequired}",
   "registrationAllowed": false,
@@ -16,7 +19,7 @@
   "ssoSessionMaxLifespan": 36000,
   "accessTokenLifespan": 300,
   "attributes": {
-    "dms.templateVersion": "1",
+    "dms.templateVersion": "2",
     "dms.tenantSlug": "${slug}"
   },
   "smtpServer": {

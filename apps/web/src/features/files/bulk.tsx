@@ -40,11 +40,11 @@ export function OperationResultDialog({ result, onClose }: { result: Finished; o
       <table className="w-full text-sm border-collapse" data-testid="operation-results">
         <caption className="sr-only">{t(`bulk.resultTitle.${op.type}`)}</caption>
         <thead>
-          <tr className="text-left text-muted">
-            <th scope="col" className="py-1 pr-3 font-medium">
+          <tr className="text-start text-muted">
+            <th scope="col" className="py-1 pe-3 font-medium">
               {t('bulk.document')}
             </th>
-            <th scope="col" className="py-1 pr-3 font-medium">
+            <th scope="col" className="py-1 pe-3 font-medium">
               {t('bulk.outcome')}
             </th>
             <th scope="col" className="py-1 font-medium">
@@ -55,10 +55,10 @@ export function OperationResultDialog({ result, onClose }: { result: Finished; o
         <tbody>
           {[...failed, ...op.items.filter((i) => i.status !== 'failed')].map((i) => (
             <tr key={i.documentId} data-status={i.status} className="border-t border-subtle align-top">
-              <th scope="row" className="py-1 pr-3 text-left font-medium text-ink">
+              <th scope="row" className="py-1 pe-3 text-start font-medium text-ink">
                 {names.get(i.documentId) ?? i.documentId}
               </th>
-              <td className="py-1 pr-3">
+              <td className="py-1 pe-3">
                 <StatusPill tone={i.status === 'failed' ? 'danger' : i.status === 'done' ? 'success' : 'neutral'}>{t(`bulk.item.${i.status}`)}</StatusPill>
               </td>
               <td className="py-1 text-fg">{i.status === 'failed' ? t(`bulk.reasons.${i.errorCode}`, { defaultValue: i.message ?? i.errorCode ?? t('problems.UNKNOWN') }) : ''}</td>

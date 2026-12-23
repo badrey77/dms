@@ -21,6 +21,7 @@ import { useAccess } from '../auth/access';
 import { ForbiddenPage } from '../errors/ErrorPages';
 import { FolderPicker } from '../files/FolderPicker';
 import { MaintenanceSection } from './MaintenanceSection';
+import { intlLocale } from '../../app/i18n';
 
 const KINDS: CaptureSourceKind[] = ['directory', 's3_prefix', 'imap', 'graph'];
 const POLL_MS = 5000;
@@ -263,7 +264,7 @@ export function AdminCaptureSourcesPage() {
       },
     },
   });
-  const date = useMemo(() => new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium', timeStyle: 'medium' }), [i18n.language]);
+  const date = useMemo(() => new Intl.DateTimeFormat(intlLocale(i18n.language), { dateStyle: 'medium', timeStyle: 'medium' }), [i18n.language]);
 
   const columns = useMemo<DataTableColumn<CaptureSource>[]>(
     () => [

@@ -3,7 +3,10 @@
 <#assign tenantName = (realm.attributes['dms.tenantName'])!(realm.displayName)!(realm.name)>
 <#assign tenantLogo = (realm.attributes['dms.logoUrl'])!"">
 <!DOCTYPE html>
-<html lang="${(locale.currentLanguageTag)!'en'}" class="${properties.kcHtmlClass!}">
+<#assign dmsLang = (locale.currentLanguageTag)!'en'>
+<#-- Each language in its own name, whatever the page language (Keycloak's label is "Arabic (العربية)" on an English page). -->
+<#assign dmsOwnNames = {'en': 'English', 'fr': 'Français', 'ar': 'العربية'}>
+<html lang="${dmsLang}" dir="${dmsLang?starts_with('ar')?then('rtl', 'ltr')}" class="${properties.kcHtmlClass!}">
 <head>
     <meta charset="utf-8">
     <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
@@ -32,6 +35,13 @@
             <span class="dms-brand-name">${tenantName}</span>
         </div>
     </div>
+    <#if realm.internationalizationEnabled && locale?? && locale.supported?size gt 1>
+        <nav id="kc-locale" class="dms-locale" aria-label="${msg("languageLabel")}">
+            <#list locale.supported as l>
+                <a href="${l.url}" lang="${l.languageTag}"<#if l.languageTag == dmsLang> aria-current="true"</#if>>${dmsOwnNames[l.languageTag]!l.label}</a>
+            </#list>
+        </nav>
+    </#if>
     <div class="${properties.kcFormCardClass!}">
         <header class="${properties.kcFormHeaderClass!}">
             <h1 id="kc-page-title"><#nested "header"></h1>

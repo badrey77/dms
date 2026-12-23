@@ -136,10 +136,10 @@ export function ComboBox<T extends object>({
           ref={inputRef}
           placeholder={placeholder}
           aria-keyshortcuts={keyShortcuts}
-          className={cx(control, 'flex-1 placeholder:text-muted', !hideButton && 'pr-8', inputClassName)}
+          className={cx(control, 'flex-1 placeholder:text-muted', !hideButton && 'pe-8', inputClassName)}
         />
         {!hideButton && (
-          <RACButton className="absolute right-0 top-0 h-full w-8 inline-flex items-center justify-center text-muted cursor-pointer" aria-label={label}>
+          <RACButton className="absolute end-0 top-0 h-full w-8 inline-flex items-center justify-center text-muted cursor-pointer" aria-label={label}>
             <Icon name="chevron-down" size={14} />
           </RACButton>
         )}

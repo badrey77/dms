@@ -318,7 +318,7 @@ export function AdminIdpPage() {
         cell: (r) => (
           <span className="flex flex-col items-start">
             <span className="font-medium text-ink">{r.displayName}</span>
-            <span className="text-xs text-muted font-mono">{r.alias}</span>
+            <span dir="ltr" className="text-xs text-muted font-mono">{r.alias}</span>
           </span>
         ),
       },

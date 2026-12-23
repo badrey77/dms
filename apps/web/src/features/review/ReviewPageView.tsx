@@ -136,6 +136,7 @@ export function ReviewPageView({ documentId, versionNo, page, zoom, boxes, activ
             >
               <button
                 type="button"
+                // eslint-disable-next-line dms/logical-css -- label sits on a page-geometry box (physical left)
                 className="pointer-events-auto absolute left-0 bottom-full mb-0.5 px-1 py-0 text-[11px] leading-4 bg-surface border border-current rounded-sm whitespace-nowrap cursor-pointer"
                 aria-label={b.text}
                 onClick={(e) => {

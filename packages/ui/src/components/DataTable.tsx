@@ -118,7 +118,7 @@ export function sortRows<T>(rows: T[], columns: DataTableColumn<T>[], sort: Sort
 }
 
 const headerCell =
-  'label-mono text-muted text-left font-medium px-3 h-9 border-b border-subtle bg-surface outline-none whitespace-nowrap ' +
+  'label-mono text-muted text-start font-medium px-3 h-9 border-b border-subtle bg-surface outline-none whitespace-nowrap ' +
   'data-[focus-visible]:outline-2 data-[focus-visible]:outline-ink data-[focus-visible]:outline-offset-[-2px]';
 
 /**
@@ -207,7 +207,7 @@ export function DataTable<T>(props: DataTableProps<T>) {
             width={c.width}
             minWidth={c.minWidth}
             textValue={c.header}
-            className={cx(headerCell, c.align === 'end' && 'text-right')}
+            className={cx(headerCell, c.align === 'end' && 'text-end')}
           >
             {({ allowsSorting, sortDirection }) => (
               <span className={cx('inline-flex items-center gap-1', allowsSorting && 'cursor-pointer hover:text-ink')}>
@@ -259,7 +259,7 @@ export function DataTable<T>(props: DataTableProps<T>) {
                   className={cx(
                     'px-3 py-1 border-b border-subtle align-middle outline-none',
                     'data-[focus-visible]:outline-2 data-[focus-visible]:outline-ink data-[focus-visible]:outline-offset-[-2px]',
-                    c.align === 'end' && 'text-right',
+                    c.align === 'end' && 'text-end',
                   )}
                 >
                   {c.cell(row)}

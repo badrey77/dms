@@ -7,7 +7,7 @@ function SkipLink() {
   return (
     <a
       href="#main"
-      className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:px-3 focus:py-2 focus:bg-surface focus:text-ink focus:signature"
+      className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:start-2 focus:z-50 focus:px-3 focus:py-2 focus:bg-surface focus:text-ink focus:signature"
     >
       Skip to main content
     </a>
@@ -62,12 +62,12 @@ export function Shell() {
         </span>
         <span className="label-mono text-ink">DMS</span>
         <ZonePill zone="admin">Platform</ZonePill>
-        <div className="ml-auto">
+        <div className="ms-auto">
           <OperatorMenu />
         </div>
       </header>
       <div className="flex flex-1">
-        <nav aria-label="Main" className="w-14 md:w-56 border-r border-subtle bg-surface py-3 shrink-0">
+        <nav aria-label="Main" className="w-14 md:w-56 border-e border-subtle bg-surface py-3 shrink-0">
           <ul className="m-0 p-0 list-none flex flex-col gap-1 px-2">
             {NAV.map((item) => (
               <li key={item.to}>
@@ -75,7 +75,7 @@ export function Shell() {
                   to={item.to}
                   className={({ isActive }) =>
                     cx(
-                      'flex items-center gap-3 h-control px-2 rounded-control no-underline border-l-[3px]',
+                      'flex items-center gap-3 h-control px-2 rounded-control no-underline border-s-[3px]',
                       isActive ? 'bg-selected text-ink font-semibold border-ink' : 'text-fg border-transparent hover:bg-hover',
                     )
                   }

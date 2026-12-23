@@ -141,7 +141,7 @@ function SupportSection({ tenant }: { tenant: PlatformTenantDetail }) {
         <h2 id="sec-support" className="m-0 text-base font-semibold text-ink">
           Support access
         </h2>
-        <Button className="ml-auto" onPress={() => setAsking(true)} isDisabled={tenant.status !== 'active'}>
+        <Button className="ms-auto" onPress={() => setAsking(true)} isDisabled={tenant.status !== 'active'}>
           Request support access
         </Button>
       </div>
@@ -185,7 +185,7 @@ function VolumesSection({ id }: { id: string }) {
         <ul className="m-0 p-0 list-none flex flex-col gap-1 text-sm">
           {volumes.data.items.map((v) => (
             <li key={v.role}>
-              <span className="label-mono text-muted mr-2">{v.role}</span>
+              <span className="label-mono text-muted me-2">{v.role}</span>
               <span className="font-medium text-ink">{v.volume.name}</span> <span className="font-mono text-xs text-muted">{v.volume.bucket}/{v.volume.prefix}</span>
               {v.volume.isDefault && <span className="text-xs text-muted"> · default</span>}
             </li>

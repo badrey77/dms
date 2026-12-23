@@ -31,6 +31,7 @@ import { isVersionConflict, problemMessage } from '../../lib/problems';
 import { ConflictDialog, TemplateChangeDialog } from './MetadataDialogs';
 import { HistoryView, LinksSection, TagsSection } from './MetadataSections';
 import { afterMetadataWrite, serverFieldErrors, useFormMessages, useMetadata, useTemplates } from './queries';
+import { intlLocale } from '../../app/i18n';
 
 /** Users for `user` fields (`GET /principals?q=`, users only). */
 async function searchUsers(q: string, signal: AbortSignal): Promise<PrincipalOption[]> {
@@ -192,7 +193,7 @@ function Details({ doc, meta }: { doc: Document; meta: WithEtag<MetadataView> })
           </Select>
         ) : (
           <p className="m-0 text-sm">
-            <span className="label-mono text-muted mr-2">{t('metadata.template')}</span>
+            <span className="label-mono text-muted me-2">{t('metadata.template')}</span>
             <span className="text-ink" data-testid="metadata-template">
               {template?.name ?? t('metadata.noTemplate')}
             </span>
@@ -205,7 +206,7 @@ function Details({ doc, meta }: { doc: Document; meta: WithEtag<MetadataView> })
           <FieldsEditor key={`${template.id}:${meta.data.metadataVersion}`} documentId={doc.id} meta={meta} onDone={() => setEditing(false)} />
         ) : (
           <>
-            <DynamicFieldsView fields={template.fields} values={meta.data.values} locale={i18n.language} messages={messages} annotations={annotations} />
+            <DynamicFieldsView fields={template.fields} values={meta.data.values} locale={intlLocale(i18n.language)} messages={messages} annotations={annotations} />
             {canEdit && (
               <Button className="self-start" onPress={() => setEditing(true)}>
                 <Icon name="pencil" />

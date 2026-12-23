@@ -6,7 +6,7 @@
 - `tenant-realm-template.json` is **not** imported. Provisioning (`pnpm tenant:create`, D-39) renders it into realm `t-<slug>`
   through the Admin API. Placeholders (`${slug}`, `${tenantName}`, `${clientSecret}`, `${smtpHost}`, `${smtpPort}`, `${sslRequired}`) are
   replaced in every string. Any array entry containing `${origin}` is expanded once per configured tenant origin
-  (`TENANT_ORIGINS`, e.g. `http://{slug}.localhost:8080`). Bump `dms.templateVersion` when the template changes.
+  (`TENANT_ORIGINS`, e.g. `http://{slug}.localhost:8080`). Bump `dms.templateVersion` when the template changes (v2: realm internationalization with `en`, `fr`, `ar`).
 - Hostname: `KC_HOSTNAME=http://auth.localhost:8180` with a dynamic backchannel, so the browser sees `auth.localhost:8180`
   (the issuer) while the API reaches Keycloak at `keycloak:8080` (compose) or `localhost:8180` (host).
 

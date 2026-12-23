@@ -7,6 +7,7 @@ import { PageHeader } from '../../app/PageHeader';
 import { problemMessage } from '../../lib/problems';
 import { useSession } from '../auth/session';
 import { documentHref } from '../viewer/paths';
+import { intlLocale } from '../../app/i18n';
 
 interface Row {
   id: string;
@@ -53,7 +54,7 @@ function DocList({
                 <Link href={documentHref(r.id)} className="font-medium block truncate">
                   <bdi>{r.name}</bdi>
                 </Link>
-                <span className="text-xs text-muted truncate block">{r.folderPath || '/'}</span>
+                <span className="text-xs text-muted truncate block"><bdi dir="ltr">{r.folderPath || '/'}</bdi></span>
               </div>
               {r.when && <span className="text-xs text-fg whitespace-nowrap">{whenLabel(r.when)}</span>}
             </li>
@@ -70,7 +71,7 @@ export function HomePage() {
   const { user, tenant } = useSession();
   const recent = useQuery({ queryKey: recentDocumentsQueryKey, queryFn: ({ signal }) => listRecentDocuments({ limit: 10 }, signal), staleTime: 0 });
   const mine = useQuery({ queryKey: checkedOutByMeQueryKey, queryFn: ({ signal }) => listCheckedOutByMe({}, signal), staleTime: 0 });
-  const date = new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium', timeStyle: 'short' });
+  const date = new Intl.DateTimeFormat(intlLocale(i18n.language), { dateStyle: 'medium', timeStyle: 'short' });
   const time = (iso: string) => <time dateTime={iso}>{date.format(new Date(iso))}</time>;
 
   return (

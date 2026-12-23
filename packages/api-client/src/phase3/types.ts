@@ -40,7 +40,7 @@ export function withDefaultPreferences(p: unknown): Preferences {
   return {
     density: oneOf(DENSITIES, o.density, d.density),
     theme: oneOf(['light', 'dark', 'system'] as const, o.theme, d.theme),
-    language: o.language === 'en' || o.language === 'fr' ? o.language : null,
+    language: o.language === 'en' || o.language === 'fr' || o.language === 'ar' ? o.language : null,
     dateFormat: oneOf(['locale', 'iso'] as const, o.dateFormat, d.dateFormat),
     viewer: {
       defaultMode: oneOf(VIEW_MODES, viewer.defaultMode, d.viewer.defaultMode),

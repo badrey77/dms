@@ -109,7 +109,7 @@ function RoleEditorDialog({ role, onClose }: { role: Role | null; onClose: () =>
               >
                 <span className="flex flex-col">
                   <span>{t(`permissionNames.${p.replace('.', '_')}`)}</span>
-                  <span className="text-xs text-muted font-mono">{p}</span>
+                  <span dir="ltr" className="text-xs text-muted font-mono">{p}</span>
                 </span>
               </Checkbox>
             ))}
@@ -168,7 +168,7 @@ function RoleMembersDialog({ role, onClose }: { role: Role; onClose: () => void 
               {members.map((u) => (
                 <li key={u.id} className="flex items-center gap-2 px-3 py-1.5 border-b border-subtle last:border-b-0">
                   <span className="flex-1 min-w-0">
-                    {u.displayName} <span className="text-muted text-sm">{u.email}</span>
+                    {u.displayName} <span className="text-muted text-sm"><bdi dir="ltr">{u.email}</bdi></span>
                   </span>
                   <IconButton aria-label={t('admin.roles.removeMember', { name: u.displayName, role: role.name })} onPress={() => change.mutate({ userId: u.id, add: false })}>
                     <Icon name="close" />
@@ -244,12 +244,12 @@ export function AdminRolesPage() {
             <span className="font-medium">
               {r.name}{' '}
               {r.system && (
-                <StatusPill className="ml-1" icon="lock">
+                <StatusPill className="ms-1" icon="lock">
                   {t('admin.roles.system')}
                 </StatusPill>
               )}
             </span>
-            <span className="text-xs text-muted font-mono">{r.key}</span>
+            <span dir="ltr" className="text-xs text-muted font-mono">{r.key}</span>
           </span>
         ),
       },

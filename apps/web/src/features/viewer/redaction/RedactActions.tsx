@@ -35,7 +35,7 @@ export function RedactActions() {
   const busy = !!red?.activeRun;
   return (
     <>
-      <span className="h-5 border-l border-subtle mx-1" aria-hidden="true" />
+      <span className="h-5 border-s border-subtle mx-1" aria-hidden="true" />
       <Button onPress={() => setOpen('find')} isDisabled={busy}>
         <Icon name="search" />
         {t('redaction.findAndRedact')}
@@ -43,7 +43,7 @@ export function RedactActions() {
       <Button onPress={() => setOpen('apply')} isDisabled={busy || pending.length === 0}>
         <Icon name="shield" />
         {t('redaction.apply')}
-        <span data-testid="pending-count" className="ml-1 text-xs text-muted">
+        <span data-testid="pending-count" className="ms-1 text-xs text-muted">
           ({pending.length})
         </span>
       </Button>
@@ -166,7 +166,7 @@ function FindRedactDialog({ onClose }: { onClose: () => void }) {
                 return (
                   <li key={key} className="border border-subtle rounded-control px-2 py-1">
                     <Checkbox isSelected={picked.has(key)} onChange={(on) => toggle(key, on)}>
-                      <span className="font-mono">{m.text}</span>
+                      <span dir="ltr" className="font-mono">{m.text}</span>
                       <span className="text-muted"> {t('redaction.onPage', { page: m.page })}</span>
                     </Checkbox>
                   </li>

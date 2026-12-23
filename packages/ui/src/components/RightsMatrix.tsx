@@ -82,14 +82,14 @@ export function RightsMatrix({
   return (
     <div className={cx('overflow-auto border border-subtle rounded-card bg-surface', className)}>
       <table className="w-full border-separate border-spacing-0 text-sm">
-        <caption className={cx('text-left font-semibold text-ink px-3 py-2', hideCaption && 'sr-only')}>{caption}</caption>
+        <caption className={cx('text-start font-semibold text-ink px-3 py-2', hideCaption && 'sr-only')}>{caption}</caption>
         <thead>
           <tr>
-            <th scope="col" className="label-mono text-muted text-left font-medium px-3 py-2 border-b border-subtle sticky left-0 bg-surface">
+            <th scope="col" className="label-mono text-muted text-start font-medium px-3 py-2 border-b border-subtle sticky start-0 bg-surface">
               {rightHeader}
             </th>
             {columns.map((col) => (
-              <th key={col.id} scope="col" className="text-left font-semibold text-ink px-3 py-2 border-b border-subtle align-bottom min-w-36">
+              <th key={col.id} scope="col" className="text-start font-semibold text-ink px-3 py-2 border-b border-subtle align-bottom min-w-36">
                 {col.header ?? col.label}
               </th>
             ))}
@@ -99,7 +99,7 @@ export function RightsMatrix({
           <tbody key={group.name ?? gi}>
             {group.name && (
               <tr>
-                <th scope="rowgroup" colSpan={columns.length + 1} className="label-mono text-muted text-left font-medium px-3 pt-3 pb-1 bg-canvas">
+                <th scope="rowgroup" colSpan={columns.length + 1} className="label-mono text-muted text-start font-medium px-3 pt-3 pb-1 bg-canvas">
                   {group.name}
                 </th>
               </tr>
@@ -108,7 +108,7 @@ export function RightsMatrix({
               const descId = row.description ? `rm-desc-${row.id}` : undefined;
               return (
                 <tr key={row.id} className="hover:bg-hover">
-                  <th scope="row" className="text-left font-normal text-ink px-3 py-1.5 border-b border-subtle sticky left-0 bg-surface">
+                  <th scope="row" className="text-start font-normal text-ink px-3 py-1.5 border-b border-subtle sticky start-0 bg-surface">
                     <span className="block">{row.label}</span>
                     {row.description && (
                       <span id={descId} className="block text-xs text-muted">

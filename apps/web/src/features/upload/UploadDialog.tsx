@@ -11,6 +11,7 @@ import { FolderPicker } from '../files/FolderPicker';
 import { fromInput, hasFiles, readDropped } from './dropped';
 import { ManifestImport } from './ManifestImport';
 import { createUploader, type PickedFile } from './uploader';
+import { intlLocale } from '../../app/i18n';
 
 /** Accepted originals (T1.24, T8.22): PDF, TIFF, JPEG, PNG, Office, HTML and e-mail. The scan stage sniffs the real type. */
 export const ACCEPTED_TYPES = [
@@ -393,7 +394,7 @@ export function UploadDialog({ folderId, folderName, pathIds = [], initialFiles,
                 <li key={entry.key} className="flex items-center gap-3 py-1.5 border-b border-subtle last:border-b-0">
                   <Icon name="document" className="text-muted shrink-0" />
                   <bdi className="flex-1 min-w-0 truncate text-ink">{entry.relativePath ?? entry.name}</bdi>
-                  <span className="text-muted text-xs whitespace-nowrap">{formatSize(entry.size, i18n.language)}</span>
+                  <span className="text-muted text-xs whitespace-nowrap">{formatSize(entry.size, intlLocale(i18n.language))}</span>
                   <IconButton aria-label={t('upload.remove', { name: entry.name })} onPress={() => remove(entry.key)}>
                     <Icon name="close" />
                   </IconButton>

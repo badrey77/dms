@@ -42,7 +42,7 @@ function SharePicker({ shares, onChange }: { shares: Share[]; onChange: (s: Shar
       {shares.length > 0 && (
         <ul aria-label={t('savedSearches.sharedWithList')} className="m-0 p-0 list-none flex flex-wrap gap-1">
           {shares.map((s) => (
-            <li key={principalKey(s)} className="inline-flex items-center gap-1 pl-2 rounded-control bg-primary-tint text-sm text-ink">
+            <li key={principalKey(s)} className="inline-flex items-center gap-1 ps-2 rounded-control bg-primary-tint text-sm text-ink">
               <Icon name={s.type === 'group' ? 'users' : 'user'} size={14} />
               {s.type === 'group' ? t('permissions.principal.group', { name: s.displayName }) : s.displayName}
               <IconButton aria-label={t('savedSearches.unshare', { name: s.displayName })} onPress={() => onChange(shares.filter((x) => x !== s))}>
@@ -133,7 +133,7 @@ export function SavedSearchDialog(props: SavedSearchDialogProps) {
         )}
         {props.mode === 'create' && (
           <p className="m-0 text-sm text-fg">
-            {t('savedSearches.queryIs')} <code className="font-mono text-ink">{props.query.q || '—'}</code>
+            {t('savedSearches.queryIs')} <code dir="ltr" className="font-mono text-ink">{props.query.q || '—'}</code>
           </p>
         )}
         {showShares && <SharePicker shares={shares} onChange={setShares} />}

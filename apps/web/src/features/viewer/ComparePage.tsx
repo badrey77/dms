@@ -15,6 +15,7 @@ import { problemMessage } from '../../lib/problems';
 import { useDocument } from '../documents/queries';
 import { ForbiddenPage } from '../errors/ErrorPages';
 import { documentHref } from './paths';
+import { intlLocale } from '../../app/i18n';
 
 const humanize = (key: string) => key.replace(/[_-]+/g, ' ').replace(/^./, (c) => c.toUpperCase());
 
@@ -81,7 +82,7 @@ function metadataRows(
 
 function MetadataDiff({ a, b }: { a: VersionMetadata; b: VersionMetadata }) {
   const { t, i18n } = useTranslation();
-  const rows = metadataRows(a, b, i18n.language, t);
+  const rows = metadataRows(a, b, intlLocale(i18n.language), t);
   const changed = rows.filter((r) => r.a !== r.b).length;
   return (
     <section
@@ -99,14 +100,14 @@ function MetadataDiff({ a, b }: { a: VersionMetadata; b: VersionMetadata }) {
       <table className="w-full text-sm border-collapse" data-testid="metadata-diff">
         <caption className="sr-only">{t('compare.metadata')}</caption>
         <thead>
-          <tr className="text-left text-muted">
-            <th scope="col" className="py-1 pr-3 font-medium">
+          <tr className="text-start text-muted">
+            <th scope="col" className="py-1 pe-3 font-medium">
               {t('compare.field')}
             </th>
-            <th scope="col" className="py-1 pr-3 font-medium">
+            <th scope="col" className="py-1 pe-3 font-medium">
               v{a.versionNo}
             </th>
-            <th scope="col" className="py-1 pr-3 font-medium">
+            <th scope="col" className="py-1 pe-3 font-medium">
               v{b.versionNo}
             </th>
             <th scope="col" className="py-1 font-medium">
@@ -123,11 +124,11 @@ function MetadataDiff({ a, b }: { a: VersionMetadata; b: VersionMetadata }) {
                 data-changed={differs ? 'true' : undefined}
                 className={cx('border-t border-subtle', differs && 'bg-highlight/40')}
               >
-                <th scope="row" className="py-1 pr-3 text-left font-medium text-ink">
+                <th scope="row" className="py-1 pe-3 text-start font-medium text-ink">
                   {r.label}
                 </th>
-                <td className="py-1 pr-3">{r.a}</td>
-                <td className="py-1 pr-3">{r.b}</td>
+                <td className="py-1 pe-3">{r.a}</td>
+                <td className="py-1 pe-3">{r.b}</td>
                 <td className="py-1 text-xs font-semibold text-ink">
                   {differs ? t('compare.changed') : ''}
                 </td>
@@ -155,7 +156,7 @@ function PageColumn({
   onScroll: (e: React.UIEvent<HTMLDivElement>) => void;
 }) {
   const { t, i18n } = useTranslation();
-  const date = new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium', timeStyle: 'short' });
+  const date = new Intl.DateTimeFormat(intlLocale(i18n.language), { dateStyle: 'medium', timeStyle: 'short' });
   const count = version.pageCount ?? 0;
   const heading = `compare-v${version.versionNo}`;
   return (
@@ -168,7 +169,7 @@ function PageColumn({
         className="m-0 px-3 py-2 text-base font-semibold text-ink border-b border-subtle"
       >
         v{version.versionNo}
-        <span className="ml-2 text-sm font-normal text-fg">
+        <span className="ms-2 text-sm font-normal text-fg">
           {version.createdBy.displayName} · {date.format(new Date(version.createdAt))}
         </span>
       </h2>
@@ -180,7 +181,7 @@ function PageColumn({
         tabIndex={0}
         onScroll={onScroll}
         data-testid={`compare-scroller-v${version.versionNo}`}
-        className="flex-1 overflow-auto bg-canvas p-3 flex flex-col gap-3 outline-none focus-visible:outline-2 focus-visible:outline-ink focus-visible:outline-offset-[-2px]"
+        dir="ltr" className="flex-1 overflow-auto bg-canvas p-3 flex flex-col gap-3 outline-none focus-visible:outline-2 focus-visible:outline-ink focus-visible:outline-offset-[-2px]"
       >
         {count === 0 && <p className="m-0 text-muted text-sm">{t('viewer.noPagesBody')}</p>}
         {Array.from({ length: count }, (_, i) => i + 1).map((n) => (

@@ -54,10 +54,11 @@ import { RestoreVersionDialog, VersionsTab } from './VersionsTab';
 import { RedactionBanner, RedactionPendingState } from './redaction/RedactionBanner';
 import { RedactionProvider, useRedaction } from './redaction/RedactionContext';
 import { MetadataTab } from '../metadata/MetadataTab';
+import { intlLocale } from '../../app/i18n';
 
 function InfoTab({ doc }: { doc: Document }) {
   const { t, i18n } = useTranslation();
-  const date = new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium', timeStyle: 'short' });
+  const date = new Intl.DateTimeFormat(intlLocale(i18n.language), { dateStyle: 'medium', timeStyle: 'short' });
   const v = doc.currentVersion;
   return (
     <KeyValueList
@@ -198,7 +199,7 @@ export function DocumentPage() {
   // shows the (disabled) Check out button with the reason.
   const canEditContent = doc.rights.includes('editContent');
   const canEditMeta = doc.rights.includes('editMeta');
-  const date = new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium', timeStyle: 'short' });
+  const date = new Intl.DateTimeFormat(intlLocale(i18n.language), { dateStyle: 'medium', timeStyle: 'short' });
   const viewingNo = viewingOld ? vParam : currentNo;
   const pageCount = (viewingOld ? oldVersion.data?.pageCount : doc.currentVersion?.pageCount) ?? 0;
   const processing = isProcessing(doc);

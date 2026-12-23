@@ -22,6 +22,7 @@ import { QueryInput } from './QueryInput';
 import { SavedSearchDialog } from './SavedSearchDialog';
 import { FacetPanel, ScopeDialog, Snippet } from './SearchParts';
 import { hasFilters, readSearchUrl, searchUrlParams, toSavedQuery, type SearchUrlState } from './searchUrl';
+import { intlLocale } from '../../app/i18n';
 
 /** Where opening a hit goes: its first full-text hit page, with Find prefilled with the matched words. */
 export function hitHref(hit: SearchResultItem, q: string): string {
@@ -40,7 +41,7 @@ function ScopeLabel({ folderId }: { folderId: string }) {
 
 function ResultItem({ hit, q, isPreviewed, onPreview }: { hit: SearchResultItem; q: string; isPreviewed: boolean; onPreview: () => void }) {
   const { t, i18n } = useTranslation();
-  const date = new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium' });
+  const date = new Intl.DateTimeFormat(intlLocale(i18n.language), { dateStyle: 'medium' });
   const pageHits = hit.highlights.filter((h) => h.page !== null);
   const other = hit.highlights.filter((h) => h.page === null);
   return (
@@ -57,12 +58,12 @@ function ResultItem({ hit, q, isPreviewed, onPreview }: { hit: SearchResultItem;
             {hit.template.name}
           </StatusPill>
         )}
-        <Button variant="ghost" className="ml-auto shrink-0" aria-pressed={isPreviewed} onPress={onPreview} aria-label={t('search.previewOf', { name: hit.name })}>
+        <Button variant="ghost" className="ms-auto shrink-0" aria-pressed={isPreviewed} onPress={onPreview} aria-label={t('search.previewOf', { name: hit.name })}>
           {t('search.preview')}
         </Button>
       </div>
       <p className="m-0 text-xs text-muted">
-        {hit.folderPath || '/'} · {t('search.modifiedOn', { date: date.format(new Date(hit.updatedAt)) })}
+        <bdi dir="ltr">{hit.folderPath || '/'}</bdi> · {t('search.modifiedOn', { date: date.format(new Date(hit.updatedAt)) })}
       </p>
       {pageHits.length > 0 && (
         <ul className="m-0 p-0 list-none flex flex-col gap-1" aria-label={t('search.hitsIn', { name: hit.name })}>
@@ -111,7 +112,7 @@ function PreviewPane({ hit, q, onClose }: { hit: SearchResultItem; q: string; on
         <h2 id="preview-heading" className="m-0 text-sm font-semibold text-ink break-words">
           {t('search.previewTitle', { name: hit.name })}
         </h2>
-        <Button variant="ghost" className="ml-auto" onPress={onClose} aria-label={t('search.closePreview')}>
+        <Button variant="ghost" className="ms-auto" onPress={onClose} aria-label={t('search.closePreview')}>
           <Icon name="close" />
         </Button>
       </div>
@@ -156,7 +157,7 @@ export function SearchPage() {
   const items = results.data?.pages.flatMap((p) => p.items) ?? [];
   const first = results.data?.pages[0];
   const total = first?.totalEstimate ?? 0;
-  const nf = new Intl.NumberFormat(i18n.language);
+  const nf = new Intl.NumberFormat(intlLocale(i18n.language));
   const previewed = items.find((i) => i.id === state.preview) ?? null;
   const status = !active
     ? ''
@@ -200,7 +201,7 @@ export function SearchPage() {
           </p>
           <Select
             label={t('search.sort.label')}
-            className="ml-auto"
+            className="ms-auto"
             selectedKey={state.sort}
             onSelectionChange={(k) => update({ sort: k as SearchSortOption })}
             items={(['relevance', 'modified', 'name'] as const).map((id) => ({ id, label: t(`search.sort.${id}`) }))}

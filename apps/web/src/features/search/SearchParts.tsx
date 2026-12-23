@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import type { Key, Selection } from 'react-aria-components';
 import { useTranslation } from 'react-i18next';
+import { intlLocale } from '../../app/i18n';
 
 /**
  * A highlight snippet: plain text with the server's `<mark>` / `</mark>` markers turned into <mark> elements.
@@ -31,7 +32,7 @@ const SHOW = 8;
 function FacetGroup({ facet, selected, onChange }: { facet: SearchFacet; selected: string[]; onChange: (values: string[]) => void }) {
   const { t, i18n } = useTranslation();
   const [all, setAll] = useState(false);
-  const nf = new Intl.NumberFormat(i18n.language);
+  const nf = new Intl.NumberFormat(intlLocale(i18n.language));
   const legend = t(`search.facets.${facet.key}`, { defaultValue: facet.label });
   const values = all ? facet.values : facet.values.slice(0, SHOW);
   const id = `facet-${facet.key.replace(/\W/g, '-')}`;

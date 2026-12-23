@@ -27,6 +27,7 @@ import { TextPane, type TextHit, type TextPaneHandle } from './TextPane';
 import { RenditionSwitcher } from './redaction/RenditionSwitcher';
 import { useContentView } from './redaction/RedactionContext';
 import { pageIndexOf, useFindInDocument } from './text';
+import { intlLocale } from '../../app/i18n';
 
 /** Originals that `normalize` converts to PDF (T8.22): OOXML, ODF text, HTML and `.eml`. */
 export const isConvertedType = (mime: string | null): boolean =>
@@ -120,7 +121,7 @@ export function DocumentViewer({
   const zoom = zoomMode === 'fit' ? fitWidthZoom(paneWidth || DEFAULT_PAGE_SIZE.width + 48, sizeOf(1), rotation) : zoomMode;
   // Fit-width zoom is continuous; round it so a few px of pane resize do not re-render every canvas.
   const renderZoom = Math.round(zoom * 100) / 100;
-  const percent = new Intl.NumberFormat(i18n.language, { style: 'percent' }).format(renderZoom);
+  const percent = new Intl.NumberFormat(intlLocale(i18n.language), { style: 'percent' }).format(renderZoom);
 
   useEffect(() => onPageChange(current), [current, onPageChange]);
 
@@ -249,7 +250,7 @@ export function DocumentViewer({
         <IconButton aria-label={t('viewer.toggleThumbnails')} aria-pressed={showRail} onPress={() => setShowRail((s) => !s)}>
           <Icon name="image" />
         </IconButton>
-        <span className="h-5 border-l border-subtle mx-1" aria-hidden="true" />
+        <span className="h-5 border-s border-subtle mx-1" aria-hidden="true" />
         <IconButton aria-label={t('viewer.zoomOut')} isDisabled={!showPages || zoom <= MIN_ZOOM + 0.001} onPress={() => setZoomMode(nextZoom(zoom, -1))}>
           <Icon name="zoom-out" />
         </IconButton>
@@ -266,7 +267,7 @@ export function DocumentViewer({
         <IconButton aria-label={t('viewer.rotate')} isDisabled={!showPages} onPress={() => setRotation((r) => normalizeRotation(r + 90))}>
           <Icon name="rotate" />
         </IconButton>
-        <span className="h-5 border-l border-subtle mx-1" aria-hidden="true" />
+        <span className="h-5 border-s border-subtle mx-1" aria-hidden="true" />
         <IconButton aria-label={t('viewer.previousPage')} isDisabled={current <= 1} onPress={() => goTo(current - 1)}>
           <Icon name="chevron-left" />
         </IconButton>
@@ -276,7 +277,7 @@ export function DocumentViewer({
         <IconButton aria-label={t('viewer.nextPage')} isDisabled={current >= pageCount} onPress={() => goTo(current + 1)}>
           <Icon name="chevron-right" />
         </IconButton>
-        <span className="h-5 border-l border-subtle mx-1" aria-hidden="true" />
+        <span className="h-5 border-s border-subtle mx-1" aria-hidden="true" />
         <span className="text-sm text-fg" aria-hidden="true">
           {t('viewer.view.label')}
         </span>
@@ -286,9 +287,9 @@ export function DocumentViewer({
           <Segment id="both">{t('viewer.view.both')}</Segment>
         </SegmentedControl>
         <RenditionSwitcher />
-        <div role="search" aria-label={t('viewer.find.label')} className="ml-auto flex items-center gap-1">
+        <div role="search" aria-label={t('viewer.find.label')} className="ms-auto flex items-center gap-1">
           <span className="relative inline-flex items-center">
-            <Icon name="search" size={14} className="absolute left-2 text-muted pointer-events-none" />
+            <Icon name="search" size={14} className="absolute start-2 text-muted pointer-events-none" />
             <input
               ref={findInput}
               type="search"
@@ -306,7 +307,7 @@ export function DocumentViewer({
               aria-label={t('viewer.find.label')}
               aria-describedby="find-status"
               placeholder={t('viewer.find.placeholder')}
-              className="h-control w-48 pl-7 pr-2 rounded-control border border-control bg-surface text-ink text-sm placeholder:text-muted"
+              className="h-control w-48 ps-7 pe-2 rounded-control border border-control bg-surface text-ink text-sm placeholder:text-muted"
             />
           </span>
           <span id="find-status" role="status" className={cx('text-sm text-fg whitespace-nowrap tabular-nums', !findStatus && 'sr-only')} data-testid="find-status">
@@ -324,7 +325,7 @@ export function DocumentViewer({
 
       <div className="flex flex-1 min-h-0">
         {showRail && (
-          <nav aria-label={t('viewer.thumbnails')} className="w-28 shrink-0 overflow-auto border-r border-subtle bg-surface p-2">
+          <nav aria-label={t('viewer.thumbnails')} className="w-28 shrink-0 overflow-auto border-e border-subtle bg-surface p-2">
             <ol className="m-0 p-0 list-none flex flex-col gap-2">
               {pages.map((n) => (
                 <li key={n}>
@@ -381,7 +382,7 @@ export function DocumentViewer({
           />
         )}
         {showText && (
-          <div className={cx('flex min-h-0 min-w-0', showPages ? 'w-[min(42%,36rem)] shrink-0 border-l border-subtle' : 'flex-1')}>
+          <div className={cx('flex min-h-0 min-w-0', showPages ? 'w-[min(42%,36rem)] shrink-0 border-s border-subtle' : 'flex-1')}>
             <TextPane
               ref={textRef}
               documentId={documentId}

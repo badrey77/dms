@@ -56,3 +56,32 @@ export function renderRealmTemplate(template: unknown, vars: RealmTemplateVars):
   if (leftover) throw new Error(`Unresolved realm template placeholder ${leftover[0]}`);
   return out;
 }
+
+type RealmRep = { attributes?: Record<string, string>; supportedLocales?: string[]; defaultLocale?: string; loginTheme?: string };
+
+/**
+ * The partial update that brings a realm provisioned from an older template (`dms.templateVersion`, absent = 1)
+ * to the template's version, or null when it is current. Only what a template version introduced is applied:
+ * v2 = login localization (en/fr/ar, the realm's own locales kept) and the DMS login theme.
+ */
+export function realmUpgradePatch(
+  template: unknown,
+  current: Record<string, unknown>,
+): { from: number; to: number; patch: Record<string, unknown> } | null {
+  const t = template as RealmRep;
+  const c = current as RealmRep;
+  const to = Number(t.attributes?.['dms.templateVersion'] ?? 1);
+  const from = Number(c.attributes?.['dms.templateVersion'] ?? 1);
+  if (from >= to) return null;
+  return {
+    from,
+    to,
+    patch: {
+      loginTheme: t.loginTheme,
+      internationalizationEnabled: true,
+      supportedLocales: [...new Set([...(c.supportedLocales ?? []), ...(t.supportedLocales ?? [])])],
+      defaultLocale: c.defaultLocale || t.defaultLocale,
+      attributes: { ...c.attributes, 'dms.templateVersion': String(to) },
+    },
+  };
+}

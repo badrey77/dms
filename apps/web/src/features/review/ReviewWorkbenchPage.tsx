@@ -52,6 +52,7 @@ import { documentHref } from '../viewer/paths';
 import { usePageText } from '../viewer/text';
 import { ReviewPageView, type CaptureRect, type FieldBox } from './ReviewPageView';
 import { firstProblemField, invalidateReview, isLeaseLost, isReviewClosed, reasonText, setReviewItem, useReviewItem } from './queries';
+import { intlLocale } from '../../app/i18n';
 
 const RENEW_MS = 4 * 60_000;
 const AUTOSAVE_MS = 800;
@@ -178,7 +179,7 @@ function Workbench({ item }: { item: ReviewItem }) {
   const [rejectOpen, setRejectOpen] = useState(false);
   const [confirmReclassify, setConfirmReclassify] = useState(false);
   const [pickTemplate, setPickTemplate] = useState<string | null>(null);
-  const time = useMemo(() => new Intl.DateTimeFormat(i18n.language, { timeStyle: 'short' }), [i18n.language]);
+  const time = useMemo(() => new Intl.DateTimeFormat(intlLocale(i18n.language), { timeStyle: 'short' }), [i18n.language]);
   const submitRef = useRef<() => void>(() => undefined);
 
   const claim = useMutation({

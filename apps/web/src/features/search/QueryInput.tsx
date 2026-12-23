@@ -68,7 +68,7 @@ export function QueryInput({ value, onSearch }: QueryInputProps) {
             {chips.map((c, i) => {
               const label = termToString(c);
               return (
-                <li key={`${label}-${i}`} className="inline-flex items-center gap-0.5 pl-2 rounded-control bg-primary-tint text-ink text-sm font-mono" data-testid="query-chip">
+                <li key={`${label}-${i}`} className="inline-flex items-center gap-0.5 ps-2 rounded-control bg-primary-tint text-ink text-sm font-mono" data-testid="query-chip">
                   <span>{label}</span>
                   <button
                     type="button"

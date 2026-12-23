@@ -6910,7 +6910,8 @@
               {
                 "enum": [
                   "en",
-                  "fr"
+                  "fr",
+                  "ar"
                 ],
                 "type": "string"
               },
@@ -7013,7 +7014,8 @@
               {
                 "enum": [
                   "en",
-                  "fr"
+                  "fr",
+                  "ar"
                 ],
                 "type": "string"
               },

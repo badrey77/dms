@@ -34,7 +34,7 @@ export function Banner({ tone = 'info', title, children, actions, role = 'status
   return (
     <div
       role={role === 'none' ? undefined : role}
-      className={cx('flex items-start gap-3 border-l-4 rounded-control px-4 py-3', toneClass[tone], className)}
+      className={cx('flex items-start gap-3 border-s-4 rounded-control px-4 py-3', toneClass[tone], className)}
     >
       <Icon name={toneIcon[tone]} size={18} className={cx('mt-0.5 shrink-0', toneIconColor[tone])} />
       <div className="flex-1 min-w-0">

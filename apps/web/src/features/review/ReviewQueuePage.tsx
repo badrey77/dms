@@ -17,6 +17,7 @@ import { useAccess } from '../auth/access';
 import { ForbiddenPage } from '../errors/ErrorPages';
 import { useTemplates } from '../metadata/queries';
 import { invalidateReview, isLeaseLost, reasonText, useReviewList } from './queries';
+import { intlLocale } from '../../app/i18n';
 
 const ALL = 'all';
 const REASONS: ReviewReasonCode[] = ['LOW_CLASSIFICATION', 'REQUIRED_MISSING', 'LOW_CONFIDENCE', 'INVALID_VALUE', 'POSSIBLE_DUPLICATE', 'LOOKUP_FAILED', 'MANUAL_HOLD'];
@@ -40,8 +41,8 @@ export function ReviewQueuePage() {
   const [reason, setReason] = useState(ALL);
   const [folder, setFolder] = useState(ALL);
   const [claim, setClaim] = useState<(typeof CLAIMS)[number]>(ALL);
-  const time = useMemo(() => new Intl.DateTimeFormat(i18n.language, { timeStyle: 'short' }), [i18n.language]);
-  const date = useMemo(() => new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium', timeStyle: 'short' }), [i18n.language]);
+  const time = useMemo(() => new Intl.DateTimeFormat(intlLocale(i18n.language), { timeStyle: 'short' }), [i18n.language]);
+  const date = useMemo(() => new Intl.DateTimeFormat(intlLocale(i18n.language), { dateStyle: 'medium', timeStyle: 'short' }), [i18n.language]);
 
   const enabled = allowed || access.isLoading;
   const params: ListReviewItemsParams = {

@@ -111,7 +111,7 @@ function EffectiveRights({ kind, id, entries }: { kind: ResourceKind; id: string
         <p className="m-0 text-fg flex-1 min-w-48" aria-live="polite" data-testid="effective-rights">
           {eff.data ? (
             <>
-              <StatusPill tone="primary" className="mr-2 normal-case">
+              <StatusPill tone="primary" className="me-2 normal-case">
                 {presetLabel(eff.data.rights, t)}
               </StatusPill>
               {rightsSummary(eff.data.rights, t)}

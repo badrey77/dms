@@ -7,6 +7,7 @@ import { PageHeader } from '../../app/PageHeader';
 import { problemMessage } from '../../lib/problems';
 import { SavedSearchDialog } from './SavedSearchDialog';
 import { searchHref } from './searchUrl';
+import { intlLocale } from '../../app/i18n';
 
 const runHref = (s: SavedSearchItem) => searchHref(s.query);
 
@@ -20,7 +21,7 @@ export function SavedSearchesPage() {
   const { toast } = useToast();
   const list = useQuery({ queryKey: savedSearchesQueryKey, queryFn: ({ signal }) => listSavedSearches(signal) });
   const [dialog, setDialog] = useState<null | { mode: 'rename' | 'share' | 'delete'; saved: SavedSearchItem }>(null);
-  const date = useMemo(() => new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium' }), [i18n.language]);
+  const date = useMemo(() => new Intl.DateTimeFormat(intlLocale(i18n.language), { dateStyle: 'medium' }), [i18n.language]);
 
   const remove = useMutation({
     mutationFn: (s: SavedSearchItem) => deleteSavedSearch(s.id),
@@ -42,7 +43,7 @@ export function SavedSearchesPage() {
           </Link>
         ),
       },
-      { id: 'query', header: t('savedSearches.columnQuery'), cell: (s) => <code className="font-mono text-xs text-ink">{s.query.q || '—'}</code> },
+      { id: 'query', header: t('savedSearches.columnQuery'), cell: (s) => <code dir="ltr" className="font-mono text-xs text-ink">{s.query.q || '—'}</code> },
       {
         id: 'owner',
         header: t('savedSearches.columnOwner'),

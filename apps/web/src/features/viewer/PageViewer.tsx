@@ -290,7 +290,7 @@ export function PagesPane({
       tabIndex={0}
       onScroll={onScroll}
       onKeyDown={onKeyDown}
-      className="flex-1 min-w-0 overflow-auto bg-canvas outline-none focus-visible:outline-2 focus-visible:outline-ink focus-visible:outline-offset-[-2px]"
+      dir="ltr" className="flex-1 min-w-0 overflow-auto bg-canvas outline-none focus-visible:outline-2 focus-visible:outline-ink focus-visible:outline-offset-[-2px]"
       data-testid="page-scroller"
       data-render-mode={source.kind}
       data-version={versionNo}
@@ -310,6 +310,7 @@ export function PagesPane({
               style={{ top: slot.top, left: `calc(50% - ${slot.width / 2}px)`, width: slot.width, height: slot.height }}
             >
               <div
+                // eslint-disable-next-line dms/logical-css -- page geometry is physical (the page image is never mirrored)
                 className={cx('absolute left-1/2 top-1/2 select-text', source.kind === 'loading' && 'animate-pulse')}
                 style={{ width: unrotated.width, height: unrotated.height, transform: `translate(-50%, -50%) rotate(${rotation}deg)` }}
               >

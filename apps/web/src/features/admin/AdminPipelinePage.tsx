@@ -22,6 +22,7 @@ import { useAccess } from '../auth/access';
 import { ForbiddenPage } from '../errors/ErrorPages';
 import { StageTimeline } from '../upload/StageTimeline';
 import { documentHref } from '../viewer/paths';
+import { intlLocale } from '../../app/i18n';
 
 const STATUSES = ['failed', 'running', 'queued', 'review', 'completed', 'cancelled', 'all'] as const;
 const ALL = 'all';
@@ -51,8 +52,8 @@ export function AdminPipelinePage() {
   const [stage, setStage] = useState<string>(ALL);
   const [code, setCode] = useState<string>(ALL);
   const [selection, setSelection] = useState<Selection>(new Set());
-  const nf = new Intl.NumberFormat(i18n.language);
-  const date = useMemo(() => new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium', timeStyle: 'short' }), [i18n.language]);
+  const nf = new Intl.NumberFormat(intlLocale(i18n.language));
+  const date = useMemo(() => new Intl.DateTimeFormat(intlLocale(i18n.language), { dateStyle: 'medium', timeStyle: 'short' }), [i18n.language]);
 
   const params: ListAdminJobsParams = {
     ...(status !== ALL ? { status } : {}),
@@ -211,9 +212,9 @@ export function AdminPipelinePage() {
               {tile(t('pipeline.oldestQueued'), s.oldestQueuedAt ? date.format(new Date(s.oldestQueuedAt)) : t('pipeline.none'))}
             </dl>
             <table className="text-sm border-collapse max-w-3xl" aria-label={t('pipeline.byStage')}>
-              <caption className="text-left label-mono text-muted pb-1">{t('pipeline.byStage')}</caption>
+              <caption className="text-start label-mono text-muted pb-1">{t('pipeline.byStage')}</caption>
               <thead>
-                <tr className="text-left text-muted">
+                <tr className="text-start text-muted">
                   <th scope="col" className="pe-4 py-1 font-medium">{t('pipeline.stage')}</th>
                   <th scope="col" className="pe-4 py-1 font-medium">{t('pipeline.status.queued')}</th>
                   <th scope="col" className="pe-4 py-1 font-medium">{t('pipeline.status.running')}</th>
@@ -224,7 +225,7 @@ export function AdminPipelinePage() {
               <tbody>
                 {s.byStage.map((row) => (
                   <tr key={row.stage} className="border-t border-subtle">
-                    <th scope="row" className="pe-4 py-1 text-left font-medium text-ink">{t(`stage.${row.stage}`, { defaultValue: row.stage })}</th>
+                    <th scope="row" className="pe-4 py-1 text-start font-medium text-ink">{t(`stage.${row.stage}`, { defaultValue: row.stage })}</th>
                     <td className="pe-4 py-1">{nf.format(row.queued)}</td>
                     <td className="pe-4 py-1">{nf.format(row.running)}</td>
                     <td className={`pe-4 py-1 ${row.failed ? 'text-danger font-semibold' : ''}`}>{nf.format(row.failed)}</td>
