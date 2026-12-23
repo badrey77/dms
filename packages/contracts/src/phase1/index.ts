@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { UserSummarySchema } from '../iam.js';
 import { OcrLanguage } from '../ingest/ingest.js';
 import { PageQuerySchema, cursorPage } from '../pagination.js';
+import { DocumentActionsSchema, HoldRefSchema } from '../records-shared.js';
 import { RightsSchema } from '../rights.js';
 import { TemplateRefSchema } from '../template-ref.js';
 
@@ -66,6 +67,12 @@ export const DocumentSchema = z
     currentVersion: DocumentVersionSchema.nullable(),
     lock: DocumentLockSchema.nullable(),
     legalHold: z.boolean(),
+    /** Active legal holds (ids and names); `legalHold` is true iff this is non-empty (T14.04). */
+    holds: z.array(HoldRefSchema),
+    /** Declared record: status `retained`, content and metadata frozen (T14.03). */
+    isRecord: z.boolean(),
+    /** Per-action guards with reason codes the UI translates (T14.04). */
+    actions: DocumentActionsSchema,
     rights: RightsSchema,
     /** The document's metadata template (T4.02); null when it has none. */
     template: TemplateRefSchema.nullable(),

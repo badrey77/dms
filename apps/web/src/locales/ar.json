@@ -36,7 +36,10 @@
     "adminCaptureSources": "مصادر الالتقاط",
     "tasks": "المهام",
     "tasksBadge": "{{mine}} مهمة مسندة إليك، و{{queue}} في طوابير مجموعاتك",
-    "adminWorkflows": "مسارات سير العمل"
+    "adminWorkflows": "مسارات سير العمل",
+    "retention": "الاحتفاظ",
+    "legalHolds": "التجميد القانوني",
+    "records": "السجلات"
   },
   "user": {
     "menuSuffix": "، قائمة الحساب",
@@ -115,7 +118,8 @@
       "disposed": "تم التصرّف فيه",
       "failed": "فشل",
       "trashed": "في سلة المحذوفات"
-    }
+    },
+    "record": "سجل"
   },
   "stage": {
     "scan": "المسح",
@@ -292,7 +296,8 @@
     "RATE_LIMITED": "عدد الطلبات كبير جدًا. انتظر قليلًا وأعد المحاولة.",
     "IDP_UNREACHABLE": "تعذّر الوصول إلى موفّر الهوية.",
     "TENANT_SUSPENDED": "مساحة العمل هذه موقوفة.",
-    "SUPPORT_ACCESS_READ_ONLY": "وصول الدعم للقراءة فقط: لم يتم إجراء هذا التغيير."
+    "SUPPORT_ACCESS_READ_ONLY": "وصول الدعم للقراءة فقط: لم يتم إجراء هذا التغيير.",
+    "RECORD_FROZEN": "سجل: المحتوى مجمّد"
   },
   "viewer": {
     "loading": "جارٍ تحميل المستند",
@@ -376,7 +381,8 @@
     },
     "tabMetadata": "البيانات الوصفية",
     "tabAnnotations": "التعليقات التوضيحية",
-    "tabWorkflow": "سير العمل"
+    "tabWorkflow": "سير العمل",
+    "tabRecords": "السجلات"
   },
   "activity": {
     "loading": "جارٍ تحميل النشاط",
@@ -546,7 +552,8 @@
       "LEGAL_HOLD_ACTIVE": "«{{name}}» خاضع لحجز قانوني ولا يمكن نقله.",
       "NAME_CONFLICT": "يوجد في {{target}} مجلد باسم «{{name}}» بالفعل.",
       "INVALID_MOVE": "لا يمكن نقل مجلد إلى نفسه أو إلى أحد مجلداته الفرعية.",
-      "VERSION_CONFLICT": "تغيّر «{{name}}» منذ أن حمّلت هذه الصفحة. أعد التحميل وحاول مرة أخرى."
+      "VERSION_CONFLICT": "تغيّر «{{name}}» منذ أن حمّلت هذه الصفحة. أعد التحميل وحاول مرة أخرى.",
+      "RECORD_FROZEN": "«{{name}}» سجل: محتواه مجمّد ولا يمكن نقله."
     },
     "trash": {
       "action": "حذف",
@@ -563,7 +570,8 @@
       "LEGAL_HOLD_ACTIVE": "«{{name}}» خاضع لحجز قانوني ولا يمكن حذفه.",
       "FOLDER_NOT_EMPTY": "«{{name}}» ليس فارغًا. انقل محتوياته أو احذفها أولًا.",
       "INVALID_TRANSITION": "«{{name}}» ما زال قيد المعالجة. أعد المحاولة عندما يصبح جاهزًا.",
-      "VERSION_CONFLICT": "تغيّر «{{name}}» منذ أن حمّلت هذه الصفحة. أعد التحميل وحاول مرة أخرى."
+      "VERSION_CONFLICT": "تغيّر «{{name}}» منذ أن حمّلت هذه الصفحة. أعد التحميل وحاول مرة أخرى.",
+      "RECORD_FROZEN": "«{{name}}» سجل ولا يمكن حذفه."
     }
   },
   "trash": {
@@ -1377,7 +1385,8 @@
       "INVALID_TRANSITION": "المستند في حالة لا تسمح بهذا الإجراء.",
       "INVALID_MOVE": "لا يمكن نقل المستند إلى هناك.",
       "NAME_CONFLICT": "يوجد مستند بهذا الاسم في المجلد بالفعل.",
-      "INTERNAL": "حدث خطأ داخلي."
+      "INTERNAL": "حدث خطأ داخلي.",
+      "RECORD_FROZEN": "المستند سجل: محتواه مجمّد."
     }
   },
   "usage": {
@@ -2302,5 +2311,255 @@
     "showAll": "عرض الكل",
     "showUnread": "عرض غير المقروء فقط",
     "panel": "آخر الإشعارات"
+  },
+  "records": {
+    "reason": {
+      "RECORD_FROZEN": "سجل: المحتوى مجمّد",
+      "LEGAL_HOLD_ACTIVE": "تحت التجميد القانوني: {{names}}",
+      "BLOCKED": "غير متاح"
+    },
+    "banner": {
+      "title": "لماذا بعض الإجراءات غير متاحة"
+    },
+    "period": {
+      "years_zero": "{{count}} سنة",
+      "years_one": "سنة واحدة",
+      "years_two": "سنتان",
+      "years_few": "{{count}} سنوات",
+      "years_many": "{{count}} سنة",
+      "years_other": "{{count}} سنة",
+      "months_zero": "{{count}} شهر",
+      "months_one": "شهر واحد",
+      "months_two": "شهران",
+      "months_few": "{{count}} أشهر",
+      "months_many": "{{count}} شهرًا",
+      "months_other": "{{count}} شهر",
+      "days_zero": "{{count}} يوم",
+      "days_one": "يوم واحد",
+      "days_two": "يومان",
+      "days_few": "{{count}} أيام",
+      "days_many": "{{count}} يومًا",
+      "days_other": "{{count}} يوم"
+    },
+    "trigger": {
+      "created": "الإنشاء",
+      "filed": "الحفظ في مجلد",
+      "declared": "إعلان السجل",
+      "event": "حدث خارجي",
+      "createdHint": "تبدأ المدة عند إنشاء المستند.",
+      "filedHint": "تبدأ المدة عند أول حفظ للمستند في مجلد.",
+      "declaredHint": "تبدأ المدة عند إعلان المستند سجلًا.",
+      "eventHint": "تبدأ المدة عند حدث خارجي (غير متاح بعد: الساعة لا تبدأ)."
+    },
+    "action": {
+      "destroy": "إتلاف",
+      "review": "مراجعة",
+      "transfer": "نقل"
+    },
+    "admin": {
+      "title": "الاحتفاظ",
+      "intro": "تحدد جداول الاحتفاظ المدة التي تُحفظ فيها المستندات وما يحدث بعدها. أسند جدولًا إلى قالب أو مجلد أو مستند؛ يُطبَّق الإسناد الأقرب (المستند ثم المجلد ثم القالب).",
+      "new": "جدول جديد",
+      "newTitle": "جدول احتفاظ جديد",
+      "editTitle": "تعديل {{code}}",
+      "code": "الرمز",
+      "codeHint": "حروف وأرقام ونقطة وشرطة أو شرطة سفلية. لا يتغير بعد الإنشاء.",
+      "codePermanent": "لا يمكن تغيير الرمز.",
+      "codeInvalid": "استخدم حروفًا وأرقامًا ونقطة وشرطة أو شرطة سفلية (40 حرفًا على الأكثر).",
+      "codeTaken": "يوجد جدول بهذا الرمز.",
+      "name": "الاسم",
+      "nameRequired": "أدخل اسمًا.",
+      "trigger": "يبدأ الاحتفاظ عند",
+      "period": "مدة الاحتفاظ",
+      "years": "السنوات",
+      "months": "الأشهر",
+      "days": "الأيام",
+      "periodRequired": "أدخل مدة لا تقل عن يوم واحد.",
+      "action": "عند انتهاء المدة",
+      "approvalRequired": "الموافقة مطلوبة قبل التصرف",
+      "approval": "الموافقة",
+      "approvalYes": "مطلوبة",
+      "approvalNo": "غير مطلوبة",
+      "assignments": "مُسنَد إلى",
+      "assignmentCounts": "{{templates}} قوالب، {{folders}} مجلدات، {{documents}} مستندات",
+      "columnActions": "الإجراءات",
+      "edit": "تعديل {{code}}",
+      "editShort": "تعديل",
+      "assign": "إسناد {{code}}",
+      "assignShort": "إسناد",
+      "viewAssignments": "إسنادات {{code}}",
+      "viewShort": "إسنادات",
+      "delete": "حذف {{code}}",
+      "save": "حفظ",
+      "create": "إنشاء الجدول",
+      "savedToast": "تم حفظ الجدول {{code}}",
+      "createdToast": "تم إنشاء الجدول {{code}}",
+      "deletedToast": "تم حذف الجدول {{code}}",
+      "deleteFailed": "تعذر حذف {{code}}",
+      "emptyTitle": "لا توجد جداول احتفاظ بعد",
+      "emptyBody": "أنشئ جدولًا ثم أسنده إلى قالب أو مجلد."
+    },
+    "assign": {
+      "title": "إسناد {{code}}",
+      "schedule": "الجدول",
+      "targetType": "الإسناد إلى",
+      "template": "قالب",
+      "folder": "مجلد (مع مجلداته الفرعية)",
+      "chooseTemplate": "اختر قالبًا",
+      "toDocument": "الإسناد إلى المستند «{{name}}».",
+      "confirm": "إسناد",
+      "done": "تم إسناد {{code}} إلى {{target}}",
+      "documentAction": "إسناد جدول",
+      "listTitle": "إسنادات {{code}}",
+      "none": "لم يُسنَد بعد.",
+      "type": {
+        "template": "قالب",
+        "folder": "مجلد",
+        "document": "مستند"
+      },
+      "remove": "إزالة {{name}}",
+      "removeShort": "إزالة",
+      "removeFailed": "تعذرت إزالة الإسناد"
+    },
+    "impact": {
+      "title": "معاينة الأثر",
+      "loading": "جارٍ حساب الأثر…",
+      "affects_zero": "لن يتأثر أي مستند",
+      "affects_one": "يؤثر على مستند واحد تقريبًا",
+      "affects_two": "يؤثر على مستندين تقريبًا",
+      "affects_few": "يؤثر على نحو {{count}} مستندات",
+      "affects_many": "يؤثر على نحو {{count}} مستندًا",
+      "affects_other": "يؤثر على نحو {{count}} مستند",
+      "breakdown": "{{changing}} يتغير جدولها، و{{overridden}} تحتفظ بإسناد أقرب، و{{unchanged}} على هذا الجدول بالفعل (من أصل {{inScope}} في النطاق).",
+      "sample_zero": "لا توجد عينة",
+      "sample_one": "عينة: مستند واحد متأثر",
+      "sample_two": "عينة: مستندان متأثران",
+      "sample_few": "عينة: {{count}} مستندات متأثرة",
+      "sample_many": "عينة: {{count}} مستندًا متأثرًا",
+      "sample_other": "عينة: {{count}} مستند متأثر",
+      "document": "المستند",
+      "folder": "المجلد",
+      "current": "الجدول الحالي",
+      "none": "لا يوجد"
+    },
+    "declare": {
+      "action": "إعلان سجل",
+      "title": "إعلان «{{name}}» سجلًا",
+      "permanentTitle": "هذا الإجراء نهائي",
+      "permanentBody": "لا يمكن التراجع عن إعلان السجل. يتجمّد محتواه وبياناته الوصفية وإصداراته: لا يمكن سحبه للتحرير أو تعديله أو حجب أجزاء منه أو استعادة إصدار، ولا يغادر حالة الاحتفاظ إلا بالتصرف النهائي.",
+      "reason": "السبب (اختياري)",
+      "confirm": "إعلان سجل",
+      "done": "أصبح «{{name}}» سجلًا"
+    },
+    "state": {
+      "record": "سجل",
+      "notRecord": "ليس سجلًا"
+    },
+    "status": "الحالة",
+    "declaredLabel": "تاريخ الإعلان",
+    "declaredBy": "{{when}} بواسطة {{who}}",
+    "schedule": "جدول الاحتفاظ",
+    "noSchedule": "لا ينطبق أي جدول احتفاظ",
+    "sourceLabel": "مصدر الجدول",
+    "source": {
+      "document": "هذا المستند",
+      "folder": "المجلد {{name}}",
+      "template": "القالب {{name}}"
+    },
+    "rule": "القاعدة",
+    "start": "بداية الاحتفاظ",
+    "due": "موعد التصرف",
+    "awaitingTrigger": "في انتظار الحدث المُطلِق",
+    "holdsLabel": "التجميد القانوني",
+    "noHolds": "لا يوجد",
+    "blocked": {
+      "title": "الإجراءات غير المتاحة",
+      "delete": "حذف",
+      "checkOut": "سحب للتحرير",
+      "checkIn": "إعادة بعد التحرير",
+      "editContent": "تعديل المحتوى",
+      "editMetadata": "تعديل البيانات الوصفية",
+      "redact": "حجب أجزاء",
+      "restoreVersion": "استعادة إصدار"
+    },
+    "holds": {
+      "title": "التجميد القانوني",
+      "intro": "يمنع التجميد القانوني حذف مستنداته إلى أن يُرفع. اختر مجلدات (مع مجلداتها الفرعية) أو عمليات بحث محفوظة أو مستندات محددة.",
+      "new": "تجميد قانوني جديد",
+      "newTitle": "تجميد قانوني جديد",
+      "editTitle": "تعديل {{name}}",
+      "name": "الاسم",
+      "description": "الوصف",
+      "scope": "النطاق",
+      "scopeHint": "المستند الذي يغادر مجلدًا مجمّدًا يبقى مجمّدًا إلى أن يُرفع التجميد.",
+      "scopeFolders": "المجلدات",
+      "scopeSearches": "عمليات البحث المحفوظة",
+      "scopeDocuments": "المستندات",
+      "removeFromScope": "إزالة {{name}} من النطاق",
+      "addTo": "الإضافة إلى النطاق",
+      "kindFolder": "مجلد",
+      "kindSearch": "بحث محفوظ",
+      "kindDocument": "مستند",
+      "add": "إضافة {{name}}",
+      "addShort": "إضافة",
+      "noSavedSearches": "ليس لديك أي بحث محفوظ.",
+      "findDocument": "ابحث عن مستند بالاسم",
+      "find": "بحث",
+      "noDocuments": "لم يُعثر على مستند.",
+      "nameRequired": "أدخل اسمًا.",
+      "scopeRequired": "أضف مجلدًا أو بحثًا محفوظًا أو مستندًا واحدًا على الأقل.",
+      "save": "حفظ",
+      "create": "إنشاء التجميد",
+      "savedToast": "تم حفظ التجميد القانوني «{{name}}»",
+      "createdToast": "تم إنشاء التجميد القانوني «{{name}}»: {{count}} مستندات مجمّدة",
+      "releaseTitle": "رفع «{{name}}»",
+      "releaseBody": "{{count}} مستندات مجمّدة. تصبح المستندات غير المشمولة بتجميد آخر قابلة للحذف من جديد بعد الرفع.",
+      "releaseReason": "سبب الرفع",
+      "releaseReasonRequired": "السبب مطلوب.",
+      "release": "رفع",
+      "releaseFor": "رفع {{name}}",
+      "releasedToast": "تم رفع التجميد القانوني «{{name}}»",
+      "items": "المستندات المجمّدة",
+      "status": "الحالة",
+      "active": "نشط",
+      "released": "مرفوع",
+      "created": "الإنشاء",
+      "createdBy": "{{date}} بواسطة {{who}}",
+      "releasedColumn": "الرفع",
+      "releasedOn": "{{date}}",
+      "columnActions": "الإجراءات",
+      "viewItems": "المستندات المجمّدة في {{name}}",
+      "viewItemsShort": "المستندات",
+      "edit": "تعديل {{name}}",
+      "editShort": "تعديل",
+      "reconcile": "مطابقة الآن: {{name}}",
+      "reconcileShort": "مطابقة الآن",
+      "reconciledToast": "تمت مطابقة «{{name}}»: {{count}} مستندات مجمّدة",
+      "reconcileFailed": "تعذرت مطابقة «{{name}}»",
+      "itemsTitle": "المستندات المجمّدة بواسطة {{name}}",
+      "itemsTotal_zero": "لا توجد مستندات مجمّدة.",
+      "itemsTotal_one": "مستند واحد مجمّد.",
+      "itemsTotal_two": "مستندان مجمّدان.",
+      "itemsTotal_few": "{{count}} مستندات مجمّدة.",
+      "itemsTotal_many": "{{count}} مستندًا مجمّدًا.",
+      "itemsTotal_other": "{{count}} مستند مجمّد.",
+      "itemsHidden_zero": "لا توجد مستندات غير مدرجة.",
+      "itemsHidden_one": "مستند واحد لا يمكنك قراءته غير مدرج.",
+      "itemsHidden_two": "مستندان لا يمكنك قراءتهما غير مدرجين.",
+      "itemsHidden_few": "{{count}} مستندات لا يمكنك قراءتها غير مدرجة.",
+      "itemsHidden_many": "{{count}} مستندًا لا يمكنك قراءتها غير مدرجة.",
+      "itemsHidden_other": "{{count}} مستند لا يمكنك قراءته غير مدرج.",
+      "itemSource": "التجميد عبر",
+      "source": {
+        "folder": "مجلد",
+        "search": "بحث محفوظ",
+        "document": "مستند"
+      },
+      "previous": "السابق",
+      "next": "التالي",
+      "scopeSummary": "{{folders}} مجلدات، {{searches}} عمليات بحث محفوظة، {{documents}} مستندات",
+      "emptyTitle": "لا يوجد تجميد قانوني",
+      "emptyBody": "أنشئ تجميدًا لحماية المستندات من الحذف."
+    }
   }
 }

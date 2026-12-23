@@ -5,6 +5,7 @@ import { canAddVersion, type DocumentStatus } from '@dms/domain/lifecycle';
 import { sql, type Tx } from '@dms/db';
 import { applyCapturedMetadata } from '../metadata/captured-values.js';
 import { AuditService, type AuditActor } from '../audit/audit.service.js';
+import { frozenError } from './record-guards.js';
 import { AppError } from '../platform/errors.js';
 import { OutboxService } from '../platform/outbox.service.js';
 import type {
@@ -111,12 +112,13 @@ export class CoreIngestService implements CoreIngestPort {
     const documentId = input.target.documentId;
     const doc = await trx
       .selectFrom('document')
-      .select(['status'])
+      .select(['status', 'is_record'])
       .where('id', '=', documentId)
       .where('deleted_at', 'is', null)
       .forUpdate()
       .executeTakeFirst();
     if (!doc) throw new AppError('NOT_FOUND', 'Target document not found');
+    if (doc.is_record) throw frozenError('content');
     if (!canAddVersion(doc.status)) throw new AppError('INVALID_TRANSITION', `A document in status ${doc.status} cannot get a new version`);
     const lock = await selectLock(trx, documentId);
     if (lock && lock.lockedBy !== input.submittedBy) {

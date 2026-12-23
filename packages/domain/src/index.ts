@@ -4,3 +4,4 @@ export * from './acl.js';
 export * from './lifecycle.js';
 export * from './iam.js';
 export * from './metadata.js';
+export * from './retention.js';

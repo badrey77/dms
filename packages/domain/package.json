@@ -27,6 +27,11 @@
       "types": "./dist/lifecycle.d.ts",
       "default": "./dist/lifecycle.js"
     },
+    "./retention": {
+      "@dms/source": "./src/retention.ts",
+      "types": "./dist/retention.d.ts",
+      "default": "./dist/retention.js"
+    },
     "./iam": {
       "@dms/source": "./src/iam.ts",
       "types": "./dist/iam.d.ts",

@@ -35,6 +35,7 @@
     "demo:phase11": "node tools/demo/phase11.mjs",
     "demo:phase12": "node tools/demo/phase12.mjs",
     "demo:phase13": "node tools/demo/phase13.mjs",
+    "demo:phase14": "node tools/demo/phase14.mjs",
     "demo:clock": "node tools/demo/clock.mjs",
     "demo:fixtures:phase12": "node tools/demo/fixtures/make-phase12-fixtures.mjs",
     "demo:fixtures:phase11": "node tools/demo/fixtures/make-phase11-fixtures.mjs",

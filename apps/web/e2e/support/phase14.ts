@@ -1,0 +1,131 @@
+import { expect, type Page } from '@playwright/test';
+import { expectNoAxeViolations, gotoBrowse, grid, openRow, row } from './phase1';
+
+/**
+ * Phase 14 journey steps (MASTER_PLAN Phase 14 demo script) shared by the mock-mode spec (`e2e/phase14.spec.ts`) and the real-stack demo
+ * (`e2e/demo/phase14.demo.ts`). Roles and visible text only.
+ */
+
+const nav = (page: Page) => page.getByRole('navigation', { name: 'Main' });
+
+/** Step 1: Records -> Retention -> New: trigger "created" (default), 7 years (default), destroy, approval required; returns once listed. */
+export async function createSchedule(page: Page, code: string) {
+  await nav(page).getByRole('link', { name: 'Retention' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Retention' })).toBeVisible();
+  await page.getByRole('button', { name: 'New schedule' }).click();
+  const dialog = page.getByRole('dialog', { name: 'New retention schedule' });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('textbox', { name: /^Code/ }).fill(code);
+  await dialog.getByRole('textbox', { name: /^Name/ }).fill(`Invoices, 7 years (${code})`);
+  await expectNoAxeViolations(page, 'new retention schedule');
+  await dialog.getByRole('button', { name: 'Create schedule' }).click();
+  await expect(page.getByText(`Schedule ${code} created`).first()).toBeVisible();
+  await expect(page.getByRole('button', { name: `Assign ${code}` })).toBeVisible();
+}
+
+/** Assigns the schedule to a template: reads the impact preview ("Affects about N documents") before confirming; returns N. */
+export async function assignToTemplate(page: Page, code: string, template: string): Promise<number> {
+  await page.getByRole('button', { name: `Assign ${code}` }).click();
+  const dialog = page.getByRole('dialog', { name: `Assign ${code}` });
+  await dialog.getByRole('button', { name: /Choose a template/ }).click();
+  await page.getByRole('option', { name: template, exact: true }).click();
+  const impact = dialog.getByTestId('impact-affected');
+  await expect(impact).toHaveText(/Affects about \d+ documents?/);
+  const n = Number(/\d+/.exec((await impact.textContent()) ?? '')?.[0]);
+  await expectNoAxeViolations(page, 'impact preview');
+  await dialog.getByRole('button', { name: 'Assign', exact: true }).click();
+  await expect(page.getByText(new RegExp(`${code} assigned to ${template}`)).first()).toBeVisible();
+  return n;
+}
+
+/** Browse -> Finance -> Invoices 2026 (from the root folder named `root`). */
+export async function openInvoicesFolder(page: Page, root = 'Acme Corp') {
+  await gotoBrowse(page);
+  await openRow(page, root, 'Finance');
+  await openRow(page, 'Finance', 'Invoices 2026');
+  await expect(grid(page, 'Invoices 2026')).toBeVisible();
+}
+
+/** Step 2: opens an invoice from Finance / Invoices 2026 on its Records tab. */
+export async function openRecordsTab(page: Page, invoice: string, root?: string) {
+  await openInvoicesFolder(page, root);
+  await openRow(page, 'Invoices 2026', invoice);
+  await page.getByRole('tab', { name: 'Records' }).click();
+  await expect(page.getByTestId('records-tab')).toBeVisible();
+}
+
+/** Declare record, with its confirmation explaining that it is permanent; waits for the Record state. */
+export async function declareRecord(page: Page) {
+  await page.getByTestId('records-tab').getByRole('button', { name: 'Declare record' }).click();
+  const dialog = page.getByRole('dialog', { name: /Declare .* a record/ });
+  await expect(dialog.getByText('This is permanent')).toBeVisible();
+  await expectNoAxeViolations(page, 'declare record confirmation');
+  await dialog.getByRole('button', { name: 'Declare record' }).click();
+  await expect(page.getByTestId('records-reason')).toContainText('Record: content frozen');
+}
+
+/** Step 3: Records -> Legal holds -> New with a folder scope (picked in the tree); returns once the hold is listed. */
+export async function createHold(page: Page, name: string, path: string[], root = 'Acme Corp') {
+  await nav(page).getByRole('link', { name: 'Legal holds' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Legal holds' })).toBeVisible();
+  await page.getByRole('button', { name: 'New legal hold' }).click();
+  const dialog = page.getByRole('dialog', { name: 'New legal hold' });
+  await dialog.getByRole('textbox', { name: /^Name/ }).fill(name);
+  for (const folder of path.slice(0, -1)) {
+    const r = dialog.getByRole('row', { name: folder, exact: true });
+    await r.focus();
+    await page.keyboard.press('ArrowRight');
+  }
+  await dialog.getByRole('row', { name: path[path.length - 1], exact: true }).click();
+  await expect(dialog.getByRole('list', { name: 'Folders' })).toContainText(path[path.length - 1]!);
+  await expectNoAxeViolations(page, 'new legal hold');
+  await dialog.getByRole('button', { name: 'Create hold' }).click();
+  await expect(page.getByText(new RegExp(`Legal hold “${name}” created: \\d+ documents held`)).first()).toBeVisible();
+  void root;
+  const hold = page.getByRole('row').filter({ hasText: name });
+  await expect(hold).toBeVisible();
+  return hold;
+}
+
+/** Releases the hold (a reason is required). */
+export async function releaseHold(page: Page, name: string, reason: string) {
+  await page.getByRole('button', { name: `Release ${name}` }).click();
+  const dialog = page.getByRole('dialog', { name: /^Release/ });
+  await dialog.getByRole('button', { name: 'Release', exact: true }).click();
+  await expect(dialog.getByText('A reason is required.')).toBeVisible();
+  await dialog.getByRole('textbox', { name: /Reason for the release/ }).fill(reason);
+  await dialog.getByRole('button', { name: 'Release', exact: true }).click();
+  await expect(page.getByText(`Legal hold “${name}” released`).first()).toBeVisible();
+}
+
+/** Step 4 (alice): the held document is selected in the folder: Delete is disabled and the reason is visible text. */
+export async function expectDeleteBlocked(page: Page, invoice: string, reason: RegExp) {
+  await row(grid(page, 'Invoices 2026'), invoice).getByRole('rowheader').click();
+  const del = page.getByRole('button', { name: 'Delete', exact: true });
+  await expect(del).toBeDisabled();
+  await expect(page.getByTestId('bulk-reason')).toHaveText(reason);
+  await expect(del).toHaveAccessibleDescription(reason);
+  await expectNoAxeViolations(page, 'delete disabled under legal hold');
+}
+
+/** An API call from inside the page (same origin, session and CSRF cookies); Node and `page.request` do not resolve `*.localhost`. */
+export async function apiFromPage(page: Page, method: string, path: string): Promise<{ status: number; json: { code?: string; holds?: Array<{ name: string }> } | null }> {
+  return page.evaluate(
+    async ({ method, path }) => {
+      const csrf = /(?:^|; )dms_csrf=([^;]*)/.exec(document.cookie)?.[1];
+      const res = await fetch(path, { method, credentials: 'same-origin', headers: csrf ? { 'X-CSRF-Token': decodeURIComponent(csrf) } : {} });
+      const text = await res.text();
+      let json = null;
+      try {
+        json = text ? JSON.parse(text) : null;
+      } catch {
+        json = null;
+      }
+      return { status: res.status, json };
+    },
+    { method, path },
+  );
+}
+
+/** The id of the document open in the viewer (`/documents/<id>`). */
+export const documentIdOf = (page: Page) => /\/documents\/([^/?#]+)/.exec(page.url())?.[1] ?? '';

@@ -17,7 +17,10 @@ export default [
     files: ['apps/*/src/**/*.ts', 'packages/core/src/**/*.ts'],
     // The search indexer is the read-model projection of the repository tables (T5.02): it reads them without rights
     // checks, by design, inside the event's tenant; visibility is re-checked on the live rows at query time.
-    ignores: ['**/*.test.ts', 'packages/core/src/repository/**', 'packages/core/src/search/search-indexer.ts'],
+    // The records engine (T14.01-T14.04) is a system-level process over documents: it sets the retention columns and the hold
+    // flag across the tenant after its own permission checks (`records.manage`, `records.legal_hold`, manageRecords), and never
+    // returns document content or lists without the caller's ACL (held items are ACL-filtered).
+    ignores: ['**/*.test.ts', 'packages/core/src/repository/**', 'packages/core/src/search/search-indexer.ts', 'packages/core/src/records/**'],
     rules: { 'no-restricted-syntax': ['error', ...repoTableAccess] },
   },
 ];

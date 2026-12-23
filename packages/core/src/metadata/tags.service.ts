@@ -65,7 +65,7 @@ export class TagsService {
   /** `PUT /documents/{id}/tags` (EDIT_META): the whole set, by name; unknown names are created. */
   async setDocumentTags(documentId: string, names: readonly string[]): Promise<{ tags: Tag[] }> {
     return this.db.tx(async (trx) => {
-      const a = await this.access.loadIn(trx, documentId, Rights.EDIT_META, { forUpdate: true, version: 'none' });
+      const a = await this.access.loadIn(trx, documentId, Rights.EDIT_META, { forUpdate: true, version: 'none', guard: 'metadata' });
       if (!canEditMetadata(a.document.status)) throw new AppError('INVALID_TRANSITION', `A document in status ${a.document.status} cannot be changed`);
       const before = await documentTags(trx, documentId);
       const { tags: wanted } = await this.ensure(trx, names, null);

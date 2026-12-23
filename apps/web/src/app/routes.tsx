@@ -149,6 +149,15 @@ export const routes: RouteObject[] = [
                 path: 'admin/usage',
                 lazy: async () => ({ Component: (await import('../features/admin/AdminUsagePage')).AdminUsagePage }),
               },
+              {
+                // Retention schedules A7 (T14.40, `records.manage`) and legal holds S22 (T14.42, `records.legal_hold`).
+                path: 'admin/retention',
+                lazy: async () => ({ Component: (await import('../features/records/AdminRetentionPage')).AdminRetentionPage }),
+              },
+              {
+                path: 'records/legal-holds',
+                lazy: async () => ({ Component: (await import('../features/records/LegalHoldsPage')).LegalHoldsPage }),
+              },
               { path: '403', element: <ForbiddenPage /> },
               { path: '*', element: <NotFoundPage /> },
             ],

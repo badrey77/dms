@@ -54,6 +54,8 @@ import { RestoreVersionDialog, VersionsTab } from './VersionsTab';
 import { RedactionBanner, RedactionPendingState } from './redaction/RedactionBanner';
 import { RedactionProvider, useRedaction } from './redaction/RedactionContext';
 import { MetadataTab } from '../metadata/MetadataTab';
+import { reasonText, useGuard } from '../records/guards';
+import { RecordsTab } from '../records/RecordsTab';
 import { intlLocale } from '../../app/i18n';
 
 function InfoTab({ doc }: { doc: Document }) {
@@ -113,6 +115,7 @@ export function DocumentPage() {
   const { preferences } = usePreferences();
   const navigate = useNavigate();
   const ops = useItemOperations();
+  const guard = useGuard();
 
   const doc = query.data?.data;
   const etag = query.data?.etag ?? null;
@@ -204,7 +207,16 @@ export function DocumentPage() {
   const pageCount = (viewingOld ? oldVersion.data?.pageCount : doc.currentVersion?.pageCount) ?? 0;
   const processing = isProcessing(doc);
   // Restore needs editContent (the lock overlay already removes it for others) and no lock held by someone else.
-  const canRestore = canEditContent && !lockedByOther && !processing;
+  // Lifecycle guards (Phase 14): the control stays visible but disabled, with the translated reason, when the server says no.
+  const checkOutReason = guard(doc, 'checkOut');
+  const metaReason = guard(doc, 'editMetadata');
+  const deleteReason = guard(doc, 'delete');
+  const restoreReason = guard(doc, 'restoreVersion');
+  const redactReason = guard(doc, 'redact');
+  const canRestore = (canEditContent || !!restoreReason) && !lockedByOther && !processing;
+  const holdText = doc.holds && doc.holds.length > 0 ? reasonText(t, i18n.language, { code: 'LEGAL_HOLD_ACTIVE', holds: doc.holds }) : null;
+  const recordText = doc.isRecord ? reasonText(t, i18n.language, { code: 'RECORD_FROZEN' }) : null;
+  const effectiveRights = redactReason ? doc.rights.filter((r) => r !== 'redact') : doc.rights;
   const viewingMime = (viewingOld ? oldVersion.data?.mime : doc.currentVersion?.mime) ?? null;
 
   const lockActions = mine ? (
@@ -218,8 +230,13 @@ export function DocumentPage() {
         {t('lock.cancel')}
       </Button>
     </>
-  ) : canEditContent || lockedByOther ? (
-    <Button onPress={() => checkout.mutate()} isPending={checkout.isPending} isDisabled={lockedByOther || processing} aria-describedby={lockedByOther ? 'lock-reason' : undefined}>
+  ) : canEditContent || lockedByOther || checkOutReason ? (
+    <Button
+      onPress={() => checkout.mutate()}
+      isPending={checkout.isPending}
+      isDisabled={lockedByOther || processing || !!checkOutReason}
+      aria-describedby={checkOutReason ? 'records-reason' : lockedByOther ? 'lock-reason' : undefined}
+    >
       <Icon name="lock" />
       {t('lock.checkout')}
     </Button>
@@ -245,8 +262,8 @@ export function DocumentPage() {
             <DocumentStatusBadges item={doc} meId={user.id} showStage />
             <LifecycleBadge status={doc.status} />
             {lockActions}
-            {canEditMeta && (
-              <Button onPress={() => setDialog('rename')}>
+            {(canEditMeta || metaReason) && (
+              <Button onPress={() => setDialog('rename')} isDisabled={!!metaReason} aria-describedby={metaReason ? 'records-reason' : undefined}>
                 <Icon name="pencil" />
                 {t('browse.rename')}
               </Button>
@@ -271,16 +288,22 @@ export function DocumentPage() {
                   {t('workflow.start')}
                 </MenuItem>
               )}
-              {canEditMeta && (
-                <MenuItem id="move" textValue={t('ops.move.action')}>
+              {(canEditMeta || metaReason) && (
+                <MenuItem id="move" textValue={metaReason ? `${t('ops.move.action')}: ${metaReason}` : t('ops.move.action')} isDisabled={!!metaReason}>
                   <Icon name="move" />
-                  {t('ops.move.action')}
+                  <span className="flex flex-col">
+                    {t('ops.move.action')}
+                    {metaReason && <span className="text-xs text-muted">{metaReason}</span>}
+                  </span>
                 </MenuItem>
               )}
-              {doc.rights.includes('delete') && (
-                <MenuItem id="trash" textValue={t('ops.trash.action')}>
+              {(doc.rights.includes('delete') || deleteReason) && (
+                <MenuItem id="trash" textValue={deleteReason ? `${t('ops.trash.action')}: ${deleteReason}` : t('ops.trash.action')} isDisabled={!!deleteReason}>
                   <Icon name="trash" />
-                  {t('ops.trash.action')}
+                  <span className="flex flex-col">
+                    {t('ops.trash.action')}
+                    {deleteReason && <span className="text-xs text-muted" data-testid="delete-reason">{deleteReason}</span>}
+                  </span>
                 </MenuItem>
               )}
             </Menu>
@@ -288,6 +311,14 @@ export function DocumentPage() {
         }
       />
 
+      {(recordText || holdText) && (
+        <Banner tone="info" title={t('records.banner.title')}>
+          <span id="records-reason" data-testid="records-reason" className="flex flex-col">
+            {recordText && <span>{recordText}</span>}
+            {holdText && <span>{holdText}</span>}
+          </span>
+        </Banner>
+      )}
       {lock && (
         <Banner
           tone={mine ? 'info' : 'warning'}
@@ -307,7 +338,7 @@ export function DocumentPage() {
           actions={
             <>
               {canRestore && vParam && (
-                <Button onPress={() => setRestoring(vParam)}>
+                <Button onPress={() => setRestoring(vParam)} isDisabled={!!restoreReason} aria-describedby={restoreReason ? 'records-reason' : undefined}>
                   <Icon name="restore" />
                   {t('versions.restore')}
                 </Button>
@@ -320,8 +351,8 @@ export function DocumentPage() {
         </Banner>
       )}
 
-      <RedactionBanner canRedact={doc.rights.includes('redact')} />
-      <AnnotationsProvider documentId={doc.id} viewingVersionNo={viewingNo} currentVersionNo={currentNo} rights={doc.rights}>
+      <RedactionBanner canRedact={effectiveRights.includes('redact')} />
+      <AnnotationsProvider documentId={doc.id} viewingVersionNo={viewingNo} currentVersionNo={currentNo} rights={effectiveRights}>
       <div className="flex gap-4 min-h-0 h-[calc(100vh-15rem)] min-h-[24rem]">
         <section aria-label={t('viewer.document')} className="flex-1 min-w-0 bg-surface border border-subtle rounded-card overflow-hidden">
           {pageCount > 0 && viewingNo ? (
@@ -362,6 +393,7 @@ export function DocumentPage() {
               <Tab id="versions">{t('viewer.tabVersions')}</Tab>
               <Tab id="annotations">{t('viewer.tabAnnotations')}</Tab>
               <Tab id="workflow">{t('viewer.tabWorkflow')}</Tab>
+              <Tab id="records">{t('viewer.tabRecords')}</Tab>
               <Tab id="activity">{t('viewer.tabActivity')}</Tab>
             </TabList>
             <TabPanel id="info">
@@ -376,6 +408,7 @@ export function DocumentPage() {
                 currentVersionNo={currentNo}
                 viewingVersionNo={viewingNo}
                 canRestore={canRestore}
+                restoreBlocked={restoreReason}
                 onRestore={setRestoring}
               />
             </TabPanel>
@@ -384,6 +417,9 @@ export function DocumentPage() {
             </TabPanel>
             <TabPanel id="workflow">
               <WorkflowTab doc={doc} />
+            </TabPanel>
+            <TabPanel id="records">
+              <RecordsTab doc={doc} />
             </TabPanel>
             <TabPanel id="activity">
               <ActivityTab documentId={doc.id} />

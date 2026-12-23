@@ -241,6 +241,25 @@ export class SearchService {
     return rows.map((r) => r.name);
   }
 
+  /**
+   * Every document a query matches, ignoring rights (the legal-hold reconcile, T14.04): the saved query runs as the system so
+   * a hold covers documents its creator may not read. Capped at `cap` ids. Not exposed over HTTP.
+   */
+  async matchingDocumentIds(trx: Tx, req: Pick<SearchRequest, 'q' | 'filters' | 'folderId'>, cap = 20_000): Promise<string[]> {
+    const scopePath = req.folderId ? ((await sql<{ path: string }>`select path::text as path from folder where id = ${req.folderId}::uuid`.execute(trx)).rows[0]?.path ?? null) : null;
+    if (req.folderId && scopePath === null) return [];
+    const compiled = await new SearchCompiler(await this.catalog(trx)).compile(req.q, req.filters, { fuzzy: false });
+    const acls = (await trx.selectFrom('acl').select('id').execute()).map((a) => a.id);
+    const visibility: SearchVisibility = { readableAclIds: acls, userId: '00000000-0000-0000-0000-000000000000', seesCapture: true, unredactedAclIds: acls };
+    const out: string[] = [];
+    for (let offset = 0; out.length < cap; offset += 200) {
+      const res = await this.provider.search(trx, { pred: compiled.pred, visibility, scopePath, rank: compiled.rank, fuzzy: compiled.fuzzy, sort: '-modified', offset, limit: 200, facets: false, facetFields: [] });
+      out.push(...res.hits.map((h) => h.documentId));
+      if (res.hits.length < 200) break;
+    }
+    return out.slice(0, cap);
+  }
+
   private async catalog(trx: Tx): Promise<Catalog> {
     const [templates, fields] = await Promise.all([
       trx.selectFrom('template').select(['id', 'key', 'name', 'status']).orderBy('name').execute(),

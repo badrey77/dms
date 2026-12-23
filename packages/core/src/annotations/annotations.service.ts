@@ -20,6 +20,7 @@ import { TenantDb } from '../platform/database.js';
 import { OutboxService } from '../platform/outbox.service.js';
 import { DocumentAccessService, type DocumentAccess } from '../repository/document-access.service.js';
 import { checkIfMatch } from '../repository/documents.service.js';
+import { assertDocumentGuard } from '../repository/record-guards.js';
 
 /** One document version never lists more than this (a viewer renders them all). */
 const MAX_LIST = 2000;
@@ -96,7 +97,7 @@ export class AnnotationsService {
     const me = this.ctx.requirePrincipal().userId;
     return this.db.tx(async (trx) => {
       const need = input.type === 'redaction' ? Rights.READ_CONTENT | Rights.REDACT : Rights.READ_CONTENT | Rights.ANNOTATE;
-      const a = await this.access.loadIn(trx, id, need, { version: version ?? 'current' });
+      const a = await this.access.loadIn(trx, id, need, { version: version ?? 'current', ...(input.type === 'redaction' ? { guard: 'content' as const } : {}) });
       const v = a.version;
       if (!v) throw new AppError('NOT_FOUND', 'The document has no version yet');
       if (v.id !== a.document.currentVersionId) throw notCurrent(v.versionNo);
@@ -171,6 +172,7 @@ export class AnnotationsService {
   private async loadForWrite(trx: Tx, id: string, aid: string): Promise<{ a: DocumentAccess; row: Row }> {
     const a = await this.access.loadIn(trx, id, Rights.READ_CONTENT, { version: 'none' });
     const row = await this.row(trx, id, aid, true);
+    if (row.type === 'redaction') await assertDocumentGuard(trx, a.document, 'content');
     if (row.version_id !== a.document.currentVersionId) throw notCurrent(row.version_no);
     if (row.status === 'applied') throw new AppError('INVALID_TRANSITION', 'An applied redaction cannot be changed');
     // A pending mark that belongs to a redaction run still in progress is frozen: the burn-in uses the geometry the request saw.

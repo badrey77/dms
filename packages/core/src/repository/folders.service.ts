@@ -28,6 +28,7 @@ import { FOLDER_COLUMNS, FolderAccess, type FolderRow } from './folder-access.js
 import { repointInheritingSubtree } from './acl-inheritance.js';
 import { checkIfMatch } from './documents.service.js';
 import { childPath, displayPath } from './folder-paths.js';
+import { documentActions, holdsOfDocuments } from './record-guards.js';
 
 /** All rights (Owner preset, 13 bits). Phase 1 seeds "everyone: Owner on Root" (D-31). */
 export const OWNER_MASK = ALL_RIGHTS;
@@ -153,6 +154,7 @@ export class FoldersService {
             'd.processing_stage',
             'd.failure_reason',
             'd.legal_hold',
+            'd.is_record',
             'd.created_by',
             'v.version_no',
             'v.mime',
@@ -178,6 +180,7 @@ export class FoldersService {
         const rows = await q.execute();
         const masks = await this.authz.masksForAcls(trx, rows.map((r) => r.acl_id), ps);
         const holders = await this.users.summaries(trx, rows.map((r) => r.locked_by));
+        const holds = await holdsOfDocuments(trx, rows.filter((r) => r.legal_hold).map((r) => r.id));
         for (const r of rows.slice(0, room)) {
           const mask = applyDocumentOverlays(masks.get(r.acl_id) ?? 0, {
             status: r.status,
@@ -201,6 +204,9 @@ export class FoldersService {
                 ? { lockedBy: holders.get(r.locked_by)!, lockedAt: r.locked_at.toISOString(), expiresAt: r.expires_at.toISOString() }
                 : null,
             legalHold: r.legal_hold,
+            holds: holds.get(r.id) ?? [],
+            isRecord: r.is_record,
+            actions: documentActions(r.is_record, holds.get(r.id) ?? []),
             currentVersionNo: r.version_no,
             mime: r.mime,
             pageCount: r.page_count,

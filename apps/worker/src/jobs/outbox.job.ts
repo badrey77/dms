@@ -1,7 +1,7 @@
 import { Inject, Injectable, Logger, type OnApplicationBootstrap, type OnApplicationShutdown, type OnModuleInit } from '@nestjs/common';
 import type { Env } from '@dms/config';
 import type { EventEnvelope } from '@dms/contracts';
-import { DatabaseService, ENV, REALTIME_EVENT_TYPES, RealtimeNotifier, SEARCH_EVENT_TYPES, SearchIndexer, SEARCH_REINDEX } from '@dms/core';
+import { DatabaseService, ENV, RECORDS_EVENT_TYPES, REALTIME_EVENT_TYPES, RealtimeNotifier, SEARCH_EVENT_TYPES, SearchIndexer, SEARCH_REINDEX } from '@dms/core';
 import type { TenantTxRunner, Tx } from '@dms/db';
 import { RelayDb } from '@dms/db/relay';
 import { OUTBOX_CHANNEL, OutboxRelay, consumerQueue, markProcessed, pruneProcessed, type ConsumerSubscription } from '@dms/events';
@@ -15,6 +15,8 @@ export const CONSUMERS: readonly ConsumerSubscription[] = [
   { name: 'realtime', types: REALTIME_EVENT_TYPES },
   // Email of new notifications (T13.02), handled by WorkflowJobs.
   { name: 'notifications', types: ['notification.created'] },
+  // Retention clock and legal-hold membership of the document an event is about (T14.02, T14.04), handled by RecordsJobs.
+  { name: 'records', types: RECORDS_EVENT_TYPES },
 ];
 export const REALTIME_CONSUMER = consumerQueue('realtime');
 export const SEARCH_CONSUMER = consumerQueue('search');

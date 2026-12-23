@@ -17,6 +17,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router';
 import { PageHeader } from '../../app/PageHeader';
 import { problemMessage } from '../../lib/problems';
+import { RecordPills } from '../documents/status';
 import { documentHref } from '../viewer/paths';
 import { QueryInput } from './QueryInput';
 import { SavedSearchDialog } from './SavedSearchDialog';
@@ -53,6 +54,7 @@ function ResultItem({ hit, q, isPreviewed, onPreview }: { hit: SearchResultItem;
             <bdi>{hit.name}</bdi>
           </Link>
         </h3>
+        <RecordPills item={{ legalHold: hit.legalHold, holds: hit.holds, isRecord: hit.isRecord }} />
         {hit.template && (
           <StatusPill tone="primary" className="normal-case shrink-0">
             {hit.template.name}

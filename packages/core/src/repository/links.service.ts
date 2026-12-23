@@ -52,7 +52,7 @@ export class DocumentLinksService {
   async create(id: string, input: { targetId: string; type: LinkType }): Promise<DocumentLink> {
     if (input.targetId === id) throw new AppError('VALIDATION_FAILED', 'A document cannot be linked to itself', { errors: [{ path: 'targetId', message: 'Same document' }] });
     return this.db.tx(async (trx) => {
-      const a = await this.access.loadIn(trx, id, Rights.EDIT_META, { forUpdate: true, version: 'none' });
+      const a = await this.access.loadIn(trx, id, Rights.EDIT_META, { forUpdate: true, version: 'none', guard: 'metadata' });
       if (!canEditMetadata(a.document.status)) throw new AppError('INVALID_TRANSITION', `A document in status ${a.document.status} cannot get links`);
       const ends = await this.readableEnds(trx, [input.targetId]);
       if (!ends.has(input.targetId)) throw new AppError('NOT_FOUND', 'Target document not found');
@@ -86,7 +86,7 @@ export class DocumentLinksService {
 
   async remove(id: string, linkId: string): Promise<void> {
     await this.db.tx(async (trx) => {
-      const a = await this.access.loadIn(trx, id, Rights.EDIT_META, { forUpdate: true, version: 'none' });
+      const a = await this.access.loadIn(trx, id, Rights.EDIT_META, { forUpdate: true, version: 'none', guard: 'metadata' });
       const link = await linkQuery(trx)
         .where('id', '=', linkId)
         .where((eb) => eb.or([eb('from_document_id', '=', id), eb('to_document_id', '=', id)]))

@@ -186,9 +186,17 @@ export const listFolderChildrenQueryParams = zod.object({
   "limit": zod.number().min(1).max(listFolderChildrenQueryLimitMax).default(listFolderChildrenQueryLimitDefault)
 })
 
+export const listFolderChildrenResponseItemsItemActionsCheckInReasonHoldsItemIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const listFolderChildrenResponseItemsItemActionsCheckOutReasonHoldsItemIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const listFolderChildrenResponseItemsItemActionsDeleteReasonHoldsItemIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const listFolderChildrenResponseItemsItemActionsEditContentReasonHoldsItemIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const listFolderChildrenResponseItemsItemActionsEditMetadataReasonHoldsItemIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const listFolderChildrenResponseItemsItemActionsRedactReasonHoldsItemIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const listFolderChildrenResponseItemsItemActionsRestoreVersionReasonHoldsItemIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const listFolderChildrenResponseItemsItemCurrentVersionNoMinOne = -9007199254740991;
 export const listFolderChildrenResponseItemsItemCurrentVersionNoMaxOne = 9007199254740991;
 
+export const listFolderChildrenResponseItemsItemHoldsItemIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const listFolderChildrenResponseItemsItemIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
 export const listFolderChildrenResponseItemsItemLockExpiresAtRegExp = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$');
 export const listFolderChildrenResponseItemsItemLockLockedAtRegExp = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$');
@@ -204,9 +212,100 @@ export const listFolderChildrenResponseItemsItemUpdatedAtRegExp = new RegExp('^(
 
 export const listFolderChildrenResponse = zod.object({
   "items": zod.array(zod.object({
+  "actions": zod.object({
+  "checkIn": zod.object({
+  "allowed": zod.boolean(),
+  "reason": zod.union([zod.union([zod.object({
+  "code": zod.literal("LEGAL_HOLD_ACTIVE"),
+  "holds": zod.array(zod.object({
+  "id": zod.string().uuid().regex(listFolderChildrenResponseItemsItemActionsCheckInReasonHoldsItemIdRegExp),
+  "name": zod.string()
+}))
+}),zod.object({
+  "code": zod.literal("RECORD_FROZEN")
+})]),zod.null()])
+}),
+  "checkOut": zod.object({
+  "allowed": zod.boolean(),
+  "reason": zod.union([zod.union([zod.object({
+  "code": zod.literal("LEGAL_HOLD_ACTIVE"),
+  "holds": zod.array(zod.object({
+  "id": zod.string().uuid().regex(listFolderChildrenResponseItemsItemActionsCheckOutReasonHoldsItemIdRegExp),
+  "name": zod.string()
+}))
+}),zod.object({
+  "code": zod.literal("RECORD_FROZEN")
+})]),zod.null()])
+}),
+  "delete": zod.object({
+  "allowed": zod.boolean(),
+  "reason": zod.union([zod.union([zod.object({
+  "code": zod.literal("LEGAL_HOLD_ACTIVE"),
+  "holds": zod.array(zod.object({
+  "id": zod.string().uuid().regex(listFolderChildrenResponseItemsItemActionsDeleteReasonHoldsItemIdRegExp),
+  "name": zod.string()
+}))
+}),zod.object({
+  "code": zod.literal("RECORD_FROZEN")
+})]),zod.null()])
+}),
+  "editContent": zod.object({
+  "allowed": zod.boolean(),
+  "reason": zod.union([zod.union([zod.object({
+  "code": zod.literal("LEGAL_HOLD_ACTIVE"),
+  "holds": zod.array(zod.object({
+  "id": zod.string().uuid().regex(listFolderChildrenResponseItemsItemActionsEditContentReasonHoldsItemIdRegExp),
+  "name": zod.string()
+}))
+}),zod.object({
+  "code": zod.literal("RECORD_FROZEN")
+})]),zod.null()])
+}),
+  "editMetadata": zod.object({
+  "allowed": zod.boolean(),
+  "reason": zod.union([zod.union([zod.object({
+  "code": zod.literal("LEGAL_HOLD_ACTIVE"),
+  "holds": zod.array(zod.object({
+  "id": zod.string().uuid().regex(listFolderChildrenResponseItemsItemActionsEditMetadataReasonHoldsItemIdRegExp),
+  "name": zod.string()
+}))
+}),zod.object({
+  "code": zod.literal("RECORD_FROZEN")
+})]),zod.null()])
+}),
+  "redact": zod.object({
+  "allowed": zod.boolean(),
+  "reason": zod.union([zod.union([zod.object({
+  "code": zod.literal("LEGAL_HOLD_ACTIVE"),
+  "holds": zod.array(zod.object({
+  "id": zod.string().uuid().regex(listFolderChildrenResponseItemsItemActionsRedactReasonHoldsItemIdRegExp),
+  "name": zod.string()
+}))
+}),zod.object({
+  "code": zod.literal("RECORD_FROZEN")
+})]),zod.null()])
+}),
+  "restoreVersion": zod.object({
+  "allowed": zod.boolean(),
+  "reason": zod.union([zod.union([zod.object({
+  "code": zod.literal("LEGAL_HOLD_ACTIVE"),
+  "holds": zod.array(zod.object({
+  "id": zod.string().uuid().regex(listFolderChildrenResponseItemsItemActionsRestoreVersionReasonHoldsItemIdRegExp),
+  "name": zod.string()
+}))
+}),zod.object({
+  "code": zod.literal("RECORD_FROZEN")
+})]),zod.null()])
+})
+}).optional(),
   "currentVersionNo": zod.union([zod.number().min(listFolderChildrenResponseItemsItemCurrentVersionNoMinOne).max(listFolderChildrenResponseItemsItemCurrentVersionNoMaxOne),zod.null()]).optional(),
   "failureReason": zod.string().nullish(),
+  "holds": zod.array(zod.object({
+  "id": zod.string().uuid().regex(listFolderChildrenResponseItemsItemHoldsItemIdRegExp),
+  "name": zod.string()
+})).optional(),
   "id": zod.string().uuid().regex(listFolderChildrenResponseItemsItemIdRegExp),
+  "isRecord": zod.boolean().optional(),
   "kind": zod.enum(['folder', 'document']),
   "legalHold": zod.boolean().optional(),
   "lock": zod.union([zod.object({
