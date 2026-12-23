@@ -9,12 +9,16 @@ Short walk-through (about 5 minutes). Works on the demo stack and on the mock bu
    Sizes, dates and counts use Latin digits (one switch: `ARABIC_NUMBERING_SYSTEM`); counts use the Arabic plural forms ("عنصر واحد"، "عنصران"، "3 عناصر"، "11 عنصرًا").
 3. **Viewer.** Open a document: the page image is **not** mirrored; annotations and redaction marks sit exactly where they do in English (they are page fractions).
    The previous/next page buttons are mirrored, the toolbar and tabs run right to left.
-4. **Search** (بحث): type `ايجار`; the Arabic snippet reads right to left inside the row, other alef forms and diacritics still match.
+4. **Search** (بحث): upload `tools/demo/fixtures/scan-arabic-letter.tif` (OCR Auto) to Finance, then type `اسعار` (or `ايجار` on the mock build); the Arabic snippet reads right to left inside the row, other alef forms and diacritics still match.
 5. **Tasks** (المهام): due dates read "الاستحقاق خلال يومين" / "متأخرة منذ ساعة واحدة".
 6. **Review workbench**: click a word on the page to fill a field; zoom and drag still work (the page area is a left-to-right island inside an Arabic screen).
 7. **Admin** (الإدارة): users, roles, templates; emails stay left to right inside Arabic rows.
-8. **Keycloak login.** Open the sign-in page of a workspace provisioned after this change (or enable Realm settings, Localization, Arabic on an existing realm);
-   the language links at the top show English, Français, **العربية**. Choosing العربية flips the card to right to left and uses the same font.
+8. **Keycloak login.** Open the sign-in page of a workspace (new workspaces and a reseeded demo have Arabic; an older workspace gets it when its provisioning is re-run, see the planning note);
+   the language links above the card show each language in its own name (العربية, English, Français). Choosing العربية flips the card to right to left,
+   uses the same font, and the standard texts come from Keycloak's Arabic bundle. The login language is independent of the app preference.
 
 Back to English at any time from Preferences (or the language links on the login page). Automated: `pnpm --filter @dms/web test`
 (locale and RTL unit tests) and `E2E_PORT=4391 pnpm --filter @dms/web exec playwright test rtl.spec.ts --reporter=line` (mock build, axe on every screen).
+On the demo stack: `DMS_DEMO_PHASE= pnpm --filter @dms/web exec playwright test -c playwright.demo.config.ts arabic.demo.ts --reporter=line` walks steps 1-8
+for real (it uploads one more copy of the Arabic letter to Finance and sets alice back to "Same as the browser"); screenshots in `.tmp/arabic-*.png`.
+Server-side texts stay English (notification titles, seeded workflow/template/role names): see the planning note's known gaps.

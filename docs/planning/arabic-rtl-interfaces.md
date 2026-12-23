@@ -14,7 +14,7 @@ Arabic and right to left: strings, direction, fonts, numbers and dates, and the 
 | LTR islands | Viewer scroller, review page scroller, compare scroller (`dir="ltr"`): page images and annotation/redaction geometry (page fractions) never flip. Ids, keys, codes and emails use `dir="ltr"`/`<bdi dir="ltr">`; mixed content uses `<bdi dir="auto">` (search snippets) and text fields use `dir="auto"`. |
 | Font | IBM Plex Sans Arabic (OFL), self-hosted through `@fontsource/ibm-plex-sans-arabic` (WOFF2, `unicode-range` so it downloads only when Arabic is rendered), applied on `html:lang(ar)` with taller line heights (`packages/ui/src/styles/theme.css`). |
 | Numbers and dates | All `Intl.*` calls use `intlLocale(i18n.language)`. |
-| Keycloak | Login theme: `locales=en,fr,ar`, `messages/messages_{en,fr,ar}.properties`, `dir` on `<html>`, a language switcher in `template.ftl`, RTL CSS block and the font in `css/dms.css`. The tenant realm template enables internationalization (`supportedLocales: [en, fr, ar]`, template version 2), so new and demo tenants get it. Realms provisioned earlier keep their settings until re-provisioned or edited in the admin console (Realm settings, Localization). |
+| Keycloak | Login theme: `locales=en,fr,ar`, `messages/messages_{en,fr,ar}.properties`, `dir` on `<html>`, a language switcher in `template.ftl`, RTL CSS block and the font in `css/dms.css`. The tenant realm template enables internationalization (`supportedLocales: [en, fr, ar]`, template version 2), so new tenants and a full demo reseed (`pnpm demo:phase13` drops the database, Keycloak's included) get it. **Existing realms:** re-running provisioning (`node dist/cli/tenant-create.js <slug> …` in the api container, or the console's retry) upgrades a realm whose `dms.templateVersion` is older (`realmUpgradePatch` in `packages/core/src/tenancy/realm-template.ts`): only what v2 introduced is applied (login theme, internationalization, supported locales merged with the realm's own, default locale kept); clients, secrets, users and other admin-console edits stay. Checked on the demo stack: `t-acme` v1 → v2 with `changed.realm: true`, a second run is a no-op. |
 
 ## Digit choice
 
@@ -80,9 +80,23 @@ fractions), the label above a field box in the review page. Centred fixed banner
 4. Self-host a font if the script needs one (`packages/ui/src/fonts.ts`, `theme.css` `html:lang(...)`).
 5. Keycloak: `locales=` in `theme.properties`, `messages_<code>.properties`, the realm template `supportedLocales`.
 
+## Verified on the real stack
+
+`apps/web/e2e/demo/arabic.demo.ts` (`DMS_DEMO_PHASE= pnpm --filter @dms/web exec playwright test -c playwright.demo.config.ts arabic.demo.ts`, after
+`pnpm demo:phase13`; screenshots in `.tmp/arabic-*.png`): Keycloak login in English, French and Arabic (`dir="rtl"`, font loaded, DMS and Keycloak
+Arabic strings), Preferences → العربية saved by `PATCH /me/preferences` (200, `language: "ar"`, kept after a reload; the `user_preference.prefs`
+jsonb column has no constraint on the language, no migration needed), home, browse, upload drawer (the Arabic letter, OCR Auto), search `اسعار`,
+viewer (page and highlights identical to English), tasks inbox and detail ("الاستحقاق خلال يومين"), bell, review queue, admin users, roles,
+templates, workflows and pipeline (axe on the main screens). An `ar-*` browser with no stored preference starts in Arabic. Tailwind 4 compiles
+the logical utilities (`margin-inline-*`, `inset-inline-*`) and the `rtl:` variant (`:dir(rtl)`) in the production build; no physical
+`ml-/pl-` remain.
+
 ## Known gaps
 
 - Strings that come from the server in English: problem `detail` texts without a known code, audit/event descriptions, OCR/engine messages.
 - E-mail notification templates (API side) and exported PDFs (redacted copies keep the original page layout) are not localised in this slice.
-- The Keycloak theme translates the DMS strings and relies on Keycloak's own Arabic bundle for the standard login texts.
+- The Keycloak theme translates the DMS strings (`loginTitle` in the tab title, `languageLabel`) and relies on Keycloak's own Arabic bundle for the standard login texts (checked on Keycloak 26.8: title, labels, "forgot password" and the button are Arabic). The language links show each language in its own name (`dmsOwnNames` in `template.ftl`). The login page language is Keycloak's choice (links or browser), independent of the app preference: the app does not send `ui_locales`.
+- Most visible English left on Arabic screens (server or seed data): notification titles and bodies ("Task delegated to you: …", "A task is waiting for you."), workflow, template, field and role names created in English by the seed ("Manager approval", "INVOICE NO", "Administrator"), search facet values for the status ("Active"), the `FORBIDDEN` code under the access-denied message, audit/event descriptions.
+- The review workbench in Arabic is covered on the mock build (`rtl.spec.ts`); on the seeded demo the review queue is empty, so the real-stack walkthrough only shows the queue page.
+- Cosmetic, not specific to Arabic: at 1280 px the Browse table with the details panel open is wider than its column (the same overlap shows in English); long Arabic tab labels in the viewer side panel wrap onto two lines.
 - `apps/console` is English only by design; it shares `@dms/ui`, so it now uses logical utilities and the Arabic font is simply never selected.
