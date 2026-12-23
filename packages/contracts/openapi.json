@@ -104,6 +104,123 @@
         ],
         "type": "object"
       },
+      "ActionReason": {
+        "oneOf": [
+          {
+            "properties": {
+              "code": {
+                "const": "LEGAL_HOLD_ACTIVE",
+                "type": "string"
+              },
+              "holds": {
+                "items": {
+                  "$ref": "#/components/schemas/HoldRef"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "code",
+              "holds"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "const": "RECORD_FROZEN",
+                "type": "string"
+              }
+            },
+            "required": [
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "ActionReason_Output": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "const": "LEGAL_HOLD_ACTIVE",
+                "type": "string"
+              },
+              "holds": {
+                "items": {
+                  "$ref": "#/components/schemas/HoldRef_Output"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "code",
+              "holds"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "const": "RECORD_FROZEN",
+                "type": "string"
+              }
+            },
+            "required": [
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "ActionState": {
+        "properties": {
+          "allowed": {
+            "type": "boolean"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ActionReason"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "allowed",
+          "reason"
+        ],
+        "type": "object"
+      },
+      "ActionState_Output": {
+        "additionalProperties": false,
+        "properties": {
+          "allowed": {
+            "type": "boolean"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ActionReason_Output"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "allowed",
+          "reason"
+        ],
+        "type": "object"
+      },
       "ActivityEntry": {
         "properties": {
           "action": {
@@ -651,6 +768,85 @@
             "type": "integer"
           }
         },
+        "type": "object"
+      },
+      "AssignRetention": {
+        "properties": {
+          "targetId": {
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          },
+          "targetType": {
+            "$ref": "#/components/schemas/RetentionTargetType"
+          }
+        },
+        "required": [
+          "targetType",
+          "targetId"
+        ],
+        "type": "object"
+      },
+      "AssignRetentionResult_Output": {
+        "additionalProperties": false,
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+            "type": "string"
+          },
+          "recomputeQueued": {
+            "type": "boolean"
+          },
+          "replacedScheduleId": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "scheduleId": {
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          },
+          "targetId": {
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          },
+          "targetName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "targetPath": {
+            "description": "Folder display path for folders and documents",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "targetType": {
+            "$ref": "#/components/schemas/RetentionTargetType_Output"
+          }
+        },
+        "required": [
+          "scheduleId",
+          "targetType",
+          "targetId",
+          "targetName",
+          "targetPath",
+          "createdAt",
+          "replacedScheduleId",
+          "recomputeQueued"
+        ],
         "type": "object"
       },
       "AssignTenantVolume": {
@@ -2222,6 +2418,34 @@
         ],
         "type": "object"
       },
+      "CreateLegalHold": {
+        "properties": {
+          "description": {
+            "anyOf": [
+              {
+                "maxLength": 4000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/HoldScope"
+          }
+        },
+        "required": [
+          "name",
+          "scope"
+        ],
+        "type": "object"
+      },
       "CreateNamedAcl": {
         "properties": {
           "entries": {
@@ -2299,6 +2523,76 @@
           "name",
           "role",
           "bucket"
+        ],
+        "type": "object"
+      },
+      "CreateRetentionSchedule": {
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/RetentionAction"
+          },
+          "approvalRequired": {
+            "default": true,
+            "type": "boolean"
+          },
+          "code": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$",
+            "type": "string"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "period": {
+            "pattern": "^P(\\d{1,3}Y)?(\\d{1,4}M)?(\\d{1,5}D)?$",
+            "type": "string"
+          },
+          "periodParts": {
+            "properties": {
+              "days": {
+                "maximum": 99999,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "months": {
+                "maximum": 9999,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "years": {
+                "maximum": 999,
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "years",
+              "months",
+              "days"
+            ],
+            "type": "object"
+          },
+          "trigger": {
+            "$ref": "#/components/schemas/RetentionTrigger"
+          }
+        },
+        "required": [
+          "code",
+          "name",
+          "trigger",
+          "action"
         ],
         "type": "object"
       },
@@ -2804,6 +3098,15 @@
         ],
         "type": "object"
       },
+      "DeclareRecordDto": {
+        "properties": {
+          "reason": {
+            "maxLength": 2000,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "DelegateTaskRequest": {
         "properties": {
           "comment": {
@@ -2823,6 +3126,9 @@
       },
       "Document": {
         "properties": {
+          "actions": {
+            "$ref": "#/components/schemas/DocumentActions"
+          },
           "createdAt": {
             "format": "date-time",
             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
@@ -2852,10 +3158,19 @@
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
             "type": "string"
           },
+          "holds": {
+            "items": {
+              "$ref": "#/components/schemas/HoldRef"
+            },
+            "type": "array"
+          },
           "id": {
             "format": "uuid",
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
             "type": "string"
+          },
+          "isRecord": {
+            "type": "boolean"
           },
           "legalHold": {
             "type": "boolean"
@@ -2947,12 +3262,86 @@
           "currentVersion",
           "lock",
           "legalHold",
+          "holds",
+          "isRecord",
+          "actions",
           "rights",
           "template",
           "createdAt",
           "updatedAt",
           "createdBy",
           "rowVersion"
+        ],
+        "type": "object"
+      },
+      "DocumentActions": {
+        "properties": {
+          "checkIn": {
+            "$ref": "#/components/schemas/ActionState"
+          },
+          "checkOut": {
+            "$ref": "#/components/schemas/ActionState"
+          },
+          "delete": {
+            "$ref": "#/components/schemas/ActionState"
+          },
+          "editContent": {
+            "$ref": "#/components/schemas/ActionState"
+          },
+          "editMetadata": {
+            "$ref": "#/components/schemas/ActionState"
+          },
+          "redact": {
+            "$ref": "#/components/schemas/ActionState"
+          },
+          "restoreVersion": {
+            "$ref": "#/components/schemas/ActionState"
+          }
+        },
+        "required": [
+          "delete",
+          "checkOut",
+          "checkIn",
+          "editContent",
+          "editMetadata",
+          "redact",
+          "restoreVersion"
+        ],
+        "type": "object"
+      },
+      "DocumentActions_Output": {
+        "additionalProperties": false,
+        "properties": {
+          "checkIn": {
+            "$ref": "#/components/schemas/ActionState_Output"
+          },
+          "checkOut": {
+            "$ref": "#/components/schemas/ActionState_Output"
+          },
+          "delete": {
+            "$ref": "#/components/schemas/ActionState_Output"
+          },
+          "editContent": {
+            "$ref": "#/components/schemas/ActionState_Output"
+          },
+          "editMetadata": {
+            "$ref": "#/components/schemas/ActionState_Output"
+          },
+          "redact": {
+            "$ref": "#/components/schemas/ActionState_Output"
+          },
+          "restoreVersion": {
+            "$ref": "#/components/schemas/ActionState_Output"
+          }
+        },
+        "required": [
+          "delete",
+          "checkOut",
+          "checkIn",
+          "editContent",
+          "editMetadata",
+          "redact",
+          "restoreVersion"
         ],
         "type": "object"
       },
@@ -3011,6 +3400,9 @@
       },
       "DocumentListItem": {
         "properties": {
+          "actions": {
+            "$ref": "#/components/schemas/DocumentActions"
+          },
           "currentVersionNo": {
             "anyOf": [
               {
@@ -3037,10 +3429,19 @@
           "folderPath": {
             "type": "string"
           },
+          "holds": {
+            "items": {
+              "$ref": "#/components/schemas/HoldRef"
+            },
+            "type": "array"
+          },
           "id": {
             "format": "uuid",
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
             "type": "string"
+          },
+          "isRecord": {
+            "type": "boolean"
           },
           "kind": {
             "enum": [
@@ -3328,6 +3729,98 @@
           "updatedAt",
           "updatedBy",
           "metadataVersion"
+        ],
+        "type": "object"
+      },
+      "DocumentRecords_Output": {
+        "additionalProperties": false,
+        "properties": {
+          "actions": {
+            "$ref": "#/components/schemas/DocumentActions_Output"
+          },
+          "canAssign": {
+            "description": "The caller may assign a schedule to this document (records.manage and manageRecords)",
+            "type": "boolean"
+          },
+          "canDeclare": {
+            "description": "The caller holds manageRecords and the document is active and not yet a record",
+            "type": "boolean"
+          },
+          "declaredAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "declaredBy": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UserSummary_Output"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "documentId": {
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          },
+          "holds": {
+            "items": {
+              "$ref": "#/components/schemas/HoldRef_Output"
+            },
+            "type": "array"
+          },
+          "isRecord": {
+            "type": "boolean"
+          },
+          "retention": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RetentionInfo_Output"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when no schedule applies"
+          },
+          "status": {
+            "enum": [
+              "captured",
+              "processing",
+              "review",
+              "filed",
+              "in_workflow",
+              "active",
+              "retained",
+              "disposition_pending",
+              "disposed",
+              "failed",
+              "trashed"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "documentId",
+          "status",
+          "isRecord",
+          "declaredAt",
+          "declaredBy",
+          "retention",
+          "holds",
+          "actions",
+          "canDeclare",
+          "canAssign"
         ],
         "type": "object"
       },
@@ -3846,6 +4339,9 @@
       },
       "FolderChild": {
         "properties": {
+          "actions": {
+            "$ref": "#/components/schemas/DocumentActions"
+          },
           "currentVersionNo": {
             "anyOf": [
               {
@@ -3864,10 +4360,19 @@
               "null"
             ]
           },
+          "holds": {
+            "items": {
+              "$ref": "#/components/schemas/HoldRef"
+            },
+            "type": "array"
+          },
           "id": {
             "format": "uuid",
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
             "type": "string"
+          },
+          "isRecord": {
+            "type": "boolean"
           },
           "kind": {
             "enum": [
@@ -4347,6 +4852,96 @@
         ],
         "type": "object"
       },
+      "HeldItemPage_Output": {
+        "additionalProperties": false,
+        "properties": {
+          "hidden": {
+            "description": "Held documents the caller may not read (not listed)",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/HeldItem_Output"
+            },
+            "type": "array"
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "total": {
+            "description": "All held documents",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor",
+          "total",
+          "hidden"
+        ],
+        "type": "object"
+      },
+      "HeldItem_Output": {
+        "additionalProperties": false,
+        "properties": {
+          "addedAt": {
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+            "type": "string"
+          },
+          "documentId": {
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          },
+          "folderPath": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "source": {
+            "enum": [
+              "folder",
+              "search",
+              "document"
+            ],
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "captured",
+              "processing",
+              "review",
+              "filed",
+              "in_workflow",
+              "active",
+              "retained",
+              "disposition_pending",
+              "disposed",
+              "failed",
+              "trashed"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "documentId",
+          "name",
+          "folderPath",
+          "status",
+          "source",
+          "addedAt"
+        ],
+        "type": "object"
+      },
       "HighlightPayload": {
         "properties": {
           "text": {
@@ -4354,6 +4949,160 @@
             "type": "string"
           }
         },
+        "type": "object"
+      },
+      "HoldRef": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object"
+      },
+      "HoldRef_Output": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object"
+      },
+      "HoldScope": {
+        "properties": {
+          "documents": {
+            "default": [],
+            "items": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            },
+            "maxItems": 5000,
+            "type": "array"
+          },
+          "folders": {
+            "default": [],
+            "items": {
+              "properties": {
+                "id": {
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                  "type": "string"
+                },
+                "recursive": {
+                  "default": true,
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "id"
+              ],
+              "type": "object"
+            },
+            "maxItems": 50,
+            "type": "array"
+          },
+          "searches": {
+            "default": [],
+            "items": {
+              "properties": {
+                "id": {
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id"
+              ],
+              "type": "object"
+            },
+            "maxItems": 20,
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "HoldScope_Output": {
+        "additionalProperties": false,
+        "properties": {
+          "documents": {
+            "default": [],
+            "items": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            },
+            "maxItems": 5000,
+            "type": "array"
+          },
+          "folders": {
+            "default": [],
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                  "type": "string"
+                },
+                "recursive": {
+                  "default": true,
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "id",
+                "recursive"
+              ],
+              "type": "object"
+            },
+            "maxItems": 50,
+            "type": "array"
+          },
+          "searches": {
+            "default": [],
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id"
+              ],
+              "type": "object"
+            },
+            "maxItems": 20,
+            "type": "array"
+          }
+        },
+        "required": [
+          "folders",
+          "searches",
+          "documents"
+        ],
         "type": "object"
       },
       "IdpList_Output": {
@@ -5298,6 +6047,222 @@
         },
         "required": [
           "pattern"
+        ],
+        "type": "object"
+      },
+      "LegalHoldPage_Output": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/LegalHold_Output"
+            },
+            "type": "array"
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "type": "object"
+      },
+      "LegalHold_Output": {
+        "additionalProperties": false,
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+            "type": "string"
+          },
+          "createdBy": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UserSummary_Output"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          },
+          "itemCount": {
+            "description": "Documents held (all of them, whatever the caller may read)",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "reconciledAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "releaseReason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "releasedAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "releasedBy": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UserSummary_Output"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rowVersion": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/HoldScope_Output"
+          },
+          "scopeLabels": {
+            "additionalProperties": false,
+            "properties": {
+              "documents": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": {
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "folders": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": {
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "path": {
+                      "type": "string"
+                    },
+                    "recursive": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "path",
+                    "recursive"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "searches": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": {
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "folders",
+              "searches",
+              "documents"
+            ],
+            "type": "object"
+          },
+          "status": {
+            "enum": [
+              "active",
+              "released"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "description",
+          "status",
+          "scope",
+          "scopeLabels",
+          "itemCount",
+          "createdBy",
+          "createdAt",
+          "releasedAt",
+          "releasedBy",
+          "releaseReason",
+          "reconciledAt",
+          "rowVersion"
         ],
         "type": "object"
       },
@@ -7526,6 +8491,9 @@
       },
       "RecentDocument": {
         "properties": {
+          "actions": {
+            "$ref": "#/components/schemas/DocumentActions"
+          },
           "currentVersionNo": {
             "anyOf": [
               {
@@ -7552,10 +8520,19 @@
           "folderPath": {
             "type": "string"
           },
+          "holds": {
+            "items": {
+              "$ref": "#/components/schemas/HoldRef"
+            },
+            "type": "array"
+          },
           "id": {
             "format": "uuid",
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
             "type": "string"
+          },
+          "isRecord": {
+            "type": "boolean"
           },
           "kind": {
             "enum": [
@@ -7751,6 +8728,25 @@
         "required": [
           "items",
           "nextCursor"
+        ],
+        "type": "object"
+      },
+      "ReconcileAccepted_Output": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "description": "Held documents after the synchronous reconcile",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "queued": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "queued",
+          "items"
         ],
         "type": "object"
       },
@@ -8033,6 +9029,19 @@
         ],
         "type": "object"
       },
+      "ReleaseLegalHold": {
+        "properties": {
+          "reason": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "type": "object"
+      },
       "Rendition": {
         "properties": {
           "contentType": {
@@ -8305,6 +9314,467 @@
           }
         },
         "type": "object"
+      },
+      "RetentionAction": {
+        "enum": [
+          "destroy",
+          "review",
+          "transfer"
+        ],
+        "type": "string"
+      },
+      "RetentionAction_Output": {
+        "enum": [
+          "destroy",
+          "review",
+          "transfer"
+        ],
+        "type": "string"
+      },
+      "RetentionAssignmentList_Output": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/RetentionAssignment_Output"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "RetentionAssignment_Output": {
+        "additionalProperties": false,
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+            "type": "string"
+          },
+          "scheduleId": {
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          },
+          "targetId": {
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          },
+          "targetName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "targetPath": {
+            "description": "Folder display path for folders and documents",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "targetType": {
+            "$ref": "#/components/schemas/RetentionTargetType_Output"
+          }
+        },
+        "required": [
+          "scheduleId",
+          "targetType",
+          "targetId",
+          "targetName",
+          "targetPath",
+          "createdAt"
+        ],
+        "type": "object"
+      },
+      "RetentionImpact_Output": {
+        "additionalProperties": false,
+        "properties": {
+          "affected": {
+            "description": "Of those, documents whose effective schedule would become this one (\"affects ~N documents\")",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "changing": {
+            "description": "Of the affected, documents that have another effective schedule today",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "inScope": {
+            "description": "Documents under the target (the template, the folder subtree, or the document)",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "overridden": {
+            "description": "In scope but kept on a nearer assignment (document or nearer folder)",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "sample": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "currentScheduleCode": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "folderPath": {
+                  "type": "string"
+                },
+                "id": {
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "folderPath",
+                "currentScheduleCode"
+              ],
+              "type": "object"
+            },
+            "maxItems": 10,
+            "type": "array"
+          },
+          "scheduleId": {
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          },
+          "targetId": {
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          },
+          "targetType": {
+            "$ref": "#/components/schemas/RetentionTargetType_Output"
+          },
+          "unchanged": {
+            "description": "In scope and already on this schedule",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "scheduleId",
+          "targetType",
+          "targetId",
+          "inScope",
+          "affected",
+          "changing",
+          "overridden",
+          "unchanged",
+          "sample"
+        ],
+        "type": "object"
+      },
+      "RetentionInfo_Output": {
+        "additionalProperties": false,
+        "properties": {
+          "awaitingTrigger": {
+            "type": "boolean"
+          },
+          "computedAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "dueAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "schedule": {
+            "additionalProperties": false,
+            "properties": {
+              "action": {
+                "$ref": "#/components/schemas/RetentionAction_Output"
+              },
+              "approvalRequired": {
+                "type": "boolean"
+              },
+              "code": {
+                "type": "string"
+              },
+              "id": {
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "period": {
+                "type": "string"
+              },
+              "trigger": {
+                "$ref": "#/components/schemas/RetentionTrigger_Output"
+              }
+            },
+            "required": [
+              "id",
+              "code",
+              "name",
+              "trigger",
+              "period",
+              "action",
+              "approvalRequired"
+            ],
+            "type": "object"
+          },
+          "source": {
+            "additionalProperties": false,
+            "description": "Where the schedule comes from: the document, a folder (inherited) or the template",
+            "properties": {
+              "id": {
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "type": "string"
+              },
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "type": {
+                "$ref": "#/components/schemas/RetentionTargetType_Output"
+              }
+            },
+            "required": [
+              "type",
+              "id",
+              "name"
+            ],
+            "type": "object"
+          },
+          "startAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null while the trigger has not happened yet"
+          }
+        },
+        "required": [
+          "schedule",
+          "source",
+          "startAt",
+          "dueAt",
+          "awaitingTrigger",
+          "computedAt"
+        ],
+        "type": "object"
+      },
+      "RetentionSchedulePage_Output": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/RetentionSchedule_Output"
+            },
+            "type": "array"
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "type": "object"
+      },
+      "RetentionSchedule_Output": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/RetentionAction_Output"
+          },
+          "approvalRequired": {
+            "type": "boolean"
+          },
+          "assignments": {
+            "additionalProperties": false,
+            "properties": {
+              "documents": {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              "folders": {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              "templates": {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "templates",
+              "folders",
+              "documents"
+            ],
+            "type": "object"
+          },
+          "code": {
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "period": {
+            "description": "ISO 8601, e.g. P7Y",
+            "type": "string"
+          },
+          "periodParts": {
+            "additionalProperties": false,
+            "properties": {
+              "days": {
+                "maximum": 99999,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "months": {
+                "maximum": 9999,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "years": {
+                "maximum": 999,
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "years",
+              "months",
+              "days"
+            ],
+            "type": "object"
+          },
+          "rowVersion": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "trigger": {
+            "$ref": "#/components/schemas/RetentionTrigger_Output"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "name",
+          "description",
+          "trigger",
+          "period",
+          "periodParts",
+          "action",
+          "approvalRequired",
+          "assignments",
+          "createdAt",
+          "updatedAt",
+          "rowVersion"
+        ],
+        "type": "object"
+      },
+      "RetentionTargetType": {
+        "enum": [
+          "template",
+          "folder",
+          "document"
+        ],
+        "type": "string"
+      },
+      "RetentionTargetType_Output": {
+        "enum": [
+          "template",
+          "folder",
+          "document"
+        ],
+        "type": "string"
+      },
+      "RetentionTrigger": {
+        "enum": [
+          "created",
+          "filed",
+          "declared",
+          "event"
+        ],
+        "type": "string"
+      },
+      "RetentionTrigger_Output": {
+        "enum": [
+          "created",
+          "filed",
+          "declared",
+          "event"
+        ],
+        "type": "string"
       },
       "ReviewCaptureRequest": {
         "properties": {
@@ -9393,6 +10863,9 @@
       },
       "SearchHitDocument": {
         "properties": {
+          "actions": {
+            "$ref": "#/components/schemas/DocumentActions"
+          },
           "createdAt": {
             "format": "date-time",
             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
@@ -9440,10 +10913,19 @@
           "folderPath": {
             "type": "string"
           },
+          "holds": {
+            "items": {
+              "$ref": "#/components/schemas/HoldRef"
+            },
+            "type": "array"
+          },
           "id": {
             "format": "uuid",
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
             "type": "string"
+          },
+          "isRecord": {
+            "type": "boolean"
           },
           "kind": {
             "enum": [
@@ -12021,6 +13503,30 @@
         },
         "type": "object"
       },
+      "UpdateLegalHold": {
+        "properties": {
+          "description": {
+            "anyOf": [
+              {
+                "maxLength": 4000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/HoldScope"
+          }
+        },
+        "type": "object"
+      },
       "UpdateMetadata": {
         "properties": {
           "values": {
@@ -12143,6 +13649,65 @@
         "required": [
           "inherit"
         ],
+        "type": "object"
+      },
+      "UpdateRetentionSchedule": {
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/RetentionAction"
+          },
+          "approvalRequired": {
+            "type": "boolean"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "period": {
+            "pattern": "^P(\\d{1,3}Y)?(\\d{1,4}M)?(\\d{1,5}D)?$",
+            "type": "string"
+          },
+          "periodParts": {
+            "properties": {
+              "days": {
+                "maximum": 99999,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "months": {
+                "maximum": 9999,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "years": {
+                "maximum": 999,
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "years",
+              "months",
+              "days"
+            ],
+            "type": "object"
+          },
+          "trigger": {
+            "$ref": "#/components/schemas/RetentionTrigger"
+          }
+        },
         "type": "object"
       },
       "UpdateRole": {
@@ -12692,6 +14257,31 @@
         "type": "object"
       },
       "UserSummary": {
+        "properties": {
+          "displayName": {
+            "type": "string"
+          },
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "displayName",
+          "email"
+        ],
+        "type": "object"
+      },
+      "UserSummary_Output": {
+        "additionalProperties": false,
         "properties": {
           "displayName": {
             "type": "string"
@@ -13840,7 +15430,7 @@
                 }
               }
             },
-            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT)"
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT, LEGAL_HOLD_ACTIVE + `holds`, RECORD_FROZEN)"
           }
         },
         "summary": "Create a named ACL (admin.acls)",
@@ -14003,7 +15593,7 @@
                 }
               }
             },
-            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT)"
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT, LEGAL_HOLD_ACTIVE + `holds`, RECORD_FROZEN)"
           },
           "412": {
             "content": {
@@ -14569,7 +16159,7 @@
                 }
               }
             },
-            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT)"
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT, LEGAL_HOLD_ACTIVE + `holds`, RECORD_FROZEN)"
           }
         },
         "summary": "Cancel a queued, running, in-review or failed job (admin.pipeline)",
@@ -14679,7 +16269,7 @@
                 }
               }
             },
-            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT)"
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT, LEGAL_HOLD_ACTIVE + `holds`, RECORD_FROZEN)"
           },
           "422": {
             "content": {
@@ -14689,7 +16279,7 @@
                 }
               }
             },
-            "description": "Unprocessable (IDEMPOTENCY_KEY_REUSED; METADATA_INVALID with errors[] = {path, field, code, message})"
+            "description": "Unprocessable (IDEMPOTENCY_KEY_REUSED; RECORD_RULE_FAILED; METADATA_INVALID with errors[] = {path, field, code, message})"
           }
         },
         "summary": "Retry a failed job from its failed stage or an earlier `fromStage` (admin.pipeline). Earlier stage outputs are reused (no re-normalize when retrying from ocr); only malware cannot be retried",
@@ -15178,7 +16768,7 @@
                 }
               }
             },
-            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT)"
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT, LEGAL_HOLD_ACTIVE + `holds`, RECORD_FROZEN)"
           }
         },
         "summary": "Create a watched folder, S3 inbox or mailbox source",
@@ -15396,7 +16986,7 @@
                 }
               }
             },
-            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT)"
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT, LEGAL_HOLD_ACTIVE + `holds`, RECORD_FROZEN)"
           }
         },
         "summary": "Change a capture source (the kind is fixed; `secret: null` removes the stored secret)",
@@ -15693,7 +17283,7 @@
                 }
               }
             },
-            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT)"
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT, LEGAL_HOLD_ACTIVE + `holds`, RECORD_FROZEN)"
           },
           "412": {
             "content": {
@@ -15874,7 +17464,7 @@
                 }
               }
             },
-            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT)"
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT, LEGAL_HOLD_ACTIVE + `holds`, RECORD_FROZEN)"
           },
           "412": {
             "content": {
@@ -16057,7 +17647,7 @@
                 }
               }
             },
-            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT)"
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT, LEGAL_HOLD_ACTIVE + `holds`, RECORD_FROZEN)"
           },
           "412": {
             "content": {
@@ -16363,7 +17953,7 @@
                 }
               }
             },
-            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT)"
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT, LEGAL_HOLD_ACTIVE + `holds`, RECORD_FROZEN)"
           },
           "422": {
             "content": {
@@ -16373,7 +17963,7 @@
                 }
               }
             },
-            "description": "Unprocessable (IDEMPOTENCY_KEY_REUSED; METADATA_INVALID with errors[] = {path, field, code, message})"
+            "description": "Unprocessable (IDEMPOTENCY_KEY_REUSED; RECORD_RULE_FAILED; METADATA_INVALID with errors[] = {path, field, code, message})"
           }
         },
         "summary": "Add an annotation to the current version (ANNOTATE; redaction marks need REDACT and are stored pending with a reason code). 409 VERSION_NOT_CURRENT for an older version",
@@ -16459,7 +18049,7 @@
                 }
               }
             },
-            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT)"
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT, LEGAL_HOLD_ACTIVE + `holds`, RECORD_FROZEN)"
           }
         },
         "summary": "Delete an annotation (same rules as PATCH; applied redactions cannot be deleted)",
@@ -16650,7 +18240,7 @@
                 }
               }
             },
-            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT)"
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT, LEGAL_HOLD_ACTIVE + `holds`, RECORD_FROZEN)"
           },
           "412": {
             "content": {
@@ -16874,7 +18464,7 @@
                 }
               }
             },
-            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT)"
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT, LEGAL_HOLD_ACTIVE + `holds`, RECORD_FROZEN)"
           },
           "412": {
             "content": {
@@ -16894,7 +18484,7 @@
                 }
               }
             },
-            "description": "Unprocessable (IDEMPOTENCY_KEY_REUSED; METADATA_INVALID with errors[] = {path, field, code, message})"
+            "description": "Unprocessable (IDEMPOTENCY_KEY_REUSED; RECORD_RULE_FAILED; METADATA_INVALID with errors[] = {path, field, code, message})"
           },
           "428": {
             "content": {
@@ -17002,7 +18592,7 @@
                 }
               }
             },
-            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT)"
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT, LEGAL_HOLD_ACTIVE + `holds`, RECORD_FROZEN)"
           }
         },
         "summary": "Cancel a checkout (holder), or break it with ?force=true (MANAGE_ACL). No lock → 204 as well",
@@ -17083,7 +18673,7 @@
                 }
               }
             },
-            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT)"
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT, LEGAL_HOLD_ACTIVE + `holds`, RECORD_FROZEN)"
           }
         },
         "summary": "Check out (lock) a document (EDIT_CONTENT); 409 DOCUMENT_LOCKED with `lock` (the holder)",
@@ -17312,6 +18902,118 @@
         "summary": "Original file. disposition=inline (READ_CONTENT): streamed with HTTP Range support for pdf.js (200/206/416). disposition=attachment (DOWNLOAD, the default): 302 to a 60 s presigned URL. Both are audited.",
         "tags": [
           "content"
+        ]
+      }
+    },
+    "/api/v1/documents/{id}/declare-record": {
+      "post": {
+        "operationId": "declareRecord",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "ETag of the document, W/\"<rowVersion>\"; checked when sent",
+            "in": "header",
+            "name": "If-Match",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeclareRecordDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Document"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid request (VALIDATION_FAILED)"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not authenticated (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden (ACL_DENIED, FORBIDDEN, CSRF_TOKEN_INVALID, TENANT_SUSPENDED)"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not found, or no READ_META right (NOT_FOUND, TENANT_NOT_FOUND)"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT, LEGAL_HOLD_ACTIVE + `holds`, RECORD_FROZEN)"
+          },
+          "412": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "ETag mismatch (VERSION_CONFLICT)"
+          }
+        },
+        "summary": "Declare the document a record (manageRecords): status active -> retained. Content and metadata are frozen (409 RECORD_FROZEN on check-out, check-in, new version, restore version, edit, rename, move, tags, links, redaction, delete). There is no undeclare. Idempotent",
+        "tags": [
+          "records"
         ]
       }
     },
@@ -17557,7 +19259,7 @@
                 }
               }
             },
-            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT)"
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT, LEGAL_HOLD_ACTIVE + `holds`, RECORD_FROZEN)"
           }
         },
         "summary": "Link to another document (EDIT_META here, READ_META on the target; 404 when it is hidden)",
@@ -17643,7 +19345,7 @@
                 }
               }
             },
-            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT)"
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT, LEGAL_HOLD_ACTIVE + `holds`, RECORD_FROZEN)"
           }
         },
         "summary": "Remove a link of this document (EDIT_META; its other end must be readable)",
@@ -17806,7 +19508,7 @@
                 }
               }
             },
-            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT)"
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT, LEGAL_HOLD_ACTIVE + `holds`, RECORD_FROZEN)"
           },
           "412": {
             "content": {
@@ -17826,7 +19528,7 @@
                 }
               }
             },
-            "description": "Unprocessable (IDEMPOTENCY_KEY_REUSED; METADATA_INVALID with errors[] = {path, field, code, message})"
+            "description": "Unprocessable (IDEMPOTENCY_KEY_REUSED; RECORD_RULE_FAILED; METADATA_INVALID with errors[] = {path, field, code, message})"
           },
           "428": {
             "content": {
@@ -18022,7 +19724,7 @@
                 }
               }
             },
-            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT)"
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT, LEGAL_HOLD_ACTIVE + `holds`, RECORD_FROZEN)"
           },
           "412": {
             "content": {
@@ -18312,6 +20014,59 @@
         "summary": "Text and word boxes of a page (normalised 0..1 to the displayed page, origin top-left). Text layer today (source=text_layer), OCR later. 503 while the document has no pages yet",
         "tags": [
           "content"
+        ]
+      }
+    },
+    "/api/v1/documents/{id}/records": {
+      "get": {
+        "operationId": "getDocumentRecords",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentRecords_Output"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not authenticated (UNAUTHENTICATED)"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not found, or no READ_META right (NOT_FOUND, TENANT_NOT_FOUND)"
+          }
+        },
+        "summary": "Records tab: effective retention schedule and where it comes from, start and due dates, record state, active holds, per-action guards, and whether the caller can declare / assign",
+        "tags": [
+          "records"
         ]
       }
     },
@@ -18702,7 +20457,7 @@
                 }
               }
             },
-            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT)"
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT, LEGAL_HOLD_ACTIVE + `holds`, RECORD_FROZEN)"
           }
         },
         "summary": "Restore a document from the trash to its previous status (DELETE)",
@@ -18795,7 +20550,7 @@
                 }
               }
             },
-            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT)"
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT, LEGAL_HOLD_ACTIVE + `holds`, RECORD_FROZEN)"
           }
         },
         "summary": "Replace the tags (names; unknown names are created) (EDIT_META)",
@@ -18897,7 +20652,7 @@
                 }
               }
             },
-            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT)"
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT, LEGAL_HOLD_ACTIVE + `holds`, RECORD_FROZEN)"
           },
           "412": {
             "content": {
@@ -18917,7 +20672,7 @@
                 }
               }
             },
-            "description": "Unprocessable (IDEMPOTENCY_KEY_REUSED; METADATA_INVALID with errors[] = {path, field, code, message})"
+            "description": "Unprocessable (IDEMPOTENCY_KEY_REUSED; RECORD_RULE_FAILED; METADATA_INVALID with errors[] = {path, field, code, message})"
           },
           "428": {
             "content": {
@@ -19460,7 +21215,7 @@
                 }
               }
             },
-            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT)"
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT, LEGAL_HOLD_ACTIVE + `holds`, RECORD_FROZEN)"
           },
           "422": {
             "content": {
@@ -19470,7 +21225,7 @@
                 }
               }
             },
-            "description": "Unprocessable (IDEMPOTENCY_KEY_REUSED; METADATA_INVALID with errors[] = {path, field, code, message})"
+            "description": "Unprocessable (IDEMPOTENCY_KEY_REUSED; RECORD_RULE_FAILED; METADATA_INVALID with errors[] = {path, field, code, message})"
           },
           "503": {
             "content": {
@@ -19602,7 +21357,7 @@
                 }
               }
             },
-            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT)"
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT, LEGAL_HOLD_ACTIVE + `holds`, RECORD_FROZEN)"
           },
           "412": {
             "content": {
@@ -19622,7 +21377,7 @@
                 }
               }
             },
-            "description": "Unprocessable (IDEMPOTENCY_KEY_REUSED; METADATA_INVALID with errors[] = {path, field, code, message})"
+            "description": "Unprocessable (IDEMPOTENCY_KEY_REUSED; RECORD_RULE_FAILED; METADATA_INVALID with errors[] = {path, field, code, message})"
           },
           "428": {
             "content": {
@@ -19748,7 +21503,7 @@
                 }
               }
             },
-            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT)"
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT, LEGAL_HOLD_ACTIVE + `holds`, RECORD_FROZEN)"
           },
           "503": {
             "content": {
@@ -19902,7 +21657,7 @@
                 }
               }
             },
-            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT)"
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT, LEGAL_HOLD_ACTIVE + `holds`, RECORD_FROZEN)"
           },
           "422": {
             "content": {
@@ -19912,7 +21667,7 @@
                 }
               }
             },
-            "description": "Unprocessable (IDEMPOTENCY_KEY_REUSED; METADATA_INVALID with errors[] = {path, field, code, message})"
+            "description": "Unprocessable (IDEMPOTENCY_KEY_REUSED; RECORD_RULE_FAILED; METADATA_INVALID with errors[] = {path, field, code, message})"
           }
         },
         "summary": "Start an enabled workflow on a filed or active document (START_WORKFLOW). The document becomes `in_workflow`. 409 WORKFLOW_RUNNING, 422 WORKFLOW_NOT_STARTABLE / WORKFLOW_DEFINITION_DISABLED / WORKFLOW_ASSIGNEE_UNRESOLVED",
@@ -19994,7 +21749,7 @@
                 }
               }
             },
-            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT)"
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT, LEGAL_HOLD_ACTIVE + `holds`, RECORD_FROZEN)"
           }
         },
         "summary": "Create a folder (CREATE on the parent); 409 NAME_CONFLICT",
@@ -20121,7 +21876,7 @@
                 }
               }
             },
-            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT)"
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT, LEGAL_HOLD_ACTIVE + `holds`, RECORD_FROZEN)"
           },
           "412": {
             "content": {
@@ -20302,7 +22057,7 @@
                 }
               }
             },
-            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT)"
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT, LEGAL_HOLD_ACTIVE + `holds`, RECORD_FROZEN)"
           },
           "412": {
             "content": {
@@ -20485,7 +22240,7 @@
                 }
               }
             },
-            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT)"
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT, LEGAL_HOLD_ACTIVE + `holds`, RECORD_FROZEN)"
           },
           "412": {
             "content": {
@@ -20788,7 +22543,7 @@
                 }
               }
             },
-            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT)"
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT, LEGAL_HOLD_ACTIVE + `holds`, RECORD_FROZEN)"
           },
           "412": {
             "content": {
@@ -20891,7 +22646,7 @@
                 }
               }
             },
-            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT)"
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT, LEGAL_HOLD_ACTIVE + `holds`, RECORD_FROZEN)"
           }
         },
         "summary": "Restore a folder from the trash (DELETE); its parent must be live",
@@ -21044,7 +22799,7 @@
                 }
               }
             },
-            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT)"
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT, LEGAL_HOLD_ACTIVE + `holds`, RECORD_FROZEN)"
           }
         },
         "summary": "Create a local group (admin.users)",
@@ -21120,7 +22875,7 @@
                 }
               }
             },
-            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT)"
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT, LEGAL_HOLD_ACTIVE + `holds`, RECORD_FROZEN)"
           }
         },
         "summary": "Delete a local group and its ACL entries (admin.users)",
@@ -21282,7 +23037,7 @@
                 }
               }
             },
-            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT)"
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT, LEGAL_HOLD_ACTIVE + `holds`, RECORD_FROZEN)"
           }
         },
         "summary": "Rename or describe a local group (admin.users; IdP groups are read-only)",
@@ -21375,7 +23130,7 @@
                 }
               }
             },
-            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT)"
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT, LEGAL_HOLD_ACTIVE + `holds`, RECORD_FROZEN)"
           }
         },
         "summary": "Replace the members of a local group (admin.users)",
@@ -21631,7 +23386,7 @@
                 }
               }
             },
-            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT)"
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT, LEGAL_HOLD_ACTIVE + `holds`, RECORD_FROZEN)"
           },
           "410": {
             "content": {
@@ -21661,7 +23416,7 @@
                 }
               }
             },
-            "description": "Unprocessable (IDEMPOTENCY_KEY_REUSED; METADATA_INVALID with errors[] = {path, field, code, message})"
+            "description": "Unprocessable (IDEMPOTENCY_KEY_REUSED; RECORD_RULE_FAILED; METADATA_INVALID with errors[] = {path, field, code, message})"
           }
         },
         "summary": "Create an ingest job from a completed upload (JSON), or from one small file (multipart, < 20 MB)",
@@ -21877,7 +23632,7 @@
                 }
               }
             },
-            "description": "Unprocessable (IDEMPOTENCY_KEY_REUSED; METADATA_INVALID with errors[] = {path, field, code, message})"
+            "description": "Unprocessable (IDEMPOTENCY_KEY_REUSED; RECORD_RULE_FAILED; METADATA_INVALID with errors[] = {path, field, code, message})"
           }
         },
         "summary": "Bulk import from a CSV manifest (file, folder, template, then one column per field) and a ZIP `archive` or an inbox `s3Prefix`. `dryRun=true` answers 200 with the row errors by CSV line (\"row 57: unknown template 'Invoce'\") and creates nothing. Otherwise all rows are valid (400 VALIDATION_FAILED lists the bad ones) and one batch with one ingest job per row is created (202). Idempotency-Key required unless dryRun",
@@ -22184,7 +23939,7 @@
                 }
               }
             },
-            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT)"
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT, LEGAL_HOLD_ACTIVE + `holds`, RECORD_FROZEN)"
           }
         },
         "summary": "Cancel a queued, running, in-review or failed job (a cancelled job is returned as is)",
@@ -22285,7 +24040,7 @@
                 }
               }
             },
-            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT)"
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT, LEGAL_HOLD_ACTIVE + `holds`, RECORD_FROZEN)"
           },
           "422": {
             "content": {
@@ -22295,12 +24050,630 @@
                 }
               }
             },
-            "description": "Unprocessable (IDEMPOTENCY_KEY_REUSED; METADATA_INVALID with errors[] = {path, field, code, message})"
+            "description": "Unprocessable (IDEMPOTENCY_KEY_REUSED; RECORD_RULE_FAILED; METADATA_INVALID with errors[] = {path, field, code, message})"
           }
         },
         "summary": "Retry a failed job from the stage that failed (or an earlier fromStage). Only when the job is retryable; never for malware",
         "tags": [
           "ingest"
+        ]
+      }
+    },
+    "/api/v1/legal-holds": {
+      "get": {
+        "operationId": "listLegalHolds",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "maxLength": 512,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "enum": [
+                "active",
+                "released"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LegalHoldPage_Output"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid request (VALIDATION_FAILED)"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not authenticated (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden (ACL_DENIED, FORBIDDEN, CSRF_TOKEN_INVALID, TENANT_SUSPENDED)"
+          }
+        },
+        "summary": "Legal holds, newest first (`status` filters), with their held-document counts",
+        "tags": [
+          "records"
+        ]
+      },
+      "post": {
+        "operationId": "createLegalHold",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateLegalHold"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LegalHold_Output"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid request (VALIDATION_FAILED)"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not authenticated (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden (ACL_DENIED, FORBIDDEN, CSRF_TOKEN_INVALID, TENANT_SUSPENDED)"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT, LEGAL_HOLD_ACTIVE + `holds`, RECORD_FROZEN)"
+          }
+        },
+        "summary": "Create a hold with a scope of folders (recursive), saved searches and explicit documents; the covered documents are materialised at once (itemCount). 400 VALIDATION_FAILED for unknown scope items, 409 NAME_CONFLICT for an active hold of the same name",
+        "tags": [
+          "records"
+        ]
+      }
+    },
+    "/api/v1/legal-holds/{id}": {
+      "get": {
+        "operationId": "getLegalHold",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LegalHold_Output"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not authenticated (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden (ACL_DENIED, FORBIDDEN, CSRF_TOKEN_INVALID, TENANT_SUSPENDED)"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not found, or no READ_META right (NOT_FOUND, TENANT_NOT_FOUND)"
+          }
+        },
+        "summary": "One hold with its scope (and labels for the scope builder) and held-document count",
+        "tags": [
+          "records"
+        ]
+      },
+      "patch": {
+        "operationId": "updateLegalHold",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "ETag of the hold, W/\"<rowVersion>\"",
+            "in": "header",
+            "name": "If-Match",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateLegalHold"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LegalHold_Output"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid request (VALIDATION_FAILED)"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not authenticated (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden (ACL_DENIED, FORBIDDEN, CSRF_TOKEN_INVALID, TENANT_SUSPENDED)"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not found, or no READ_META right (NOT_FOUND, TENANT_NOT_FOUND)"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT, LEGAL_HOLD_ACTIVE + `holds`, RECORD_FROZEN)"
+          },
+          "412": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "ETag mismatch (VERSION_CONFLICT)"
+          },
+          "428": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "If-Match required (PRECONDITION_REQUIRED)"
+          }
+        },
+        "summary": "Rename, describe or change the scope of an active hold (If-Match); a scope change re-materialises the items",
+        "tags": [
+          "records"
+        ]
+      }
+    },
+    "/api/v1/legal-holds/{id}/items": {
+      "get": {
+        "operationId": "listHeldItems",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "maxLength": 512,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HeldItemPage_Output"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid request (VALIDATION_FAILED)"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not authenticated (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden (ACL_DENIED, FORBIDDEN, CSRF_TOKEN_INVALID, TENANT_SUSPENDED)"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not found, or no READ_META right (NOT_FOUND, TENANT_NOT_FOUND)"
+          }
+        },
+        "summary": "Documents under the hold that the caller may read, newest first; `total` counts all, `hidden` those the caller cannot read",
+        "tags": [
+          "records"
+        ]
+      }
+    },
+    "/api/v1/legal-holds/{id}/reconcile": {
+      "post": {
+        "operationId": "reconcileLegalHold",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReconcileAccepted_Output"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not authenticated (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden (ACL_DENIED, FORBIDDEN, CSRF_TOKEN_INVALID, TENANT_SUSPENDED)"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not found, or no READ_META right (NOT_FOUND, TENANT_NOT_FOUND)"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT, LEGAL_HOLD_ACTIVE + `holds`, RECORD_FROZEN)"
+          }
+        },
+        "summary": "Re-materialise the hold now (adds documents that entered the scope, e.g. new matches of a saved search; never removes)",
+        "tags": [
+          "records"
+        ]
+      }
+    },
+    "/api/v1/legal-holds/{id}/release": {
+      "post": {
+        "operationId": "releaseLegalHold",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "ETag of the hold, W/\"<rowVersion>\"",
+            "in": "header",
+            "name": "If-Match",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReleaseLegalHold"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LegalHold_Output"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid request (VALIDATION_FAILED)"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not authenticated (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden (ACL_DENIED, FORBIDDEN, CSRF_TOKEN_INVALID, TENANT_SUSPENDED)"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not found, or no READ_META right (NOT_FOUND, TENANT_NOT_FOUND)"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT, LEGAL_HOLD_ACTIVE + `holds`, RECORD_FROZEN)"
+          },
+          "412": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "ETag mismatch (VERSION_CONFLICT)"
+          }
+        },
+        "summary": "Release the hold with a reason (audited). Documents covered by no other active hold can be deleted again",
+        "tags": [
+          "records"
         ]
       }
     },
@@ -23085,6 +25458,718 @@
         ]
       }
     },
+    "/api/v1/retention-schedules": {
+      "get": {
+        "operationId": "listRetentionSchedules",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "maxLength": 512,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "maxLength": 100,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RetentionSchedulePage_Output"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid request (VALIDATION_FAILED)"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not authenticated (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden (ACL_DENIED, FORBIDDEN, CSRF_TOKEN_INVALID, TENANT_SUSPENDED)"
+          }
+        },
+        "summary": "Retention schedules by code (records.manage), with their assignment counts",
+        "tags": [
+          "records"
+        ]
+      },
+      "post": {
+        "operationId": "createRetentionSchedule",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateRetentionSchedule"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RetentionSchedule_Output"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid request (VALIDATION_FAILED)"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not authenticated (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden (ACL_DENIED, FORBIDDEN, CSRF_TOKEN_INVALID, TENANT_SUSPENDED)"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT, LEGAL_HOLD_ACTIVE + `holds`, RECORD_FROZEN)"
+          }
+        },
+        "summary": "Create a schedule: code (unique, e.g. INV-7Y), trigger created|filed|declared|event, ISO 8601 period (years/months/days), action destroy|review|transfer, approvalRequired",
+        "tags": [
+          "records"
+        ]
+      }
+    },
+    "/api/v1/retention-schedules/{id}": {
+      "delete": {
+        "operationId": "deleteRetentionSchedule",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not authenticated (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden (ACL_DENIED, FORBIDDEN, CSRF_TOKEN_INVALID, TENANT_SUSPENDED)"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not found, or no READ_META right (NOT_FOUND, TENANT_NOT_FOUND)"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT, LEGAL_HOLD_ACTIVE + `holds`, RECORD_FROZEN)"
+          }
+        },
+        "summary": "Delete a schedule that has no assignment (409 CONFLICT with the assignment counts otherwise)",
+        "tags": [
+          "records"
+        ]
+      },
+      "get": {
+        "operationId": "getRetentionSchedule",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RetentionSchedule_Output"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not authenticated (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden (ACL_DENIED, FORBIDDEN, CSRF_TOKEN_INVALID, TENANT_SUSPENDED)"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not found, or no READ_META right (NOT_FOUND, TENANT_NOT_FOUND)"
+          }
+        },
+        "summary": "One schedule (records.manage)",
+        "tags": [
+          "records"
+        ]
+      },
+      "patch": {
+        "operationId": "updateRetentionSchedule",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "ETag of the schedule, W/\"<rowVersion>\"",
+            "in": "header",
+            "name": "If-Match",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateRetentionSchedule"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RetentionSchedule_Output"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid request (VALIDATION_FAILED)"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not authenticated (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden (ACL_DENIED, FORBIDDEN, CSRF_TOKEN_INVALID, TENANT_SUSPENDED)"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not found, or no READ_META right (NOT_FOUND, TENANT_NOT_FOUND)"
+          },
+          "412": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "ETag mismatch (VERSION_CONFLICT)"
+          },
+          "428": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "If-Match required (PRECONDITION_REQUIRED)"
+          }
+        },
+        "summary": "Change name, description, trigger, period, action or approvalRequired (If-Match). A trigger or period change recomputes the due dates of every document on the schedule",
+        "tags": [
+          "records"
+        ]
+      }
+    },
+    "/api/v1/retention-schedules/{id}/assignments": {
+      "get": {
+        "operationId": "listRetentionAssignments",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RetentionAssignmentList_Output"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not authenticated (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden (ACL_DENIED, FORBIDDEN, CSRF_TOKEN_INVALID, TENANT_SUSPENDED)"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not found, or no READ_META right (NOT_FOUND, TENANT_NOT_FOUND)"
+          }
+        },
+        "summary": "Where the schedule is assigned: templates, folders and documents",
+        "tags": [
+          "records"
+        ]
+      },
+      "post": {
+        "operationId": "assignRetentionSchedule",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssignRetention"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssignRetentionResult_Output"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid request (VALIDATION_FAILED)"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not authenticated (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden (ACL_DENIED, FORBIDDEN, CSRF_TOKEN_INVALID, TENANT_SUSPENDED)"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not found, or no READ_META right (NOT_FOUND, TENANT_NOT_FOUND)"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable (IDEMPOTENCY_KEY_REUSED; RECORD_RULE_FAILED; METADATA_INVALID with errors[] = {path, field, code, message})"
+          }
+        },
+        "summary": "Assign the schedule to a template, a folder (inherited by its subtree) or a document, replacing that target's current schedule. Recomputes the affected documents (inline up to 2000, else queued: recomputeQueued)",
+        "tags": [
+          "records"
+        ]
+      }
+    },
+    "/api/v1/retention-schedules/{id}/assignments/{targetType}/{targetId}": {
+      "delete": {
+        "operationId": "unassignRetentionSchedule",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "targetType",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/RetentionTargetType"
+            }
+          },
+          {
+            "in": "path",
+            "name": "targetId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Unassigned"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid request (VALIDATION_FAILED)"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not authenticated (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden (ACL_DENIED, FORBIDDEN, CSRF_TOKEN_INVALID, TENANT_SUSPENDED)"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not found, or no READ_META right (NOT_FOUND, TENANT_NOT_FOUND)"
+          }
+        },
+        "summary": "Remove an assignment; the affected documents are recomputed (they may fall back to a folder or template schedule)",
+        "tags": [
+          "records"
+        ]
+      }
+    },
+    "/api/v1/retention-schedules/{id}/impact": {
+      "post": {
+        "operationId": "previewRetentionImpact",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssignRetention"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RetentionImpact_Output"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid request (VALIDATION_FAILED)"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not authenticated (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden (ACL_DENIED, FORBIDDEN, CSRF_TOKEN_INVALID, TENANT_SUSPENDED)"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not found, or no READ_META right (NOT_FOUND, TENANT_NOT_FOUND)"
+          }
+        },
+        "summary": "Dry run of an assignment: documents in scope, how many would get this schedule (affected), how many change schedule, how many keep a nearer assignment (overridden), and a sample of 10. Nothing is written",
+        "tags": [
+          "records"
+        ]
+      }
+    },
     "/api/v1/review-items": {
       "get": {
         "operationId": "listReviewItems",
@@ -23380,7 +26465,7 @@
                 }
               }
             },
-            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT)"
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT, LEGAL_HOLD_ACTIVE + `holds`, RECORD_FROZEN)"
           },
           "412": {
             "content": {
@@ -23400,7 +26485,7 @@
                 }
               }
             },
-            "description": "Unprocessable (IDEMPOTENCY_KEY_REUSED; METADATA_INVALID with errors[] = {path, field, code, message})"
+            "description": "Unprocessable (IDEMPOTENCY_KEY_REUSED; RECORD_RULE_FAILED; METADATA_INVALID with errors[] = {path, field, code, message})"
           }
         },
         "summary": "Save the reviewer work in progress (template and values by field key); needs your claim, which it renews",
@@ -23493,7 +26578,7 @@
                 }
               }
             },
-            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT)"
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT, LEGAL_HOLD_ACTIVE + `holds`, RECORD_FROZEN)"
           }
         },
         "summary": "Click-to-capture: the word under a point (x, y) or the words inside a box (x, y, w, h) of a page, typed for a field. Coordinates are 0..1 of the page, top-left origin, like the OCR word boxes. Nothing is saved: put the value in the draft",
@@ -23566,7 +26651,7 @@
                 }
               }
             },
-            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT)"
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT, LEGAL_HOLD_ACTIVE + `holds`, RECORD_FROZEN)"
           }
         },
         "summary": "Claim an item for 15 minutes, or renew your own claim; 409 REVIEW_CLAIMED while another reviewer holds it",
@@ -23659,7 +26744,7 @@
                 }
               }
             },
-            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT)"
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT, LEGAL_HOLD_ACTIVE + `holds`, RECORD_FROZEN)"
           }
         },
         "summary": "Choose another template: the proposal is extracted again from the page words and the draft is cleared",
@@ -23752,7 +26837,7 @@
                 }
               }
             },
-            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT)"
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT, LEGAL_HOLD_ACTIVE + `holds`, RECORD_FROZEN)"
           }
         },
         "summary": "Reject: the ingest job is cancelled and the document is marked failed (REVIEW_REJECTED); the original is kept",
@@ -23825,7 +26910,7 @@
                 }
               }
             },
-            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT)"
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT, LEGAL_HOLD_ACTIVE + `holds`, RECORD_FROZEN)"
           }
         },
         "summary": "Give up your claim",
@@ -23918,7 +27003,7 @@
                 }
               }
             },
-            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT)"
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT, LEGAL_HOLD_ACTIVE + `holds`, RECORD_FROZEN)"
           },
           "422": {
             "content": {
@@ -23928,7 +27013,7 @@
                 }
               }
             },
-            "description": "Unprocessable (IDEMPOTENCY_KEY_REUSED; METADATA_INVALID with errors[] = {path, field, code, message})"
+            "description": "Unprocessable (IDEMPOTENCY_KEY_REUSED; RECORD_RULE_FAILED; METADATA_INVALID with errors[] = {path, field, code, message})"
           }
         },
         "summary": "Resolve: the values (body over draft over proposal) are checked, then the job resumes at validate and files the document. 422 METADATA_INVALID lists the fields that still fail",
@@ -24040,7 +27125,7 @@
                 }
               }
             },
-            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT)"
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT, LEGAL_HOLD_ACTIVE + `holds`, RECORD_FROZEN)"
           }
         },
         "summary": "Create a custom role (admin.roles)",
@@ -24116,7 +27201,7 @@
                 }
               }
             },
-            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT)"
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT, LEGAL_HOLD_ACTIVE + `holds`, RECORD_FROZEN)"
           }
         },
         "summary": "Delete a custom role and its ACL entries (admin.roles; system roles: 409)",
@@ -24287,7 +27372,7 @@
                 }
               }
             },
-            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT)"
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT, LEGAL_HOLD_ACTIVE + `holds`, RECORD_FROZEN)"
           },
           "412": {
             "content": {
@@ -24414,7 +27499,7 @@
                 }
               }
             },
-            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT)"
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT, LEGAL_HOLD_ACTIVE + `holds`, RECORD_FROZEN)"
           }
         },
         "summary": "Save a search (name unique per owner), optionally shared with users and groups",
@@ -24641,7 +27726,7 @@
                 }
               }
             },
-            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT)"
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT, LEGAL_HOLD_ACTIVE + `holds`, RECORD_FROZEN)"
           },
           "412": {
             "content": {
@@ -25117,7 +28202,7 @@
                 }
               }
             },
-            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT)"
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT, LEGAL_HOLD_ACTIVE + `holds`, RECORD_FROZEN)"
           }
         },
         "summary": "Add a stamp (admin.stamps). 409 NAME_CONFLICT when the label exists (case-insensitive)",
@@ -25283,7 +28368,7 @@
                 }
               }
             },
-            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT)"
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT, LEGAL_HOLD_ACTIVE + `holds`, RECORD_FROZEN)"
           },
           "412": {
             "content": {
@@ -25747,7 +28832,7 @@
                 }
               }
             },
-            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT)"
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT, LEGAL_HOLD_ACTIVE + `holds`, RECORD_FROZEN)"
           },
           "412": {
             "content": {
@@ -25932,7 +29017,7 @@
                 }
               }
             },
-            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT)"
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT, LEGAL_HOLD_ACTIVE + `holds`, RECORD_FROZEN)"
           },
           "412": {
             "content": {
@@ -25952,7 +29037,7 @@
                 }
               }
             },
-            "description": "Unprocessable (IDEMPOTENCY_KEY_REUSED; METADATA_INVALID with errors[] = {path, field, code, message})"
+            "description": "Unprocessable (IDEMPOTENCY_KEY_REUSED; RECORD_RULE_FAILED; METADATA_INVALID with errors[] = {path, field, code, message})"
           }
         },
         "summary": "Complete the task with one of its outcomes (see `outcomes`); the instance advances in the same transaction. 422 COMMENT_REQUIRED when the outcome needs a comment, 403 TASK_NOT_ELIGIBLE, 409 TASK_CLAIMED / TASK_CLOSED",
@@ -26054,7 +29139,7 @@
                 }
               }
             },
-            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT)"
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT, LEGAL_HOLD_ACTIVE + `holds`, RECORD_FROZEN)"
           },
           "412": {
             "content": {
@@ -26074,7 +29159,7 @@
                 }
               }
             },
-            "description": "Unprocessable (IDEMPOTENCY_KEY_REUSED; METADATA_INVALID with errors[] = {path, field, code, message})"
+            "description": "Unprocessable (IDEMPOTENCY_KEY_REUSED; RECORD_RULE_FAILED; METADATA_INVALID with errors[] = {path, field, code, message})"
           }
         },
         "summary": "Hand an open task to another user: an assignee or escalation target (not while someone else holds the claim), or admin.workflows. The target must be an active user other than the current assignee (400 unknown user, 422 DELEGATE_NOT_ELIGIBLE). They are notified and get read access to the document until the task closes. Answers with the Task (the caller may lose access to the document)",
@@ -26156,7 +29241,7 @@
                 }
               }
             },
-            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT)"
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT, LEGAL_HOLD_ACTIVE + `holds`, RECORD_FROZEN)"
           },
           "412": {
             "content": {
@@ -26335,7 +29420,7 @@
                 }
               }
             },
-            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT)"
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT, LEGAL_HOLD_ACTIVE + `holds`, RECORD_FROZEN)"
           }
         },
         "summary": "Create a template, optionally with its fields (admin.templates)",
@@ -26420,7 +29505,7 @@
                 }
               }
             },
-            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT)"
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT, LEGAL_HOLD_ACTIVE + `holds`, RECORD_FROZEN)"
           },
           "412": {
             "content": {
@@ -26601,7 +29686,7 @@
                 }
               }
             },
-            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT)"
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT, LEGAL_HOLD_ACTIVE + `holds`, RECORD_FROZEN)"
           },
           "412": {
             "content": {
@@ -26723,7 +29808,7 @@
                 }
               }
             },
-            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT)"
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT, LEGAL_HOLD_ACTIVE + `holds`, RECORD_FROZEN)"
           },
           "412": {
             "content": {
@@ -26845,7 +29930,7 @@
                 }
               }
             },
-            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT)"
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT, LEGAL_HOLD_ACTIVE + `holds`, RECORD_FROZEN)"
           },
           "412": {
             "content": {
@@ -26975,7 +30060,7 @@
                 }
               }
             },
-            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT)"
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT, LEGAL_HOLD_ACTIVE + `holds`, RECORD_FROZEN)"
           },
           "412": {
             "content": {
@@ -27209,7 +30294,7 @@
                 }
               }
             },
-            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT)"
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT, LEGAL_HOLD_ACTIVE + `holds`, RECORD_FROZEN)"
           },
           "422": {
             "content": {
@@ -27219,7 +30304,7 @@
                 }
               }
             },
-            "description": "Unprocessable (IDEMPOTENCY_KEY_REUSED; METADATA_INVALID with errors[] = {path, field, code, message})"
+            "description": "Unprocessable (IDEMPOTENCY_KEY_REUSED; RECORD_RULE_FAILED; METADATA_INVALID with errors[] = {path, field, code, message})"
           }
         },
         "summary": "Add an OIDC or SAML identity provider through the Keycloak Admin API: the workspace sign-in then offers \"Sign in with <name>\" (admin.tenant). 409 when the alias exists; 422 IDP_UNREACHABLE when discovery or metadata fails",
@@ -27486,7 +30571,7 @@
                 }
               }
             },
-            "description": "Unprocessable (IDEMPOTENCY_KEY_REUSED; METADATA_INVALID with errors[] = {path, field, code, message})"
+            "description": "Unprocessable (IDEMPOTENCY_KEY_REUSED; RECORD_RULE_FAILED; METADATA_INVALID with errors[] = {path, field, code, message})"
           }
         },
         "summary": "Change name, enabled flag, `managesUsers` or configuration (the client secret is kept when omitted) (admin.tenant)",
@@ -27898,7 +30983,7 @@
                 }
               }
             },
-            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT)"
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT, LEGAL_HOLD_ACTIVE + `holds`, RECORD_FROZEN)"
           }
         },
         "summary": "Approve a request for a time-box (5 minutes to 7 days): the operator may then read the workspace, read-only (admin.tenant)",
@@ -27971,7 +31056,7 @@
                 }
               }
             },
-            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT)"
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT, LEGAL_HOLD_ACTIVE + `holds`, RECORD_FROZEN)"
           }
         },
         "summary": "Deny a request (admin.tenant)",
@@ -28044,7 +31129,7 @@
                 }
               }
             },
-            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT)"
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT, LEGAL_HOLD_ACTIVE + `holds`, RECORD_FROZEN)"
           }
         },
         "summary": "End an approved session early (admin.tenant)",
@@ -28177,7 +31262,7 @@
                 }
               }
             },
-            "description": "Unprocessable (IDEMPOTENCY_KEY_REUSED; METADATA_INVALID with errors[] = {path, field, code, message})"
+            "description": "Unprocessable (IDEMPOTENCY_KEY_REUSED; RECORD_RULE_FAILED; METADATA_INVALID with errors[] = {path, field, code, message})"
           }
         },
         "summary": "Start an upload: presigned PUT URL (or multipart part URLs above 64 MiB) to the staging volume",
@@ -28323,7 +31408,7 @@
                 }
               }
             },
-            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT)"
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT, LEGAL_HOLD_ACTIVE + `holds`, RECORD_FROZEN)"
           },
           "410": {
             "content": {
@@ -28343,7 +31428,7 @@
                 }
               }
             },
-            "description": "Unprocessable (IDEMPOTENCY_KEY_REUSED; METADATA_INVALID with errors[] = {path, field, code, message})"
+            "description": "Unprocessable (IDEMPOTENCY_KEY_REUSED; RECORD_RULE_FAILED; METADATA_INVALID with errors[] = {path, field, code, message})"
           }
         },
         "summary": "Mark an upload complete (checks the stored size; completes multipart uploads)",
@@ -28530,7 +31615,7 @@
                 }
               }
             },
-            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT)"
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT, LEGAL_HOLD_ACTIVE + `holds`, RECORD_FROZEN)"
           },
           "422": {
             "content": {
@@ -28540,7 +31625,7 @@
                 }
               }
             },
-            "description": "Unprocessable (IDEMPOTENCY_KEY_REUSED; METADATA_INVALID with errors[] = {path, field, code, message})"
+            "description": "Unprocessable (IDEMPOTENCY_KEY_REUSED; RECORD_RULE_FAILED; METADATA_INVALID with errors[] = {path, field, code, message})"
           }
         },
         "summary": "Invite a user (admin.users): created in the workspace identity realm with a \"set your password\" email, and pre-provisioned with roles and groups. 409 EMAIL_TAKEN; 422 EXTERNAL_IDP_MANAGED when users come from an external identity provider",
@@ -28713,7 +31798,7 @@
                 }
               }
             },
-            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT)"
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT, LEGAL_HOLD_ACTIVE + `holds`, RECORD_FROZEN)"
           },
           "412": {
             "content": {
@@ -28816,7 +31901,7 @@
                 }
               }
             },
-            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT)"
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT, LEGAL_HOLD_ACTIVE + `holds`, RECORD_FROZEN)"
           }
         },
         "summary": "Replace the roles of a user (admin.users; the last admin keeps the admin role)",
@@ -29355,7 +32440,7 @@
                 }
               }
             },
-            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT)"
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT, LEGAL_HOLD_ACTIVE + `holds`, RECORD_FROZEN)"
           }
         },
         "summary": "Cancel a running workflow (START_WORKFLOW on the document, or admin.workflows): open tasks are cancelled and the document returns to `filed`",
@@ -29448,7 +32533,7 @@
                 }
               }
             },
-            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT)"
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT, LEGAL_HOLD_ACTIVE + `holds`, RECORD_FROZEN)"
           }
         },
         "summary": "Answer the external request of a workflow that is `awaiting_external` (the `workflow.connector_requested` event carries `requestId`): the workflow continues on `ok`, or follows the step's onError route on `error`. admin.workflows or START_WORKFLOW on the document. 409 WORKFLOW_NOT_AWAITING (not waiting, or a stale requestId), 400 when an error reply has no onError route",
@@ -29930,7 +33015,7 @@
                 }
               }
             },
-            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT)"
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT, LEGAL_HOLD_ACTIVE + `holds`, RECORD_FROZEN)"
           }
         },
         "summary": "End a support-access session or withdraw a request",
@@ -30042,7 +33127,7 @@
                 }
               }
             },
-            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT)"
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT, LEGAL_HOLD_ACTIVE + `holds`, RECORD_FROZEN)"
           }
         },
         "summary": "Create a tenant: 202 with status `provisioning`; a background job creates the realm, seeds the workspace and invites the first admin, then the status becomes `active` (or `failed`). 409 when the slug exists",
@@ -30196,7 +33281,7 @@
                 }
               }
             },
-            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT)"
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT, LEGAL_HOLD_ACTIVE + `holds`, RECORD_FROZEN)"
           }
         },
         "summary": "Change name, plan or per-tenant quota overrides",
@@ -30269,7 +33354,7 @@
                 }
               }
             },
-            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT)"
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT, LEGAL_HOLD_ACTIVE + `holds`, RECORD_FROZEN)"
           }
         },
         "summary": "Reactivate a suspended tenant",
@@ -30342,7 +33427,7 @@
                 }
               }
             },
-            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT)"
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT, LEGAL_HOLD_ACTIVE + `holds`, RECORD_FROZEN)"
           }
         },
         "summary": "Re-run the provisioning of a `failed` tenant (completed steps are skipped)",
@@ -30435,7 +33520,7 @@
                 }
               }
             },
-            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT)"
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT, LEGAL_HOLD_ACTIVE + `holds`, RECORD_FROZEN)"
           }
         },
         "summary": "Ask a tenant admin for read-only access to the workspace (reason required). Usable once approved, until the time-box ends",
@@ -30528,7 +33613,7 @@
                 }
               }
             },
-            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT)"
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT, LEGAL_HOLD_ACTIVE + `holds`, RECORD_FROZEN)"
           }
         },
         "summary": "Suspend: sessions are revoked, the tenant API answers 403 TENANT_SUSPENDED, background jobs are deferred. Data is untouched",
@@ -30835,7 +33920,7 @@
                 }
               }
             },
-            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT)"
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT, LEGAL_HOLD_ACTIVE + `holds`, RECORD_FROZEN)"
           }
         },
         "summary": "Assign a volume to a tenant for a role: new objects go there, existing ones stay",
@@ -30999,7 +34084,7 @@
                 }
               }
             },
-            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT)"
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT, LEGAL_HOLD_ACTIVE + `holds`, RECORD_FROZEN)"
           }
         },
         "summary": "Register a volume (bucket and optional prefix; the bucket must exist). `isDefault` replaces the default of its role",
@@ -31134,7 +34219,7 @@
                 }
               }
             },
-            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT)"
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT, LEGAL_HOLD_ACTIVE + `holds`, RECORD_FROZEN)"
           }
         },
         "summary": "Change a volume status (active, read_only, draining, retired) and/or its capacity in bytes",

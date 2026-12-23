@@ -5,8 +5,10 @@
  * Multi-tenant DMS API. The tenant is the Host (`<slug>.<domain>`). Versioned API under `/api/v1`; BFF auth under `/auth` (cookie `dms_sid`, CSRF header `X-CSRF-Token` = cookie `dms_csrf` on mutations); health under `/health`. Errors are RFC 9457 `application/problem+json` with a stable `code`.
  * OpenAPI spec version: 0.1.0
  */
+import type { DocumentActions } from './documentActions';
 import type { DocumentListItemCurrentVersionNo } from './documentListItemCurrentVersionNo';
 import type { DocumentListItemFailureReason } from './documentListItemFailureReason';
+import type { HoldRef } from './holdRef';
 import type { DocumentListItemKind } from './documentListItemKind';
 import type { DocumentListItemLock } from './documentListItemLock';
 import type { DocumentListItemMime } from './documentListItemMime';
@@ -19,13 +21,16 @@ import type { DocumentListItemTrashedAt } from './documentListItemTrashedAt';
 import type { DocumentListItemTrashedBy } from './documentListItemTrashedBy';
 
 export interface DocumentListItem {
+  actions?: DocumentActions;
   currentVersionNo?: DocumentListItemCurrentVersionNo;
   failureReason?: DocumentListItemFailureReason;
   /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   folderId: string;
   folderPath: string;
+  holds?: HoldRef[];
   /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   id: string;
+  isRecord?: boolean;
   kind: DocumentListItemKind;
   legalHold?: boolean;
   lock?: DocumentListItemLock;

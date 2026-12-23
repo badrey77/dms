@@ -1,5 +1,5 @@
 import { Body, Controller, Delete, Get, Headers, HttpCode, Param, Patch, Post, Query, Res } from '@nestjs/common';
-import { ApiHeader, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiHeader, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
 import { ZodResponse, createZodDto } from 'nestjs-zod';
 import {
@@ -90,6 +90,7 @@ export class RetentionController {
   @HttpCode(204)
   @Audited('retention_schedule.deleted')
   @ApiOperation({ operationId: 'deleteRetentionSchedule', summary: 'Delete a schedule that has no assignment (409 CONFLICT with the assignment counts otherwise)' })
+  @ApiResponse({ status: 204, description: 'Deleted' })
   @ApiProblem(401, 403, 404, 409)
   async remove(@Param() p: IdParamDto): Promise<void> {
     await this.retention.remove(p.id);
@@ -119,6 +120,7 @@ export class RetentionController {
   @HttpCode(204)
   @Audited('retention_schedule.unassigned')
   @ApiOperation({ operationId: 'unassignRetentionSchedule', summary: 'Remove an assignment; the affected documents are recomputed (they may fall back to a folder or template schedule)' })
+  @ApiResponse({ status: 204, description: 'Unassigned' })
   @ApiProblem(400, 401, 403, 404)
   async unassign(@Param() p: AssignmentParamDto): Promise<void> {
     await this.retention.unassign(p.id, p.targetType, p.targetId);
