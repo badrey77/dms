@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Env } from '@dms/config';
-import type { AuditSealService } from '@dms/core';
+import type { AuditLogService, AuditSealService } from '@dms/core';
 import type { Tx } from '@dms/db';
 import type { ActiveTenantProvider, JobQueue } from '@dms/queue';
 import { MemoryBlobStore, readAll, tenantKeys } from '@dms/storage';
@@ -17,6 +17,7 @@ describe('audit.anchor (T2.07)', () => {
     const jobs = new AuditJobs(
       {} as JobRegistry,
       seals,
+      {} as AuditLogService,
       {} as JobQueue,
       {} as ActiveTenantProvider,
       { S3_BUCKET_AUDIT_ARCHIVE: 'dms-audit-archive' } as Env,

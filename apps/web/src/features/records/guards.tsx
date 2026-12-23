@@ -17,6 +17,7 @@ export interface GuardSource {
 export function reasonText(t: TFunction, language: string, reason: ActionReasonOutput | null | undefined): string | null {
   if (!reason) return null;
   if (reason.code === 'RECORD_FROZEN') return t('records.reason.RECORD_FROZEN');
+  if (reason.code === 'DISPOSED') return t('records.reason.DISPOSED', { defaultValue: 'Disposed: content destroyed' });
   const names = new Intl.ListFormat(intlLocale(language), { style: 'long', type: 'conjunction' }).format(reason.holds.map((h) => h.name));
   return t('records.reason.LEGAL_HOLD_ACTIVE', { names, count: reason.holds.length });
 }

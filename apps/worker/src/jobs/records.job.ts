@@ -1,6 +1,7 @@
 import { Inject, Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import type { EventEnvelope } from '@dms/contracts';
-import { HoldsService, RETENTION_RECOMPUTE, RecordsService, RetentionService } from '@dms/core';
+import type { Env } from '@dms/config';
+import { DISPOSITION_EXECUTE, DispositionService, ENV, HoldsService, RETENTION_RECOMPUTE, RETENTION_SWEEP, RecordsService, RetentionService } from '@dms/core';
 import type { Tx } from '@dms/db';
 import { consumerQueue, markProcessed } from '@dms/events';
 import { defineQueue } from '@dms/queue';
@@ -20,6 +21,8 @@ export class RecordsJobs implements OnModuleInit {
     @Inject(HoldsService) private readonly holds: HoldsService,
     @Inject(RetentionService) private readonly retention: RetentionService,
     @Inject(RecordsService) private readonly records: RecordsService,
+    @Inject(DispositionService) private readonly disposition: DispositionService,
+    @Inject(ENV) private readonly env: Env,
   ) {}
 
   async onModuleInit(): Promise<void> {
@@ -36,6 +39,17 @@ export class RecordsJobs implements OnModuleInit {
     await this.registry.tenant(RETENTION_RECOMPUTE, async (job, trx) => {
       const changed = await this.retention.recomputeScope(trx as Tx, job.payload.scope);
       this.#log.log(`${job.tenantId}: retention recomputed for ${job.payload.scope.kind}, ${changed} documents changed`);
+    });
+    // T15.01: the daily sweep reports the due set (held, batched) and audits it; a person proposes the batch.
+    await this.registry.tenantManaged(RETENTION_SWEEP, async (job) => {
+      const r = await this.disposition.sweepTenant(job.tenantId);
+      this.#log.log(`${job.tenantId}: retention sweep scanned ${r.scanned}, eligible ${r.eligible}, held ${r.held}, in batches ${r.alreadyBatched}${r.capped ? ' (capped)' : ''}`);
+    });
+    await this.registry.tenantCron({ name: 'retention-sweep', cron: this.env.DISPOSITION_SWEEP_CRON, target: RETENTION_SWEEP, payloadFor: () => ({}) });
+    // T15.02: the executor of an approved batch (each item in its own transaction; resumes after a crash).
+    await this.registry.tenantManaged(DISPOSITION_EXECUTE, async (job) => {
+      const status = await this.disposition.executeBatch(job.tenantId, job.payload.batchId);
+      this.#log.log(`${job.tenantId}: disposition batch ${job.payload.batchId} ${status}`);
     });
     await this.registry.tenant(
       RECORDS_CONSUMER,

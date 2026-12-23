@@ -1,6 +1,6 @@
 import { Inject, Injectable, Logger, type OnApplicationBootstrap, type OnApplicationShutdown, type OnModuleInit } from '@nestjs/common';
 import type { Env } from '@dms/config';
-import { AuditSealService, AuditService, BLOB_STORE, ENV } from '@dms/core';
+import { AUDIT_EXPORT, AuditLogService, AuditSealService, AuditService, BLOB_STORE, ENV } from '@dms/core';
 import type { Tx } from '@dms/db';
 import { defineQueue, fanOutToTenants, type ActiveTenantProvider, type JobQueue } from '@dms/queue';
 import { tenantKeys, type BlobStore } from '@dms/storage';
@@ -27,6 +27,7 @@ export class AuditJobs implements OnModuleInit, OnApplicationBootstrap, OnApplic
   constructor(
     @Inject(JobRegistry) private readonly registry: JobRegistry,
     @Inject(AuditSealService) private readonly seals: AuditSealService,
+    @Inject(AuditLogService) private readonly log: AuditLogService,
     @Inject(JOB_QUEUE) private readonly queue: JobQueue,
     @Inject(ACTIVE_TENANT_PROVIDER) private readonly tenants: ActiveTenantProvider,
     @Inject(ENV) private readonly env: Env,
@@ -42,7 +43,10 @@ export class AuditJobs implements OnModuleInit, OnApplicationBootstrap, OnApplic
     await this.registry.tenantCron({ name: 'audit-seal', cron: '* * * * *', target: AUDIT_SEAL, payloadFor: () => ({ limit: 5000 }) });
     await this.registry.tenant(AUDIT_ANCHOR, async (job, trx) => {
       await this.anchor(trx as Tx, job.tenantId, job.payload.date ?? new Date().toISOString().slice(0, 10));
+      await this.log.pruneExports(job.tenantId);
     });
+    // T15.03: CSV exports requested through GET /audit/export; finished ones are pruned after their 24 h expiry (with the daily anchor).
+    await this.registry.tenantManaged(AUDIT_EXPORT, (job) => this.log.runExport(job.tenantId, job.payload.exportId));
     await this.registry.tenantCron({ name: 'audit-anchor', cron: '30 2 * * *', target: AUDIT_ANCHOR, payloadFor: () => ({}) });
   }
 

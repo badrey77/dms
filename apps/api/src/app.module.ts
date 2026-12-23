@@ -39,11 +39,13 @@ import { ReviewController } from './review/review.controller.js';
 import { WorkflowDefsController } from './workflow/workflow-defs.controller.js';
 import { RetentionController } from './records/retention.controller.js';
 import { LegalHoldsController } from './records/legal-holds.controller.js';
+import { DispositionsController, DocumentDispositionController, RetentionDueController } from './records/disposition.controller.js';
 import { DocumentRecordsController } from './records/document-records.controller.js';
 import { WorkflowsController } from './workflow/workflows.controller.js';
 import { TasksController } from './workflow/tasks.controller.js';
 import { NotificationsController } from './notifications/notifications.controller.js';
 import { DevClockController } from './dev/dev-clock.controller.js';
+import { DevGcController } from './dev/dev-gc.controller.js';
 import { AuditController } from './audit/audit.controller.js';
 import { TenantAdminController } from './admin/tenant-admin.controller.js';
 import { PlatformController } from './platform/platform.controller.js';
@@ -87,6 +89,9 @@ export const API_CONTROLLERS = [
   WorkflowDefsController,
   RetentionController,
   LegalHoldsController,
+  RetentionDueController,
+  DispositionsController,
+  DocumentDispositionController,
   DocumentRecordsController,
   WorkflowsController,
   TasksController,
@@ -112,7 +117,7 @@ export class AppModule implements NestModule {
       module: AppModule,
       imports: [CoreModule.forRoot({ env: opts.env, mode: 'http' }), PipeModule.forRoot({ env: opts.env, ...opts.pipe }), ...(opts.imports ?? [])],
       // The dev clock exists only with DEV_CLOCK=1 (absent from the routes and the OpenAPI document otherwise).
-      controllers: opts.env.DEV_CLOCK ? [...API_CONTROLLERS, DevClockController] : API_CONTROLLERS,
+      controllers: opts.env.DEV_CLOCK ? [...API_CONTROLLERS, DevClockController, DevGcController] : API_CONTROLLERS,
       providers: [
         { provide: ROOT_LOGGER, useValue: logger },
         { provide: METRICS, useValue: metrics },
