@@ -19,14 +19,15 @@ The clock is **not** moved. Users (password `demo`): `rita` (records manager), `
 
 ## Steps
 
-1. **Due.** `pnpm demo:clock +8y`. As rita: **Records -> Retention due**. Expected: the invoices of the seeded stack, each with schedule INV-7Y, trigger and due date; INV-2603 and INV-2604 are listed as excluded ("Legal hold: Case 2026-17"). Select the others -> **Propose disposition**.
+1. **Due.** `pnpm demo:clock +8y`. As rita: **Records -> Retention due**. Expected: the invoices of the seeded stack, each with schedule INV-7Y, trigger and due date; INV-2603 and INV-2604 are listed as excluded ("Legal hold: Case 2026-17"). Select the others -> **Create disposition batch** (or **Create batch from all eligible**; held rows you selected are reported as skipped). **Run sweep (dry run)** shows the same exclusions.
    API: `GET /api/v1/retention/due`; `POST /api/v1/retention/sweep {dryRun:true}`; `POST /api/v1/dispositions`.
 2. **Approve by typing.** Open the batch (**Records -> Disposition**, code `DB-XXXXXX`, status "Pending approval"): **Approve** asks you to type the batch code; a wrong text is refused (422). Approve: the worker runs it (approved, executing, done), the log lists who and when.
    API: `POST /api/v1/dispositions/{id}/approve {confirm}`; `GET /api/v1/dispositions/{id}`.
 3. **Disposed document.** Open a destroyed invoice from Browse: pill "Disposed", every action disabled with "Disposed: content destroyed", the stub (name, schedule, date, batch) and **Certificate of destruction** (PDF). It is gone from search.
    API: `GET /api/v1/documents/{id}/disposition`, `.../disposition-certificate`.
 4. **GC.** `pnpm demo:gc --grace=0` reports deleted / skipped-shared / skipped-held (the held invoices' blobs survive).
-5. **Audit.** As audrey: **Audit** -> filter actor `rita`, action `document.disposed`; **Export** (CSV downloads when the job is done); **Verify chain** says OK.
+5. **Audit.** As audrey: **Audit** (Admin section) -> filter actor `rita`, action `document.disposed`, open an event (drawer with the JSON); **Export CSV** (the file downloads when the job is done); **Verify chain** says "The audit chain is intact".
+   Browser script: `apps/web/e2e/demo/phase15.demo.ts` (own run-stamped data via `tools/demo/phase15-fixture.mjs`, clock at +2d, reset at the end).
    API: `GET /api/v1/audit`, `GET /api/v1/audit/export`, `GET /api/v1/audit/verify`.
 
 Reset the clock afterwards: `pnpm demo:clock reset`.

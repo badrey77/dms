@@ -81,7 +81,7 @@ test.describe('Phase 14 demo', () => {
 
   test('step 1: INV-7Y with the impact preview, assigned to the Invoice template', async () => {
     const page = rita.page;
-    await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Retention' })).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Retention', exact: true })).toBeVisible();
     await createSchedule(page, CODE);
     await expectNoAxeViolations(page, 'retention list');
     const affected = await assignToTemplate(page, CODE, 'Invoice');

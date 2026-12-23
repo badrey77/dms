@@ -206,3 +206,32 @@ test.describe('phase14 sample', () => {
     await expectNoAxeViolations(page, 'a record in the viewer in Arabic');
   });
 });
+
+test.describe('phase15 sample', () => {
+  test.beforeEach(useSample('phase15'));
+
+  test('records: retention due, dispositions and audit explorer in Arabic', async ({ page }) => {
+    test.setTimeout(90_000);
+    await signInAr(page, 'Rita Records');
+    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+    await navLink(page, '/records/due').click();
+    await expect(page.getByRole('heading', { level: 1, name: 'استحقاق الاحتفاظ' })).toBeVisible();
+    await expect(page.getByText('تحت الحجز القانوني: Case 2026-17').first()).toBeVisible();
+    await expectNoAxeViolations(page, 'retention due in Arabic');
+    await page.getByRole('button', { name: 'إنشاء دفعة من كل المؤهلة' }).click();
+    await page.getByRole('link', { name: /^فتح الدفعة DB-/ }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'الإتلاف' })).toBeVisible();
+    await expect(page.getByTestId('batch-detail')).toBeVisible();
+    await expectNoAxeViolations(page, 'dispositions in Arabic');
+    await page.getByRole('button', { name: 'اعتماد', exact: true }).click();
+    await expectNoAxeViolations(page, 'approve dialog in Arabic');
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: /^Rita Records ?، قائمة الحساب$/ }).click();
+    await page.getByRole('menuitem', { name: 'تسجيل الخروج' }).click();
+    await signInAr(page, 'Audrey Auditor');
+    await navLink(page, '/admin/audit').click();
+    await expect(page.getByRole('heading', { level: 1, name: 'التدقيق' })).toBeVisible();
+    await expect(page.getByTestId('audit-loaded')).toContainText('200');
+    await expectNoAxeViolations(page, 'audit explorer in Arabic');
+  });
+});

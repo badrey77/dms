@@ -136,3 +136,18 @@ Env: `DISPOSITION_SWEEP_CAP` (500), `DISPOSITION_SWEEP_CRON` (`0 2 * * *`). `pnp
 - The due list does not filter by ACL; the certificate is Latin-1 only.
 - Saved-search hold scopes are only materialised, so a document a hold covers only through a saved search that was not reconciled yet is not seen as held by the executor (folder and document scopes are evaluated live).
 - Exports keep the CSV in the database row (cap 200k rows, 24 h).
+
+## 10. UI (UI stream)
+
+Screens, all through the generated client (no hand-typed shapes):
+
+| Screen | Route | Notes |
+|---|---|---|
+| S20 Retention due | `/records/due` (`records.manage`) | `GET /retention/due` (state all/eligible/held, name search, "Load more"), totals line, rows with schedule, start and due date, Record / Legal hold pills and the exclusion reason ("Under legal hold: Case 2026-17"); select rows, **Create disposition batch (N)** (`POST /dispositions {documentIds}`), **Create batch from all eligible** (`{all:true}`); `skipped[]` and the 422 `RECORD_RULE_FAILED` skipped list are shown; **Run sweep (dry run)** dialog |
+| S21 Dispositions | `/records/dispositions[/:batchId]` (`records.manage` or `records.dispose_approve`) | batch table, detail (items, log who/when/what), **Approve** (type the code, button disabled until it matches, server 422 `CONFIRMATION_MISMATCH` shown inline), **Reject** (reason required); polls every 2 s while approved/executing |
+| Disposed document | `/documents/:id` | status pill "Disposed" in Browse and the viewer; the viewer is replaced by the stub (`GET /documents/{id}/disposition`) with **Certificate of destruction** (fetch of `/disposition-certificate`, saved as a PDF); every action disabled with "Disposed: content destroyed" (`reasonText` handles `DISPOSED`) |
+| A8 Audit explorer | `/admin/audit` (`audit.read`; export needs `audit.export`) | filters (actor via `/principals`, action with prefix hint, resource type/id, from/to), virtualized `DataTable`, cursor paging (`limit=200`, "Load more"), event drawer (fields + JSON), **Export CSV** (202, polls `/audit/exports/{id}`, downloads), **Verify chain** |
+
+Nav: Records > Retention due, Disposition; Admin > Audit (permission gated). i18n en/fr/ar under `records.dueList.*`, `records.disp.*`, `records.stub.*`, `audit.*`.
+Mocks (`dms.mock.sample=phase15`, clock 8 years ahead unless `dms.mock.clockYears` is set): `packages/api-client/src/mocks/phase15*.ts` (execution advances one step per read: approved, executing, done).
+Known gaps: `apiFetch` returns text, so PDFs and CSV are fetched with plain `fetch` (session cookie) and saved; the audit actor filter lists users only; no jump-to-document from a batch item; the browser demo is typechecked but needs the live stack to run.

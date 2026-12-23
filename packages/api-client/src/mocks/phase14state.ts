@@ -14,6 +14,7 @@ export function refreshRecords(world: MockWorld) {
   const st = recordsOf(world);
   const active = st.holds.filter((h) => h.status === 'active');
   for (const md of world.documents.values()) {
+    if (md.doc.status === 'disposed') continue;
     const holds = active.filter((h) => h.items.some((i) => i.documentId === md.doc.id)).map(holdRef);
     const isRecord = md.doc.status === 'retained';
     md.doc.holds = holds;

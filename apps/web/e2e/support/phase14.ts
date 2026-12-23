@@ -10,7 +10,7 @@ const nav = (page: Page) => page.getByRole('navigation', { name: 'Main' });
 
 /** Step 1: Records -> Retention -> New: trigger "created" (default), 7 years (default), destroy, approval required; returns once listed. */
 export async function createSchedule(page: Page, code: string) {
-  await nav(page).getByRole('link', { name: 'Retention' }).click();
+  await nav(page).getByRole('link', { name: 'Retention', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Retention' })).toBeVisible();
   await page.getByRole('button', { name: 'New schedule' }).click();
   const dialog = page.getByRole('dialog', { name: 'New retention schedule' });

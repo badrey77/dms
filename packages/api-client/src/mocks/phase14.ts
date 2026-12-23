@@ -91,7 +91,7 @@ function periodOf(body: { period?: string; periodParts?: { years: number; months
   return { period: text === 'P' ? 'P0D' : text, periodParts: p };
 }
 
-function addPeriod(from: string, p: { years: number; months: number; days: number }): string {
+export function addPeriod(from: string, p: { years: number; months: number; days: number }): string {
   const d = new Date(from);
   d.setUTCFullYear(d.getUTCFullYear() + p.years);
   d.setUTCMonth(d.getUTCMonth() + p.months);
@@ -109,7 +109,7 @@ interface Resolved {
 }
 
 /** document > nearest folder > template; `depth` orders folder assignments (deeper = nearer). */
-function resolve(w: MockWorld, md: MockDoc): Resolved | null {
+export function resolve(w: MockWorld, md: MockDoc): Resolved | null {
   const st = recordsOf(w);
   const sched = (id: string) => st.schedules.find((s) => s.id === id);
   const onDoc = st.assignments.find((a) => a.targetType === 'document' && a.targetId === md.doc.id);
@@ -130,7 +130,7 @@ function resolve(w: MockWorld, md: MockDoc): Resolved | null {
   return null;
 }
 
-function startOf(w: MockWorld, md: MockDoc, s: RetentionScheduleOutput): string | null {
+export function startOf(w: MockWorld, md: MockDoc, s: RetentionScheduleOutput): string | null {
   if (s.trigger === 'created' || s.trigger === 'filed') return md.doc.createdAt;
   if (s.trigger === 'declared') return recordsOf(w).declared[md.doc.id]?.at ?? null;
   return null;
