@@ -46,9 +46,45 @@ export async function openInvoicesFolder(page: Page, root = 'Acme Corp') {
   await expect(grid(page, 'Invoices 2026')).toBeVisible();
 }
 
+/**
+ * The grid is virtualized and paged: on the real stack Finance / Invoices 2026 holds a hundred invoices of earlier phases, so the row
+ * may not be rendered yet. Scrolls the grid (and presses Load more) until the row is in the DOM, like a user looking for it.
+ */
+export async function revealRow(page: Page, folderName: string, name: string) {
+  const g = grid(page, folderName);
+  await expect(g.getByRole('row').nth(1)).toBeVisible();
+  const target = row(g, name);
+  for (let i = 0; i < 80 && (await target.count()) === 0; i++) {
+    const atEnd = await g.evaluate((el) => {
+      let s: HTMLElement | null = el as HTMLElement;
+      while (s && !(s.scrollHeight > s.clientHeight + 4 && getComputedStyle(s).overflowY !== 'visible')) s = s.parentElement;
+      if (!s) return true;
+      const before = s.scrollTop;
+      s.scrollTop += Math.max(200, s.clientHeight * 0.8);
+      return s.scrollTop === before;
+    });
+    if (atEnd) {
+      const more = page.getByRole('button', { name: 'Load more' });
+      if (!(await more.isVisible())) break;
+      await more.click();
+    }
+    await page.waitForTimeout(150);
+  }
+  await target.scrollIntoViewIfNeeded();
+  // Let the scroll and the virtual rows settle (rows are recycled while scrolling): same box twice in a row.
+  let last = '';
+  for (let i = 0; i < 20; i++) {
+    const box = JSON.stringify(await target.boundingBox());
+    if (box === last) break;
+    last = box;
+    await page.waitForTimeout(150);
+  }
+}
+
 /** Step 2: opens an invoice from Finance / Invoices 2026 on its Records tab. */
 export async function openRecordsTab(page: Page, invoice: string, root?: string) {
   await openInvoicesFolder(page, root);
+  await revealRow(page, 'Invoices 2026', invoice);
   await openRow(page, 'Invoices 2026', invoice);
   await page.getByRole('tab', { name: 'Records' }).click();
   await expect(page.getByTestId('records-tab')).toBeVisible();
@@ -100,6 +136,7 @@ export async function releaseHold(page: Page, name: string, reason: string) {
 
 /** Step 4 (alice): the held document is selected in the folder: Delete is disabled and the reason is visible text. */
 export async function expectDeleteBlocked(page: Page, invoice: string, reason: RegExp) {
+  await revealRow(page, 'Invoices 2026', invoice);
   await row(grid(page, 'Invoices 2026'), invoice).getByRole('rowheader').click();
   const del = page.getByRole('button', { name: 'Delete', exact: true });
   await expect(del).toBeDisabled();

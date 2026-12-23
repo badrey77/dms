@@ -91,6 +91,14 @@ test.describe('Phase 14 demo', () => {
     const tab = page.getByTestId('records-tab');
     await expect(tab.getByText(CODE, { exact: true })).toBeVisible();
     await expect(page.getByTestId('records-due')).toContainText(String(new Date().getFullYear() + 7));
+    await expect(tab.getByText(/Template Invoice/)).toBeVisible();
+    // Exactly 7 years after creation, from the Invoice template.
+    const doc = (await apiFromPage(page, 'GET', `/api/v1/documents/${invoiceId}`)).json as unknown as { createdAt: string };
+    const rec = (await apiFromPage(page, 'GET', `/api/v1/documents/${invoiceId}/records`)).json as unknown as { retention: { dueAt: string; source: { type: string } } };
+    const due = new Date(doc.createdAt);
+    due.setUTCFullYear(due.getUTCFullYear() + 7);
+    expect(rec.retention.source.type).toBe('template');
+    expect(new Date(rec.retention.dueAt).toISOString()).toBe(due.toISOString());
     await expectNoAxeViolations(page, 'records tab');
     await declareRecord(page);
     await expect(tab.getByText('Record', { exact: true }).first()).toBeVisible();
@@ -98,10 +106,8 @@ test.describe('Phase 14 demo', () => {
     await expect(checkOut).toBeDisabled();
     await expect(checkOut).toHaveAccessibleDescription(/Record: content frozen/);
     await page.getByRole('tab', { name: 'Metadata' }).click();
-    if ((await page.getByTestId('metadata-edit-reason').count()) > 0) {
-      await expect(page.getByTestId('metadata-edit-reason')).toHaveText('Record: content frozen');
-      await expect(page.getByRole('button', { name: 'Edit', exact: true })).toBeDisabled();
-    }
+    await expect(page.getByTestId('metadata-edit-reason')).toHaveText('Record: content frozen');
+    await expect(page.getByRole('button', { name: 'Edit', exact: true })).toBeDisabled();
     await expectNoAxeViolations(page, 'a record in the viewer');
   });
 
