@@ -52,13 +52,15 @@ try {
   check('the schedule is created with period P7Y, destroy, approval required', sched.period === 'P7Y' && sched.action === 'destroy' && sched.approvalRequired === true && sched.periodParts.years === 7);
   const dup = await raw(rita, 'POST', '/api/v1/retention-schedules', { code: `prb-${RUN}-7y`, name: 'dup', trigger: 'created', period: 'P1Y', action: 'review' });
   check('a second schedule with the same code is refused (409 NAME_CONFLICT)', dup.status === 409 && code(dup) === 'NAME_CONFLICT');
+  const pre = await api(rita, 'GET', `/api/v1/documents/${docs[0]}/records`);
   const tpl = (await api(rita, 'GET', '/api/v1/templates?limit=100')).items.find((t) => t.key === 'invoice');
   const tplImpact = tpl && (await api(rita, 'POST', `/api/v1/retention-schedules/${sched.id}/impact`, { targetType: 'template', targetId: tpl.id }));
   check('the impact preview on the Invoice template counts the invoices ("affects N documents")', !!tplImpact && tplImpact.affected >= docs.length, tplImpact && `affects ${tplImpact.affected} of ${tplImpact.inScope}`);
   const impact = await api(rita, 'POST', `/api/v1/retention-schedules/${sched.id}/impact`, { targetType: 'folder', targetId: folder.id });
   check('the impact preview on the probe folder: 3 documents, a sample of 3', impact.affected === docs.length && impact.sample.length === docs.length && impact.overridden === 0, JSON.stringify({ affected: impact.affected, sample: impact.sample.length }));
   const before = await api(rita, 'GET', `/api/v1/documents/${docs[0]}/records`);
-  check('nothing was written by the preview', before.retention === null);
+  // (The Invoice template may already carry a schedule, e.g. after the browser demo: compare before and after the previews.)
+  check('nothing was written by the preview', JSON.stringify(before.retention) === JSON.stringify(pre.retention) && before.retention?.schedule?.id !== sched.id);
   const assigned = await api(rita, 'POST', `/api/v1/retention-schedules/${sched.id}/assignments`, { targetType: 'folder', targetId: folder.id });
   cleanup.assigned.push({ type: 'folder', id: folder.id });
   check('assigning the folder recomputes the documents', assigned.recomputeQueued === false);
