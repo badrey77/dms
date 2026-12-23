@@ -39,6 +39,7 @@ OPT_PURGE=0
 OPT_SKIP_CHECKS=0
 OPT_NO_BACKUP=0
 OPT_IMAGES=""
+VERSION_ADOPTED=0
 OPT_CONF=""
 LOG_FILE=""
 INSTALL_BASE=""
@@ -722,6 +723,15 @@ registry_login() {
   printf '%s' "${CONF[DEVMS_REGISTRY_TOKEN]}" | docker login "$host" -u devms --password-stdin >>"${LOG_FILE:-/dev/null}" 2>&1 || die "registry login failed for $host"
 }
 
+# loaded_app_version REGISTRY < docker-load-output: the tag of the last "Loaded image: REGISTRY/dms-api:TAG" line.
+loaded_app_version() {
+  local reg="$1" line v=""
+  while IFS= read -r line; do
+    [[ "$line" == "Loaded image: $reg/dms-api:"* ]] && v="${line#"Loaded image: $reg/dms-api:"}"
+  done
+  printf '%s' "${v%%[[:space:]]*}"
+}
+
 app_image_ref() { printf '%s/dms-%s:%s' "${CONF[DEVMS_REGISTRY]}" "$1" "${CONF[DEVMS_VERSION]}"; }
 
 images_prepare() {
@@ -730,8 +740,16 @@ images_prepare() {
     [[ -r "$OPT_IMAGES" || $OPT_DRY == 1 ]] || die "cannot read image archive $OPT_IMAGES"
     info "loading images from $OPT_IMAGES (offline install)"
     run docker load -i "$OPT_IMAGES"
-    local a
+    local a v
     if ((!OPT_DRY)); then
+      # DEVMS_VERSION left at "latest" with an archive built for a release: install the release the archive carries.
+      if [[ "${CONF[DEVMS_VERSION]}" == latest ]] && ! docker image inspect "$(app_image_ref api)" >/dev/null 2>&1; then
+        v="$(loaded_app_version "${CONF[DEVMS_REGISTRY]}" <"${LOG_FILE:-/dev/null}")"
+        if [[ -n "$v" ]] && valid_version "$v"; then
+          info "DEVMS_VERSION=latest is not in the archive: installing the version it carries, $v"
+          CONF[DEVMS_VERSION]="$v"; VERSION_ADOPTED=1
+        fi
+      fi
       for a in "${APP_IMAGES[@]}"; do
         docker image inspect "$(app_image_ref "$a")" >/dev/null 2>&1 || die "the archive does not contain $(app_image_ref "$a") (build it with: node tools/devms/save-images.mjs --registry ${CONF[DEVMS_REGISTRY]} --version ${CONF[DEVMS_VERSION]})"
       done
@@ -942,6 +960,7 @@ cmd_install() {
   [[ "$mode" == test ]] && ca_ensure "$base"
   write_config_files "$base" "$mode" "$platform" "$clam"
   images_prepare
+  ((VERSION_ADOPTED)) && write_config_files "$base" "$mode" "$platform" "$clam"
   stack_up
   wait_service keycloak 600
   migrate_db
@@ -1086,6 +1105,7 @@ cmd_upgrade() {
   secrets_ensure "$(f_secrets)"
   write_config_files "$base" "$mode" "${platform:-off}" "$clam"
   images_prepare
+  ((VERSION_ADOPTED)) && write_config_files "$base" "$mode" "${platform:-off}" "$clam"
   run compose up -d postgres
   wait_service postgres 300
   run compose run --rm --no-deps migrate
