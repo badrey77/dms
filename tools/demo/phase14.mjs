@@ -5,6 +5,7 @@
  *
  *  - rita is the records manager: the system role "Records manager" (retention schedules, legal holds) and the owner preset
  *    (which includes manageRecords) on Finance / Invoices 2026;
+ *  - rita can read Finance (a viewer entry), so Browse and the legal hold folder picker reach Finance / Invoices 2026;
  *  - the folder Finance / Invoices 2026, with the ACL of Finance plus rita (owner) and alice (editor, so she can try to delete);
  *  - four invoices INV-2601 .. INV-2604 in it, generated like the Phase 12 fixture, filed and Active (the invoice approval that
  *    starts on filing is cancelled: a document in a workflow cannot be declared a record).
@@ -31,7 +32,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const kids = async (s, id) => (await api(s, 'GET', `/api/v1/folders/${id}/children?limit=200`)).items;
 
-/** `Finance` and the system role id of "Records manager". */
+/** The folder `Finance` under the root. */
 export async function financeFolder(admin) {
   const root = await api(admin, 'GET', '/api/v1/folders/root');
   const finance = (await kids(admin, root.id)).find((i) => i.kind === 'folder' && i.name === 'Finance');
@@ -49,6 +50,15 @@ export async function makeRecordsManager(admin, rita) {
   const have = (user.roles ?? []).map((r) => r.id);
   if (!have.includes(role.id)) await api(admin, 'PUT', `/api/v1/users/${ritaId}/roles`, { roleIds: [...new Set([...have, role.id])] });
   return role;
+}
+
+/** rita gets a viewer entry on Finance (added once, other entries kept), so she can browse to the records folder. */
+export async function ritaReadsFinance(admin, finance, ritaId) {
+  const acl = await api(admin, 'GET', `/api/v1/folders/${finance.id}/acl`);
+  const entries = acl.entries.map((e) => ({ principalType: e.principal.type, principalId: e.principal.id, rights: e.rights }));
+  if (entries.some((e) => e.principalType === 'user' && e.principalId === ritaId)) return;
+  entries.push({ principalType: 'user', principalId: ritaId, rights: PRESET.viewer });
+  await setAcl(admin, 'folders', finance.id, entries);
 }
 
 /**
@@ -132,8 +142,9 @@ if (isMain) {
     const role = await makeRecordsManager(admin, rita);
     console.log(`  rita: role "${role.name}" (retention schedules, legal holds)`);
     const finance = await financeFolder(admin);
+    await ritaReadsFinance(admin, finance, rita.me.user.id);
     const folder = await recordsFolder(admin, finance, 'Invoices 2026', alice.me.user.id, rita.me.user.id);
-    console.log(`  folder Finance / Invoices 2026: ${folder.id} (Finance ACL, rita owner with manageRecords, alice editor)`);
+    console.log(`  folder Finance / Invoices 2026: ${folder.id} (Finance ACL, rita owner with manageRecords, alice editor; rita viewer on Finance)`);
     const docs = [];
     for (const no of ['INV-2601', 'INV-2602', 'INV-2603', 'INV-2604']) {
       docs.push({ no, id: await activeInvoice(admin, folder, no) });
