@@ -27,6 +27,23 @@ export class ScannerUnavailableError extends Error {
   override name = 'ScannerUnavailableError';
 }
 
+/** Engine version recorded on blobs promoted while scanning is off (`MALWARE_SCAN=off`). */
+export const SCAN_DISABLED_ENGINE = 'disabled';
+
+/** `MALWARE_SCAN=off`: reads the stream (the stage hashes it on the way) and reports it clean. */
+export class DisabledScanner implements MalwareScanner {
+  async version(): Promise<string> {
+    return SCAN_DISABLED_ENGINE;
+  }
+
+  async scan(chunks: AsyncIterable<Uint8Array>): Promise<ScanVerdict> {
+    for await (const _ of chunks) {
+      // drain
+    }
+    return { infected: false };
+  }
+}
+
 const MAX_CHUNK = 64 * 1024;
 
 /**

@@ -16,6 +16,7 @@ import { CaptureSourcesController, MaintenanceController } from './admin/capture
 import { UploadsController } from './content/uploads.controller.js';
 import { DocumentsController } from './documents/documents.controller.js';
 import { FoldersController } from './folders/folders.controller.js';
+import { TlsAskController } from './internal/tls-ask.controller.js';
 import { HealthController } from './health/health.controller.js';
 import { healthIndicatorsProvider } from './health/indicators.js';
 import { ROOT_LOGGER, RequestLoggingMiddleware } from './http/logging.js';
@@ -67,6 +68,7 @@ export interface AppModuleOptions {
  */
 export const API_CONTROLLERS = [
   HealthController,
+  TlsAskController,
   AuthController,
   MeController,
   FoldersController,

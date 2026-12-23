@@ -214,7 +214,9 @@ export class RedactionService {
     return this.db.read(async (trx) => {
       const ref = await this.access.loadVersion(trx, me, documentId, 'readContent', versionNo);
       const rows = await trx.selectFrom('redaction_run').select(RUN_COLUMNS).where('version_id', '=', ref.versionId).orderBy('revision', 'desc').execute();
-      const users = await trx.selectFrom('user').select(['id', 'display_name', 'email']).where('id', 'in', [...new Set(rows.map((r) => r.requested_by))]).execute();
+      const ids = [...new Set(rows.map((r) => r.requested_by))];
+      // `in ()` is a syntax error: a version without runs must not query users at all.
+      const users = ids.length ? await trx.selectFrom('user').select(['id', 'display_name', 'email']).where('id', 'in', ids).execute() : [];
       const byId = new Map(users.map((u) => [u.id, u]));
       return {
         versionNo: ref.versionNo,

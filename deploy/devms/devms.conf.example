@@ -1,0 +1,29 @@
+# devMS configuration. Copy to devms.conf, fill the 4 required keys, then run:  sudo ./devms.sh install
+# Format: KEY=VALUE, one per line. Quotes are optional. Lines starting with # are comments.
+
+# ---- required ---------------------------------------------------------------------------------------------------
+# Your domain (hostnames: <slug>.<domain>, auth.<domain>, s3.<domain>, platform.<domain>; DNS A records or *.<domain> must
+# point to this server), or the word "test" for a throw-away install on nip.io names with a self-signed CA.
+DEVMS_DOMAIN=dms.example.com
+# First administrator of the company (receives a one-time password at the end of the install).
+DEVMS_ADMIN_EMAIL=admin@example.com
+# Company name shown in the application.
+DEVMS_COMPANY="Example Company"
+# Company address: https://<slug>.<domain>. 2-32 chars, lowercase letters, digits, dashes.
+DEVMS_COMPANY_SLUG=example
+
+# ---- optional (defaults shown) ----------------------------------------------------------------------------------
+#DEVMS_VERSION=latest                    # release tag, e.g. 1.2.0
+#DEVMS_DATA_DIR=/opt/devms/data          # database, documents, backups (put it on the big disk)
+#DEVMS_LANG=en                           # default language of the company: en | fr | ar
+#DEVMS_SMTP_URL=                         # empty = e-mail off. smtp://user:pass@host:587 (STARTTLS) or smtps://user:pass@host:465
+#                                        # optional ?from=dms@example.com ; percent-encode special characters in the password
+#DEVMS_OCR_ARABIC=on                     # on | off (off: English OCR only)
+#DEVMS_BACKUP=on                         # nightly backup at ~02:30, keeps the last 7
+#DEVMS_CLAMAV=auto                       # on | off | auto (on when the server has 16 GB RAM or more)
+#DEVMS_IMAP=off                          # on | off (mailbox capture sources; reserved, no extra container)
+#DEVMS_HTTP_PORT=80
+#DEVMS_HTTPS_PORT=443
+#DEVMS_REGISTRY=ghcr.io/badrey77         # where the dms-* images are pulled from
+#DEVMS_REGISTRY_TOKEN=                   # access token when the registry is private
+#DEVMS_TEST_IP=                          # test mode only: IP to put in the nip.io names (default: this server's address)

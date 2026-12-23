@@ -194,6 +194,11 @@ export class KeycloakAdmin {
     return id;
   }
 
+  /** Set a password. `temporary` makes Keycloak force a change at the next sign-in (UPDATE_PASSWORD). */
+  async setPassword(realm: string, userId: string, password: string, temporary: boolean): Promise<void> {
+    await this.ok('PUT', `/${encodeURIComponent(realm)}/users/${encodeURIComponent(userId)}/reset-password`, { type: 'password', value: password, temporary });
+  }
+
   async addUserToGroup(realm: string, userId: string, groupName: string): Promise<void> {
     const groupId = await this.ensureGroup(realm, groupName);
     await this.ok('PUT', `/${encodeURIComponent(realm)}/users/${encodeURIComponent(userId)}/groups/${groupId}`);

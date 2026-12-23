@@ -144,7 +144,8 @@ export async function apiFetch<T>(config: RequestConfig, options?: RequestInit, 
   if (bearer) headers.set('Authorization', `Bearer ${bearer}`);
 
   if (method !== 'GET' && method !== 'HEAD' && !bearer) {
-    const csrf = readCookie(CSRF_COOKIE);
+    // Production (COOKIE_SECURE) names it `__Host-dms_csrf`; dev and mocks use plain `dms_csrf`.
+    const csrf = readCookie(`__Host-${CSRF_COOKIE}`) ?? readCookie(CSRF_COOKIE);
     if (csrf) headers.set(CSRF_HEADER, csrf);
   }
 

@@ -13,7 +13,8 @@
     "test:int": "vitest run --passWithNoTests .int.test.ts",
     "start": "node dist/main.js",
     "openapi:gen": "tsc -p tsconfig.build.json && node dist/openapi/generate.js",
-    "tenant:create": "node dist/cli/tenant-create.js"
+    "tenant:create": "node dist/cli/tenant-create.js",
+    "devms:bootstrap": "node dist/cli/devms-bootstrap.js"
   },
   "devDependencies": {
     "@dms/domain": "workspace:^",

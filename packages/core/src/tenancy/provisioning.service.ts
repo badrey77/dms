@@ -243,6 +243,8 @@ export class ProvisioningService {
           smtpHost: this.env.KEYCLOAK_SMTP_HOST,
           smtpPort: String(this.env.KEYCLOAK_SMTP_PORT),
           sslRequired: this.env.KEYCLOAK_SSL_REQUIRED ?? 'external',
+          ...(this.env.KEYCLOAK_SMTP_FROM && { smtpFrom: this.env.KEYCLOAK_SMTP_FROM }),
+          ...smtpExtraOf(this.env),
           origins: tenantOrigins(this.env, slug),
         }),
       );
@@ -395,4 +397,13 @@ function safeResolve(secrets: SecretRefs, ref: string): string | null {
   } catch {
     return null;
   }
+}
+
+/** Keycloak `smtpServer` fields for an authenticated / encrypted SMTP server (devMS); empty for the dev relay. */
+export function smtpExtraOf(env: Pick<Env, 'KEYCLOAK_SMTP_USER' | 'KEYCLOAK_SMTP_PASSWORD' | 'KEYCLOAK_SMTP_SECURITY'>): { smtpExtra?: Record<string, string> } {
+  const extra: Record<string, string> = {};
+  if (env.KEYCLOAK_SMTP_USER) Object.assign(extra, { auth: 'true', user: env.KEYCLOAK_SMTP_USER, password: env.KEYCLOAK_SMTP_PASSWORD ?? '' });
+  if (env.KEYCLOAK_SMTP_SECURITY === 'starttls') extra.starttls = 'true';
+  if (env.KEYCLOAK_SMTP_SECURITY === 'ssl') extra.ssl = 'true';
+  return Object.keys(extra).length ? { smtpExtra: extra } : {};
 }

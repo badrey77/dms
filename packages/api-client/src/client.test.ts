@@ -1,6 +1,6 @@
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, getFolder, getMe, getRootFolder, getSession, listFolderChildren, loginUrl, logout, schemas } from './index';
 import { handlers, mockSignIn } from './mocks';
 
@@ -89,6 +89,23 @@ describe('api-client against the Phase 0 mock contract', () => {
     );
     await logout();
     expect(seen).toBe('mock-csrf-acme');
+  });
+
+  it('production cookie name: the CSRF header comes from __Host-dms_csrf (COOKIE_SECURE)', async () => {
+    setHost('acme.localhost');
+    await getSession();
+    // jsdom refuses __Host- cookies over http: present the browser's view of an https page instead.
+    const jar = vi.spyOn(document, 'cookie', 'get').mockReturnValue('__Host-dms_sid=x; __Host-dms_csrf=prod-token');
+    let seen: string | null = null;
+    server.use(
+      http.post('*/auth/logout', ({ request }) => {
+        seen = request.headers.get('X-CSRF-Token');
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    await logout();
+    jar.mockRestore();
+    expect(seen).toBe('prod-token');
   });
 
   it('builds a safe login URL', () => {
