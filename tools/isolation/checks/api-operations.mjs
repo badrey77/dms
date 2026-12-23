@@ -34,8 +34,8 @@ function pick(ids) {
     tasks: ids.tasks?.[0] ?? randomUUID(),
     workflows: ids.workflows?.[0] ?? randomUUID(),
     notifications: randomUUID(),
-    'retention-schedules': randomUUID(),
-    'legal-holds': randomUUID(),
+    'retention-schedules': ids.retentionSchedules?.[0] ?? randomUUID(),
+    'legal-holds': ids.legalHolds?.[0] ?? randomUUID(),
   };
 }
 
@@ -146,6 +146,8 @@ function leaks(body, ctx) {
     ...(ids.workflowDefs ?? []),
     ...(ids.tasks ?? []),
     ...(ids.workflows ?? []),
+    ...(ids.retentionSchedules ?? []),
+    ...(ids.legalHolds ?? []),
     ids.aclId,
     ids.rootName,
     '@acme.test',

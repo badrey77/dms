@@ -103,6 +103,10 @@ async function collectIds(admin) {
     const w = await raw(admin, 'GET', `/api/v1/documents/${d}/workflows`);
     if (w.status === 200) ids.workflows.push(...w.json.items.map((i) => i.id));
   }
+  // Phase 14: acme's retention schedules and legal holds (the acme admin cannot list them: read as superuser).
+  const tid = "(select id from tenant where slug = 'acme')";
+  ids.retentionSchedules = psql('postgres', `select id from retention_schedule where tenant_id = ${tid} limit 5`);
+  ids.legalHolds = psql('postgres', `select id from legal_hold where tenant_id = ${tid} limit 5`);
   return ids;
 }
 
@@ -110,7 +114,18 @@ try {
   const openapi = JSON.parse(readFileSync(fileURLToPath(new URL('../../packages/contracts/openapi.json', import.meta.url)), 'utf8'));
   console.log('Tenant isolation suite (T2.09)\n');
   const acmeAdmin = await signIn('acme', 'admin');
-  const gina = await signIn('globex', 'gina', 'demo', 'globex-sso');
+  let gina = await signIn('globex', 'gina', 'demo', 'globex-sso');
+  // Phase 14: the records routes check records.manage / records.legal_hold before any lookup, and the admin role holds
+  // neither (separation of duties). gina gets globex's Records manager role so those calls reach the tenant-scoped
+  // lookup and must 404, like every other route she holds the permission for. Idempotent; new session afterwards.
+  const records = (await api(gina, 'GET', '/api/v1/roles')).items.find((r) => r.key === 'records-manager');
+  if (records) {
+    const have = ((await api(gina, 'GET', `/api/v1/users/${gina.me.user.id}`)).roles ?? []).map((r) => r.id);
+    if (!have.includes(records.id)) {
+      await api(gina, 'PUT', `/api/v1/users/${gina.me.user.id}/roles`, { roleIds: [...have, records.id] });
+      gina = await signIn('globex', 'gina', 'demo', 'globex-sso');
+    }
+  }
   const acme = await collectIds(acmeAdmin);
   acme.tenantId = psql('dms_platform', "select id from tenant where slug = 'acme'")[0];
   const globexTenantId = psql('dms_platform', "select id from tenant where slug = 'globex'")[0];
