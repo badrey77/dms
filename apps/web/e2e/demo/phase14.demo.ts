@@ -14,7 +14,7 @@ import {
   openRecordsTab,
   releaseHold,
 } from '../support/phase14';
-import { grid, openRow } from '../support/phase1';
+import { grid } from '../support/phase1';
 
 /**
  * Phase 14 demo script (docs/demo/phase-14.md) in a real browser against the running compose stack: `pnpm demo:phase14`, then
@@ -135,7 +135,7 @@ test.describe('Phase 14 demo', () => {
       await expect(grid(page, 'Invoices 2026').getByText('Legal hold').first()).toBeVisible({ timeout: 4000 });
     }).toPass({ timeout: 90_000 });
     await expectDeleteBlocked(page, invoice, new RegExp(`^Under legal hold: .*${HOLD}`));
-    await openRow(page, 'Invoices 2026', invoice);
+    await page.keyboard.press('Enter'); // the row selected above (grid row action)
     await expect(page).toHaveURL(new RegExp(`/documents/${invoiceId}`));
     const res = await apiFromPage(page, 'DELETE', `/api/v1/documents/${invoiceId}`);
     // The invoice is a record (step 2): the guard reports the hold first (a hold wins over the freeze for delete).

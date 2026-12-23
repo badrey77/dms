@@ -81,11 +81,24 @@ export async function revealRow(page: Page, folderName: string, name: string) {
   }
 }
 
-/** Step 2: opens an invoice from Finance / Invoices 2026 on its Records tab. */
+/**
+ * Selects the row `name` and checks it is the selected one: the list can shift under the pointer (virtual rows recycled while
+ * scrolling, new documents arriving while the folder polls), so a blind click may hit a neighbour.
+ */
+export async function selectRow(page: Page, folderName: string, name: string) {
+  await expect(async () => {
+    await revealRow(page, folderName, name);
+    const r = row(grid(page, folderName), name);
+    await r.getByRole('rowheader').click();
+    await expect(r).toHaveAttribute('aria-selected', 'true', { timeout: 2000 });
+  }).toPass({ timeout: 45_000 });
+}
+
+/** Step 2: opens an invoice from Finance / Invoices 2026 on its Records tab (select the row, then Enter: the grid's row action). */
 export async function openRecordsTab(page: Page, invoice: string, root?: string) {
   await openInvoicesFolder(page, root);
-  await revealRow(page, 'Invoices 2026', invoice);
-  await openRow(page, 'Invoices 2026', invoice);
+  await selectRow(page, 'Invoices 2026', invoice);
+  await page.keyboard.press('Enter');
   await page.getByRole('tab', { name: 'Records' }).click();
   await expect(page.getByTestId('records-tab')).toBeVisible();
 }
@@ -136,8 +149,7 @@ export async function releaseHold(page: Page, name: string, reason: string) {
 
 /** Step 4 (alice): the held document is selected in the folder: Delete is disabled and the reason is visible text. */
 export async function expectDeleteBlocked(page: Page, invoice: string, reason: RegExp) {
-  await revealRow(page, 'Invoices 2026', invoice);
-  await row(grid(page, 'Invoices 2026'), invoice).getByRole('rowheader').click();
+  await selectRow(page, 'Invoices 2026', invoice);
   const del = page.getByRole('button', { name: 'Delete', exact: true });
   await expect(del).toBeDisabled();
   await expect(page.getByTestId('bulk-reason')).toHaveText(reason);
