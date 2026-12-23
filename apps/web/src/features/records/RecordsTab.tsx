@@ -134,7 +134,7 @@ export function RecordsTab({ doc }: { doc: Document }) {
       />
       {blocked.length > 0 && (
         <section aria-label={t('records.blocked.title')} className="flex flex-col gap-1">
-          <h3 className="m-0 label-mono text-muted">{t('records.blocked.title')}</h3>
+          <h2 className="m-0 label-mono text-muted">{t('records.blocked.title')}</h2>
           <ul className="m-0 ps-5 text-sm text-fg">
             {blocked.map((b) => (
               <li key={b.action}>

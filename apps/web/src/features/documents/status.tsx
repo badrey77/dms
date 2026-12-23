@@ -50,7 +50,7 @@ export function RecordPills({ item }: { item: StatusSource }) {
  * Status badges for a document. Every badge carries text (never colour or an icon alone): "Processing",
  * "Failed", "Needs review", "Checked out by you" / "Checked out by Alice Martin", "Legal hold".
  */
-export function DocumentStatusBadges({ item, meId, showStage = false }: { item: StatusSource; meId: string; showStage?: boolean }) {
+export function DocumentStatusBadges({ item, meId, showStage = false, wrap = true }: { item: StatusSource; meId: string; showStage?: boolean; wrap?: boolean }) {
   const { t } = useTranslation();
   const pills = [];
   if (isProcessing(item)) {
@@ -83,7 +83,8 @@ export function DocumentStatusBadges({ item, meId, showStage = false }: { item: 
   }
   pills.push(...recordPills(item, t));
   if (pills.length === 0) return null;
-  return <span className="inline-flex flex-wrap gap-1">{pills}</span>;
+  // Grid rows have a fixed height: there the pills stay on one line (the column is wide enough for "Record" + "Legal hold").
+  return <span className={`inline-flex gap-1 ${wrap ? 'flex-wrap' : 'flex-nowrap whitespace-nowrap'}`}>{pills}</span>;
 }
 
 /**

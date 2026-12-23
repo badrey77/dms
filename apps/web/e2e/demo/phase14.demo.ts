@@ -45,8 +45,12 @@ async function keycloak(page: Page, username: string) {
 async function signedIn(browser: Browser, username: string, displayName: RegExp): Promise<{ context: BrowserContext; page: Page }> {
   const context = await browser.newContext();
   const page = await context.newPage();
-  await page.goto(acme + '/');
-  await expect(page).toHaveURL(/\/realms\/t-acme\//);
+  // On Docker Desktop for Windows a request through the published port occasionally stalls before reaching the edge (seen on a
+  // static asset after the probes): navigate again rather than wait on a dead socket. The assertion itself is unchanged.
+  await expect(async () => {
+    await page.goto(acme + '/');
+    await expect(page).toHaveURL(/\/realms\/t-acme\//, { timeout: 10_000 });
+  }).toPass({ timeout: 45_000 });
   await keycloak(page, username);
   await expect(page).toHaveURL(new RegExp(`^${acme}/`));
   await expect(page.getByRole('button', { name: displayName })).toBeVisible();

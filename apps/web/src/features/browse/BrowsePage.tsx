@@ -286,7 +286,8 @@ export function BrowsePage() {
       {
         id: 'status',
         header: t('browse.columnStatus'),
-        cell: (r) => (r.kind === 'document' ? <DocumentStatusBadges item={r} meId={user.id} /> : null),
+        minWidth: 220,
+        cell: (r) => (r.kind === 'document' ? <DocumentStatusBadges item={r} meId={user.id} wrap={false} /> : null),
       },
       {
         id: 'type',
