@@ -5,7 +5,7 @@
  *  - a run-stamped folder "Demo15 <run>" under Finance / Invoices 2026 with three invoices (two to destroy, one held);
  *  - a 1-day retention schedule assigned to that folder, the hold "Case 2026-17 <run>" on the third invoice;
  *  - the workspace clock moved to +2d (only this run's documents are due: the INV-7Y invoices need +7y).
- * `--reset` puts the clock back. Prints one JSON line: {run, folder, invoices: [a, b], held, hold, schedule}.
+ * `--reset` puts the clock back, releases the run-stamped holds and trashes the invoices they kept. Prints one JSON line: {run, folder, invoices: [a, b], held, hold, schedule}.
  * Needs the dev routes (DEV_CLOCK=1, as in the demo compose).
  */
 import { api, raw, signIn } from './session.mjs';
@@ -14,7 +14,27 @@ import { activeInvoice, financeFolder, makeRecordsManager, recordsFolder } from 
 const admin = await signIn('acme', 'admin');
 if (process.argv.includes('--reset')) {
   const r = await raw(admin, 'POST', '/api/v1/dev/clock', { reset: true });
-  console.log(JSON.stringify({ reset: r.status === 200 }));
+  // Leave nothing of the runs in the demo's due list: release the run-stamped holds and trash the invoices they kept
+  // (otherwise, after `pnpm demo:clock +8y`, they show up next to INV-2603/INV-2604).
+  let released = 0;
+  try {
+    const rita = await signIn('acme', 'rita');
+    const alice = await signIn('acme', 'alice');
+    const holds = await api(rita, 'GET', '/api/v1/legal-holds?limit=200');
+    for (const h of holds.items.filter((x) => x.status === 'active' && /^Case 2026-17 \d{4}$/.test(x.name))) {
+      const items = await api(rita, 'GET', `/api/v1/legal-holds/${h.id}/items?limit=50`);
+      await raw(rita, 'POST', `/api/v1/legal-holds/${h.id}/release`, { reason: 'demo fixture cleanup' });
+      released += 1;
+      for (const it of items.items) {
+        const doc = await raw(alice, 'GET', `/api/v1/documents/${it.documentId}`);
+        if (doc.status === 200 && !['trashed', 'disposed'].includes(doc.json.status) && !doc.json.isRecord)
+          await raw(alice, 'DELETE', `/api/v1/documents/${it.documentId}`, undefined, { headers: { 'If-Match': `W/"${doc.json.rowVersion}"` } });
+      }
+    }
+  } catch (e) {
+    console.error(`cleanup: ${e instanceof Error ? e.message : e}`);
+  }
+  console.log(JSON.stringify({ reset: r.status === 200, released }));
   process.exit(r.status === 200 ? 0 : 1);
 }
 const alice = await signIn('acme', 'alice');
