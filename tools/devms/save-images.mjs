@@ -90,7 +90,8 @@ function main() {
     cpSync(join(ROOT, from), join(dest, to), { recursive: true });
   }
   const bundle = join(out, 'devms-bundle.tar.gz');
-  sh('tar', ['-czf', bundle, '-C', stage, 'devms']);
+  // Relative paths from `out`: GNU tar (Git for Windows) reads "D:\..." as a remote host:path.
+  sh('tar', ['-czf', 'devms-bundle.tar.gz', '-C', 'bundle', 'devms'], { cwd: out });
   rmSync(stage, { recursive: true, force: true });
   console.log(`\nDone:\n  ${tar}\n  ${bundle}`);
 }

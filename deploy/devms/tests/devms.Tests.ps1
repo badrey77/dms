@@ -77,8 +77,12 @@ Describe 'WSL files and networking' {
         $h = 'a' * 64
         Assert-Equal (Get-ExpectedSha256 @("$h *ubuntu-noble-wsl-amd64-wsl.rootfs.tar.gz", ('b' * 64) + ' *other') 'ubuntu-noble-wsl-amd64-wsl.rootfs.tar.gz') $h
         Assert-True ($null -eq (Get-ExpectedSha256 @('nonsense') 'x'))
-        Assert-Equal (Get-RootfsFileName 'AMD64') 'ubuntu-noble-wsl-amd64-wsl.rootfs.tar.gz'
-        Assert-Equal (Get-RootfsFileName 'ARM64') 'ubuntu-noble-wsl-arm64-wsl.rootfs.tar.gz'
+        $sums = @("$h *ubuntu-24.04.3-wsl-amd64.wsl", "$h *ubuntu-24.04.5-wsl-amd64.wsl", "$h *ubuntu-24.04.4-wsl-amd64.wsl",
+            "$h *ubuntu-24.04.5-wsl-amd64.manifest", "$h *ubuntu-24.04.5-wsl-arm64.wsl")
+        Assert-Equal (Select-RootfsFileName $sums 'AMD64') 'ubuntu-24.04.5-wsl-amd64.wsl'
+        Assert-Equal (Select-RootfsFileName $sums 'ARM64') 'ubuntu-24.04.5-wsl-arm64.wsl'
+        Assert-True ($null -eq (Select-RootfsFileName @('nonsense') 'AMD64'))
+        Assert-True ((Get-RootfsBase 'AMD64') -match 'releases\.ubuntu\.com/noble$')
     }
     It 'builds the netsh port proxy commands for both ports' {
         $c = Get-PortProxyCommands @(80, 443) '172.20.1.5'

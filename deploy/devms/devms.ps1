@@ -44,7 +44,6 @@ param(
 Set-StrictMode -Version 2
 $ErrorActionPreference = 'Stop'
 $script:DevmsPsVersion = '1.0.0'
-$script:RootfsBase = 'https://cloud-images.ubuntu.com/wsl/noble/current'
 $script:ReservedSlugs = @('www', 'api', 'app', 'auth', 'platform', 'admin', 'console', 'static', 'mail', 'status', 's3')
 $script:ConfKeys = @('DEVMS_DOMAIN', 'DEVMS_ADMIN_EMAIL', 'DEVMS_COMPANY', 'DEVMS_COMPANY_SLUG', 'DEVMS_VERSION', 'DEVMS_DATA_DIR',
     'DEVMS_LANG', 'DEVMS_SMTP_URL', 'DEVMS_OCR_ARABIC', 'DEVMS_BACKUP', 'DEVMS_CLAMAV', 'DEVMS_IMAP', 'DEVMS_HTTP_PORT',
@@ -190,9 +189,31 @@ function Get-ExpectedSha256([string[]] $SumsLines, [string] $FileName) {
     return $null
 }
 
-function Get-RootfsFileName([string] $Arch) {
-    if ($Arch -match 'ARM') { return 'ubuntu-noble-wsl-arm64-wsl.rootfs.tar.gz' }
-    return 'ubuntu-noble-wsl-amd64-wsl.rootfs.tar.gz'
+# Ubuntu publishes the 24.04 WSL images as ubuntu-24.04.<n>-wsl-<arch>.wsl (a rootfs tarball): amd64 on releases.ubuntu.com,
+# arm64 on cdimage.ubuntu.com. (cloud-images.ubuntu.com/wsl no longer carries root filesystems.)
+function Get-RootfsBase([string] $Arch) {
+    if ($Arch -match 'ARM') { return 'https://cdimage.ubuntu.com/releases/noble/release' }
+    return 'https://releases.ubuntu.com/noble'
+}
+
+# Pick the newest point release listed in SHA256SUMS for the architecture, or $null.
+function Select-RootfsFileName([string[]] $SumsLines, [string] $Arch) {
+    $a = if ($Arch -match 'ARM') { 'arm64' } else { 'amd64' }
+    $best = $null; $bestN = -1
+    foreach ($l in $SumsLines) {
+        if ($l -match "\*?(ubuntu-24\.04(?:\.(\d+))?-wsl-$a\.wsl)\s*$") {
+            $n = if ($Matches[2]) { [int]$Matches[2] } else { 0 }
+            if ($n -gt $bestN) { $bestN = $n; $best = $Matches[1] }
+        }
+    }
+    return $best
+}
+
+# Invoke-WebRequest returns byte[] for text/plain in Windows PowerShell 5.1: decode before splitting.
+function Get-WebTextLines([string] $Uri) {
+    $c = (Invoke-WebRequest -UseBasicParsing -Uri $Uri).Content
+    if ($c -is [byte[]]) { $c = [Text.Encoding]::UTF8.GetString($c) }
+    return ($c -replace "`r", '') -split "`n"
 }
 
 # netsh commands that forward the Windows ports to the distro (NAT mode). Returns an array of argument strings.
@@ -384,12 +405,15 @@ function New-StagingDir([string] $Source, [string] $ConfPath) {
 function Import-DevmsDistro([string] $Dir, [string] $Rootfs, [string] $Arch) {
     New-Item -ItemType Directory -Force -Path $Dir | Out-Null
     if (-not $Rootfs) {
-        $name = Get-RootfsFileName $Arch
-        $Rootfs = Join-Path ([IO.Path]::GetTempPath()) $name
-        Write-Info "downloading $script:RootfsBase/$name (about 350 MB)"
         [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-        Invoke-WebRequest -UseBasicParsing -Uri "$script:RootfsBase/$name" -OutFile $Rootfs
-        $sums = (Invoke-WebRequest -UseBasicParsing -Uri "$script:RootfsBase/SHA256SUMS").Content -split "`n"
+        $base = Get-RootfsBase $Arch
+        $sums = Get-WebTextLines "$base/SHA256SUMS"
+        $name = Select-RootfsFileName $sums $Arch
+        if (-not $name) { throw "no Ubuntu 24.04 WSL image listed in $base/SHA256SUMS" }
+        $Rootfs = Join-Path ([IO.Path]::GetTempPath()) $name
+        Write-Info "downloading $base/$name (about 350 MB)"
+        $ProgressPreference = 'SilentlyContinue'   # the progress bar makes 5.1 downloads many times slower
+        Invoke-WebRequest -UseBasicParsing -Uri "$base/$name" -OutFile $Rootfs
         $want = Get-ExpectedSha256 $sums $name
         if (-not $want) { throw "no checksum for $name in SHA256SUMS" }
         $got = (Get-FileHash -Algorithm SHA256 -Path $Rootfs).Hash.ToLower()
