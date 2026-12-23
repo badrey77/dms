@@ -11,6 +11,10 @@ export interface RealmTemplateVars {
   smtpHost: string;
   smtpPort: string;
   sslRequired: string;
+  /** Sender of the realm's mails; default `no-reply@<slug>.dms.localhost`. */
+  smtpFrom?: string;
+  /** Extra Keycloak `smtpServer` fields (auth, user, password, starttls, ssl) for a real SMTP server. */
+  smtpExtra?: Record<string, string>;
   /** Browser origins of the tenant, e.g. http://acme.localhost:8080. */
   origins: string[];
 }
@@ -32,6 +36,7 @@ export function renderRealmTemplate(template: unknown, vars: RealmTemplateVars):
     smtpHost: vars.smtpHost,
     smtpPort: vars.smtpPort,
     sslRequired: vars.sslRequired,
+    smtpFrom: vars.smtpFrom ?? `no-reply@${vars.slug}.dms.localhost`,
   };
   const sub = (s: string, origin?: string) =>
     s.replace(/\$\{(\w+)\}/g, (m, k: string) => (k === 'origin' ? (origin ?? m) : (scalars[k] ?? m)));
@@ -52,6 +57,9 @@ export function renderRealmTemplate(template: unknown, vars: RealmTemplateVars):
     return node;
   };
   const out = walk(template) as Record<string, unknown>;
+  if (vars.smtpExtra && out.smtpServer && typeof out.smtpServer === 'object') {
+    out.smtpServer = { ...(out.smtpServer as Record<string, unknown>), ...vars.smtpExtra };
+  }
   const leftover = JSON.stringify(out).match(/\$\{\w+\}/);
   if (leftover) throw new Error(`Unresolved realm template placeholder ${leftover[0]}`);
   return out;

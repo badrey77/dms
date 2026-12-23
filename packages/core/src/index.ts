@@ -32,6 +32,7 @@ export { QuotaService, WARN_AT, mergeQuota } from './tenancy/quota.service.js';
 export { assertStorageQuota, assertUserQuota, storageUsedBytes, formatBytes } from './tenancy/quota-check.js';
 export { MeteringService, signWebhook, SIGNATURE_HEADER } from './tenancy/metering.service.js';
 export { SupportAccessService, type SupportSession } from './tenancy/support-access.service.js';
+export { KeycloakAdmin, KeycloakAdminError } from './tenancy/keycloak-admin.js';
 export { TenantAdminService } from './tenancy/tenant-admin.service.js';
 export { KesTenantKms, kesTransport, type KesTransport } from './tenancy/kes-kms.js';
 export { TenantKeyRefs } from './tenancy/tenant-key-refs.js';
@@ -41,6 +42,7 @@ export type { PlatformOperator } from './context/request-context.js';
 export {
   ProvisioningService,
   WEB_CLIENT_ID,
+  smtpExtraOf,
   type ProvisionTenantInput,
   type ProvisionResult,
   type BrokeredOidcIdp,

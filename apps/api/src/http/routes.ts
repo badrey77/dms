@@ -4,5 +4,5 @@ export const PLATFORM_V1 = 'platform/v1';
 
 /** Paths that never need a tenant (served on any host). */
 export function isHostAgnostic(path: string): boolean {
-  return path === '/metrics' || path.startsWith('/health/') || path === '/health';
+  return path === '/metrics' || path.startsWith('/health/') || path.startsWith('/internal/') || path === '/health';
 }
