@@ -64,8 +64,10 @@ try {
   check('assigning the folder recomputes the documents', assigned.recomputeQueued === false);
   const rec = await api(rita, 'GET', `/api/v1/documents/${docs[0]}/records`);
   const doc0 = await api(rita, 'GET', `/api/v1/documents/${docs[0]}`);
-  const dueYears = rec.retention && new Date(rec.retention.dueAt).getUTCFullYear() - new Date(doc0.createdAt).getUTCFullYear();
-  check('the Records data shows INV-7Y-like schedule, source folder and a due date 7 years after creation', rec.retention?.schedule.code === `PRB-${RUN}-7Y` && rec.retention.source.type === 'folder' && dueYears === 7, JSON.stringify(rec.retention && { code: rec.retention.schedule.code, source: rec.retention.source.type, due: rec.retention.dueAt }));
+  const plus7 = new Date(doc0.createdAt);
+  plus7.setUTCFullYear(plus7.getUTCFullYear() + 7);
+  const dueYears = rec.retention && new Date(rec.retention.dueAt).getTime() === plus7.getTime() ? 7 : null;
+  check('the Records data shows INV-7Y-like schedule, source folder and a due date exactly 7 years after creation', rec.retention?.schedule.code === `PRB-${RUN}-7Y` && rec.retention.source.type === 'folder' && dueYears === 7, JSON.stringify(rec.retention && { code: rec.retention.schedule.code, source: rec.retention.source.type, due: rec.retention.dueAt }));
   check('alice (no records permission) cannot manage schedules (403)', (await raw(alice, 'GET', '/api/v1/retention-schedules')).status === 403);
 
   console.log('\n2. declare record');
@@ -106,6 +108,17 @@ try {
   cleanup.docs.push(late);
   const lateDel = await raw(alice, 'DELETE', `/api/v1/documents/${late}`, undefined, { headers: { 'If-Match': await etagOf(alice, late) } });
   check('a document added to the folder after the hold is refused at once', lateDel.status === 409 && code(lateDel) === 'LEGAL_HOLD_ACTIVE', `${lateDel.status} ${code(lateDel)}`);
+  // The worker: the `records` consumer adds it to the held items within seconds, and the new document got the folder's schedule.
+  let lateHeld = false;
+  for (let i = 0; i < 30 && !lateHeld; i++) {
+    lateHeld = (await api(rita, 'GET', `/api/v1/legal-holds/${hold.id}/items?limit=50`)).items.some((x) => (x.document?.id ?? x.documentId ?? x.id) === late);
+    if (!lateHeld) await new Promise((r) => setTimeout(r, 1000));
+  }
+  check('the worker adds the late document to the held items (records consumer)', lateHeld);
+  const rec2 = await api(rita, 'POST', `/api/v1/legal-holds/${hold.id}/reconcile`, {});
+  check('reconcile now: the held items include the late document', rec2.items === docs.length + 1, `items ${rec2.items}`);
+  const lateRec = await api(rita, 'GET', `/api/v1/documents/${late}/records`);
+  check('a document filed after the assignment gets the folder schedule', lateRec.retention?.schedule.code === `PRB-${RUN}-7Y`, lateRec.retention?.schedule.code ?? 'none');
   const row = (await api(alice, 'GET', `/api/v1/folders/${folder.id}/children?limit=50`)).items.find((i) => i.id === held);
   check('the folder list item carries legalHold and holds[]', row?.legalHold === true && row.holds?.[0]?.name === holdName);
   const holds = await api(rita, 'GET', '/api/v1/legal-holds?status=active&limit=50');
