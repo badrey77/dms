@@ -112,7 +112,9 @@ function applyItem(c: Ctx, op: MockOperation, documentId: string): { code: strin
   const needed: Right = op.type === 'move' ? 'editMeta' : 'delete';
   if (!rights.includes(needed)) return { code: 'ACL_DENIED', message: 'You do not have permission to do this.' };
   if (md.doc.lock && md.doc.lock.lockedBy.id !== c.user.id) return { code: 'DOCUMENT_LOCKED', message: `Checked out by ${md.doc.lock.lockedBy.displayName}.` };
-  if (md.doc.legalHold) return { code: 'LEGAL_HOLD_ACTIVE', message: 'Document is under legal hold.' };
+  const blocked = md.doc.actions[op.type === 'move' ? 'editMetadata' : 'delete'].reason;
+  if (blocked?.code === 'LEGAL_HOLD_ACTIVE') return { code: 'LEGAL_HOLD_ACTIVE', message: `Under legal hold: ${blocked.holds.map((h) => h.name).join(', ')}` };
+  if (blocked?.code === 'RECORD_FROZEN') return { code: 'RECORD_FROZEN', message: 'Record: content frozen' };
   if (op.type === 'move') {
     const target = op.targetFolderId ? c.world.folders.get(op.targetFolderId) : null;
     if (!target) return { code: 'NOT_FOUND', message: 'The target folder does not exist.' };

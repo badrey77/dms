@@ -184,9 +184,21 @@ function SideNav() {
         ]
       : []),
   ];
+  const records: NavItem[] = [
+    ...(can('records.manage') ? [{ to: '/admin/retention', label: t('nav.retention'), icon: 'shield' as const }] : []),
+    ...(can('records.legal_hold') ? [{ to: '/records/legal-holds', label: t('nav.legalHolds'), icon: 'lock' as const }] : []),
+  ];
   return (
     <nav aria-label={t('nav.main')} className="w-14 md:w-56 shrink-0 border-e border-subtle bg-surface py-3 flex flex-col gap-4">
       <NavList items={items} />
+      {records.length > 0 && (
+        <div className="flex flex-col gap-1">
+          <p id="nav-records" className="m-0 px-3 label-mono text-muted">
+            <span className="sr-only md:not-sr-only">{t('nav.records')}</span>
+          </p>
+          <NavList items={records} labelledBy="nav-records" />
+        </div>
+      )}
       {admin.length > 0 && (
         <div className="flex flex-col gap-1">
           <p id="nav-admin" className="m-0 px-3 label-mono text-muted">

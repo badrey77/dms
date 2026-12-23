@@ -11,10 +11,12 @@ export interface FolderPickerProps {
   onSelect: (folder: { id: string; name: string }) => void;
   /** Ancestors of the current folder (root first), open initially. */
   pathIds?: string[];
+  /** The right a folder needs to be selectable (default `create`). */
+  requireRight?: string;
 }
 
 /** Keyboard-operable folder tree (single selection); folders where the user cannot add items are disabled. */
-export function FolderPicker({ label, selected, onSelect, pathIds = [] }: FolderPickerProps) {
+export function FolderPicker({ label, selected, onSelect, pathIds = [], requireRight = 'create' }: FolderPickerProps) {
   const { t } = useTranslation();
   const root = useGetRootFolder({ query: { staleTime: 5 * 60_000 } });
   const [expandedState, setExpanded] = useState<Set<Key> | null>(null);
@@ -37,11 +39,12 @@ export function FolderPicker({ label, selected, onSelect, pathIds = [] }: Folder
       <PickerNode
         id={root.data.id}
         name={root.data.name}
-        isDisabled={!root.data.rights.includes('create')}
+        isDisabled={!root.data.rights.includes(requireRight as never)}
         expanded={expanded}
         excluded={new Set()}
         fromFolderId=""
         names={names}
+        requireRight={requireRight}
       />
     </Tree>
   );

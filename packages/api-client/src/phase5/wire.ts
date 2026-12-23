@@ -196,6 +196,9 @@ export function toSearchPage(res: SearchResponse, filters: FacetFilters | undefi
           .filter((f) => f.value !== '')
           .slice(0, 3),
         updatedAt: d.updatedAt,
+        legalHold: d.legalHold ?? false,
+        holds: d.holds ?? [],
+        isRecord: d.isRecord ?? false,
         score,
         highlights: hs,
       };

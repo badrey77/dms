@@ -58,6 +58,10 @@ export interface SearchResultItem {
   tags: string[];
   fields: HitField[];
   updatedAt: string;
+  /** Phase 14: active legal holds and the record state (pills in the results). */
+  legalHold: boolean;
+  holds: Array<{ id: string; name: string }>;
+  isRecord: boolean;
   /** Higher = better; only meaningful within one response. */
   score: number;
   highlights: HitHighlight[];

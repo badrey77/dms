@@ -20,6 +20,8 @@ export { listDocumentRenditions, getListDocumentRenditionsQueryKey, useListDocum
 export * from './generated/endpoints/workflow/workflow';
 // Phase 13: notifications, settings (T13.02).
 export * from './generated/endpoints/notifications/notifications';
+// Phase 14: retention schedules, records tab, declare and legal holds (T14.01 to T14.04).
+export * from './generated/endpoints/records/records';
 // Hand-written: endpoints not in the contract yet (uploads, ingest, content) + ETag-aware reads.
 export * from './phase1/types';
 export * from './phase1/api';

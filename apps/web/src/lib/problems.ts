@@ -8,6 +8,12 @@ export function problemMessage(error: unknown, t: TFunction): string {
     // The server words these with the figures ("Storage quota exceeded (20 MB)"), better than a fixed sentence.
     if ((error.code === 'QUOTA_EXCEEDED' || error.code === 'IDP_UNREACHABLE') && error.problem.detail) return error.problem.detail;
     if (error.code === 'RATE_LIMITED') return t('problems.RATE_LIMITED');
+    // Lifecycle guards (Phase 14): the codes carry the holds, the words come from the locale (the screen may be stale).
+    if (error.code === 'RECORD_FROZEN') return t('records.reason.RECORD_FROZEN');
+    if (error.code === 'LEGAL_HOLD_ACTIVE') {
+      const holds = (error.problem as { holds?: Array<{ name: string }> }).holds ?? [];
+      if (holds.length > 0) return t('records.reason.LEGAL_HOLD_ACTIVE', { names: holds.map((h) => h.name).join(', '), count: holds.length });
+    }
     const known = t(`problems.${error.code}`, { defaultValue: '' });
     if (known) return known;
     return error.problem.detail ?? error.problem.title ?? t('problems.UNKNOWN');

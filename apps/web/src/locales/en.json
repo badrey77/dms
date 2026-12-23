@@ -36,7 +36,10 @@
     "adminCaptureSources": "Capture sources",
     "tasks": "Tasks",
     "tasksBadge": "{{mine}} tasks assigned to you, {{queue}} in your group queues",
-    "adminWorkflows": "Workflows"
+    "adminWorkflows": "Workflows",
+    "retention": "Retention",
+    "legalHolds": "Legal holds",
+    "records": "Records"
   },
   "user": {
     "menuSuffix": ", account menu",
@@ -166,7 +169,8 @@
       "disposed": "Disposed",
       "failed": "Failed",
       "trashed": "In trash"
-    }
+    },
+    "record": "Record"
   },
   "stage": {
     "scan": "scan",
@@ -276,7 +280,8 @@
     "RATE_LIMITED": "Too many requests. Wait a moment and try again.",
     "IDP_UNREACHABLE": "The identity provider could not be reached.",
     "TENANT_SUSPENDED": "This workspace is suspended.",
-    "SUPPORT_ACCESS_READ_ONLY": "Support access is read-only: this change was not made."
+    "SUPPORT_ACCESS_READ_ONLY": "Support access is read-only: this change was not made.",
+    "RECORD_FROZEN": "Record: content frozen"
   },
   "viewer": {
     "loading": "Loading document",
@@ -356,7 +361,8 @@
     },
     "tabMetadata": "Metadata",
     "tabAnnotations": "Annotations",
-    "tabWorkflow": "Workflow"
+    "tabWorkflow": "Workflow",
+    "tabRecords": "Records"
   },
   "activity": {
     "loading": "Loading activity",
@@ -522,7 +528,8 @@
       "LEGAL_HOLD_ACTIVE": "“{{name}}” is under legal hold and cannot be moved.",
       "NAME_CONFLICT": "{{target}} already has a folder named “{{name}}”.",
       "INVALID_MOVE": "A folder cannot be moved into itself or one of its subfolders.",
-      "VERSION_CONFLICT": "“{{name}}” changed since you loaded this page. Reload and try again."
+      "VERSION_CONFLICT": "“{{name}}” changed since you loaded this page. Reload and try again.",
+      "RECORD_FROZEN": "“{{name}}” is a record: its content is frozen, so it cannot be moved."
     },
     "trash": {
       "action": "Delete",
@@ -539,7 +546,8 @@
       "LEGAL_HOLD_ACTIVE": "“{{name}}” is under legal hold and cannot be deleted.",
       "FOLDER_NOT_EMPTY": "“{{name}}” is not empty. Move or delete its contents first.",
       "INVALID_TRANSITION": "“{{name}}” is still being processed. Try again when it is ready.",
-      "VERSION_CONFLICT": "“{{name}}” changed since you loaded this page. Reload and try again."
+      "VERSION_CONFLICT": "“{{name}}” changed since you loaded this page. Reload and try again.",
+      "RECORD_FROZEN": "“{{name}}” is a record and cannot be deleted."
     }
   },
   "trash": {
@@ -1297,7 +1305,8 @@
       "INVALID_TRANSITION": "The document is in a state that does not allow this.",
       "INVALID_MOVE": "The document cannot be moved there.",
       "NAME_CONFLICT": "A document with this name already exists in the folder.",
-      "INTERNAL": "An internal error occurred."
+      "INTERNAL": "An internal error occurred.",
+      "RECORD_FROZEN": "The document is a record: its content is frozen."
     }
   },
   "usage": {
@@ -2170,5 +2179,227 @@
     "showAll": "Show all",
     "showUnread": "Show unread only",
     "panel": "Latest notifications"
+  },
+  "records": {
+    "reason": {
+      "RECORD_FROZEN": "Record: content frozen",
+      "LEGAL_HOLD_ACTIVE": "Under legal hold: {{names}}",
+      "BLOCKED": "Not available"
+    },
+    "banner": {
+      "title": "Why some actions are unavailable"
+    },
+    "period": {
+      "years_one": "{{count}} year",
+      "years_other": "{{count}} years",
+      "months_one": "{{count}} month",
+      "months_other": "{{count}} months",
+      "days_one": "{{count}} day",
+      "days_other": "{{count}} days"
+    },
+    "trigger": {
+      "created": "Creation",
+      "filed": "Filing",
+      "declared": "Record declaration",
+      "event": "External event",
+      "createdHint": "The period starts when the document is created.",
+      "filedHint": "The period starts the first time the document is filed in a folder.",
+      "declaredHint": "The period starts when the document is declared a record.",
+      "eventHint": "The period starts on an external event (not available yet: the clock does not start)."
+    },
+    "action": {
+      "destroy": "Destroy",
+      "review": "Review",
+      "transfer": "Transfer"
+    },
+    "admin": {
+      "title": "Retention",
+      "intro": "Retention schedules say how long documents are kept and what happens afterwards. Assign a schedule to a template, a folder or a single document; the nearest assignment wins (document, then folder, then template).",
+      "new": "New schedule",
+      "newTitle": "New retention schedule",
+      "editTitle": "Edit {{code}}",
+      "code": "Code",
+      "codeHint": "Letters, digits, dot, dash or underscore. Permanent once created.",
+      "codePermanent": "The code cannot be changed.",
+      "codeInvalid": "Use letters, digits, dot, dash or underscore (40 characters at most).",
+      "codeTaken": "A schedule with this code already exists.",
+      "name": "Name",
+      "nameRequired": "Enter a name.",
+      "trigger": "Retention starts at",
+      "period": "Retention period",
+      "years": "Years",
+      "months": "Months",
+      "days": "Days",
+      "periodRequired": "Enter a period of at least one day.",
+      "action": "At the end of the period",
+      "approvalRequired": "Approval required before disposition",
+      "approval": "Approval",
+      "approvalYes": "Required",
+      "approvalNo": "Not required",
+      "assignments": "Assigned to",
+      "assignmentCounts": "{{templates}} templates, {{folders}} folders, {{documents}} documents",
+      "columnActions": "Actions",
+      "edit": "Edit {{code}}",
+      "editShort": "Edit",
+      "assign": "Assign {{code}}",
+      "assignShort": "Assign",
+      "viewAssignments": "Assignments of {{code}}",
+      "viewShort": "Assignments",
+      "delete": "Delete {{code}}",
+      "save": "Save",
+      "create": "Create schedule",
+      "savedToast": "Schedule {{code}} saved",
+      "createdToast": "Schedule {{code}} created",
+      "deletedToast": "Schedule {{code}} deleted",
+      "deleteFailed": "Could not delete {{code}}",
+      "emptyTitle": "No retention schedule yet",
+      "emptyBody": "Create a schedule, then assign it to a template or a folder."
+    },
+    "assign": {
+      "title": "Assign {{code}}",
+      "schedule": "Schedule",
+      "targetType": "Assign to",
+      "template": "Template",
+      "folder": "Folder (with its subfolders)",
+      "chooseTemplate": "Choose a template",
+      "toDocument": "Assign to the document “{{name}}”.",
+      "confirm": "Assign",
+      "done": "{{code}} assigned to {{target}}",
+      "documentAction": "Assign a schedule",
+      "listTitle": "Assignments of {{code}}",
+      "none": "Not assigned yet.",
+      "type": {
+        "template": "Template",
+        "folder": "Folder",
+        "document": "Document"
+      },
+      "remove": "Remove {{name}}",
+      "removeShort": "Remove",
+      "removeFailed": "Could not remove the assignment"
+    },
+    "impact": {
+      "title": "Impact preview",
+      "loading": "Computing the impact…",
+      "affects_one": "Affects about {{count}} document",
+      "affects_other": "Affects about {{count}} documents",
+      "breakdown": "{{changing}} change schedule, {{overridden}} keep a nearer assignment, {{unchanged}} are already on this schedule ({{inScope}} in scope).",
+      "sample_one": "Sample: {{count}} affected document",
+      "sample_other": "Sample: {{count}} affected documents",
+      "document": "Document",
+      "folder": "Folder",
+      "current": "Current schedule",
+      "none": "None"
+    },
+    "declare": {
+      "action": "Declare record",
+      "title": "Declare “{{name}}” a record",
+      "permanentTitle": "This is permanent",
+      "permanentBody": "A record cannot be undeclared. Its content, metadata and versions are frozen: it cannot be checked out, edited, redacted or have a version restored, and it leaves the retained state only through disposition.",
+      "reason": "Reason (optional)",
+      "confirm": "Declare record",
+      "done": "“{{name}}” is now a record"
+    },
+    "state": {
+      "record": "Record",
+      "notRecord": "Not a record"
+    },
+    "status": "Status",
+    "declaredLabel": "Declared",
+    "declaredBy": "{{when}} by {{who}}",
+    "schedule": "Retention schedule",
+    "noSchedule": "No retention schedule applies",
+    "sourceLabel": "Schedule from",
+    "source": {
+      "document": "This document",
+      "folder": "Folder {{name}}",
+      "template": "Template {{name}}"
+    },
+    "rule": "Rule",
+    "start": "Retention starts",
+    "due": "Disposition due",
+    "awaitingTrigger": "Waiting for the trigger",
+    "holdsLabel": "Legal holds",
+    "noHolds": "None",
+    "blocked": {
+      "title": "Unavailable actions",
+      "delete": "Delete",
+      "checkOut": "Check out",
+      "checkIn": "Check in",
+      "editContent": "Edit content",
+      "editMetadata": "Edit metadata",
+      "redact": "Redact",
+      "restoreVersion": "Restore a version"
+    },
+    "holds": {
+      "title": "Legal holds",
+      "intro": "A legal hold stops its documents from being deleted until it is released. Choose folders (with their subfolders), saved searches or single documents.",
+      "new": "New legal hold",
+      "newTitle": "New legal hold",
+      "editTitle": "Edit {{name}}",
+      "name": "Name",
+      "description": "Description",
+      "scope": "Scope",
+      "scopeHint": "A document that leaves a held folder stays held until the hold is released.",
+      "scopeFolders": "Folders",
+      "scopeSearches": "Saved searches",
+      "scopeDocuments": "Documents",
+      "removeFromScope": "Remove {{name}} from the scope",
+      "addTo": "Add to the scope",
+      "kindFolder": "Folder",
+      "kindSearch": "Saved search",
+      "kindDocument": "Document",
+      "add": "Add {{name}}",
+      "addShort": "Add",
+      "noSavedSearches": "You have no saved search.",
+      "findDocument": "Find a document by name",
+      "find": "Find",
+      "noDocuments": "No document found.",
+      "nameRequired": "Enter a name.",
+      "scopeRequired": "Add at least one folder, saved search or document.",
+      "save": "Save",
+      "create": "Create hold",
+      "savedToast": "Legal hold “{{name}}” saved",
+      "createdToast": "Legal hold “{{name}}” created: {{count}} documents held",
+      "releaseTitle": "Release “{{name}}”",
+      "releaseBody": "{{count}} documents are held. Those held by no other hold can be deleted again once it is released.",
+      "releaseReason": "Reason for the release",
+      "releaseReasonRequired": "A reason is required.",
+      "release": "Release",
+      "releaseFor": "Release {{name}}",
+      "releasedToast": "Legal hold “{{name}}” released",
+      "items": "Held documents",
+      "status": "Status",
+      "active": "Active",
+      "released": "Released",
+      "created": "Created",
+      "createdBy": "{{date}} by {{who}}",
+      "releasedColumn": "Released",
+      "releasedOn": "{{date}}",
+      "columnActions": "Actions",
+      "viewItems": "Held documents of {{name}}",
+      "viewItemsShort": "Documents",
+      "edit": "Edit {{name}}",
+      "editShort": "Edit",
+      "reconcile": "Reconcile {{name}} now",
+      "reconcileShort": "Reconcile now",
+      "reconciledToast": "“{{name}}” reconciled: {{count}} documents held",
+      "reconcileFailed": "Could not reconcile “{{name}}”",
+      "itemsTitle": "Documents held by {{name}}",
+      "itemsTotal_one": "{{count}} document held.",
+      "itemsTotal_other": "{{count}} documents held.",
+      "itemsHidden_one": "{{count}} document you cannot read is not listed.",
+      "itemsHidden_other": "{{count}} documents you cannot read are not listed.",
+      "itemSource": "Held through",
+      "source": {
+        "folder": "Folder",
+        "search": "Saved search",
+        "document": "Document"
+      },
+      "previous": "Previous",
+      "next": "Next",
+      "scopeSummary": "{{folders}} folders, {{searches}} saved searches, {{documents}} documents",
+      "emptyTitle": "No legal hold",
+      "emptyBody": "Create a hold to protect documents from deletion."
+    }
   }
 }
