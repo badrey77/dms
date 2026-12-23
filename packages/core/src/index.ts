@@ -274,4 +274,6 @@ export { RecordsModule } from './records/records.module.js';
 export { RetentionService, RETENTION_RECOMPUTE, RECORDS_ADMIN_PERMISSION, type RecomputeScope } from './records/retention.service.js';
 export { HoldsService, LEGAL_HOLD_PERMISSION } from './records/holds.service.js';
 export { RecordsService, RECORDS_EVENT_TYPES } from './records/records.service.js';
+export { DispositionService, DISPOSITION_EXECUTE, RETENTION_SWEEP, DISPOSE_APPROVE_PERMISSION, type BatchResult, type SkippedDocument } from './records/disposition.service.js';
+export { AUDIT_EXPORT, csvField } from './audit/audit-log.service.js';
 export { activeHoldsOf, assertDocumentGuard, documentActions, frozenError, heldError } from './repository/record-guards.js';

@@ -206,7 +206,7 @@ export class FoldersService {
             legalHold: r.legal_hold,
             holds: holds.get(r.id) ?? [],
             isRecord: r.is_record,
-            actions: documentActions(r.is_record, holds.get(r.id) ?? []),
+            actions: documentActions(r.is_record, holds.get(r.id) ?? [], r.status),
             currentVersionNo: r.version_no,
             mime: r.mime,
             pageCount: r.page_count,

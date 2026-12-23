@@ -44,8 +44,8 @@ export async function holdsOfDocuments(trx: Tx, documentIds: readonly string[]):
   return out;
 }
 
-export function documentActions(isRecord: boolean, holds: readonly HoldRef[]): DocumentActions {
-  return actionStates({ isRecord, holds }) as DocumentActions;
+export function documentActions(isRecord: boolean, holds: readonly HoldRef[], status?: string): DocumentActions {
+  return actionStates({ isRecord, holds, disposed: status === 'disposed' }) as DocumentActions;
 }
 
 export type GuardKind = 'content' | 'metadata' | 'delete';
@@ -59,7 +59,12 @@ export function heldError(holds: readonly HoldRef[]): AppError {
 }
 
 /** 409 `RECORD_FROZEN` for a record (content and metadata changes, delete); `delete` also refuses held documents first. */
-export async function assertDocumentGuard(trx: Tx, doc: { id: string; folderId: string; isRecord: boolean; legalHold: boolean }, kind: GuardKind): Promise<void> {
+export function disposedError(): AppError {
+  return new AppError('DISPOSED', 'Disposed: the content was destroyed', { reasonCode: 'DISPOSED' });
+}
+
+export async function assertDocumentGuard(trx: Tx, doc: { id: string; folderId: string; isRecord: boolean; legalHold: boolean; status?: string }, kind: GuardKind): Promise<void> {
+  if (doc.status === 'disposed') throw disposedError();
   if (kind === 'delete') {
     const holds = await activeHoldsOf(trx, doc.id, doc.folderId);
     if (holds.length || doc.legalHold) throw heldError(holds);

@@ -126,6 +126,9 @@ export const envSchema = z.object({
   CAPTURE_TICK_MS: z.coerce.number().int().min(1000).default(10_000),
   /** Blobs unreferenced for this long are deleted by the GC job (T10.25). */
   BLOB_GC_GRACE_HOURS: z.coerce.number().min(0).default(24),
+  /** Retention sweep (T15.01): documents examined per run, and its cron (the worker's local time zone is UTC). */
+  DISPOSITION_SWEEP_CAP: z.coerce.number().int().min(1).max(100_000).default(500),
+  DISPOSITION_SWEEP_CRON: z.string().default('0 2 * * *'),
   /** Blobs re-hashed per scrub run (T10.25). */
   BLOB_SCRUB_SAMPLE: z.coerce.number().int().min(1).default(50),
   /** Pages OCR'd in parallel by one `ocr` stage run, and pages per sidecar call (T10.26). */
