@@ -34,6 +34,8 @@ function pick(ids) {
     tasks: ids.tasks?.[0] ?? randomUUID(),
     workflows: ids.workflows?.[0] ?? randomUUID(),
     notifications: randomUUID(),
+    'retention-schedules': randomUUID(),
+    'legal-holds': randomUUID(),
   };
 }
 
@@ -93,6 +95,14 @@ function bodyFor(opId, ids) {
     delegateTask: { toUserId: user },
     replyToWorkflowConnector: { result: 'ok' },
     updateNotificationSettings: { items: [{ eventType: 'task.assigned', email: true }] },
+    // Phase 14 (T14.01-T14.04)
+    assignRetentionSchedule: { targetType: 'folder', targetId: folder },
+    previewRetentionImpact: { targetType: 'folder', targetId: folder },
+    updateRetentionSchedule: { name: 'probe' },
+    createLegalHold: { name: `probe-${randomUUID().slice(0, 8)}`, scope: { folders: [{ id: folder }] } },
+    updateLegalHold: { name: 'probe' },
+    releaseLegalHold: { reason: 'tenant isolation probe' },
+    declareRecord: {},
     createNamedAcl: { name: `probe-${randomUUID().slice(0, 8)}`, entries: [{ principalType: 'user', principalId: user, rights: ['readMeta'] }] },
   };
   return b[opId];
@@ -163,6 +173,8 @@ export default {
             .replace('{linkId}', ids.links?.[0] ?? randomUUID())
             .replace('{alias}', 'acme-probe')
             .replace('{gid}', randomUUID())
+            .replace('{targetType}', 'folder')
+            .replace('{targetId}', ids.folders[1] ?? ids.folders[0])
             .replace('{aid}', ids.annotations?.[0] ?? randomUUID())
             .replace('{n}', '1')
             .replace('{kind}', 'normalized_pdf') + queryFor(params, ids);
