@@ -86,7 +86,7 @@ export function BatchPage() {
             <bdi>{r.filePath}</bdi>
           ),
       },
-      { id: 'folder', header: t('batches.columns.folder'), sortValue: (r) => r.folderPath, cell: (r) => <bdi>{r.folderPath}</bdi> },
+      { id: 'folder', header: t('batches.columns.folder'), sortValue: (r) => r.folderPath, cell: (r) => <bdi dir="ltr">{r.folderPath}</bdi> },
       { id: 'template', header: t('batches.columns.template'), sortValue: (r) => r.templateKey ?? '', cell: (r) => r.templateKey ?? t('app.none') },
       {
         id: 'state',

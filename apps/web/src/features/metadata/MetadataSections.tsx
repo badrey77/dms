@@ -248,7 +248,7 @@ function AddLinkDialog({ documentId, onClose }: { documentId: string; onClose: (
             <Option id={h.id} textValue={h.name}>
               <span className="flex flex-col">
                 <span>{h.name}</span>
-                <span className="text-xs text-muted">{h.folderPath || '/'}</span>
+                <span className="text-xs text-muted"><bdi dir="ltr">{h.folderPath || '/'}</bdi></span>
               </span>
             </Option>
           )}

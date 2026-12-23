@@ -139,7 +139,7 @@ function DetailsPanel({
     return (
       <div className="flex flex-col gap-3">
         <p className="m-0 font-semibold text-ink break-words">{folderName}</p>
-        <KeyValueList items={[{ key: 'path', label: t('browse.path'), value: folderPath }]} />
+        <KeyValueList items={[{ key: 'path', label: t('browse.path'), value: <bdi dir="ltr">{folderPath}</bdi> }]} />
         <p className="m-0 text-muted">{t('browse.selectHint')}</p>
       </div>
     );

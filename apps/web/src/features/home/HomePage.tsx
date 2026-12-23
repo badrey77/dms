@@ -54,7 +54,7 @@ function DocList({
                 <Link href={documentHref(r.id)} className="font-medium block truncate">
                   <bdi>{r.name}</bdi>
                 </Link>
-                <span className="text-xs text-muted truncate block">{r.folderPath || '/'}</span>
+                <span className="text-xs text-muted truncate block"><bdi dir="ltr">{r.folderPath || '/'}</bdi></span>
               </div>
               {r.when && <span className="text-xs text-fg whitespace-nowrap">{whenLabel(r.when)}</span>}
             </li>

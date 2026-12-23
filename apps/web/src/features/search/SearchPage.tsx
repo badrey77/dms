@@ -63,7 +63,7 @@ function ResultItem({ hit, q, isPreviewed, onPreview }: { hit: SearchResultItem;
         </Button>
       </div>
       <p className="m-0 text-xs text-muted">
-        {hit.folderPath || '/'} · {t('search.modifiedOn', { date: date.format(new Date(hit.updatedAt)) })}
+        <bdi dir="ltr">{hit.folderPath || '/'}</bdi> · {t('search.modifiedOn', { date: date.format(new Date(hit.updatedAt)) })}
       </p>
       {pageHits.length > 0 && (
         <ul className="m-0 p-0 list-none flex flex-col gap-1" aria-label={t('search.hitsIn', { name: hit.name })}>

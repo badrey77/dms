@@ -57,7 +57,7 @@ export function TrashPage() {
           </span>
         ),
       },
-      { id: 'location', header: t('trash.columnLocation'), sortValue: (r) => r.folderPath ?? '', cell: (r) => <span className="text-fg">{r.folderPath ?? '—'}</span> },
+      { id: 'location', header: t('trash.columnLocation'), sortValue: (r) => r.folderPath ?? '', cell: (r) => <bdi dir="ltr" className="text-fg">{r.folderPath ?? '—'}</bdi> },
       {
         id: 'deleted',
         header: t('trash.columnDeleted'),
