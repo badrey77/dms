@@ -409,6 +409,9 @@ export function DocumentPage() {
               <MetadataTab doc={doc} />
             </TabPanel>
             <TabPanel id="versions">
+              {disposed ? (
+                <p className="m-0 p-2 text-sm text-muted" data-testid="disposed-versions">{t('records.stub.noVersions')}</p>
+              ) : (
               <VersionsTab
                 documentId={doc.id}
                 currentVersionNo={currentNo}
@@ -417,6 +420,7 @@ export function DocumentPage() {
                 restoreBlocked={restoreReason}
                 onRestore={setRestoring}
               />
+              )}
             </TabPanel>
             <TabPanel id="annotations">
               <AnnotationsTab />

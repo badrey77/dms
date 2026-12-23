@@ -2512,6 +2512,7 @@
       "emptyBody": "Proposez des documents depuis Conservation échue."
     },
     "stub": {
+      "noVersions": "Les versions ont été détruites avec le contenu.",
       "title": "Ce document a été détruit",
       "body": "Son contenu a été détruit à la fin de sa durée de conservation. Seule cette trace de la destruction subsiste.",
       "name": "Nom",

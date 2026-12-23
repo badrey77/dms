@@ -2512,6 +2512,7 @@
       "emptyBody": "Propose documents from Retention due."
     },
     "stub": {
+      "noVersions": "The versions were destroyed with the content.",
       "title": "This document was destroyed",
       "body": "Its content was destroyed at the end of its retention period. Only this record of the destruction remains.",
       "name": "Name",

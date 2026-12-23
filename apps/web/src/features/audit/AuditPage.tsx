@@ -153,7 +153,7 @@ export function AuditPage() {
   const columns = useMemo<DataTableColumn<AuditEvent>[]>(
     () => [
       { id: 'when', header: t('audit.when'), minWidth: 170, cell: (e) => <span className="whitespace-nowrap">{dt.format(new Date(e.occurredAt))}</span> },
-      { id: 'action', header: t('audit.action'), isRowHeader: true, minWidth: 230, cell: (e) => <bdi dir="ltr" className="font-medium text-ink">{e.action}</bdi> },
+      { id: 'action', header: t('audit.action'), isRowHeader: true, minWidth: 280, cell: (e) => <bdi dir="ltr" title={e.action} className="block truncate font-medium text-ink">{e.action}</bdi> },
       { id: 'actor', header: t('audit.actor'), minWidth: 140, cell: (e) => <bdi>{e.actor.displayName ?? t('audit.system')}</bdi> },
       { id: 'resource', header: t('audit.resource'), minWidth: 240, cell: (e) => <bdi dir="ltr">{e.resourceType}{e.resourceId ? ` / ${e.resourceId.slice(-8)}` : ''}</bdi> },
       {
@@ -215,17 +215,20 @@ export function AuditPage() {
         </Banner>
       )}
       {exportId && <ExportStatus id={exportId} />}
-      <form onSubmit={apply} role="search" aria-label={t('audit.filters')} className="flex flex-wrap items-end gap-3" noValidate>
+      <form onSubmit={apply} role="search" aria-label={t('audit.filters')} className="flex flex-wrap items-start gap-3" noValidate>
         <PrincipalSearch key={pickerKey} label={t('audit.actor')} filter={(p) => p.type === 'user'} exclude={new Set()} value={draft.actor} onChange={set('actor')} className="w-56" />
         <TextField label={t('audit.action')} description={t('audit.actionHint')} value={draft.action} onChange={set('action')} className="w-56" />
         <TextField label={t('audit.resourceType')} value={draft.resourceType} onChange={set('resourceType')} className="w-40" />
         <TextField label={t('audit.resourceId')} value={draft.resourceId} onChange={set('resourceId')} className="w-56" />
         <TextField label={t('audit.from')} type="date" value={draft.from} onChange={set('from')} className="w-40" />
         <TextField label={t('audit.to')} type="date" value={draft.to} onChange={set('to')} className="w-40" />
-        <Button type="submit" variant="primary">
-          {t('audit.apply')}
-        </Button>
-        <Button onPress={clear}>{t('audit.clear')}</Button>
+        {/* Fields align by their labels (the Action hint hangs below its input); the buttons line up with the inputs. */}
+        <div className="flex gap-3 pt-6">
+          <Button type="submit" variant="primary">
+            {t('audit.apply')}
+          </Button>
+          <Button onPress={clear}>{t('audit.clear')}</Button>
+        </div>
       </form>
       {list.isPending ? (
         <Spinner label={t('app.loading')} />
