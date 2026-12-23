@@ -2380,7 +2380,7 @@
       "viewItemsShort": "Documents",
       "edit": "Edit {{name}}",
       "editShort": "Edit",
-      "reconcile": "Reconcile {{name}} now",
+      "reconcile": "Reconcile now: {{name}}",
       "reconcileShort": "Reconcile now",
       "reconciledToast": "“{{name}}” reconciled: {{count}} documents held",
       "reconcileFailed": "Could not reconcile “{{name}}”",

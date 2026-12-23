@@ -2380,7 +2380,7 @@
       "viewItemsShort": "Documents",
       "edit": "Modifier {{name}}",
       "editShort": "Modifier",
-      "reconcile": "Réconcilier {{name}} maintenant",
+      "reconcile": "Réconcilier maintenant : {{name}}",
       "reconcileShort": "Réconcilier maintenant",
       "reconciledToast": "« {{name}} » réconciliée : {{count}} documents suspendus",
       "reconcileFailed": "Impossible de réconcilier « {{name}} »",
