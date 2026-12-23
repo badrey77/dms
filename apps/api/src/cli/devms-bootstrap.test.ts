@@ -54,6 +54,7 @@ describe('renderPlatformRealm', () => {
     expect(r.clients[0]!.redirectUris).toEqual(['https://platform.dms.example.com/*']);
     expect(r.users[0]!.credentials).toEqual([{ type: 'password', value: 'S3cret', temporary: false }]);
     expect(r.users[0]!.email).toBe('operator@dms.example.com');
+    expect(r.users[0]).toMatchObject({ firstName: 'Platform', lastName: 'Operator' });
     expect(r.sslRequired).toBe('external');
     expect(JSON.stringify(r)).not.toContain('"demo"');
   });

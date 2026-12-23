@@ -35,7 +35,7 @@ import { BLOB_STORE, MALWARE_SCANNER, PIPE_JOB_QUEUE } from './content/tokens.js
 import { UploadExpiry } from './content/upload-expiry.js';
 import { UploadsService } from './content/uploads.service.js';
 import { VolumeRegistry } from './content/volume-registry.js';
-import { ClamAvScanner, type MalwareScanner } from './pipeline/clamav.js';
+import { ClamAvScanner, DisabledScanner, type MalwareScanner } from './pipeline/clamav.js';
 import { PipelineOrchestrator } from './pipeline/orchestrator.js';
 import { INGEST_DLQ, STAGE_QUEUES, UPLOAD_EXPIRE } from './pipeline/queues.js';
 import { FileStage, RegisterStage } from './pipeline/stages/register-file.stage.js';
@@ -215,7 +215,9 @@ export class PipeModule {
         : { provide: CONVERTER_PORT, useClass: GotenbergConverter },
       opts.scanner
         ? { provide: MALWARE_SCANNER, useValue: opts.scanner }
-        : { provide: MALWARE_SCANNER, useClass: ClamAvScanner },
+        : opts.env.MALWARE_SCAN === 'off'
+          ? { provide: MALWARE_SCANNER, useClass: DisabledScanner }
+          : { provide: MALWARE_SCANNER, useClass: ClamAvScanner },
       port(PIPE_ACCESS_PORT, opts.access, CorePipeAccessAdapter),
       port(PIPE_AUDIT_PORT, opts.audit, CorePipeAuditAdapter),
       port(PIPE_EVENTS_PORT, opts.events, CorePipeEventsAdapter),

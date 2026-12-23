@@ -207,6 +207,8 @@ export {
 export { INGEST_DLQ, STAGE_QUEUES, UPLOAD_EXPIRE, StageJobPayload } from './pipeline/queues.js';
 export {
   ClamAvScanner,
+  DisabledScanner,
+  SCAN_DISABLED_ENGINE,
   parseReply,
   type MalwareScanner,
   type ScanVerdict,

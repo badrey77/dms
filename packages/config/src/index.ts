@@ -62,6 +62,10 @@ export const envSchema = z.object({
   /** Phase 7: SMTP used by the API itself (first-admin "workspace ready" email), Mailpit in dev. */
   NOTIFY_SMTP_HOST: z.string().default('localhost'),
   NOTIFY_SMTP_PORT: z.coerce.number().int().default(1025),
+  /** devMS: `none` (plain relay), `starttls` or `ssl` (port 465); AUTH PLAIN when NOTIFY_SMTP_USER is set. */
+  NOTIFY_SMTP_SECURITY: z.enum(['none', 'starttls', 'ssl']).default('none'),
+  NOTIFY_SMTP_USER: z.string().optional(),
+  NOTIFY_SMTP_PASSWORD: z.string().optional(),
   NOTIFY_FROM: z.string().default('DMS <no-reply@dms.localhost>'),
   /** Phase 7 (T7.05): signed `tenant.usage_reported` webhook; unset = metering only. */
   USAGE_WEBHOOK_URL: z.string().url().optional(),
@@ -108,6 +112,11 @@ export const envSchema = z.object({
   UPLOAD_EXPIRY_HOURS: z.coerce.number().int().positive().default(24),
   /** Presigned GET lifetime of `GET /documents/{id}/content` (MASTER_PLAN §3.5: 60 s). */
   CONTENT_URL_TTL_SECONDS: z.coerce.number().int().positive().default(60),
+  /**
+   * `clamav` (default): the `scan` stage streams every upload to clamd. `off`: no malware scanning (devMS on small servers
+   * without ClamAV); the stage still hashes, sniffs and promotes, and records the engine as `disabled`.
+   */
+  MALWARE_SCAN: z.enum(['clamav', 'off']).default('clamav'),
   /** ClamAV clamd (INSTREAM) used by the `scan` stage. */
   CLAMAV_HOST: z.string().default('localhost'),
   CLAMAV_PORT: z.coerce.number().int().positive().default(3310),

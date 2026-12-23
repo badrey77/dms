@@ -256,6 +256,11 @@ describe('before any redaction the content is served as before', () => {
 });
 
 describe('apply (T11.01)', () => {
+  it('a version without runs lists none (no "in ()" query)', async () => {
+    const none = (await as('alice').get(`/api/v1/documents/${hr}/versions/1/redactions`).expect(200)).body;
+    expect(none.items).toEqual([]);
+  });
+
   it('needs REDACT, pending marks and a reason', async () => {
     await as('alice').post(`/api/v1/documents/${hr}/versions/1/redactions/apply`).send({ reason: 'GDPR' }).expect(422).then((r) => expect(r.body.code).toBe('NO_PENDING_REDACTIONS'));
     const m = await mark(hr, { x: 0.25, y: 0.2, w: 0.2, h: 0.04 }).expect(201);

@@ -92,6 +92,8 @@ export function renderPlatformRealm(template: Record<string, unknown>, o: { env:
   const users = (template.users as Record<string, unknown>[]).map((u) => ({
     ...u,
     email: `operator@${env.BASE_DOMAIN}`,
+    firstName: 'Platform', // the template's demo name ("Olga") is not for real installs
+    lastName: 'Operator',
     credentials: [{ type: 'password', value: o.operatorPassword, temporary: false }],
   }));
   return {
