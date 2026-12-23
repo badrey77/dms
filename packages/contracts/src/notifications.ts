@@ -61,7 +61,7 @@ export type UpdateNotificationSettingsRequest = z.infer<typeof UpdateNotificatio
 
 /** `offset` "+3d", "-2h", "+90m" is relative to the real time (setting it twice does not add up); `reset` returns to real time. */
 export const DevClockRequest = z
-  .object({ offset: z.string().regex(/^[+-]\d{1,4}[dhm]$/, 'Use +3d, -2h or +90m').optional(), reset: z.boolean().optional() })
+  .object({ offset: z.string().regex(/^[+-]\d{1,4}[ydhm]$/, 'Use +3d, -2h, +90m or +8y').optional(), reset: z.boolean().optional() })
   .refine((v) => (v.offset !== undefined) !== (v.reset === true), { message: 'Give either offset or reset' })
   .meta({ id: 'DevClockRequest' });
 export type DevClockRequest = z.infer<typeof DevClockRequest>;
@@ -75,8 +75,9 @@ export type DevClockResponse = z.infer<typeof DevClockResponse>;
 
 /** Parses "+3d" into milliseconds. */
 export function parseClockOffset(v: string): number {
-  const m = /^([+-])(\d{1,4})([dhm])$/.exec(v);
+  const m = /^([+-])(\d{1,4})([ydhm])$/.exec(v);
   if (!m) throw new Error(`Bad offset ${v}`);
-  const unit = m[3] === 'd' ? 86_400_000 : m[3] === 'h' ? 3_600_000 : 60_000;
+  // A year is 365.25 days (Phase 15: `pnpm demo:clock +8y` moves past a 7-year retention period).
+  const unit = m[3] === 'y' ? 31_557_600_000 : m[3] === 'd' ? 86_400_000 : m[3] === 'h' ? 3_600_000 : 60_000;
   return (m[1] === '-' ? -1 : 1) * Number(m[2]) * unit;
 }

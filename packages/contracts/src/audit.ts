@@ -62,6 +62,10 @@ export const AuditVerifySchema = z
     unsealed: z.number().int(),
     headSeq: z.number().int().nullable(),
     headHash: z.string().nullable(),
+    /** Same as `sealed` (seals recomputed). */
+    checked: z.number().int(),
+    /** `mismatch.seq` when not ok, else null. */
+    firstBadSeq: z.number().int().nullable(),
     /** First broken link, when not ok. */
     mismatch: z
       .object({ seq: z.number().int(), auditId: z.uuid(), reason: z.enum(['hash_mismatch', 'prev_hash_mismatch', 'event_missing', 'seq_gap']) })

@@ -72,6 +72,8 @@ export const listDocumentsResponse = zod.object({
 }))
 }),zod.object({
   "code": zod.literal("RECORD_FROZEN")
+}),zod.object({
+  "code": zod.literal("DISPOSED")
 })]),zod.null()])
 }),
   "checkOut": zod.object({
@@ -84,6 +86,8 @@ export const listDocumentsResponse = zod.object({
 }))
 }),zod.object({
   "code": zod.literal("RECORD_FROZEN")
+}),zod.object({
+  "code": zod.literal("DISPOSED")
 })]),zod.null()])
 }),
   "delete": zod.object({
@@ -96,6 +100,8 @@ export const listDocumentsResponse = zod.object({
 }))
 }),zod.object({
   "code": zod.literal("RECORD_FROZEN")
+}),zod.object({
+  "code": zod.literal("DISPOSED")
 })]),zod.null()])
 }),
   "editContent": zod.object({
@@ -108,6 +114,8 @@ export const listDocumentsResponse = zod.object({
 }))
 }),zod.object({
   "code": zod.literal("RECORD_FROZEN")
+}),zod.object({
+  "code": zod.literal("DISPOSED")
 })]),zod.null()])
 }),
   "editMetadata": zod.object({
@@ -120,6 +128,8 @@ export const listDocumentsResponse = zod.object({
 }))
 }),zod.object({
   "code": zod.literal("RECORD_FROZEN")
+}),zod.object({
+  "code": zod.literal("DISPOSED")
 })]),zod.null()])
 }),
   "redact": zod.object({
@@ -132,6 +142,8 @@ export const listDocumentsResponse = zod.object({
 }))
 }),zod.object({
   "code": zod.literal("RECORD_FROZEN")
+}),zod.object({
+  "code": zod.literal("DISPOSED")
 })]),zod.null()])
 }),
   "restoreVersion": zod.object({
@@ -144,6 +156,8 @@ export const listDocumentsResponse = zod.object({
 }))
 }),zod.object({
   "code": zod.literal("RECORD_FROZEN")
+}),zod.object({
+  "code": zod.literal("DISPOSED")
 })]),zod.null()])
 })
 }).optional(),
@@ -247,6 +261,8 @@ export const deleteDocumentResponse = zod.object({
 }))
 }),zod.object({
   "code": zod.literal("RECORD_FROZEN")
+}),zod.object({
+  "code": zod.literal("DISPOSED")
 })]),zod.null()])
 }),
   "checkOut": zod.object({
@@ -259,6 +275,8 @@ export const deleteDocumentResponse = zod.object({
 }))
 }),zod.object({
   "code": zod.literal("RECORD_FROZEN")
+}),zod.object({
+  "code": zod.literal("DISPOSED")
 })]),zod.null()])
 }),
   "delete": zod.object({
@@ -271,6 +289,8 @@ export const deleteDocumentResponse = zod.object({
 }))
 }),zod.object({
   "code": zod.literal("RECORD_FROZEN")
+}),zod.object({
+  "code": zod.literal("DISPOSED")
 })]),zod.null()])
 }),
   "editContent": zod.object({
@@ -283,6 +303,8 @@ export const deleteDocumentResponse = zod.object({
 }))
 }),zod.object({
   "code": zod.literal("RECORD_FROZEN")
+}),zod.object({
+  "code": zod.literal("DISPOSED")
 })]),zod.null()])
 }),
   "editMetadata": zod.object({
@@ -295,6 +317,8 @@ export const deleteDocumentResponse = zod.object({
 }))
 }),zod.object({
   "code": zod.literal("RECORD_FROZEN")
+}),zod.object({
+  "code": zod.literal("DISPOSED")
 })]),zod.null()])
 }),
   "redact": zod.object({
@@ -307,6 +331,8 @@ export const deleteDocumentResponse = zod.object({
 }))
 }),zod.object({
   "code": zod.literal("RECORD_FROZEN")
+}),zod.object({
+  "code": zod.literal("DISPOSED")
 })]),zod.null()])
 }),
   "restoreVersion": zod.object({
@@ -319,6 +345,8 @@ export const deleteDocumentResponse = zod.object({
 }))
 }),zod.object({
   "code": zod.literal("RECORD_FROZEN")
+}),zod.object({
+  "code": zod.literal("DISPOSED")
 })]),zod.null()])
 })
 }),
@@ -435,6 +463,8 @@ export const getDocumentResponse = zod.object({
 }))
 }),zod.object({
   "code": zod.literal("RECORD_FROZEN")
+}),zod.object({
+  "code": zod.literal("DISPOSED")
 })]),zod.null()])
 }),
   "checkOut": zod.object({
@@ -447,6 +477,8 @@ export const getDocumentResponse = zod.object({
 }))
 }),zod.object({
   "code": zod.literal("RECORD_FROZEN")
+}),zod.object({
+  "code": zod.literal("DISPOSED")
 })]),zod.null()])
 }),
   "delete": zod.object({
@@ -459,6 +491,8 @@ export const getDocumentResponse = zod.object({
 }))
 }),zod.object({
   "code": zod.literal("RECORD_FROZEN")
+}),zod.object({
+  "code": zod.literal("DISPOSED")
 })]),zod.null()])
 }),
   "editContent": zod.object({
@@ -471,6 +505,8 @@ export const getDocumentResponse = zod.object({
 }))
 }),zod.object({
   "code": zod.literal("RECORD_FROZEN")
+}),zod.object({
+  "code": zod.literal("DISPOSED")
 })]),zod.null()])
 }),
   "editMetadata": zod.object({
@@ -483,6 +519,8 @@ export const getDocumentResponse = zod.object({
 }))
 }),zod.object({
   "code": zod.literal("RECORD_FROZEN")
+}),zod.object({
+  "code": zod.literal("DISPOSED")
 })]),zod.null()])
 }),
   "redact": zod.object({
@@ -495,6 +533,8 @@ export const getDocumentResponse = zod.object({
 }))
 }),zod.object({
   "code": zod.literal("RECORD_FROZEN")
+}),zod.object({
+  "code": zod.literal("DISPOSED")
 })]),zod.null()])
 }),
   "restoreVersion": zod.object({
@@ -507,6 +547,8 @@ export const getDocumentResponse = zod.object({
 }))
 }),zod.object({
   "code": zod.literal("RECORD_FROZEN")
+}),zod.object({
+  "code": zod.literal("DISPOSED")
 })]),zod.null()])
 })
 }),
@@ -635,6 +677,8 @@ export const renameDocumentResponse = zod.object({
 }))
 }),zod.object({
   "code": zod.literal("RECORD_FROZEN")
+}),zod.object({
+  "code": zod.literal("DISPOSED")
 })]),zod.null()])
 }),
   "checkOut": zod.object({
@@ -647,6 +691,8 @@ export const renameDocumentResponse = zod.object({
 }))
 }),zod.object({
   "code": zod.literal("RECORD_FROZEN")
+}),zod.object({
+  "code": zod.literal("DISPOSED")
 })]),zod.null()])
 }),
   "delete": zod.object({
@@ -659,6 +705,8 @@ export const renameDocumentResponse = zod.object({
 }))
 }),zod.object({
   "code": zod.literal("RECORD_FROZEN")
+}),zod.object({
+  "code": zod.literal("DISPOSED")
 })]),zod.null()])
 }),
   "editContent": zod.object({
@@ -671,6 +719,8 @@ export const renameDocumentResponse = zod.object({
 }))
 }),zod.object({
   "code": zod.literal("RECORD_FROZEN")
+}),zod.object({
+  "code": zod.literal("DISPOSED")
 })]),zod.null()])
 }),
   "editMetadata": zod.object({
@@ -683,6 +733,8 @@ export const renameDocumentResponse = zod.object({
 }))
 }),zod.object({
   "code": zod.literal("RECORD_FROZEN")
+}),zod.object({
+  "code": zod.literal("DISPOSED")
 })]),zod.null()])
 }),
   "redact": zod.object({
@@ -695,6 +747,8 @@ export const renameDocumentResponse = zod.object({
 }))
 }),zod.object({
   "code": zod.literal("RECORD_FROZEN")
+}),zod.object({
+  "code": zod.literal("DISPOSED")
 })]),zod.null()])
 }),
   "restoreVersion": zod.object({
@@ -707,6 +761,8 @@ export const renameDocumentResponse = zod.object({
 }))
 }),zod.object({
   "code": zod.literal("RECORD_FROZEN")
+}),zod.object({
+  "code": zod.literal("DISPOSED")
 })]),zod.null()])
 })
 }),
@@ -907,6 +963,8 @@ export const checkinDocumentResponse = zod.object({
 }))
 }),zod.object({
   "code": zod.literal("RECORD_FROZEN")
+}),zod.object({
+  "code": zod.literal("DISPOSED")
 })]),zod.null()])
 }),
   "checkOut": zod.object({
@@ -919,6 +977,8 @@ export const checkinDocumentResponse = zod.object({
 }))
 }),zod.object({
   "code": zod.literal("RECORD_FROZEN")
+}),zod.object({
+  "code": zod.literal("DISPOSED")
 })]),zod.null()])
 }),
   "delete": zod.object({
@@ -931,6 +991,8 @@ export const checkinDocumentResponse = zod.object({
 }))
 }),zod.object({
   "code": zod.literal("RECORD_FROZEN")
+}),zod.object({
+  "code": zod.literal("DISPOSED")
 })]),zod.null()])
 }),
   "editContent": zod.object({
@@ -943,6 +1005,8 @@ export const checkinDocumentResponse = zod.object({
 }))
 }),zod.object({
   "code": zod.literal("RECORD_FROZEN")
+}),zod.object({
+  "code": zod.literal("DISPOSED")
 })]),zod.null()])
 }),
   "editMetadata": zod.object({
@@ -955,6 +1019,8 @@ export const checkinDocumentResponse = zod.object({
 }))
 }),zod.object({
   "code": zod.literal("RECORD_FROZEN")
+}),zod.object({
+  "code": zod.literal("DISPOSED")
 })]),zod.null()])
 }),
   "redact": zod.object({
@@ -967,6 +1033,8 @@ export const checkinDocumentResponse = zod.object({
 }))
 }),zod.object({
   "code": zod.literal("RECORD_FROZEN")
+}),zod.object({
+  "code": zod.literal("DISPOSED")
 })]),zod.null()])
 }),
   "restoreVersion": zod.object({
@@ -979,6 +1047,8 @@ export const checkinDocumentResponse = zod.object({
 }))
 }),zod.object({
   "code": zod.literal("RECORD_FROZEN")
+}),zod.object({
+  "code": zod.literal("DISPOSED")
 })]),zod.null()])
 })
 }),
@@ -1403,6 +1473,8 @@ export const moveDocumentResponse = zod.object({
 }))
 }),zod.object({
   "code": zod.literal("RECORD_FROZEN")
+}),zod.object({
+  "code": zod.literal("DISPOSED")
 })]),zod.null()])
 }),
   "checkOut": zod.object({
@@ -1415,6 +1487,8 @@ export const moveDocumentResponse = zod.object({
 }))
 }),zod.object({
   "code": zod.literal("RECORD_FROZEN")
+}),zod.object({
+  "code": zod.literal("DISPOSED")
 })]),zod.null()])
 }),
   "delete": zod.object({
@@ -1427,6 +1501,8 @@ export const moveDocumentResponse = zod.object({
 }))
 }),zod.object({
   "code": zod.literal("RECORD_FROZEN")
+}),zod.object({
+  "code": zod.literal("DISPOSED")
 })]),zod.null()])
 }),
   "editContent": zod.object({
@@ -1439,6 +1515,8 @@ export const moveDocumentResponse = zod.object({
 }))
 }),zod.object({
   "code": zod.literal("RECORD_FROZEN")
+}),zod.object({
+  "code": zod.literal("DISPOSED")
 })]),zod.null()])
 }),
   "editMetadata": zod.object({
@@ -1451,6 +1529,8 @@ export const moveDocumentResponse = zod.object({
 }))
 }),zod.object({
   "code": zod.literal("RECORD_FROZEN")
+}),zod.object({
+  "code": zod.literal("DISPOSED")
 })]),zod.null()])
 }),
   "redact": zod.object({
@@ -1463,6 +1543,8 @@ export const moveDocumentResponse = zod.object({
 }))
 }),zod.object({
   "code": zod.literal("RECORD_FROZEN")
+}),zod.object({
+  "code": zod.literal("DISPOSED")
 })]),zod.null()])
 }),
   "restoreVersion": zod.object({
@@ -1475,6 +1557,8 @@ export const moveDocumentResponse = zod.object({
 }))
 }),zod.object({
   "code": zod.literal("RECORD_FROZEN")
+}),zod.object({
+  "code": zod.literal("DISPOSED")
 })]),zod.null()])
 })
 }),
@@ -1591,6 +1675,8 @@ export const restoreDocumentResponse = zod.object({
 }))
 }),zod.object({
   "code": zod.literal("RECORD_FROZEN")
+}),zod.object({
+  "code": zod.literal("DISPOSED")
 })]),zod.null()])
 }),
   "checkOut": zod.object({
@@ -1603,6 +1689,8 @@ export const restoreDocumentResponse = zod.object({
 }))
 }),zod.object({
   "code": zod.literal("RECORD_FROZEN")
+}),zod.object({
+  "code": zod.literal("DISPOSED")
 })]),zod.null()])
 }),
   "delete": zod.object({
@@ -1615,6 +1703,8 @@ export const restoreDocumentResponse = zod.object({
 }))
 }),zod.object({
   "code": zod.literal("RECORD_FROZEN")
+}),zod.object({
+  "code": zod.literal("DISPOSED")
 })]),zod.null()])
 }),
   "editContent": zod.object({
@@ -1627,6 +1717,8 @@ export const restoreDocumentResponse = zod.object({
 }))
 }),zod.object({
   "code": zod.literal("RECORD_FROZEN")
+}),zod.object({
+  "code": zod.literal("DISPOSED")
 })]),zod.null()])
 }),
   "editMetadata": zod.object({
@@ -1639,6 +1731,8 @@ export const restoreDocumentResponse = zod.object({
 }))
 }),zod.object({
   "code": zod.literal("RECORD_FROZEN")
+}),zod.object({
+  "code": zod.literal("DISPOSED")
 })]),zod.null()])
 }),
   "redact": zod.object({
@@ -1651,6 +1745,8 @@ export const restoreDocumentResponse = zod.object({
 }))
 }),zod.object({
   "code": zod.literal("RECORD_FROZEN")
+}),zod.object({
+  "code": zod.literal("DISPOSED")
 })]),zod.null()])
 }),
   "restoreVersion": zod.object({
@@ -1663,6 +1759,8 @@ export const restoreDocumentResponse = zod.object({
 }))
 }),zod.object({
   "code": zod.literal("RECORD_FROZEN")
+}),zod.object({
+  "code": zod.literal("DISPOSED")
 })]),zod.null()])
 })
 }),

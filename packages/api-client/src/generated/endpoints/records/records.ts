@@ -25,26 +25,41 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  ApproveDisposition,
   AssignRetention,
   AssignRetentionResultOutput,
+  CreateDisposition,
+  CreateDispositionResultOutput,
   CreateLegalHold,
   CreateRetentionSchedule,
   DeclareRecordDto,
+  DispositionBatchDetailOutput,
+  DispositionBatchOutput,
+  DispositionBatchPageOutput,
+  DispositionItemPageOutput,
   Document,
+  DocumentDispositionOutput,
   DocumentRecordsOutput,
   HeldItemPageOutput,
   LegalHoldOutput,
   LegalHoldPageOutput,
+  ListDispositionItemsParams,
+  ListDispositionsParams,
   ListHeldItemsParams,
   ListLegalHoldsParams,
+  ListRetentionDueParams,
   ListRetentionSchedulesParams,
   Problem,
   ReconcileAcceptedOutput,
+  RejectDisposition,
   ReleaseLegalHold,
   RetentionAssignmentListOutput,
+  RetentionDuePageOutput,
   RetentionImpactOutput,
   RetentionScheduleOutput,
   RetentionSchedulePageOutput,
+  RetentionSweepRequest,
+  RetentionSweepResultOutput,
   RetentionTargetType,
   UpdateLegalHold,
   UpdateRetentionSchedule
@@ -63,6 +78,485 @@ type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 
 /**
+ * @summary Disposition batches, newest first (records.manage or records.dispose_approve)
+ */
+export const listDispositions = (
+    params?: ListDispositionsParams,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+      
+      
+      return apiFetch<DispositionBatchPageOutput>(
+      {url: `/api/v1/dispositions`, method: 'GET',
+        params, signal
+    },
+      options);
+    }
+  
+
+
+
+export const getListDispositionsQueryKey = (params?: ListDispositionsParams,) => {
+    return [
+    `/api/v1/dispositions`, ...(params ? [params]: [])
+    ] as const;
+    }
+
+    
+export const getListDispositionsQueryOptions = <TData = Awaited<ReturnType<typeof listDispositions>>, TError = ErrorType<Problem>>(params?: ListDispositionsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listDispositions>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListDispositionsQueryKey(params);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listDispositions>>> = ({ signal }) => listDispositions(params, requestOptions, signal);
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listDispositions>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListDispositionsQueryResult = NonNullable<Awaited<ReturnType<typeof listDispositions>>>
+export type ListDispositionsQueryError = ErrorType<Problem>
+
+
+export function useListDispositions<TData = Awaited<ReturnType<typeof listDispositions>>, TError = ErrorType<Problem>>(
+ params: undefined |  ListDispositionsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listDispositions>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listDispositions>>,
+          TError,
+          Awaited<ReturnType<typeof listDispositions>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListDispositions<TData = Awaited<ReturnType<typeof listDispositions>>, TError = ErrorType<Problem>>(
+ params?: ListDispositionsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listDispositions>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listDispositions>>,
+          TError,
+          Awaited<ReturnType<typeof listDispositions>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListDispositions<TData = Awaited<ReturnType<typeof listDispositions>>, TError = ErrorType<Problem>>(
+ params?: ListDispositionsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listDispositions>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Disposition batches, newest first (records.manage or records.dispose_approve)
+ */
+
+export function useListDispositions<TData = Awaited<ReturnType<typeof listDispositions>>, TError = ErrorType<Problem>>(
+ params?: ListDispositionsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listDispositions>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListDispositionsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * @summary Create a batch from due documents: documentIds (up to 1000) or all:true (every eligible due document, up to 1000, optionally one scheduleId). Held, not-due and already-batched documents are left out and listed in skipped; 422 RECORD_RULE_FAILED when nothing is eligible. The batch is pending_approval, or approved at once when no schedule in it requires approval
+ */
+export const createDisposition = (
+    createDisposition: BodyType<CreateDisposition>,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+      
+      
+      return apiFetch<CreateDispositionResultOutput>(
+      {url: `/api/v1/dispositions`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: createDisposition, signal
+    },
+      options);
+    }
+  
+
+
+export const getCreateDispositionMutationOptions = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createDisposition>>, TError,{data: BodyType<CreateDisposition>}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createDisposition>>, TError,{data: BodyType<CreateDisposition>}, TContext> => {
+
+const mutationKey = ['createDisposition'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createDisposition>>, {data: BodyType<CreateDisposition>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  createDisposition(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateDispositionMutationResult = NonNullable<Awaited<ReturnType<typeof createDisposition>>>
+    export type CreateDispositionMutationBody = BodyType<CreateDisposition>
+    export type CreateDispositionMutationError = ErrorType<Problem>
+
+    /**
+ * @summary Create a batch from due documents: documentIds (up to 1000) or all:true (every eligible due document, up to 1000, optionally one scheduleId). Held, not-due and already-batched documents are left out and listed in skipped; 422 RECORD_RULE_FAILED when nothing is eligible. The batch is pending_approval, or approved at once when no schedule in it requires approval
+ */
+export const useCreateDisposition = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createDisposition>>, TError,{data: BodyType<CreateDisposition>}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createDisposition>>,
+        TError,
+        {data: BodyType<CreateDisposition>},
+        TContext
+      > => {
+
+      const mutationOptions = getCreateDispositionMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * @summary One batch with its first 200 items and its log (who, when, what)
+ */
+export const getDisposition = (
+    id: string,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+      
+      
+      return apiFetch<DispositionBatchDetailOutput>(
+      {url: `/api/v1/dispositions/${id}`, method: 'GET', signal
+    },
+      options);
+    }
+  
+
+
+
+export const getGetDispositionQueryKey = (id?: string,) => {
+    return [
+    `/api/v1/dispositions/${id}`
+    ] as const;
+    }
+
+    
+export const getGetDispositionQueryOptions = <TData = Awaited<ReturnType<typeof getDisposition>>, TError = ErrorType<Problem>>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDisposition>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetDispositionQueryKey(id);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getDisposition>>> = ({ signal }) => getDisposition(id, requestOptions, signal);
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(id), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getDisposition>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetDispositionQueryResult = NonNullable<Awaited<ReturnType<typeof getDisposition>>>
+export type GetDispositionQueryError = ErrorType<Problem>
+
+
+export function useGetDisposition<TData = Awaited<ReturnType<typeof getDisposition>>, TError = ErrorType<Problem>>(
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDisposition>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getDisposition>>,
+          TError,
+          Awaited<ReturnType<typeof getDisposition>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetDisposition<TData = Awaited<ReturnType<typeof getDisposition>>, TError = ErrorType<Problem>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDisposition>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getDisposition>>,
+          TError,
+          Awaited<ReturnType<typeof getDisposition>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetDisposition<TData = Awaited<ReturnType<typeof getDisposition>>, TError = ErrorType<Problem>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDisposition>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary One batch with its first 200 items and its log (who, when, what)
+ */
+
+export function useGetDisposition<TData = Awaited<ReturnType<typeof getDisposition>>, TError = ErrorType<Problem>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDisposition>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetDispositionQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * @summary Approve a pending batch (records.dispose_approve). confirm must be the batch id or its code (422 CONFIRMATION_MISMATCH otherwise). The executor then runs: approved -> executing -> done | partially_failed
+ */
+export const approveDisposition = (
+    id: string,
+    approveDisposition: BodyType<ApproveDisposition>,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+      
+      
+      return apiFetch<DispositionBatchOutput>(
+      {url: `/api/v1/dispositions/${id}/approve`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: approveDisposition, signal
+    },
+      options);
+    }
+  
+
+
+export const getApproveDispositionMutationOptions = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof approveDisposition>>, TError,{id: string;data: BodyType<ApproveDisposition>}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof approveDisposition>>, TError,{id: string;data: BodyType<ApproveDisposition>}, TContext> => {
+
+const mutationKey = ['approveDisposition'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof approveDisposition>>, {id: string;data: BodyType<ApproveDisposition>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  approveDisposition(id,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ApproveDispositionMutationResult = NonNullable<Awaited<ReturnType<typeof approveDisposition>>>
+    export type ApproveDispositionMutationBody = BodyType<ApproveDisposition>
+    export type ApproveDispositionMutationError = ErrorType<Problem>
+
+    /**
+ * @summary Approve a pending batch (records.dispose_approve). confirm must be the batch id or its code (422 CONFIRMATION_MISMATCH otherwise). The executor then runs: approved -> executing -> done | partially_failed
+ */
+export const useApproveDisposition = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof approveDisposition>>, TError,{id: string;data: BodyType<ApproveDisposition>}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof approveDisposition>>,
+        TError,
+        {id: string;data: BodyType<ApproveDisposition>},
+        TContext
+      > => {
+
+      const mutationOptions = getApproveDispositionMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * @summary Items of a batch by document name, optionally one status
+ */
+export const listDispositionItems = (
+    id: string,
+    params?: ListDispositionItemsParams,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+      
+      
+      return apiFetch<DispositionItemPageOutput>(
+      {url: `/api/v1/dispositions/${id}/items`, method: 'GET',
+        params, signal
+    },
+      options);
+    }
+  
+
+
+
+export const getListDispositionItemsQueryKey = (id?: string,
+    params?: ListDispositionItemsParams,) => {
+    return [
+    `/api/v1/dispositions/${id}/items`, ...(params ? [params]: [])
+    ] as const;
+    }
+
+    
+export const getListDispositionItemsQueryOptions = <TData = Awaited<ReturnType<typeof listDispositionItems>>, TError = ErrorType<Problem>>(id: string,
+    params?: ListDispositionItemsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listDispositionItems>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListDispositionItemsQueryKey(id,params);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listDispositionItems>>> = ({ signal }) => listDispositionItems(id,params, requestOptions, signal);
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(id), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listDispositionItems>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListDispositionItemsQueryResult = NonNullable<Awaited<ReturnType<typeof listDispositionItems>>>
+export type ListDispositionItemsQueryError = ErrorType<Problem>
+
+
+export function useListDispositionItems<TData = Awaited<ReturnType<typeof listDispositionItems>>, TError = ErrorType<Problem>>(
+ id: string,
+    params: undefined |  ListDispositionItemsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listDispositionItems>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listDispositionItems>>,
+          TError,
+          Awaited<ReturnType<typeof listDispositionItems>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListDispositionItems<TData = Awaited<ReturnType<typeof listDispositionItems>>, TError = ErrorType<Problem>>(
+ id: string,
+    params?: ListDispositionItemsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listDispositionItems>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listDispositionItems>>,
+          TError,
+          Awaited<ReturnType<typeof listDispositionItems>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListDispositionItems<TData = Awaited<ReturnType<typeof listDispositionItems>>, TError = ErrorType<Problem>>(
+ id: string,
+    params?: ListDispositionItemsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listDispositionItems>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Items of a batch by document name, optionally one status
+ */
+
+export function useListDispositionItems<TData = Awaited<ReturnType<typeof listDispositionItems>>, TError = ErrorType<Problem>>(
+ id: string,
+    params?: ListDispositionItemsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listDispositionItems>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListDispositionItemsQueryOptions(id,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * @summary Reject a pending batch with a reason (records.dispose_approve). The documents are untouched and return to the due list
+ */
+export const rejectDisposition = (
+    id: string,
+    rejectDisposition: BodyType<RejectDisposition>,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+      
+      
+      return apiFetch<DispositionBatchOutput>(
+      {url: `/api/v1/dispositions/${id}/reject`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: rejectDisposition, signal
+    },
+      options);
+    }
+  
+
+
+export const getRejectDispositionMutationOptions = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof rejectDisposition>>, TError,{id: string;data: BodyType<RejectDisposition>}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof rejectDisposition>>, TError,{id: string;data: BodyType<RejectDisposition>}, TContext> => {
+
+const mutationKey = ['rejectDisposition'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof rejectDisposition>>, {id: string;data: BodyType<RejectDisposition>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  rejectDisposition(id,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RejectDispositionMutationResult = NonNullable<Awaited<ReturnType<typeof rejectDisposition>>>
+    export type RejectDispositionMutationBody = BodyType<RejectDisposition>
+    export type RejectDispositionMutationError = ErrorType<Problem>
+
+    /**
+ * @summary Reject a pending batch with a reason (records.dispose_approve). The documents are untouched and return to the due list
+ */
+export const useRejectDisposition = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof rejectDisposition>>, TError,{id: string;data: BodyType<RejectDisposition>}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof rejectDisposition>>,
+        TError,
+        {id: string;data: BodyType<RejectDisposition>},
+        TContext
+      > => {
+
+      const mutationOptions = getRejectDispositionMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * @summary Declare the document a record (manageRecords): status active -> retained. Content and metadata are frozen (409 RECORD_FROZEN on check-out, check-in, new version, restore version, edit, rename, move, tags, links, redaction, delete). There is no undeclare. Idempotent
  */
 export const declareRecord = (
@@ -128,6 +622,191 @@ export const useDeclareRecord = <TError = ErrorType<Problem>,
       return useMutation(mutationOptions, queryClient);
     }
     /**
+ * @summary The metadata stub of a disposed document: name, schedule, disposal date, batch, approver, what was destroyed, certificate number. 404 when the document was not disposed
+ */
+export const getDocumentDisposition = (
+    id: string,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+      
+      
+      return apiFetch<DocumentDispositionOutput>(
+      {url: `/api/v1/documents/${id}/disposition`, method: 'GET', signal
+    },
+      options);
+    }
+  
+
+
+
+export const getGetDocumentDispositionQueryKey = (id?: string,) => {
+    return [
+    `/api/v1/documents/${id}/disposition`
+    ] as const;
+    }
+
+    
+export const getGetDocumentDispositionQueryOptions = <TData = Awaited<ReturnType<typeof getDocumentDisposition>>, TError = ErrorType<Problem>>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDocumentDisposition>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetDocumentDispositionQueryKey(id);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getDocumentDisposition>>> = ({ signal }) => getDocumentDisposition(id, requestOptions, signal);
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(id), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getDocumentDisposition>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetDocumentDispositionQueryResult = NonNullable<Awaited<ReturnType<typeof getDocumentDisposition>>>
+export type GetDocumentDispositionQueryError = ErrorType<Problem>
+
+
+export function useGetDocumentDisposition<TData = Awaited<ReturnType<typeof getDocumentDisposition>>, TError = ErrorType<Problem>>(
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDocumentDisposition>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getDocumentDisposition>>,
+          TError,
+          Awaited<ReturnType<typeof getDocumentDisposition>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetDocumentDisposition<TData = Awaited<ReturnType<typeof getDocumentDisposition>>, TError = ErrorType<Problem>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDocumentDisposition>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getDocumentDisposition>>,
+          TError,
+          Awaited<ReturnType<typeof getDocumentDisposition>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetDocumentDisposition<TData = Awaited<ReturnType<typeof getDocumentDisposition>>, TError = ErrorType<Problem>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDocumentDisposition>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary The metadata stub of a disposed document: name, schedule, disposal date, batch, approver, what was destroyed, certificate number. 404 when the document was not disposed
+ */
+
+export function useGetDocumentDisposition<TData = Awaited<ReturnType<typeof getDocumentDisposition>>, TError = ErrorType<Problem>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDocumentDisposition>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetDocumentDispositionQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * @summary The certificate of destruction (PDF) of a disposed document
+ */
+export const getDispositionCertificate = (
+    id: string,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+      
+      
+      return apiFetch<Blob>(
+      {url: `/api/v1/documents/${id}/disposition-certificate`, method: 'GET',
+        responseType: 'blob', signal
+    },
+      options);
+    }
+  
+
+
+
+export const getGetDispositionCertificateQueryKey = (id?: string,) => {
+    return [
+    `/api/v1/documents/${id}/disposition-certificate`
+    ] as const;
+    }
+
+    
+export const getGetDispositionCertificateQueryOptions = <TData = Awaited<ReturnType<typeof getDispositionCertificate>>, TError = ErrorType<Problem>>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDispositionCertificate>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetDispositionCertificateQueryKey(id);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getDispositionCertificate>>> = ({ signal }) => getDispositionCertificate(id, requestOptions, signal);
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(id), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getDispositionCertificate>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetDispositionCertificateQueryResult = NonNullable<Awaited<ReturnType<typeof getDispositionCertificate>>>
+export type GetDispositionCertificateQueryError = ErrorType<Problem>
+
+
+export function useGetDispositionCertificate<TData = Awaited<ReturnType<typeof getDispositionCertificate>>, TError = ErrorType<Problem>>(
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDispositionCertificate>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getDispositionCertificate>>,
+          TError,
+          Awaited<ReturnType<typeof getDispositionCertificate>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetDispositionCertificate<TData = Awaited<ReturnType<typeof getDispositionCertificate>>, TError = ErrorType<Problem>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDispositionCertificate>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getDispositionCertificate>>,
+          TError,
+          Awaited<ReturnType<typeof getDispositionCertificate>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetDispositionCertificate<TData = Awaited<ReturnType<typeof getDispositionCertificate>>, TError = ErrorType<Problem>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDispositionCertificate>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary The certificate of destruction (PDF) of a disposed document
+ */
+
+export function useGetDispositionCertificate<TData = Awaited<ReturnType<typeof getDispositionCertificate>>, TError = ErrorType<Problem>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDispositionCertificate>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetDispositionCertificateQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
  * @summary Records tab: effective retention schedule and where it comes from, start and due dates, record state, active holds, per-action guards, and whether the caller can declare / assign
  */
 export const getDocumentRecords = (
@@ -1415,6 +2094,163 @@ export const usePreviewRetentionImpact = <TError = ErrorType<Problem>,
       > => {
 
       const mutationOptions = getPreviewRetentionImpactMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * @summary Documents past their disposition date (clock = the workspace clock), oldest first, with schedule, trigger and due dates, record flag, and held documents flagged as excluded (LEGAL_HOLD_ACTIVE with the holds). Filters: state eligible|held|all, scheduleId, q. totals count the whole due set
+ */
+export const listRetentionDue = (
+    params?: ListRetentionDueParams,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+      
+      
+      return apiFetch<RetentionDuePageOutput>(
+      {url: `/api/v1/retention/due`, method: 'GET',
+        params, signal
+    },
+      options);
+    }
+  
+
+
+
+export const getListRetentionDueQueryKey = (params?: ListRetentionDueParams,) => {
+    return [
+    `/api/v1/retention/due`, ...(params ? [params]: [])
+    ] as const;
+    }
+
+    
+export const getListRetentionDueQueryOptions = <TData = Awaited<ReturnType<typeof listRetentionDue>>, TError = ErrorType<Problem>>(params?: ListRetentionDueParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listRetentionDue>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListRetentionDueQueryKey(params);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listRetentionDue>>> = ({ signal }) => listRetentionDue(params, requestOptions, signal);
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listRetentionDue>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListRetentionDueQueryResult = NonNullable<Awaited<ReturnType<typeof listRetentionDue>>>
+export type ListRetentionDueQueryError = ErrorType<Problem>
+
+
+export function useListRetentionDue<TData = Awaited<ReturnType<typeof listRetentionDue>>, TError = ErrorType<Problem>>(
+ params: undefined |  ListRetentionDueParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listRetentionDue>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listRetentionDue>>,
+          TError,
+          Awaited<ReturnType<typeof listRetentionDue>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListRetentionDue<TData = Awaited<ReturnType<typeof listRetentionDue>>, TError = ErrorType<Problem>>(
+ params?: ListRetentionDueParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listRetentionDue>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listRetentionDue>>,
+          TError,
+          Awaited<ReturnType<typeof listRetentionDue>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListRetentionDue<TData = Awaited<ReturnType<typeof listRetentionDue>>, TError = ErrorType<Problem>>(
+ params?: ListRetentionDueParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listRetentionDue>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Documents past their disposition date (clock = the workspace clock), oldest first, with schedule, trigger and due dates, record flag, and held documents flagged as excluded (LEGAL_HOLD_ACTIVE with the holds). Filters: state eligible|held|all, scheduleId, q. totals count the whole due set
+ */
+
+export function useListRetentionDue<TData = Awaited<ReturnType<typeof listRetentionDue>>, TError = ErrorType<Problem>>(
+ params?: ListRetentionDueParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listRetentionDue>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListRetentionDueQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * @summary Examine the due set (at most the per-run cap, DISPOSITION_SWEEP_CAP) and report eligible, held and already-batched documents. dryRun writes nothing. createBatch proposes the eligible ones as a pending_approval batch (source sweep). The daily job reports only
+ */
+export const sweepRetention = (
+    retentionSweepRequest: BodyType<RetentionSweepRequest>,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+      
+      
+      return apiFetch<RetentionSweepResultOutput>(
+      {url: `/api/v1/retention/sweep`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: retentionSweepRequest, signal
+    },
+      options);
+    }
+  
+
+
+export const getSweepRetentionMutationOptions = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sweepRetention>>, TError,{data: BodyType<RetentionSweepRequest>}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof sweepRetention>>, TError,{data: BodyType<RetentionSweepRequest>}, TContext> => {
+
+const mutationKey = ['sweepRetention'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof sweepRetention>>, {data: BodyType<RetentionSweepRequest>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  sweepRetention(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SweepRetentionMutationResult = NonNullable<Awaited<ReturnType<typeof sweepRetention>>>
+    export type SweepRetentionMutationBody = BodyType<RetentionSweepRequest>
+    export type SweepRetentionMutationError = ErrorType<Problem>
+
+    /**
+ * @summary Examine the due set (at most the per-run cap, DISPOSITION_SWEEP_CAP) and report eligible, held and already-batched documents. dryRun writes nothing. createBatch proposes the eligible ones as a pending_approval batch (source sweep). The daily job reports only
+ */
+export const useSweepRetention = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sweepRetention>>, TError,{data: BodyType<RetentionSweepRequest>}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof sweepRetention>>,
+        TError,
+        {data: BodyType<RetentionSweepRequest>},
+        TContext
+      > => {
+
+      const mutationOptions = getSweepRetentionMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

@@ -34,6 +34,9 @@ export const ERROR_CODES = {
   LEGAL_HOLD_ACTIVE: { status: 409, title: 'A legal hold is active' },
   // Phase 14: a declared record's content and metadata are frozen.
   RECORD_FROZEN: { status: 409, title: 'Record: content frozen' },
+  // Phase 15: a disposed document's content is destroyed (410 on content reads and mutations); typed confirmation of an approval.
+  DISPOSED: { status: 410, title: 'Disposed: the content was destroyed' },
+  CONFIRMATION_MISMATCH: { status: 422, title: 'The confirmation does not match' },
   RECORD_RULE_FAILED: { status: 422, title: 'A records rule is not satisfied' },
   NAME_CONFLICT: { status: 409, title: 'An item with this name already exists' },
   REDACTION_PENDING: { status: 409, title: 'Redaction pending' },
