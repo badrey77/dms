@@ -32,7 +32,8 @@ import { grid } from '../support/phase1';
 const PORT = process.env.DMS_EDGE_PORT ?? '8080';
 const acme = `http://acme.localhost:${PORT}`;
 const tool = (name: string) => fileURLToPath(new URL(`../../../../tools/demo/${name}`, import.meta.url));
-const RUN = String(1000 + Math.floor(Math.random() * 8999));
+// 6000-9999: the seeded invoices use INV-2603.., INV-4471 and INV-5000..INV-5288 (a same invoice number sends the ingest to review).
+const RUN = String(6000 + Math.floor(Math.random() * 4000));
 const CODE = `INV-7Y-${RUN}`;
 const HOLD = `Case 2026-17 ${RUN}`;
 
@@ -81,7 +82,7 @@ test.describe('Phase 14 demo', () => {
 
   test('step 1: INV-7Y with the impact preview, assigned to the Invoice template', async () => {
     const page = rita.page;
-    await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Retention' })).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Retention', exact: true })).toBeVisible();
     await createSchedule(page, CODE);
     await expectNoAxeViolations(page, 'retention list');
     const affected = await assignToTemplate(page, CODE, 'Invoice');

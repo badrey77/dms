@@ -1,5 +1,5 @@
 import type { LegalHoldOutput, RetentionScheduleOutput, NotificationOutput, TaskCommentOutput, TaskOutput, WorkflowDefOutput, WorkflowInstanceOutput } from '../generated/model';
-import type { ActivityEntry, Annotation, ReviewItem, CaptureSource, MaintenanceRun, Document, DocumentVersion, IngestJob, Stamp, Upload, UserSummary } from '../generated/model';
+import type { AuditEvent, AuditExportOutput, DispositionBatchOutput, DispositionItemOutput, DispositionLogEntryOutput, DocumentDispositionOutput, ActivityEntry, Annotation, ReviewItem, CaptureSource, MaintenanceRun, Document, DocumentVersion, IngestJob, Stamp, Upload, UserSummary } from '../generated/model';
 import type { FolderChildItem, IngestErrorCode, StageName } from '../phase1/types';
 import { RIGHT_PRESETS, type Right } from '../phase2/types';
 import type { Preferences } from '../generated/model';
@@ -119,6 +119,22 @@ export interface MockWorld {
   workflow?: WfState;
   /** Phase 14: retention schedules, their assignments, legal holds and declared records (see mocks/phase14.ts). */
   records?: RecordsState;
+  /** Phase 15: disposition batches, stubs, the audit log (see mocks/phase15.ts). */
+  disp?: DispState;
+}
+
+/** Phase 15 mock state (UI stream): dispositions, stubs of disposed documents, the audit log and its exports. Contract: docs/planning/phase15-interfaces.md. */
+export interface MockDispBatch {
+  batch: DispositionBatchOutput;
+  items: DispositionItemOutput[];
+  log: DispositionLogEntryOutput[];
+}
+export interface DispState {
+  batches: MockDispBatch[];
+  stubs: Record<string, DocumentDispositionOutput>;
+  /** Newest first. */
+  audit: AuditEvent[];
+  exports: Record<string, { out: AuditExportOutput; polls: number; csv: string }>;
 }
 
 /** Phase 14: a legal hold with the documents it materialised (`source` as the API reports them). */
@@ -623,7 +639,7 @@ function tenantIdOffset(slug: string): number {
   return (h + 1) * 0x10000000;
 }
 
-export type MockSample = boolean | 'phase2' | 'phase3' | 'phase4' | 'phase5' | 'phase6' | 'phase8' | 'phase9' | 'phase12' | 'phase14';
+export type MockSample = boolean | 'phase2' | 'phase3' | 'phase4' | 'phase5' | 'phase6' | 'phase8' | 'phase9' | 'phase12' | 'phase14' | 'phase15';
 
 export function createWorld(tenant: MockTenant, folders: Map<string, MockFolderNode>, sample: MockSample): MockWorld {
   const world: MockWorld = {
@@ -642,13 +658,13 @@ export function createWorld(tenant: MockTenant, folders: Map<string, MockFolderN
     aclVersions: new Map(),
     aclIds: new Map(),
   };
-  if (sample === 'phase2' || sample === 'phase3' || sample === 'phase4' || sample === 'phase5' || sample === 'phase6' || sample === 'phase8' || sample === 'phase9' || sample === 'phase12' || sample === 'phase14') {
+  if (sample === 'phase2' || sample === 'phase3' || sample === 'phase4' || sample === 'phase5' || sample === 'phase6' || sample === 'phase8' || sample === 'phase9' || sample === 'phase12' || (sample === 'phase14' || sample === 'phase15')) {
     seedPhase2(world);
     if (sample !== 'phase2') seedPhase3(world);
-    if (sample === 'phase4' || sample === 'phase5' || sample === 'phase6' || sample === 'phase8' || sample === 'phase9' || sample === 'phase12' || sample === 'phase14') seedPhase4(world);
-    if (sample === 'phase5' || sample === 'phase6' || sample === 'phase8' || sample === 'phase9' || sample === 'phase12' || sample === 'phase14') seedPhase5(world);
-    if (sample === 'phase6' || sample === 'phase8' || sample === 'phase9' || sample === 'phase12' || sample === 'phase14') seedPhase6(world);
-    if (sample === 'phase8' || sample === 'phase9' || sample === 'phase12' || sample === 'phase14') seedPhase8(world);
+    if (sample === 'phase4' || sample === 'phase5' || sample === 'phase6' || sample === 'phase8' || sample === 'phase9' || sample === 'phase12' || (sample === 'phase14' || sample === 'phase15')) seedPhase4(world);
+    if (sample === 'phase5' || sample === 'phase6' || sample === 'phase8' || sample === 'phase9' || sample === 'phase12' || (sample === 'phase14' || sample === 'phase15')) seedPhase5(world);
+    if (sample === 'phase6' || sample === 'phase8' || sample === 'phase9' || sample === 'phase12' || (sample === 'phase14' || sample === 'phase15')) seedPhase6(world);
+    if (sample === 'phase8' || sample === 'phase9' || sample === 'phase12' || (sample === 'phase14' || sample === 'phase15')) seedPhase8(world);
     return world;
   }
   // Phase 1 seed (D-31): "everyone: Owner" on the root.

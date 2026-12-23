@@ -73,7 +73,7 @@ export class AuditSealService {
         else if (r.prev_hash !== prev) mismatch = fail('prev_hash_mismatch');
         else if (r.canonical === null) mismatch = fail('event_missing');
         else if (chainHash(prev, r.canonical) !== r.hash) mismatch = fail('hash_mismatch');
-        if (mismatch) return { ok: false, sealed, unsealed: await unsealedCount(trx), headSeq, headHash: headSeq ? prev : null, mismatch };
+        if (mismatch) return { ok: false, sealed, checked: sealed, firstBadSeq: seq, unsealed: await unsealedCount(trx), headSeq, headHash: headSeq ? prev : null, mismatch };
         prev = r.hash;
         headSeq = seq;
         sealed += 1;
@@ -81,7 +81,7 @@ export class AuditSealService {
       }
       if (rows.rows.length < batch) break;
     }
-    return { ok: true, sealed, unsealed: await unsealedCount(trx), headSeq, headHash: headSeq ? prev : null, mismatch: null };
+    return { ok: true, sealed, checked: sealed, firstBadSeq: null, unsealed: await unsealedCount(trx), headSeq, headHash: headSeq ? prev : null, mismatch: null };
   }
 }
 

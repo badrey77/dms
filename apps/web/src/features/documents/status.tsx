@@ -67,6 +67,12 @@ export function DocumentStatusBadges({ item, meId, showStage = false, wrap = tru
         {t('status.failed')}
       </StatusPill>,
     );
+  } else if (item.status === 'disposed') {
+    pills.push(
+      <StatusPill key="disposed" tone="neutral" icon="trash" className="normal-case">
+        {t('status.disposed')}
+      </StatusPill>,
+    );
   } else if (item.status === 'review') {
     pills.push(
       <StatusPill key="review" tone="pipeline">

@@ -80,7 +80,7 @@ export class RecordsService {
         declaredBy: row.declared_by ? (users.get(row.declared_by) ?? null) : null,
         retention,
         holds,
-        actions: documentActions(d.isRecord, holds),
+        actions: documentActions(d.isRecord, holds, d.status),
         canDeclare: manage && d.status === 'active' && !d.isRecord,
         canAssign: manage && this.authz.hasPermission(principal, RECORDS_ADMIN_PERMISSION),
       };

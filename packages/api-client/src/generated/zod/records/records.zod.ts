@@ -9,6 +9,490 @@ import * as zod from 'zod';
 
 
 /**
+ * @summary Disposition batches, newest first (records.manage or records.dispose_approve)
+ */
+export const listDispositionsQueryCursorMax = 512;
+
+export const listDispositionsQueryLimitDefault = 50;
+export const listDispositionsQueryLimitMax = 200;
+
+
+
+export const listDispositionsQueryParams = zod.object({
+  "cursor": zod.string().min(1).max(listDispositionsQueryCursorMax).optional(),
+  "limit": zod.number().min(1).max(listDispositionsQueryLimitMax).default(listDispositionsQueryLimitDefault),
+  "status": zod.enum(['pending_approval', 'approved', 'rejected', 'executing', 'done', 'partially_failed']).optional()
+})
+
+export const listDispositionsResponseItemsItemApprovedAtRegExpOne = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$');
+export const listDispositionsResponseItemsItemApprovedByIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const listDispositionsResponseItemsItemCountsDoneMin = -9007199254740991;
+export const listDispositionsResponseItemsItemCountsDoneMax = 9007199254740991;
+
+export const listDispositionsResponseItemsItemCountsFailedMin = -9007199254740991;
+export const listDispositionsResponseItemsItemCountsFailedMax = 9007199254740991;
+
+export const listDispositionsResponseItemsItemCountsPendingMin = -9007199254740991;
+export const listDispositionsResponseItemsItemCountsPendingMax = 9007199254740991;
+
+export const listDispositionsResponseItemsItemCountsSkippedMin = -9007199254740991;
+export const listDispositionsResponseItemsItemCountsSkippedMax = 9007199254740991;
+
+export const listDispositionsResponseItemsItemFinishedAtRegExpOne = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$');
+export const listDispositionsResponseItemsItemIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const listDispositionsResponseItemsItemItemCountMin = -9007199254740991;
+export const listDispositionsResponseItemsItemItemCountMax = 9007199254740991;
+
+export const listDispositionsResponseItemsItemRejectedAtRegExpOne = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$');
+export const listDispositionsResponseItemsItemRejectedByIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const listDispositionsResponseItemsItemRequestedAtRegExp = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$');
+export const listDispositionsResponseItemsItemRequestedByIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const listDispositionsResponseItemsItemRowVersionMin = -9007199254740991;
+export const listDispositionsResponseItemsItemRowVersionMax = 9007199254740991;
+
+export const listDispositionsResponseItemsItemStartedAtRegExpOne = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$');
+
+
+export const listDispositionsResponse = zod.object({
+  "items": zod.array(zod.object({
+  "approvedAt": zod.union([zod.string().datetime({}).regex(listDispositionsResponseItemsItemApprovedAtRegExpOne),zod.null()]),
+  "approvedBy": zod.union([zod.object({
+  "displayName": zod.string(),
+  "email": zod.string().nullable(),
+  "id": zod.string().uuid().regex(listDispositionsResponseItemsItemApprovedByIdRegExp)
+}),zod.null()]),
+  "autoApproved": zod.boolean(),
+  "code": zod.string(),
+  "counts": zod.object({
+  "done": zod.number().min(listDispositionsResponseItemsItemCountsDoneMin).max(listDispositionsResponseItemsItemCountsDoneMax),
+  "failed": zod.number().min(listDispositionsResponseItemsItemCountsFailedMin).max(listDispositionsResponseItemsItemCountsFailedMax),
+  "pending": zod.number().min(listDispositionsResponseItemsItemCountsPendingMin).max(listDispositionsResponseItemsItemCountsPendingMax),
+  "skipped": zod.number().min(listDispositionsResponseItemsItemCountsSkippedMin).max(listDispositionsResponseItemsItemCountsSkippedMax)
+}),
+  "finishedAt": zod.union([zod.string().datetime({}).regex(listDispositionsResponseItemsItemFinishedAtRegExpOne),zod.null()]),
+  "id": zod.string().uuid().regex(listDispositionsResponseItemsItemIdRegExp),
+  "itemCount": zod.number().min(listDispositionsResponseItemsItemItemCountMin).max(listDispositionsResponseItemsItemItemCountMax),
+  "rejectReason": zod.string().nullable(),
+  "rejectedAt": zod.union([zod.string().datetime({}).regex(listDispositionsResponseItemsItemRejectedAtRegExpOne),zod.null()]),
+  "rejectedBy": zod.union([zod.object({
+  "displayName": zod.string(),
+  "email": zod.string().nullable(),
+  "id": zod.string().uuid().regex(listDispositionsResponseItemsItemRejectedByIdRegExp)
+}),zod.null()]),
+  "requestedAt": zod.string().datetime({}).regex(listDispositionsResponseItemsItemRequestedAtRegExp),
+  "requestedBy": zod.union([zod.object({
+  "displayName": zod.string(),
+  "email": zod.string().nullable(),
+  "id": zod.string().uuid().regex(listDispositionsResponseItemsItemRequestedByIdRegExp)
+}),zod.null()]),
+  "rowVersion": zod.number().min(listDispositionsResponseItemsItemRowVersionMin).max(listDispositionsResponseItemsItemRowVersionMax),
+  "source": zod.enum(['manual', 'sweep']),
+  "startedAt": zod.union([zod.string().datetime({}).regex(listDispositionsResponseItemsItemStartedAtRegExpOne),zod.null()]),
+  "status": zod.enum(['pending_approval', 'approved', 'rejected', 'executing', 'done', 'partially_failed'])
+})),
+  "nextCursor": zod.string().nullable()
+})
+
+/**
+ * @summary Create a batch from due documents: documentIds (up to 1000) or all:true (every eligible due document, up to 1000, optionally one scheduleId). Held, not-due and already-batched documents are left out and listed in skipped; 422 RECORD_RULE_FAILED when nothing is eligible. The batch is pending_approval, or approved at once when no schedule in it requires approval
+ */
+export const createDispositionBodyDocumentIdsItemRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const createDispositionBodyDocumentIdsMax = 1000;
+
+export const createDispositionBodyScheduleIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+
+
+export const createDispositionBody = zod.object({
+  "all": zod.boolean().optional(),
+  "documentIds": zod.array(zod.string().uuid().regex(createDispositionBodyDocumentIdsItemRegExp)).min(1).max(createDispositionBodyDocumentIdsMax).optional(),
+  "scheduleId": zod.string().uuid().regex(createDispositionBodyScheduleIdRegExp).optional()
+})
+
+/**
+ * @summary One batch with its first 200 items and its log (who, when, what)
+ */
+export const getDispositionPathIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+
+
+export const getDispositionParams = zod.object({
+  "id": zod.string().uuid().regex(getDispositionPathIdRegExp)
+})
+
+export const getDispositionResponseApprovedAtRegExpOne = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$');
+export const getDispositionResponseApprovedByIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const getDispositionResponseCountsDoneMin = -9007199254740991;
+export const getDispositionResponseCountsDoneMax = 9007199254740991;
+
+export const getDispositionResponseCountsFailedMin = -9007199254740991;
+export const getDispositionResponseCountsFailedMax = 9007199254740991;
+
+export const getDispositionResponseCountsPendingMin = -9007199254740991;
+export const getDispositionResponseCountsPendingMax = 9007199254740991;
+
+export const getDispositionResponseCountsSkippedMin = -9007199254740991;
+export const getDispositionResponseCountsSkippedMax = 9007199254740991;
+
+export const getDispositionResponseFinishedAtRegExpOne = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$');
+export const getDispositionResponseIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const getDispositionResponseItemCountMin = -9007199254740991;
+export const getDispositionResponseItemCountMax = 9007199254740991;
+
+export const getDispositionResponseItemsItemDocumentIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const getDispositionResponseItemsItemDueAtRegExp = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$');
+export const getDispositionResponseItemsItemExecutedAtRegExpOne = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$');
+export const getDispositionResponseItemsItemIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const getDispositionResponseItemsItemReasonHoldsItemIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const getDispositionResponseItemsItemReasonBatchIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const getDispositionResponseLogItemActorIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const getDispositionResponseLogItemAtRegExp = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$');
+export const getDispositionResponseLogItemDocumentIdRegExpOne = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const getDispositionResponseLogItemIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const getDispositionResponseRejectedAtRegExpOne = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$');
+export const getDispositionResponseRejectedByIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const getDispositionResponseRequestedAtRegExp = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$');
+export const getDispositionResponseRequestedByIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const getDispositionResponseRowVersionMin = -9007199254740991;
+export const getDispositionResponseRowVersionMax = 9007199254740991;
+
+export const getDispositionResponseStartedAtRegExpOne = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$');
+
+
+export const getDispositionResponse = zod.object({
+  "approvedAt": zod.union([zod.string().datetime({}).regex(getDispositionResponseApprovedAtRegExpOne),zod.null()]),
+  "approvedBy": zod.union([zod.object({
+  "displayName": zod.string(),
+  "email": zod.string().nullable(),
+  "id": zod.string().uuid().regex(getDispositionResponseApprovedByIdRegExp)
+}),zod.null()]),
+  "autoApproved": zod.boolean(),
+  "code": zod.string(),
+  "counts": zod.object({
+  "done": zod.number().min(getDispositionResponseCountsDoneMin).max(getDispositionResponseCountsDoneMax),
+  "failed": zod.number().min(getDispositionResponseCountsFailedMin).max(getDispositionResponseCountsFailedMax),
+  "pending": zod.number().min(getDispositionResponseCountsPendingMin).max(getDispositionResponseCountsPendingMax),
+  "skipped": zod.number().min(getDispositionResponseCountsSkippedMin).max(getDispositionResponseCountsSkippedMax)
+}),
+  "finishedAt": zod.union([zod.string().datetime({}).regex(getDispositionResponseFinishedAtRegExpOne),zod.null()]),
+  "id": zod.string().uuid().regex(getDispositionResponseIdRegExp),
+  "itemCount": zod.number().min(getDispositionResponseItemCountMin).max(getDispositionResponseItemCountMax),
+  "items": zod.array(zod.object({
+  "action": zod.enum(['destroy', 'review', 'transfer']),
+  "certificate": zod.boolean(),
+  "documentId": zod.string().uuid().regex(getDispositionResponseItemsItemDocumentIdRegExp),
+  "dueAt": zod.string().datetime({}).regex(getDispositionResponseItemsItemDueAtRegExp),
+  "executedAt": zod.union([zod.string().datetime({}).regex(getDispositionResponseItemsItemExecutedAtRegExpOne),zod.null()]),
+  "folderPath": zod.string().nullable(),
+  "id": zod.string().uuid().regex(getDispositionResponseItemsItemIdRegExp),
+  "name": zod.string(),
+  "reason": zod.union([zod.union([zod.object({
+  "code": zod.literal("LEGAL_HOLD_ACTIVE"),
+  "holds": zod.array(zod.object({
+  "id": zod.string().uuid().regex(getDispositionResponseItemsItemReasonHoldsItemIdRegExp),
+  "name": zod.string()
+}))
+}),zod.object({
+  "code": zod.literal("NOT_DUE")
+}),zod.object({
+  "batch": zod.object({
+  "code": zod.string(),
+  "id": zod.string().uuid().regex(getDispositionResponseItemsItemReasonBatchIdRegExp)
+}),
+  "code": zod.literal("IN_BATCH")
+}),zod.object({
+  "code": zod.literal("NOT_ELIGIBLE"),
+  "status": zod.string()
+}),zod.object({
+  "code": zod.literal("DOCUMENT_GONE")
+}),zod.object({
+  "code": zod.literal("ACTION_NOT_SUPPORTED")
+}),zod.object({
+  "code": zod.literal("ERROR"),
+  "message": zod.string()
+})]),zod.null()]),
+  "scheduleCode": zod.string(),
+  "status": zod.enum(['pending', 'done', 'skipped', 'failed'])
+})),
+  "itemsNextCursor": zod.string().nullable(),
+  "log": zod.array(zod.object({
+  "actor": zod.union([zod.object({
+  "displayName": zod.string(),
+  "email": zod.string().nullable(),
+  "id": zod.string().uuid().regex(getDispositionResponseLogItemActorIdRegExp)
+}),zod.null()]),
+  "at": zod.string().datetime({}).regex(getDispositionResponseLogItemAtRegExp),
+  "details": zod.record(zod.string(), zod.unknown()),
+  "documentId": zod.union([zod.string().uuid().regex(getDispositionResponseLogItemDocumentIdRegExpOne),zod.null()]),
+  "id": zod.string().uuid().regex(getDispositionResponseLogItemIdRegExp),
+  "kind": zod.string()
+})),
+  "rejectReason": zod.string().nullable(),
+  "rejectedAt": zod.union([zod.string().datetime({}).regex(getDispositionResponseRejectedAtRegExpOne),zod.null()]),
+  "rejectedBy": zod.union([zod.object({
+  "displayName": zod.string(),
+  "email": zod.string().nullable(),
+  "id": zod.string().uuid().regex(getDispositionResponseRejectedByIdRegExp)
+}),zod.null()]),
+  "requestedAt": zod.string().datetime({}).regex(getDispositionResponseRequestedAtRegExp),
+  "requestedBy": zod.union([zod.object({
+  "displayName": zod.string(),
+  "email": zod.string().nullable(),
+  "id": zod.string().uuid().regex(getDispositionResponseRequestedByIdRegExp)
+}),zod.null()]),
+  "rowVersion": zod.number().min(getDispositionResponseRowVersionMin).max(getDispositionResponseRowVersionMax),
+  "source": zod.enum(['manual', 'sweep']),
+  "startedAt": zod.union([zod.string().datetime({}).regex(getDispositionResponseStartedAtRegExpOne),zod.null()]),
+  "status": zod.enum(['pending_approval', 'approved', 'rejected', 'executing', 'done', 'partially_failed'])
+})
+
+/**
+ * @summary Approve a pending batch (records.dispose_approve). confirm must be the batch id or its code (422 CONFIRMATION_MISMATCH otherwise). The executor then runs: approved -> executing -> done | partially_failed
+ */
+export const approveDispositionPathIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+
+
+export const approveDispositionParams = zod.object({
+  "id": zod.string().uuid().regex(approveDispositionPathIdRegExp)
+})
+
+export const approveDispositionHeader = zod.object({
+  "If-Match": zod.string().optional().describe('ETag of the batch, W\/\"<rowVersion>\"; checked when sent')
+})
+
+export const approveDispositionBodyConfirmMax = 100;
+
+
+
+export const approveDispositionBody = zod.object({
+  "confirm": zod.string().min(1).max(approveDispositionBodyConfirmMax)
+})
+
+export const approveDispositionResponseApprovedAtRegExpOne = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$');
+export const approveDispositionResponseApprovedByIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const approveDispositionResponseCountsDoneMin = -9007199254740991;
+export const approveDispositionResponseCountsDoneMax = 9007199254740991;
+
+export const approveDispositionResponseCountsFailedMin = -9007199254740991;
+export const approveDispositionResponseCountsFailedMax = 9007199254740991;
+
+export const approveDispositionResponseCountsPendingMin = -9007199254740991;
+export const approveDispositionResponseCountsPendingMax = 9007199254740991;
+
+export const approveDispositionResponseCountsSkippedMin = -9007199254740991;
+export const approveDispositionResponseCountsSkippedMax = 9007199254740991;
+
+export const approveDispositionResponseFinishedAtRegExpOne = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$');
+export const approveDispositionResponseIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const approveDispositionResponseItemCountMin = -9007199254740991;
+export const approveDispositionResponseItemCountMax = 9007199254740991;
+
+export const approveDispositionResponseRejectedAtRegExpOne = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$');
+export const approveDispositionResponseRejectedByIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const approveDispositionResponseRequestedAtRegExp = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$');
+export const approveDispositionResponseRequestedByIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const approveDispositionResponseRowVersionMin = -9007199254740991;
+export const approveDispositionResponseRowVersionMax = 9007199254740991;
+
+export const approveDispositionResponseStartedAtRegExpOne = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$');
+
+
+export const approveDispositionResponse = zod.object({
+  "approvedAt": zod.union([zod.string().datetime({}).regex(approveDispositionResponseApprovedAtRegExpOne),zod.null()]),
+  "approvedBy": zod.union([zod.object({
+  "displayName": zod.string(),
+  "email": zod.string().nullable(),
+  "id": zod.string().uuid().regex(approveDispositionResponseApprovedByIdRegExp)
+}),zod.null()]),
+  "autoApproved": zod.boolean(),
+  "code": zod.string(),
+  "counts": zod.object({
+  "done": zod.number().min(approveDispositionResponseCountsDoneMin).max(approveDispositionResponseCountsDoneMax),
+  "failed": zod.number().min(approveDispositionResponseCountsFailedMin).max(approveDispositionResponseCountsFailedMax),
+  "pending": zod.number().min(approveDispositionResponseCountsPendingMin).max(approveDispositionResponseCountsPendingMax),
+  "skipped": zod.number().min(approveDispositionResponseCountsSkippedMin).max(approveDispositionResponseCountsSkippedMax)
+}),
+  "finishedAt": zod.union([zod.string().datetime({}).regex(approveDispositionResponseFinishedAtRegExpOne),zod.null()]),
+  "id": zod.string().uuid().regex(approveDispositionResponseIdRegExp),
+  "itemCount": zod.number().min(approveDispositionResponseItemCountMin).max(approveDispositionResponseItemCountMax),
+  "rejectReason": zod.string().nullable(),
+  "rejectedAt": zod.union([zod.string().datetime({}).regex(approveDispositionResponseRejectedAtRegExpOne),zod.null()]),
+  "rejectedBy": zod.union([zod.object({
+  "displayName": zod.string(),
+  "email": zod.string().nullable(),
+  "id": zod.string().uuid().regex(approveDispositionResponseRejectedByIdRegExp)
+}),zod.null()]),
+  "requestedAt": zod.string().datetime({}).regex(approveDispositionResponseRequestedAtRegExp),
+  "requestedBy": zod.union([zod.object({
+  "displayName": zod.string(),
+  "email": zod.string().nullable(),
+  "id": zod.string().uuid().regex(approveDispositionResponseRequestedByIdRegExp)
+}),zod.null()]),
+  "rowVersion": zod.number().min(approveDispositionResponseRowVersionMin).max(approveDispositionResponseRowVersionMax),
+  "source": zod.enum(['manual', 'sweep']),
+  "startedAt": zod.union([zod.string().datetime({}).regex(approveDispositionResponseStartedAtRegExpOne),zod.null()]),
+  "status": zod.enum(['pending_approval', 'approved', 'rejected', 'executing', 'done', 'partially_failed'])
+})
+
+/**
+ * @summary Items of a batch by document name, optionally one status
+ */
+export const listDispositionItemsPathIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+
+
+export const listDispositionItemsParams = zod.object({
+  "id": zod.string().uuid().regex(listDispositionItemsPathIdRegExp)
+})
+
+export const listDispositionItemsQueryCursorMax = 512;
+
+export const listDispositionItemsQueryLimitDefault = 50;
+export const listDispositionItemsQueryLimitMax = 200;
+
+
+
+export const listDispositionItemsQueryParams = zod.object({
+  "cursor": zod.string().min(1).max(listDispositionItemsQueryCursorMax).optional(),
+  "limit": zod.number().min(1).max(listDispositionItemsQueryLimitMax).default(listDispositionItemsQueryLimitDefault),
+  "status": zod.enum(['pending', 'done', 'skipped', 'failed']).optional()
+})
+
+export const listDispositionItemsResponseItemsItemDocumentIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const listDispositionItemsResponseItemsItemDueAtRegExp = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$');
+export const listDispositionItemsResponseItemsItemExecutedAtRegExpOne = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$');
+export const listDispositionItemsResponseItemsItemIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const listDispositionItemsResponseItemsItemReasonHoldsItemIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const listDispositionItemsResponseItemsItemReasonBatchIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+
+
+export const listDispositionItemsResponse = zod.object({
+  "items": zod.array(zod.object({
+  "action": zod.enum(['destroy', 'review', 'transfer']),
+  "certificate": zod.boolean(),
+  "documentId": zod.string().uuid().regex(listDispositionItemsResponseItemsItemDocumentIdRegExp),
+  "dueAt": zod.string().datetime({}).regex(listDispositionItemsResponseItemsItemDueAtRegExp),
+  "executedAt": zod.union([zod.string().datetime({}).regex(listDispositionItemsResponseItemsItemExecutedAtRegExpOne),zod.null()]),
+  "folderPath": zod.string().nullable(),
+  "id": zod.string().uuid().regex(listDispositionItemsResponseItemsItemIdRegExp),
+  "name": zod.string(),
+  "reason": zod.union([zod.union([zod.object({
+  "code": zod.literal("LEGAL_HOLD_ACTIVE"),
+  "holds": zod.array(zod.object({
+  "id": zod.string().uuid().regex(listDispositionItemsResponseItemsItemReasonHoldsItemIdRegExp),
+  "name": zod.string()
+}))
+}),zod.object({
+  "code": zod.literal("NOT_DUE")
+}),zod.object({
+  "batch": zod.object({
+  "code": zod.string(),
+  "id": zod.string().uuid().regex(listDispositionItemsResponseItemsItemReasonBatchIdRegExp)
+}),
+  "code": zod.literal("IN_BATCH")
+}),zod.object({
+  "code": zod.literal("NOT_ELIGIBLE"),
+  "status": zod.string()
+}),zod.object({
+  "code": zod.literal("DOCUMENT_GONE")
+}),zod.object({
+  "code": zod.literal("ACTION_NOT_SUPPORTED")
+}),zod.object({
+  "code": zod.literal("ERROR"),
+  "message": zod.string()
+})]),zod.null()]),
+  "scheduleCode": zod.string(),
+  "status": zod.enum(['pending', 'done', 'skipped', 'failed'])
+})),
+  "nextCursor": zod.string().nullable()
+})
+
+/**
+ * @summary Reject a pending batch with a reason (records.dispose_approve). The documents are untouched and return to the due list
+ */
+export const rejectDispositionPathIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+
+
+export const rejectDispositionParams = zod.object({
+  "id": zod.string().uuid().regex(rejectDispositionPathIdRegExp)
+})
+
+export const rejectDispositionHeader = zod.object({
+  "If-Match": zod.string().optional().describe('ETag of the batch, W\/\"<rowVersion>\"; checked when sent')
+})
+
+export const rejectDispositionBodyReasonMax = 1000;
+
+
+
+export const rejectDispositionBody = zod.object({
+  "reason": zod.string().min(1).max(rejectDispositionBodyReasonMax)
+})
+
+export const rejectDispositionResponseApprovedAtRegExpOne = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$');
+export const rejectDispositionResponseApprovedByIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const rejectDispositionResponseCountsDoneMin = -9007199254740991;
+export const rejectDispositionResponseCountsDoneMax = 9007199254740991;
+
+export const rejectDispositionResponseCountsFailedMin = -9007199254740991;
+export const rejectDispositionResponseCountsFailedMax = 9007199254740991;
+
+export const rejectDispositionResponseCountsPendingMin = -9007199254740991;
+export const rejectDispositionResponseCountsPendingMax = 9007199254740991;
+
+export const rejectDispositionResponseCountsSkippedMin = -9007199254740991;
+export const rejectDispositionResponseCountsSkippedMax = 9007199254740991;
+
+export const rejectDispositionResponseFinishedAtRegExpOne = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$');
+export const rejectDispositionResponseIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const rejectDispositionResponseItemCountMin = -9007199254740991;
+export const rejectDispositionResponseItemCountMax = 9007199254740991;
+
+export const rejectDispositionResponseRejectedAtRegExpOne = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$');
+export const rejectDispositionResponseRejectedByIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const rejectDispositionResponseRequestedAtRegExp = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$');
+export const rejectDispositionResponseRequestedByIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const rejectDispositionResponseRowVersionMin = -9007199254740991;
+export const rejectDispositionResponseRowVersionMax = 9007199254740991;
+
+export const rejectDispositionResponseStartedAtRegExpOne = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$');
+
+
+export const rejectDispositionResponse = zod.object({
+  "approvedAt": zod.union([zod.string().datetime({}).regex(rejectDispositionResponseApprovedAtRegExpOne),zod.null()]),
+  "approvedBy": zod.union([zod.object({
+  "displayName": zod.string(),
+  "email": zod.string().nullable(),
+  "id": zod.string().uuid().regex(rejectDispositionResponseApprovedByIdRegExp)
+}),zod.null()]),
+  "autoApproved": zod.boolean(),
+  "code": zod.string(),
+  "counts": zod.object({
+  "done": zod.number().min(rejectDispositionResponseCountsDoneMin).max(rejectDispositionResponseCountsDoneMax),
+  "failed": zod.number().min(rejectDispositionResponseCountsFailedMin).max(rejectDispositionResponseCountsFailedMax),
+  "pending": zod.number().min(rejectDispositionResponseCountsPendingMin).max(rejectDispositionResponseCountsPendingMax),
+  "skipped": zod.number().min(rejectDispositionResponseCountsSkippedMin).max(rejectDispositionResponseCountsSkippedMax)
+}),
+  "finishedAt": zod.union([zod.string().datetime({}).regex(rejectDispositionResponseFinishedAtRegExpOne),zod.null()]),
+  "id": zod.string().uuid().regex(rejectDispositionResponseIdRegExp),
+  "itemCount": zod.number().min(rejectDispositionResponseItemCountMin).max(rejectDispositionResponseItemCountMax),
+  "rejectReason": zod.string().nullable(),
+  "rejectedAt": zod.union([zod.string().datetime({}).regex(rejectDispositionResponseRejectedAtRegExpOne),zod.null()]),
+  "rejectedBy": zod.union([zod.object({
+  "displayName": zod.string(),
+  "email": zod.string().nullable(),
+  "id": zod.string().uuid().regex(rejectDispositionResponseRejectedByIdRegExp)
+}),zod.null()]),
+  "requestedAt": zod.string().datetime({}).regex(rejectDispositionResponseRequestedAtRegExp),
+  "requestedBy": zod.union([zod.object({
+  "displayName": zod.string(),
+  "email": zod.string().nullable(),
+  "id": zod.string().uuid().regex(rejectDispositionResponseRequestedByIdRegExp)
+}),zod.null()]),
+  "rowVersion": zod.number().min(rejectDispositionResponseRowVersionMin).max(rejectDispositionResponseRowVersionMax),
+  "source": zod.enum(['manual', 'sweep']),
+  "startedAt": zod.union([zod.string().datetime({}).regex(rejectDispositionResponseStartedAtRegExpOne),zod.null()]),
+  "status": zod.enum(['pending_approval', 'approved', 'rejected', 'executing', 'done', 'partially_failed'])
+})
+
+/**
  * @summary Declare the document a record (manageRecords): status active -> retained. Content and metadata are frozen (409 RECORD_FROZEN on check-out, check-in, new version, restore version, edit, rename, move, tags, links, redaction, delete). There is no undeclare. Idempotent
  */
 export const declareRecordPathIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
@@ -77,6 +561,8 @@ export const declareRecordResponse = zod.object({
 }))
 }),zod.object({
   "code": zod.literal("RECORD_FROZEN")
+}),zod.object({
+  "code": zod.literal("DISPOSED")
 })]),zod.null()])
 }),
   "checkOut": zod.object({
@@ -89,6 +575,8 @@ export const declareRecordResponse = zod.object({
 }))
 }),zod.object({
   "code": zod.literal("RECORD_FROZEN")
+}),zod.object({
+  "code": zod.literal("DISPOSED")
 })]),zod.null()])
 }),
   "delete": zod.object({
@@ -101,6 +589,8 @@ export const declareRecordResponse = zod.object({
 }))
 }),zod.object({
   "code": zod.literal("RECORD_FROZEN")
+}),zod.object({
+  "code": zod.literal("DISPOSED")
 })]),zod.null()])
 }),
   "editContent": zod.object({
@@ -113,6 +603,8 @@ export const declareRecordResponse = zod.object({
 }))
 }),zod.object({
   "code": zod.literal("RECORD_FROZEN")
+}),zod.object({
+  "code": zod.literal("DISPOSED")
 })]),zod.null()])
 }),
   "editMetadata": zod.object({
@@ -125,6 +617,8 @@ export const declareRecordResponse = zod.object({
 }))
 }),zod.object({
   "code": zod.literal("RECORD_FROZEN")
+}),zod.object({
+  "code": zod.literal("DISPOSED")
 })]),zod.null()])
 }),
   "redact": zod.object({
@@ -137,6 +631,8 @@ export const declareRecordResponse = zod.object({
 }))
 }),zod.object({
   "code": zod.literal("RECORD_FROZEN")
+}),zod.object({
+  "code": zod.literal("DISPOSED")
 })]),zod.null()])
 }),
   "restoreVersion": zod.object({
@@ -149,6 +645,8 @@ export const declareRecordResponse = zod.object({
 }))
 }),zod.object({
   "code": zod.literal("RECORD_FROZEN")
+}),zod.object({
+  "code": zod.literal("DISPOSED")
 })]),zod.null()])
 })
 }),
@@ -209,6 +707,67 @@ export const declareRecordResponse = zod.object({
 })
 
 /**
+ * @summary The metadata stub of a disposed document: name, schedule, disposal date, batch, approver, what was destroyed, certificate number. 404 when the document was not disposed
+ */
+export const getDocumentDispositionPathIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+
+
+export const getDocumentDispositionParams = zod.object({
+  "id": zod.string().uuid().regex(getDocumentDispositionPathIdRegExp)
+})
+
+export const getDocumentDispositionResponseApprovedByIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const getDocumentDispositionResponseBatchIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const getDocumentDispositionResponseDisposedAtRegExp = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$');
+export const getDocumentDispositionResponseDocumentIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const getDocumentDispositionResponsePageCountMin = -9007199254740991;
+export const getDocumentDispositionResponsePageCountMax = 9007199254740991;
+
+export const getDocumentDispositionResponseSizeBytesMin = -9007199254740991;
+export const getDocumentDispositionResponseSizeBytesMax = 9007199254740991;
+
+export const getDocumentDispositionResponseVersionCountMin = -9007199254740991;
+export const getDocumentDispositionResponseVersionCountMax = 9007199254740991;
+
+
+
+export const getDocumentDispositionResponse = zod.object({
+  "action": zod.enum(['destroy', 'review', 'transfer']),
+  "approvedBy": zod.union([zod.object({
+  "displayName": zod.string(),
+  "email": zod.string().nullable(),
+  "id": zod.string().uuid().regex(getDocumentDispositionResponseApprovedByIdRegExp)
+}),zod.null()]),
+  "batch": zod.object({
+  "code": zod.string(),
+  "id": zod.string().uuid().regex(getDocumentDispositionResponseBatchIdRegExp)
+}),
+  "certificateNo": zod.string(),
+  "certificateUrl": zod.string(),
+  "disposedAt": zod.string().datetime({}).regex(getDocumentDispositionResponseDisposedAtRegExp),
+  "documentId": zod.string().uuid().regex(getDocumentDispositionResponseDocumentIdRegExp),
+  "folderPath": zod.string().nullable(),
+  "name": zod.string(),
+  "pageCount": zod.number().min(getDocumentDispositionResponsePageCountMin).max(getDocumentDispositionResponsePageCountMax),
+  "scheduleCode": zod.string(),
+  "scheduleName": zod.string().nullable(),
+  "sizeBytes": zod.number().min(getDocumentDispositionResponseSizeBytesMin).max(getDocumentDispositionResponseSizeBytesMax),
+  "templateName": zod.string().nullable(),
+  "versionCount": zod.number().min(getDocumentDispositionResponseVersionCountMin).max(getDocumentDispositionResponseVersionCountMax),
+  "wasRecord": zod.boolean()
+})
+
+/**
+ * @summary The certificate of destruction (PDF) of a disposed document
+ */
+export const getDispositionCertificatePathIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+
+
+export const getDispositionCertificateParams = zod.object({
+  "id": zod.string().uuid().regex(getDispositionCertificatePathIdRegExp)
+})
+
+/**
  * @summary Records tab: effective retention schedule and where it comes from, start and due dates, record state, active holds, per-action guards, and whether the caller can declare / assign
  */
 export const getDocumentRecordsPathIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
@@ -248,6 +807,8 @@ export const getDocumentRecordsResponse = zod.object({
 }))
 }),zod.object({
   "code": zod.literal("RECORD_FROZEN")
+}),zod.object({
+  "code": zod.literal("DISPOSED")
 })]),zod.null()])
 }),
   "checkOut": zod.object({
@@ -260,6 +821,8 @@ export const getDocumentRecordsResponse = zod.object({
 }))
 }),zod.object({
   "code": zod.literal("RECORD_FROZEN")
+}),zod.object({
+  "code": zod.literal("DISPOSED")
 })]),zod.null()])
 }),
   "delete": zod.object({
@@ -272,6 +835,8 @@ export const getDocumentRecordsResponse = zod.object({
 }))
 }),zod.object({
   "code": zod.literal("RECORD_FROZEN")
+}),zod.object({
+  "code": zod.literal("DISPOSED")
 })]),zod.null()])
 }),
   "editContent": zod.object({
@@ -284,6 +849,8 @@ export const getDocumentRecordsResponse = zod.object({
 }))
 }),zod.object({
   "code": zod.literal("RECORD_FROZEN")
+}),zod.object({
+  "code": zod.literal("DISPOSED")
 })]),zod.null()])
 }),
   "editMetadata": zod.object({
@@ -296,6 +863,8 @@ export const getDocumentRecordsResponse = zod.object({
 }))
 }),zod.object({
   "code": zod.literal("RECORD_FROZEN")
+}),zod.object({
+  "code": zod.literal("DISPOSED")
 })]),zod.null()])
 }),
   "redact": zod.object({
@@ -308,6 +877,8 @@ export const getDocumentRecordsResponse = zod.object({
 }))
 }),zod.object({
   "code": zod.literal("RECORD_FROZEN")
+}),zod.object({
+  "code": zod.literal("DISPOSED")
 })]),zod.null()])
 }),
   "restoreVersion": zod.object({
@@ -320,6 +891,8 @@ export const getDocumentRecordsResponse = zod.object({
 }))
 }),zod.object({
   "code": zod.literal("RECORD_FROZEN")
+}),zod.object({
+  "code": zod.literal("DISPOSED")
 })]),zod.null()])
 })
 }),
@@ -1254,5 +1827,184 @@ export const previewRetentionImpactResponse = zod.object({
   "targetId": zod.string().uuid().regex(previewRetentionImpactResponseTargetIdRegExp),
   "targetType": zod.enum(['template', 'folder', 'document']),
   "unchanged": zod.number().min(previewRetentionImpactResponseUnchangedMin).max(previewRetentionImpactResponseUnchangedMax).describe('In scope and already on this schedule')
+})
+
+/**
+ * @summary Documents past their disposition date (clock = the workspace clock), oldest first, with schedule, trigger and due dates, record flag, and held documents flagged as excluded (LEGAL_HOLD_ACTIVE with the holds). Filters: state eligible|held|all, scheduleId, q. totals count the whole due set
+ */
+export const listRetentionDueQueryCursorMax = 512;
+
+export const listRetentionDueQueryLimitDefault = 50;
+export const listRetentionDueQueryLimitMax = 200;
+
+export const listRetentionDueQueryStateDefault = "all";export const listRetentionDueQueryScheduleIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const listRetentionDueQueryQMax = 200;
+
+
+
+export const listRetentionDueQueryParams = zod.object({
+  "cursor": zod.string().min(1).max(listRetentionDueQueryCursorMax).optional(),
+  "limit": zod.number().min(1).max(listRetentionDueQueryLimitMax).default(listRetentionDueQueryLimitDefault),
+  "state": zod.enum(['all', 'eligible', 'held']).default(listRetentionDueQueryStateDefault),
+  "scheduleId": zod.string().uuid().regex(listRetentionDueQueryScheduleIdRegExp).optional(),
+  "q": zod.string().min(1).max(listRetentionDueQueryQMax).optional()
+})
+
+export const listRetentionDueResponseItemsItemBatchIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const listRetentionDueResponseItemsItemDocumentIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const listRetentionDueResponseItemsItemDueAtRegExp = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$');
+export const listRetentionDueResponseItemsItemExcludedHoldsItemIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const listRetentionDueResponseItemsItemExcludedBatchIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const listRetentionDueResponseItemsItemHoldsItemIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const listRetentionDueResponseItemsItemScheduleIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const listRetentionDueResponseItemsItemStartAtRegExpOne = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$');
+export const listRetentionDueResponseNowRegExp = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$');
+export const listRetentionDueResponseTotalsDueMin = -9007199254740991;
+export const listRetentionDueResponseTotalsDueMax = 9007199254740991;
+
+export const listRetentionDueResponseTotalsEligibleMin = -9007199254740991;
+export const listRetentionDueResponseTotalsEligibleMax = 9007199254740991;
+
+export const listRetentionDueResponseTotalsHeldMin = -9007199254740991;
+export const listRetentionDueResponseTotalsHeldMax = 9007199254740991;
+
+export const listRetentionDueResponseTotalsInBatchMin = -9007199254740991;
+export const listRetentionDueResponseTotalsInBatchMax = 9007199254740991;
+
+
+
+export const listRetentionDueResponse = zod.object({
+  "items": zod.array(zod.object({
+  "action": zod.enum(['destroy', 'review', 'transfer']),
+  "approvalRequired": zod.boolean(),
+  "batch": zod.union([zod.object({
+  "code": zod.string(),
+  "id": zod.string().uuid().regex(listRetentionDueResponseItemsItemBatchIdRegExp),
+  "status": zod.enum(['pending_approval', 'approved', 'rejected', 'executing', 'done', 'partially_failed'])
+}),zod.null()]),
+  "documentId": zod.string().uuid().regex(listRetentionDueResponseItemsItemDocumentIdRegExp),
+  "dueAt": zod.string().datetime({}).regex(listRetentionDueResponseItemsItemDueAtRegExp),
+  "excluded": zod.union([zod.union([zod.object({
+  "code": zod.literal("LEGAL_HOLD_ACTIVE"),
+  "holds": zod.array(zod.object({
+  "id": zod.string().uuid().regex(listRetentionDueResponseItemsItemExcludedHoldsItemIdRegExp),
+  "name": zod.string()
+}))
+}),zod.object({
+  "code": zod.literal("NOT_DUE")
+}),zod.object({
+  "batch": zod.object({
+  "code": zod.string(),
+  "id": zod.string().uuid().regex(listRetentionDueResponseItemsItemExcludedBatchIdRegExp)
+}),
+  "code": zod.literal("IN_BATCH")
+}),zod.object({
+  "code": zod.literal("NOT_ELIGIBLE"),
+  "status": zod.string()
+}),zod.object({
+  "code": zod.literal("DOCUMENT_GONE")
+}),zod.object({
+  "code": zod.literal("ACTION_NOT_SUPPORTED")
+}),zod.object({
+  "code": zod.literal("ERROR"),
+  "message": zod.string()
+})]),zod.null()]),
+  "folderPath": zod.string().nullable(),
+  "held": zod.boolean(),
+  "holds": zod.array(zod.object({
+  "id": zod.string().uuid().regex(listRetentionDueResponseItemsItemHoldsItemIdRegExp),
+  "name": zod.string()
+})),
+  "isRecord": zod.boolean(),
+  "name": zod.string(),
+  "scheduleCode": zod.string(),
+  "scheduleId": zod.string().uuid().regex(listRetentionDueResponseItemsItemScheduleIdRegExp),
+  "scheduleName": zod.string(),
+  "startAt": zod.union([zod.string().datetime({}).regex(listRetentionDueResponseItemsItemStartAtRegExpOne),zod.null()]),
+  "status": zod.enum(['captured', 'processing', 'review', 'filed', 'in_workflow', 'active', 'retained', 'disposition_pending', 'disposed', 'failed', 'trashed']),
+  "trigger": zod.enum(['created', 'filed', 'declared', 'event'])
+})),
+  "nextCursor": zod.string().nullable(),
+  "now": zod.string().datetime({}).regex(listRetentionDueResponseNowRegExp),
+  "totals": zod.object({
+  "due": zod.number().min(listRetentionDueResponseTotalsDueMin).max(listRetentionDueResponseTotalsDueMax),
+  "eligible": zod.number().min(listRetentionDueResponseTotalsEligibleMin).max(listRetentionDueResponseTotalsEligibleMax),
+  "held": zod.number().min(listRetentionDueResponseTotalsHeldMin).max(listRetentionDueResponseTotalsHeldMax),
+  "inBatch": zod.number().min(listRetentionDueResponseTotalsInBatchMin).max(listRetentionDueResponseTotalsInBatchMax)
+})
+})
+
+/**
+ * @summary Examine the due set (at most the per-run cap, DISPOSITION_SWEEP_CAP) and report eligible, held and already-batched documents. dryRun writes nothing. createBatch proposes the eligible ones as a pending_approval batch (source sweep). The daily job reports only
+ */
+export const sweepRetentionBodyCreateBatchDefault = false;export const sweepRetentionBodyDryRunDefault = false;
+
+export const sweepRetentionBody = zod.object({
+  "createBatch": zod.boolean().optional(),
+  "dryRun": zod.boolean().optional()
+})
+
+export const sweepRetentionResponseAlreadyBatchedMin = -9007199254740991;
+export const sweepRetentionResponseAlreadyBatchedMax = 9007199254740991;
+
+export const sweepRetentionResponseBatchIdRegExpOne = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const sweepRetentionResponseCapMin = -9007199254740991;
+export const sweepRetentionResponseCapMax = 9007199254740991;
+
+export const sweepRetentionResponseEligibleMin = -9007199254740991;
+export const sweepRetentionResponseEligibleMax = 9007199254740991;
+
+export const sweepRetentionResponseExcludedItemDocumentIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const sweepRetentionResponseExcludedItemReasonHoldsItemIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const sweepRetentionResponseExcludedItemReasonBatchIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const sweepRetentionResponseHeldMin = -9007199254740991;
+export const sweepRetentionResponseHeldMax = 9007199254740991;
+
+export const sweepRetentionResponseNowRegExp = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$');
+export const sweepRetentionResponseScannedMin = -9007199254740991;
+export const sweepRetentionResponseScannedMax = 9007199254740991;
+
+
+
+export const sweepRetentionResponse = zod.object({
+  "alreadyBatched": zod.number().min(sweepRetentionResponseAlreadyBatchedMin).max(sweepRetentionResponseAlreadyBatchedMax),
+  "batchCode": zod.string().nullable(),
+  "batchId": zod.union([zod.string().uuid().regex(sweepRetentionResponseBatchIdRegExpOne),zod.null()]),
+  "cap": zod.number().min(sweepRetentionResponseCapMin).max(sweepRetentionResponseCapMax),
+  "capped": zod.boolean(),
+  "dryRun": zod.boolean(),
+  "eligible": zod.number().min(sweepRetentionResponseEligibleMin).max(sweepRetentionResponseEligibleMax),
+  "excluded": zod.array(zod.object({
+  "documentId": zod.string().uuid().regex(sweepRetentionResponseExcludedItemDocumentIdRegExp),
+  "name": zod.string(),
+  "reason": zod.union([zod.object({
+  "code": zod.literal("LEGAL_HOLD_ACTIVE"),
+  "holds": zod.array(zod.object({
+  "id": zod.string().uuid().regex(sweepRetentionResponseExcludedItemReasonHoldsItemIdRegExp),
+  "name": zod.string()
+}))
+}),zod.object({
+  "code": zod.literal("NOT_DUE")
+}),zod.object({
+  "batch": zod.object({
+  "code": zod.string(),
+  "id": zod.string().uuid().regex(sweepRetentionResponseExcludedItemReasonBatchIdRegExp)
+}),
+  "code": zod.literal("IN_BATCH")
+}),zod.object({
+  "code": zod.literal("NOT_ELIGIBLE"),
+  "status": zod.string()
+}),zod.object({
+  "code": zod.literal("DOCUMENT_GONE")
+}),zod.object({
+  "code": zod.literal("ACTION_NOT_SUPPORTED")
+}),zod.object({
+  "code": zod.literal("ERROR"),
+  "message": zod.string()
+})])
+})),
+  "held": zod.number().min(sweepRetentionResponseHeldMin).max(sweepRetentionResponseHeldMax),
+  "now": zod.string().datetime({}).regex(sweepRetentionResponseNowRegExp),
+  "scanned": zod.number().min(sweepRetentionResponseScannedMin).max(sweepRetentionResponseScannedMax)
 })
 

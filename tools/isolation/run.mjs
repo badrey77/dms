@@ -107,6 +107,7 @@ async function collectIds(admin) {
   const tid = "(select id from tenant where slug = 'acme')";
   ids.retentionSchedules = psql('postgres', `select id from retention_schedule where tenant_id = ${tid} limit 5`);
   ids.legalHolds = psql('postgres', `select id from legal_hold where tenant_id = ${tid} limit 5`);
+  ids.dispositions = psql('postgres', `select id from disposition_batch where tenant_id = ${tid} limit 5`);
   return ids;
 }
 
@@ -118,11 +119,13 @@ try {
   // Phase 14: the records routes check records.manage / records.legal_hold before any lookup, and the admin role holds
   // neither (separation of duties). gina gets globex's Records manager role so those calls reach the tenant-scoped
   // lookup and must 404, like every other route she holds the permission for. Idempotent; new session afterwards.
-  const records = (await api(gina, 'GET', '/api/v1/roles')).items.find((r) => r.key === 'records-manager');
-  if (records) {
+  // Phase 15: the disposition routes need records.manage / records.dispose_approve (same role) and the audit export audit.export (Auditor).
+  for (const key of ['records-manager', 'auditor']) {
+    const role = (await api(gina, 'GET', '/api/v1/roles')).items.find((r) => r.key === key);
+    if (!role) continue;
     const have = ((await api(gina, 'GET', `/api/v1/users/${gina.me.user.id}`)).roles ?? []).map((r) => r.id);
-    if (!have.includes(records.id)) {
-      await api(gina, 'PUT', `/api/v1/users/${gina.me.user.id}/roles`, { roleIds: [...have, records.id] });
+    if (!have.includes(role.id)) {
+      await api(gina, 'PUT', `/api/v1/users/${gina.me.user.id}/roles`, { roleIds: [...have, role.id] });
       gina = await signIn('globex', 'gina', 'demo', 'globex-sso');
     }
   }

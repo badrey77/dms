@@ -98,13 +98,15 @@ export interface HoldRef {
 }
 
 /** Why an action is refused. The UI translates the code; `holds` carries the hold names. */
-export type ActionReason = { code: 'LEGAL_HOLD_ACTIVE'; holds: HoldRef[] } | { code: 'RECORD_FROZEN' };
+export type ActionReason = { code: 'LEGAL_HOLD_ACTIVE'; holds: HoldRef[] } | { code: 'RECORD_FROZEN' } | { code: 'DISPOSED' };
 
 export const GUARDED_ACTIONS = ['delete', 'checkOut', 'checkIn', 'editContent', 'editMetadata', 'redact', 'restoreVersion'] as const;
 export type GuardedAction = (typeof GUARDED_ACTIONS)[number];
 
 export interface GuardInputs {
   isRecord: boolean;
+  /** Status `disposed` (Phase 15): the content is destroyed, every action is disabled with `DISPOSED`. */
+  disposed?: boolean;
   holds: readonly HoldRef[];
 }
 
@@ -115,6 +117,7 @@ export interface GuardInputs {
  * Returns the reason, or null when the action is not blocked by these rules.
  */
 export function actionBlock(action: GuardedAction, g: GuardInputs): ActionReason | null {
+  if (g.disposed) return { code: 'DISPOSED' };
   if (action === 'delete' && g.holds.length > 0) return { code: 'LEGAL_HOLD_ACTIVE', holds: [...g.holds] };
   if (g.isRecord) return { code: 'RECORD_FROZEN' };
   return null;

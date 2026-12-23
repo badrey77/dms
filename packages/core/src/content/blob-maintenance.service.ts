@@ -48,7 +48,7 @@ export class BlobMaintenanceService {
   runGc(tenantId: string, opts: { graceHours?: number } = {}): Promise<MaintenanceRun> {
     return this.run(tenantId, 'gc', async () => {
       const graceHours = opts.graceHours ?? this.env.BLOB_GC_GRACE_HOURS;
-      const stats = { graceHours, candidates: 0, deleted: 0, bytes: 0, skipped: 0 };
+      const stats = { graceHours, candidates: 0, deleted: 0, bytes: 0, skipped: 0, skippedShared: 0, skippedHeld: 0 };
       const refs = await this.references(tenantId);
       for (let round = 0; round < 20; round++) {
         const batch = await this.database.db.tx({ tenantId }, (trx) => this.candidates(trx, refs, graceHours));
@@ -77,6 +77,11 @@ export class BlobMaintenanceService {
         }
         if (!progressed || batch.length < GC_BATCH) break;
       }
+      // What the sweep left alone although it is past the grace period: still referenced (shared with, or only used by, a live
+      // document or any other row that points at the blob), and of those, used by a document under legal hold.
+      const left = await this.database.db.tx({ tenantId }, (trx) => this.agedButReferenced(trx, refs, graceHours));
+      stats.skippedShared = left.shared;
+      stats.skippedHeld = left.held;
       return { stats };
     });
   }
@@ -154,6 +159,24 @@ export class BlobMaintenanceService {
     return this.#refs;
   }
 
+  private async agedButReferenced(trx: Tx, refs: { table: string; column: string }[], graceHours: number): Promise<{ shared: number; held: number }> {
+    const referenced = sql.join(
+      refs.map((r) => sql`exists (select 1 from ${sql.table(r.table)} t where t.${sql.ref(r.column)} = b.sha256)`),
+      sql` or `,
+    );
+    const held = sql`(
+      exists (select 1 from document_version v join document d on d.id = v.document_id where d.legal_hold and v.original_blob_sha256 = b.sha256)
+      or exists (select 1 from page p join document_version v on v.id = p.version_id join document d on d.id = v.document_id
+                  where d.legal_hold and (p.image_blob_sha256 = b.sha256 or p.text_blob_sha256 = b.sha256))
+      or exists (select 1 from rendition r join document_version v on v.id = r.version_id join document d on d.id = v.document_id
+                  where d.legal_hold and r.blob_sha256 = b.sha256))`;
+    const r = await sql<{ shared: string; held: string }>`
+      select count(*) as shared, count(*) filter (where ${held}) as held
+        from file_blob b
+       where b.created_at < now() - make_interval(secs => ${graceHours * 3600}) and (${referenced})`.execute(trx);
+    return { shared: Number(r.rows[0]?.shared ?? 0), held: Number(r.rows[0]?.held ?? 0) };
+  }
+
   private async candidates(trx: Tx, refs: { table: string; column: string }[], graceHours: number): Promise<Candidate[]> {
     const notReferenced = refs.map((r) => sql`and not exists (select 1 from ${sql.table(r.table)} t where t.${sql.ref(r.column)} = b.sha256)`);
     const q = sql<Candidate>`
@@ -185,6 +208,7 @@ export class MaintenanceAdminService {
     @Inject(PIPE_ACCESS_PORT) private readonly access: PipeAccessPort,
     @Inject(PIPE_AUDIT_PORT) private readonly audit: PipeAuditPort,
     @Inject(PIPE_JOB_QUEUE) private readonly queue: JobQueue,
+    private readonly gc: BlobMaintenanceService,
   ) {}
 
   async list(): Promise<MaintenanceRun[]> {
@@ -193,6 +217,12 @@ export class MaintenanceAdminService {
       const rows = await trx.selectFrom('maintenance_run').selectAll().orderBy('started_at', 'desc').limit(KEEP_RUNS * 2).execute();
       return rows.map((r) => toRun(r as unknown as RunRow));
     });
+  }
+
+  /** DEV ONLY (`POST /dev/gc`): runs the GC now, in the request, with an optional grace period (hours, 0 allowed). */
+  async runGcNow(graceHours?: number): Promise<MaintenanceRun> {
+    await this.assertAdmin();
+    return this.gc.runGc(this.ctx.requireTenant().id, graceHours === undefined ? {} : { graceHours });
   }
 
   async trigger(kind: MaintenanceKind): Promise<void> {

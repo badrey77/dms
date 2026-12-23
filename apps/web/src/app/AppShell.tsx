@@ -175,6 +175,7 @@ function SideNav() {
     ...(can('admin.pipeline') ? [{ to: '/admin/pipeline', label: t('nav.adminPipeline'), icon: 'activity' as const }] : []),
     ...(can('admin.pipeline') ? [{ to: '/admin/capture-sources', label: t('nav.adminCaptureSources'), icon: 'inbox' as const }] : []),
     ...(can('admin.templates') ? [{ to: '/admin/templates', label: t('nav.adminTemplates'), icon: 'template' as const }] : []),
+    ...(can('audit.read') ? [{ to: '/admin/audit', label: t('nav.audit'), icon: 'activity' as const }] : []),
     ...(can('admin.tenant')
       ? [
           { to: '/admin/idps', label: t('nav.adminIdps'), icon: 'shield' as const },
@@ -187,6 +188,8 @@ function SideNav() {
   const records: NavItem[] = [
     ...(can('records.manage') ? [{ to: '/admin/retention', label: t('nav.retention'), icon: 'shield' as const }] : []),
     ...(can('records.legal_hold') ? [{ to: '/records/legal-holds', label: t('nav.legalHolds'), icon: 'lock' as const }] : []),
+    ...(can('records.manage') ? [{ to: '/records/due', label: t('nav.retentionDue'), icon: 'history' as const }] : []),
+    ...(can('records.manage') || can('records.dispose_approve') ? [{ to: '/records/dispositions', label: t('nav.dispositions'), icon: 'trash' as const }] : []),
   ];
   return (
     <nav aria-label={t('nav.main')} className="w-14 md:w-56 shrink-0 border-e border-subtle bg-surface py-3 flex flex-col gap-4">

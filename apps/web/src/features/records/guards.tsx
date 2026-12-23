@@ -1,4 +1,4 @@
-import type { ActionReasonOutput, DocumentActionsOutput, HoldRefOutput } from '@dms/api-client';
+import type { ActionReasonOutput, DispositionReasonOutput, DocumentActionsOutput, HoldRefOutput } from '@dms/api-client';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { intlLocale } from '../../app/i18n';
@@ -17,6 +17,7 @@ export interface GuardSource {
 export function reasonText(t: TFunction, language: string, reason: ActionReasonOutput | null | undefined): string | null {
   if (!reason) return null;
   if (reason.code === 'RECORD_FROZEN') return t('records.reason.RECORD_FROZEN');
+  if (reason.code === 'DISPOSED') return t('records.reason.DISPOSED');
   const names = new Intl.ListFormat(intlLocale(language), { style: 'long', type: 'conjunction' }).format(reason.holds.map((h) => h.name));
   return t('records.reason.LEGAL_HOLD_ACTIVE', { names, count: reason.holds.length });
 }
@@ -32,4 +33,14 @@ export function useGuard() {
     }
     return null;
   };
+}
+
+/** Why a document is excluded from, skipped by or failed in a disposition: codes and parameters from the server, text from the locale. */
+export function dispositionReasonText(t: TFunction, language: string, reason: DispositionReasonOutput | null | undefined): string | null {
+  if (!reason) return null;
+  if (reason.code === 'LEGAL_HOLD_ACTIVE') return reasonText(t, language, reason);
+  if (reason.code === 'IN_BATCH') return t('records.disp.reason.IN_BATCH', { code: reason.batch.code });
+  if (reason.code === 'NOT_ELIGIBLE') return t('records.disp.reason.NOT_ELIGIBLE', { status: reason.status });
+  if (reason.code === 'ERROR') return t('records.disp.reason.ERROR', { message: reason.message });
+  return t(`records.disp.reason.${reason.code}`);
 }

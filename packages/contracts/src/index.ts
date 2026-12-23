@@ -15,6 +15,7 @@ export * from './principals.js';
 export * from './acl.js';
 export * from './admin.js';
 export * from './audit.js';
+export * from './disposition.js';
 export * from './file-operations.js';
 export * from './preferences.js';
 export * from './phase3.js';

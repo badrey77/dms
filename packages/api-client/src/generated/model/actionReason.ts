@@ -7,5 +7,6 @@
  */
 import type { ActionReasonOneOf } from './actionReasonOneOf';
 import type { ActionReasonOneOfTwo } from './actionReasonOneOfTwo';
+import type { ActionReasonOneOfThree } from './actionReasonOneOfThree';
 
-export type ActionReason = ActionReasonOneOf | ActionReasonOneOfTwo;
+export type ActionReason = ActionReasonOneOf | ActionReasonOneOfTwo | ActionReasonOneOfThree;

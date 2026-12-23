@@ -10,12 +10,13 @@ export type HoldRef = z.infer<typeof HoldRefSchema>;
 /**
  * Why a lifecycle action is refused, as a code plus parameters (the UI translates it):
  * `LEGAL_HOLD_ACTIVE` with the names of the active holds ("Under legal hold: Case 2026-17"),
- * `RECORD_FROZEN` ("Record: content frozen").
+ * `RECORD_FROZEN` ("Record: content frozen"), `DISPOSED` ("Disposed: content destroyed", Phase 15).
  */
 export const ActionReasonSchema = z
   .discriminatedUnion('code', [
     z.object({ code: z.literal('LEGAL_HOLD_ACTIVE'), holds: z.array(HoldRefSchema) }),
     z.object({ code: z.literal('RECORD_FROZEN') }),
+    z.object({ code: z.literal('DISPOSED') }),
   ])
   .meta({ id: 'ActionReason' });
 export type ActionReason = z.infer<typeof ActionReasonSchema>;

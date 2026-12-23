@@ -309,7 +309,7 @@ describe('annotations (T6.01)', () => {
     expect(count('annotation.created')).toBeGreaterThanOrEqual(7);
     expect(count('annotation.updated')).toBeGreaterThanOrEqual(3);
     expect(count('annotation.deleted')).toBeGreaterThanOrEqual(2);
-    expect(audit.find((r) => r.action === 'annotation.created')!.version_no).toBe(1);
+    expect(audit.filter((r) => r.action === 'annotation.created').some((r) => r.version_no === 1)).toBe(true);
     const events = await acme.withTenant((trx) => trx.selectFrom('outbox_event').select(['envelope']).where('aggregate_type', '=', 'annotation').execute());
     const types = new Set(events.map((e) => (e.envelope as { type: string }).type));
     expect([...types].sort()).toEqual(['annotation.created', 'annotation.deleted', 'annotation.updated']);

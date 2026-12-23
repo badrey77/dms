@@ -158,6 +158,19 @@ export const routes: RouteObject[] = [
                 path: 'records/legal-holds',
                 lazy: async () => ({ Component: (await import('../features/records/LegalHoldsPage')).LegalHoldsPage }),
               },
+              {
+                // Retention due S20, disposition approvals S21 (Phase 15) and the audit explorer A8.
+                path: 'records/due',
+                lazy: async () => ({ Component: (await import('../features/records/DuePage')).DuePage }),
+              },
+              {
+                path: 'records/dispositions/:batchId?',
+                lazy: async () => ({ Component: (await import('../features/records/DispositionsPage')).DispositionsPage }),
+              },
+              {
+                path: 'admin/audit',
+                lazy: async () => ({ Component: (await import('../features/audit/AuditPage')).AuditPage }),
+              },
               { path: '403', element: <ForbiddenPage /> },
               { path: '*', element: <NotFoundPage /> },
             ],

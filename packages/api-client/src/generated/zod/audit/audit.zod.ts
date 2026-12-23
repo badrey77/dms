@@ -80,8 +80,81 @@ export const listAuditEventsResponse = zod.object({
 })
 
 /**
+ * @summary Queue a CSV export of the audit events matching the same filters as the list (actorId, action, resourceType, resourceId, documentId, outcome, from, to; audit.export). 202 with the job: poll statusUrl until done, then GET downloadUrl. At most 200000 rows (truncated=true past that)
+ */
+export const exportAuditEventsQueryActorIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const exportAuditEventsQueryActionMax = 100;
+
+export const exportAuditEventsQueryResourceTypeMax = 50;
+
+export const exportAuditEventsQueryResourceIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const exportAuditEventsQueryDocumentIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const exportAuditEventsQueryFromRegExp = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$');
+export const exportAuditEventsQueryToRegExp = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$');
+
+
+export const exportAuditEventsQueryParams = zod.object({
+  "actorId": zod.string().uuid().regex(exportAuditEventsQueryActorIdRegExp).optional(),
+  "action": zod.string().max(exportAuditEventsQueryActionMax).optional(),
+  "resourceType": zod.string().max(exportAuditEventsQueryResourceTypeMax).optional(),
+  "resourceId": zod.string().uuid().regex(exportAuditEventsQueryResourceIdRegExp).optional(),
+  "documentId": zod.string().uuid().regex(exportAuditEventsQueryDocumentIdRegExp).optional(),
+  "outcome": zod.enum(['success', 'denied', 'error']).optional(),
+  "from": zod.string().datetime({}).regex(exportAuditEventsQueryFromRegExp).optional(),
+  "to": zod.string().datetime({}).regex(exportAuditEventsQueryToRegExp).optional()
+})
+
+/**
+ * @summary Status of an export job (audit.export)
+ */
+export const getAuditExportPathIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+
+
+export const getAuditExportParams = zod.object({
+  "id": zod.string().uuid().regex(getAuditExportPathIdRegExp)
+})
+
+export const getAuditExportResponseCreatedAtRegExp = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$');
+export const getAuditExportResponseExpiresAtRegExp = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$');
+export const getAuditExportResponseFinishedAtRegExpOne = new RegExp('^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$');
+export const getAuditExportResponseIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const getAuditExportResponseRowCountMinOne = -9007199254740991;
+export const getAuditExportResponseRowCountMaxOne = 9007199254740991;
+
+
+
+export const getAuditExportResponse = zod.object({
+  "createdAt": zod.string().datetime({}).regex(getAuditExportResponseCreatedAtRegExp),
+  "downloadUrl": zod.string().nullable(),
+  "error": zod.string().nullable(),
+  "expiresAt": zod.string().datetime({}).regex(getAuditExportResponseExpiresAtRegExp),
+  "finishedAt": zod.union([zod.string().datetime({}).regex(getAuditExportResponseFinishedAtRegExpOne),zod.null()]),
+  "id": zod.string().uuid().regex(getAuditExportResponseIdRegExp),
+  "rowCount": zod.union([zod.number().min(getAuditExportResponseRowCountMinOne).max(getAuditExportResponseRowCountMaxOne),zod.null()]),
+  "status": zod.enum(['queued', 'running', 'done', 'failed']),
+  "statusUrl": zod.string(),
+  "truncated": zod.boolean()
+})
+
+/**
+ * @summary The CSV of a finished export (UTF-8 with BOM, one row per event, details as JSON); 409 while not ready (audit.export). Kept for 24 hours
+ */
+export const downloadAuditExportPathIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+
+
+export const downloadAuditExportParams = zod.object({
+  "id": zod.string().uuid().regex(downloadAuditExportPathIdRegExp)
+})
+
+/**
  * @summary Recompute the tenant’s audit hash chain and report the first broken link (audit.read)
  */
+export const verifyAuditChainResponseCheckedMin = -9007199254740991;
+export const verifyAuditChainResponseCheckedMax = 9007199254740991;
+
+export const verifyAuditChainResponseFirstBadSeqMinOne = -9007199254740991;
+export const verifyAuditChainResponseFirstBadSeqMaxOne = 9007199254740991;
+
 export const verifyAuditChainResponseHeadSeqMinOne = -9007199254740991;
 export const verifyAuditChainResponseHeadSeqMaxOne = 9007199254740991;
 
@@ -98,6 +171,8 @@ export const verifyAuditChainResponseUnsealedMax = 9007199254740991;
 
 
 export const verifyAuditChainResponse = zod.object({
+  "checked": zod.number().min(verifyAuditChainResponseCheckedMin).max(verifyAuditChainResponseCheckedMax),
+  "firstBadSeq": zod.union([zod.number().min(verifyAuditChainResponseFirstBadSeqMinOne).max(verifyAuditChainResponseFirstBadSeqMaxOne),zod.null()]),
   "headHash": zod.string().nullable(),
   "headSeq": zod.union([zod.number().min(verifyAuditChainResponseHeadSeqMinOne).max(verifyAuditChainResponseHeadSeqMaxOne),zod.null()]),
   "mismatch": zod.union([zod.object({

@@ -55,6 +55,7 @@ import { RedactionBanner, RedactionPendingState } from './redaction/RedactionBan
 import { RedactionProvider, useRedaction } from './redaction/RedactionContext';
 import { MetadataTab } from '../metadata/MetadataTab';
 import { reasonText, useGuard } from '../records/guards';
+import { DisposedStub } from '../records/DisposedStub';
 import { RecordsTab } from '../records/RecordsTab';
 import { intlLocale } from '../../app/i18n';
 
@@ -215,6 +216,8 @@ export function DocumentPage() {
   const redactReason = guard(doc, 'redact');
   const canRestore = (canEditContent || !!restoreReason) && !lockedByOther && !processing;
   const holdText = doc.holds && doc.holds.length > 0 ? reasonText(t, i18n.language, { code: 'LEGAL_HOLD_ACTIVE', holds: doc.holds }) : null;
+  const disposed = doc.status === 'disposed';
+  const disposedText = disposed ? reasonText(t, i18n.language, { code: 'DISPOSED' }) : null;
   const recordText = doc.isRecord ? reasonText(t, i18n.language, { code: 'RECORD_FROZEN' }) : null;
   const effectiveRights = redactReason ? doc.rights.filter((r) => r !== 'redact') : doc.rights;
   const viewingMime = (viewingOld ? oldVersion.data?.mime : doc.currentVersion?.mime) ?? null;
@@ -311,9 +314,10 @@ export function DocumentPage() {
         }
       />
 
-      {(recordText || holdText) && (
+      {(recordText || holdText || disposedText) && (
         <Banner tone="info" title={t('records.banner.title')}>
           <span id="records-reason" data-testid="records-reason" className="flex flex-col">
+            {disposedText && <span>{disposedText}</span>}
             {recordText && <span>{recordText}</span>}
             {holdText && <span>{holdText}</span>}
           </span>
@@ -355,7 +359,9 @@ export function DocumentPage() {
       <AnnotationsProvider documentId={doc.id} viewingVersionNo={viewingNo} currentVersionNo={currentNo} rights={effectiveRights}>
       <div className="flex gap-4 min-h-0 h-[calc(100vh-15rem)] min-h-[24rem]">
         <section aria-label={t('viewer.document')} className="flex-1 min-w-0 bg-surface border border-subtle rounded-card overflow-hidden">
-          {pageCount > 0 && viewingNo ? (
+          {disposed ? (
+            <DisposedStub documentId={doc.id} />
+          ) : pageCount > 0 && viewingNo ? (
             <RedactionGate rights={doc.rights}>
             <DocumentViewer
               key={`${doc.id}:${viewingNo}`}
@@ -403,6 +409,9 @@ export function DocumentPage() {
               <MetadataTab doc={doc} />
             </TabPanel>
             <TabPanel id="versions">
+              {disposed ? (
+                <p className="m-0 p-2 text-sm text-muted" data-testid="disposed-versions">{t('records.stub.noVersions')}</p>
+              ) : (
               <VersionsTab
                 documentId={doc.id}
                 currentVersionNo={currentNo}
@@ -411,6 +420,7 @@ export function DocumentPage() {
                 restoreBlocked={restoreReason}
                 onRestore={setRestoring}
               />
+              )}
             </TabPanel>
             <TabPanel id="annotations">
               <AnnotationsTab />

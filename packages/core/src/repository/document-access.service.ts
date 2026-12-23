@@ -7,7 +7,7 @@ import { AuditService } from '../audit/audit.service.js';
 import { RequestContext } from '../context/request-context.js';
 import { AuthorizationService } from '../iam/authorization.service.js';
 import { AppError } from '../platform/errors.js';
-import { assertDocumentGuard, type GuardKind } from './record-guards.js';
+import { assertDocumentGuard, disposedError, type GuardKind } from './record-guards.js';
 import { TenantDb } from '../platform/database.js';
 import { WORKFLOW_GRANT_RIGHTS, grantMask } from './acl-grants.js';
 import { RecentDocumentsService } from './recent-documents.service.js';
@@ -135,6 +135,8 @@ export class DocumentAccessService {
       seesCapture: this.authz.hasPermission(principal, 'capture.review'),
     });
     const need = requiredMask(required);
+    // A disposed document keeps its stub (READ_META); its content is gone.
+    if (document.status === 'disposed' && (mask & Rights.READ_META) !== 0 && (need & ~Rights.READ_META) !== 0) throw disposedError();
     if (opts.guard && (mask & Rights.READ_META) !== 0) await assertDocumentGuard(trx, document, opts.guard);
     const decision = decide(mask, need);
     if (decision !== 'allow') {

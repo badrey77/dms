@@ -18,6 +18,7 @@ import type {
 } from 'msw';
 
 import type {
+  AuditExportOutput,
   AuditPage,
   AuditVerify
 } from '../../model';
@@ -27,7 +28,13 @@ export const getListAuditEventsResponseMock = (overrideResponse: Partial< AuditP
         [faker.string.alphanumeric(5)]: {}
       }, documentId: faker.helpers.arrayElement([faker.string.uuid(),null,]), id: faker.string.uuid(), ip: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), occurredAt: `${faker.date.past().toISOString().split('.')[0]}Z`, onBehalfOf: faker.helpers.arrayElement([faker.string.uuid(),null,]), outcome: faker.helpers.arrayElement(['success','denied','error'] as const), requestId: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), resourceId: faker.helpers.arrayElement([faker.string.uuid(),null,]), resourceType: faker.string.alpha({length: {min: 10, max: 20}}), sealSeq: faker.helpers.arrayElement([faker.number.int({min: -9007199254740991, max: 9007199254740991}),null,]), userAgent: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), versionNo: faker.helpers.arrayElement([faker.number.int({min: -9007199254740991, max: 9007199254740991}),null,])})), nextCursor: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), ...overrideResponse})
 
-export const getVerifyAuditChainResponseMock = (overrideResponse: Partial< AuditVerify > = {}): AuditVerify => ({headHash: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), headSeq: faker.helpers.arrayElement([faker.number.int({min: -9007199254740991, max: 9007199254740991}),null,]), mismatch: faker.helpers.arrayElement([{auditId: faker.string.uuid(), reason: faker.helpers.arrayElement(['hash_mismatch','prev_hash_mismatch','event_missing','seq_gap'] as const), seq: faker.number.int({min: -9007199254740991, max: 9007199254740991})},null,]), ok: faker.datatype.boolean(), sealed: faker.number.int({min: -9007199254740991, max: 9007199254740991}), unsealed: faker.number.int({min: -9007199254740991, max: 9007199254740991}), ...overrideResponse})
+export const getExportAuditEventsResponseMock = (overrideResponse: Partial< AuditExportOutput > = {}): AuditExportOutput => ({createdAt: `${faker.date.past().toISOString().split('.')[0]}Z`, downloadUrl: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), error: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), expiresAt: `${faker.date.past().toISOString().split('.')[0]}Z`, finishedAt: faker.helpers.arrayElement([`${faker.date.past().toISOString().split('.')[0]}Z`,null,]), id: faker.string.uuid(), rowCount: faker.helpers.arrayElement([faker.number.int({min: -9007199254740991, max: 9007199254740991}),null,]), status: faker.helpers.arrayElement(['queued','running','done','failed'] as const), statusUrl: faker.string.alpha({length: {min: 10, max: 20}}), truncated: faker.datatype.boolean(), ...overrideResponse})
+
+export const getGetAuditExportResponseMock = (overrideResponse: Partial< AuditExportOutput > = {}): AuditExportOutput => ({createdAt: `${faker.date.past().toISOString().split('.')[0]}Z`, downloadUrl: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), error: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), expiresAt: `${faker.date.past().toISOString().split('.')[0]}Z`, finishedAt: faker.helpers.arrayElement([`${faker.date.past().toISOString().split('.')[0]}Z`,null,]), id: faker.string.uuid(), rowCount: faker.helpers.arrayElement([faker.number.int({min: -9007199254740991, max: 9007199254740991}),null,]), status: faker.helpers.arrayElement(['queued','running','done','failed'] as const), statusUrl: faker.string.alpha({length: {min: 10, max: 20}}), truncated: faker.datatype.boolean(), ...overrideResponse})
+
+export const getDownloadAuditExportResponseMock = (): string => (faker.word.sample())
+
+export const getVerifyAuditChainResponseMock = (overrideResponse: Partial< AuditVerify > = {}): AuditVerify => ({checked: faker.number.int({min: -9007199254740991, max: 9007199254740991}), firstBadSeq: faker.helpers.arrayElement([faker.number.int({min: -9007199254740991, max: 9007199254740991}),null,]), headHash: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), headSeq: faker.helpers.arrayElement([faker.number.int({min: -9007199254740991, max: 9007199254740991}),null,]), mismatch: faker.helpers.arrayElement([{auditId: faker.string.uuid(), reason: faker.helpers.arrayElement(['hash_mismatch','prev_hash_mismatch','event_missing','seq_gap'] as const), seq: faker.number.int({min: -9007199254740991, max: 9007199254740991})},null,]), ok: faker.datatype.boolean(), sealed: faker.number.int({min: -9007199254740991, max: 9007199254740991}), unsealed: faker.number.int({min: -9007199254740991, max: 9007199254740991}), ...overrideResponse})
 
 
 export const getListAuditEventsMockHandler = (overrideResponse?: AuditPage | ((info: Parameters<Parameters<typeof http.get>[1]>[0]) => Promise<AuditPage> | AuditPage), options?: RequestHandlerOptions) => {
@@ -36,6 +43,42 @@ export const getListAuditEventsMockHandler = (overrideResponse?: AuditPage | ((i
     return new HttpResponse(JSON.stringify(overrideResponse !== undefined
     ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
     : getListAuditEventsResponseMock()),
+      { status: 200,
+        headers: { 'Content-Type': 'application/json' }
+      })
+  }, options)
+}
+
+export const getExportAuditEventsMockHandler = (overrideResponse?: AuditExportOutput | ((info: Parameters<Parameters<typeof http.get>[1]>[0]) => Promise<AuditExportOutput> | AuditExportOutput), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v1/audit/export', async (info) => {
+  
+    return new HttpResponse(JSON.stringify(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getExportAuditEventsResponseMock()),
+      { status: 202,
+        headers: { 'Content-Type': 'application/json' }
+      })
+  }, options)
+}
+
+export const getGetAuditExportMockHandler = (overrideResponse?: AuditExportOutput | ((info: Parameters<Parameters<typeof http.get>[1]>[0]) => Promise<AuditExportOutput> | AuditExportOutput), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v1/audit/exports/:id', async (info) => {
+  
+    return new HttpResponse(JSON.stringify(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getGetAuditExportResponseMock()),
+      { status: 200,
+        headers: { 'Content-Type': 'application/json' }
+      })
+  }, options)
+}
+
+export const getDownloadAuditExportMockHandler = (overrideResponse?: string | ((info: Parameters<Parameters<typeof http.get>[1]>[0]) => Promise<string> | string), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v1/audit/exports/:id/download', async (info) => {
+  
+    return new HttpResponse(JSON.stringify(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getDownloadAuditExportResponseMock()),
       { status: 200,
         headers: { 'Content-Type': 'application/json' }
       })
@@ -55,5 +98,8 @@ export const getVerifyAuditChainMockHandler = (overrideResponse?: AuditVerify | 
 }
 export const getAuditMock = () => [
   getListAuditEventsMockHandler(),
+  getExportAuditEventsMockHandler(),
+  getGetAuditExportMockHandler(),
+  getDownloadAuditExportMockHandler(),
   getVerifyAuditChainMockHandler()
 ]
