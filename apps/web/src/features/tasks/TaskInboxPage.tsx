@@ -166,7 +166,7 @@ export function TaskInboxPage() {
               tone={x.outcome === 'reject' ? 'danger' : 'success'}
               className="normal-case"
             >
-              {x.outcomes.find((o) => o.key === x.outcome)?.label ?? x.status}
+              {x.outcomes.find((o) => o.key === x.outcome)?.label ?? t(`tasks.status.${x.status}`)}
             </StatusPill>
           ),
       },

@@ -53,7 +53,7 @@ export function NotificationList({
                 <bdi>{n.title}</bdi>
               </button>
             )}
-            {n.body && <span className="text-sm text-fg truncate"><bdi>{n.body}</bdi></span>}
+            {n.body && <span dir="auto" className="text-sm text-fg truncate">{n.body}</span>}
             <span className="text-xs text-muted">
               <time dateTime={n.createdAt}>{ago(n.createdAt)}</time>
               {' · '}

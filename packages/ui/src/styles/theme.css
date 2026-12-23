@@ -100,6 +100,8 @@
   /* Arabic interface: self-hosted IBM Plex Sans Arabic, taller lines (Arabic marks need the room). */
   html:lang(ar) {
     font-family: "IBM Plex Sans Arabic", var(--font-sans);
+    /* Letter-spacing breaks the joining of Arabic letters: no tracking on labels in Arabic. */
+    --tracking-label: 0;
     --text-xs--line-height: 1.6;
     --text-sm--line-height: 1.75;
     --text-base--line-height: 1.8;
@@ -142,6 +144,10 @@
   line-height: 1rem;
   letter-spacing: var(--tracking-label);
   text-transform: uppercase;
+  /* Arabic labels: the Arabic face (its unicode-range covers Arabic only, so Latin ids keep Plex Mono). */
+  &:lang(ar) {
+    font-family: "IBM Plex Sans Arabic", var(--font-mono);
+  }
 }
 
 @utility signature {
