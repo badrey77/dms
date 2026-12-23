@@ -4,7 +4,8 @@ Rita, the records manager, creates the schedule **INV-7Y** (7 years from creatio
 and puts a legal hold **Case 2026-17** on the folder Finance / Invoices 2026. Alice, a clerk, can still see the held invoices but cannot delete them.
 
 Automated version: `pnpm demo:verify 14` runs the cross-tenant probe, `pnpm test:isolation`, and `tools/demo/phase14-probe.mjs` (every API step below, with its own folder, invoices, schedule and hold, cleaned up afterwards;
-the one declared record stays because a record is permanent). The browser script `apps/web/e2e/demo/phase14.demo.ts` belongs to the UI stream.
+the one declared record stays because a record is permanent). The browser script is `apps/web/e2e/demo/phase14.demo.ts` (run by `pnpm demo:verify 14`; it first runs `tools/demo/phase14-invoice.mjs`, which creates a fresh run-stamped active invoice, because declaring a record is permanent,
+and lets rita browse Finance; schedule code and hold name carry a run stamp, and the hold is released at the end). The same journey runs on the mock build in `apps/web/e2e/phase14.spec.ts`.
 
 API reference: [`docs/planning/phase14-interfaces.md`](../planning/phase14-interfaces.md).
 
@@ -31,16 +32,15 @@ Not created on purpose: the schedule INV-7Y and the hold "Case 2026-17". Sign in
 
 ## Steps
 
-1. **Retention schedule and impact.** As `rita`: **Admin -> Retention -> New**: code `INV-7Y`, trigger "created", period 7 years, action destroy, approval required. Assign it to the template **Invoice**.
-   Expected: the impact preview says "affects ~N documents" (at least the four seeded invoices) before you confirm.
+1. **Retention schedule and impact.** As `rita` (the nav has a **Records** section with **Retention** and **Legal holds**): **Retention -> New schedule**: code `INV-7Y`, retention starts at "Creation", 7 years, "Destroy", "Approval required before disposition" -> **Create schedule**.
+   Then **Assign** on its row: choose **Template** -> **Invoice**. Expected: the impact preview says "Affects about N documents" (at least the four seeded invoices), with how many change schedule, keep a nearer assignment or are already on it, and a sample, before you press **Assign**.
    API: `POST /api/v1/retention-schedules`; `POST /api/v1/retention-schedules/{id}/impact` `{targetType: "template", targetId}` -> `affected`, `sample[]`; `POST /api/v1/retention-schedules/{id}/assignments`.
-2. **Records tab and declare.** Open an invoice -> **Records**. Expected: schedule INV-7Y, source "Template: Invoice", due date 7 years after creation. **Declare record**: status **Retained**; **Check out** and **Edit** are disabled with
-   "Record: content frozen". The API refuses the same actions with `409 RECORD_FROZEN` (check-out, check-in, new version, restore version, rename, move, metadata, tags, links, redaction, delete).
+2. **Records tab and declare.** Browse -> Finance -> Invoices 2026 -> open an invoice -> **Records** tab. Expected: schedule INV-7Y, "Schedule from: Template Invoice", "Disposition due" 7 years after creation. **Declare record** (the confirmation says it is permanent and freezes the content):
+   the record pill and "Record: content frozen" appear; **Check out** and **Edit** (Metadata tab) stay visible but disabled with that text, as do Rename, Move, Delete and Restore version. The Records tab lists every unavailable action with its reason. The API refuses the same actions with `409 RECORD_FROZEN` (check-out, check-in, new version, restore version, rename, move, metadata, tags, links, redaction, delete).
    API: `GET /api/v1/documents/{id}/records`; `POST /api/v1/documents/{id}/declare-record`; `actions.<action>.reason.code` on the document.
-3. **Legal hold.** **Records -> Legal holds -> New**: name `Case 2026-17`, scope folder **Finance / Invoices 2026**. Expected: a held-items count (the folder's documents) and the held list.
+3. **Legal hold.** **Legal holds -> New legal hold**: name `Case 2026-17`, scope: pick the folder **Finance / Invoices 2026** in the tree (also: saved searches, single documents) -> **Create hold**. Expected: the toast and the list show the held-items count (the folder's documents); **Documents** on its row opens the paged held list; **Reconcile now** re-materialises the scope.
    API: `POST /api/v1/legal-holds` `{name, scope: {folders: [{id}]}}` -> `itemCount`; `GET /api/v1/legal-holds/{id}/items`.
-4. **Delete refused.** Sign in as `alice` and try to delete a held invoice. Expected: **Delete** is disabled with "Under legal hold: Case 2026-17"; the API answers `409 LEGAL_HOLD_ACTIVE` with `holds: [{id, name}]`. Release the hold as `rita`
-   (a reason is required): alice can delete again; the declared record stays frozen (`RECORD_FROZEN`).
+4. **Delete refused.** Sign in as `alice` and try to delete a held invoice. Expected: the "Legal hold" pill shows in the folder, and with the invoice selected **Delete** is disabled with the visible text "Under legal hold: Case 2026-17" (document page: the same text in the banner and the disabled Delete in the more menu); the API answers `409 LEGAL_HOLD_ACTIVE` with `holds: [{id, name}]`. Release the hold as `rita` (**Release**, a reason is required): alice can delete again; the declared record stays frozen (`RECORD_FROZEN`).
    API: `DELETE /api/v1/documents/{id}` as alice; `POST /api/v1/legal-holds/{id}/release` `{reason}`.
 
 ## Behind the scenes
