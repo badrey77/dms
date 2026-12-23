@@ -502,6 +502,8 @@ preflight() {
 compose_running_caddy() { command -v docker >/dev/null 2>&1 && [[ -n "$(docker compose --project-name devms ps -q caddy 2>/dev/null || true)" ]]; }
 
 check_dns() {
+  # The Windows wrapper (devms.ps1) checks DNS against the Windows host: from inside WSL this server's address is not the public one.
+  [[ "${DEVMS_ASSUME_DNS:-0}" == 1 ]] && { info "DNS check skipped (done by the caller)"; return 0; }
   local base="${CONF[DEVMS_DOMAIN]}" h ips pub mine
   pub="$(curl -4 -fsS --max-time 5 https://api.ipify.org 2>/dev/null || true)"
   mine="$(hostname -I 2>/dev/null || true)"
