@@ -7,8 +7,8 @@
  *    (which includes manageRecords) on Finance / Invoices 2026;
  *  - rita can read Finance (a viewer entry), so Browse and the legal hold folder picker reach Finance / Invoices 2026;
  *  - the folder Finance / Invoices 2026, with the ACL of Finance plus rita (owner) and alice (editor, so she can try to delete);
- *  - four invoices INV-2601 .. INV-2604 in it, generated like the Phase 12 fixture, filed and Active (the invoice approval that
- *    starts on filing is cancelled: a document in a workflow cannot be declared a record).
+ *  - four invoices INV-2601 .. INV-2604 in it (850,00), generated like the Phase 12 fixture, filed and Active (the invoice approval that
+ *    starts on filing is approved by alice: a document in a workflow cannot be declared a record, and a cancelled run leaves it filed).
  *
  * Nothing else is created: the demo creates the schedule INV-7Y, assigns it to the Invoice template, declares a record and creates
  * the hold "Case 2026-17" itself (docs/demo/phase-14.md). Running the script again keeps whatever the demo created.
@@ -94,11 +94,40 @@ export async function recordsFolder(admin, parent, name, aliceId, ritaId) {
   return folder;
 }
 
+/** Sessions of the invoice approvers (Phase 12: AP clerks = alice reviews; maria approves amounts over 1000), signed in once. */
+let approvers;
+async function approverSessions() {
+  approvers ??= { alice: await signIn('acme', 'alice'), maria: await signIn('acme', 'maria') };
+  return approvers;
+}
+
 /**
- * An invoice `no` in `folder`: generated, ingested, filed; the workflow that starts on filing is cancelled and the document waits for
- * Active. Reuses an existing document of that name. Returns the document id.
+ * Approves the open tasks of the document's invoice approval (review by alice, manager step by maria). Cancelling would not do:
+ * a cancelled or rejected run puts the document back to `filed`, and only an approved run (or filing without one) makes it Active.
  */
-export async function activeInvoice(admin, folder, no, { total = '1 250,00' } = {}) {
+async function approveInvoice(id) {
+  const { alice, maria } = await approverSessions();
+  let acted = false;
+  for (const s of [alice, maria]) {
+    const open = (await api(s, 'GET', `/api/v1/tasks?view=all&status=open&documentId=${id}&limit=20`)).items;
+    for (const t of open) {
+      if (t.canClaim && !t.canComplete) await raw(s, 'POST', `/api/v1/tasks/${t.id}/claim`);
+      const r = await raw(s, 'POST', `/api/v1/tasks/${t.id}/complete`, { outcome: 'approve', comment: 'demo seed: approved for the records demo' });
+      if (r.status === 409 || r.status === 403) {
+        await raw(s, 'POST', `/api/v1/tasks/${t.id}/claim`);
+        acted = (await raw(s, 'POST', `/api/v1/tasks/${t.id}/complete`, { outcome: 'approve', comment: 'demo seed: approved for the records demo' })).status === 200 || acted;
+      } else acted = r.status === 200 || acted;
+    }
+  }
+  return acted;
+}
+
+/**
+ * An invoice `no` in `folder`: generated, ingested, filed; the invoice approval that starts on filing is approved (alice, then maria
+ * when the amount is over 1000), so the document becomes Active. A document left `filed` (e.g. its run was cancelled) gets a new run,
+ * approved the same way. Reuses an existing document of that name. Returns the document id.
+ */
+export async function activeInvoice(admin, folder, no, { total = '850,00' } = {}) {
   const named = new RegExp(`${no}(?![\\d-])`);
   let doc = (await kids(admin, folder.id)).find((i) => i.kind === 'document' && named.test(String(i.name)));
   if (!doc) {
@@ -108,21 +137,23 @@ export async function activeInvoice(admin, folder, no, { total = '1 250,00' } = 
     doc = { id: job.documentId };
   }
   const id = doc.id;
-  const until = Date.now() + 60_000;
+  const until = Date.now() + 90_000;
+  let restarted = false;
   for (;;) {
     const d = await api(admin, 'GET', `/api/v1/documents/${id}`);
     if (d.folderId !== folder.id && d.status !== 'trashed') {
       await api(admin, 'POST', `/api/v1/documents/${id}/move`, { targetFolderId: folder.id }, { headers: { 'If-Match': `W/"${d.rowVersion}"` } });
       continue;
     }
-    if (d.status === 'active') return id;
-    if (d.status === 'in_workflow') {
-      const runs = (await api(admin, 'GET', `/api/v1/documents/${id}/workflows`)).items;
-      for (const r of runs.filter((x) => x.status === 'running' || x.status === 'awaiting_external')) {
-        await raw(admin, 'POST', `/api/v1/workflows/${r.id}/cancel`, { reason: 'demo seed: records demo needs an active document' });
-      }
+    if (d.status === 'active' || d.status === 'retained') return id;
+    if (d.status === 'in_workflow') await approveInvoice(id);
+    else if (d.status === 'filed' && !restarted && Date.now() > until - 80_000) {
+      // Still filed 10 s after filing: no run started (or it was cancelled). Start one and approve it.
+      const r = await raw(admin, 'POST', `/api/v1/documents/${id}/workflows`, { definitionKey: 'invoice-approval' });
+      restarted = true;
+      if (r.status >= 400) throw new Error(`the invoice ${no} stays filed and no approval could start (${r.status} ${r.json?.code ?? ''})`);
     }
-    if (Date.now() > until) throw new Error(`the invoice ${no} is ${d.status} after 60 s, not active`);
+    if (Date.now() > until) throw new Error(`the invoice ${no} is ${d.status} after 90 s, not active`);
     await sleep(1000);
   }
 }
