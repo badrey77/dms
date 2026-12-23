@@ -41,7 +41,8 @@ const alice = await signIn('acme', 'alice');
 let rita = await signIn('acme', 'rita');
 await makeRecordsManager(admin, rita);
 rita = await signIn('acme', 'rita');
-const RUN = String(1000 + Math.floor(Math.random() * 8999));
+// 6000-9999: the seeded invoices use INV-2603.., INV-4471 and INV-5000..INV-5288 (a same invoice number sends the ingest to review).
+const RUN = String(6000 + Math.floor(Math.random() * 4000));
 const finance = await financeFolder(admin);
 const parent = await recordsFolder(admin, finance, 'Invoices 2026', alice.me.user.id, rita.me.user.id);
 const folder = await recordsFolder(admin, parent, `Demo15 ${RUN}`, alice.me.user.id, rita.me.user.id);

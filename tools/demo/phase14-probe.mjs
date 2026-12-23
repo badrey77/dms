@@ -23,7 +23,8 @@ const check = (name, ok, detail = '') => {
   console.log(`  ${ok ? '\x1b[32mok\x1b[0m  ' : '\x1b[31mFAIL\x1b[0m'} ${name}${detail ? `: ${detail}` : ''}`);
   if (!ok) failures += 1;
 };
-const RUN = String(1000 + Math.floor(Math.random() * 8999));
+// 6000-9999: the seeded invoices use INV-2603.., INV-4471 and INV-5000..INV-5288 (a same invoice number sends the ingest to review).
+const RUN = String(6000 + Math.floor(Math.random() * 4000));
 const etagOf = async (s, id) => `W/"${(await api(s, 'GET', `/api/v1/documents/${id}`)).rowVersion}"`;
 const code = (r) => r.json?.code;
 
