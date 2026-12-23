@@ -80,7 +80,6 @@ export * from './auditEventVersionNo';
 export * from './auditExportOutput';
 export * from './auditExportOutputDownloadUrl';
 export * from './auditExportOutputError';
-export * from './auditExportOutputFilters';
 export * from './auditExportOutputFinishedAt';
 export * from './auditExportOutputRowCount';
 export * from './auditExportOutputStatus';

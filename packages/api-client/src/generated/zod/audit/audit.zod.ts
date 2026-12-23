@@ -128,7 +128,6 @@ export const getAuditExportResponse = zod.object({
   "downloadUrl": zod.string().nullable(),
   "error": zod.string().nullable(),
   "expiresAt": zod.string().datetime({}).regex(getAuditExportResponseExpiresAtRegExp),
-  "filters": zod.record(zod.string(), zod.unknown()),
   "finishedAt": zod.union([zod.string().datetime({}).regex(getAuditExportResponseFinishedAtRegExpOne),zod.null()]),
   "id": zod.string().uuid().regex(getAuditExportResponseIdRegExp),
   "rowCount": zod.union([zod.number().min(getAuditExportResponseRowCountMinOne).max(getAuditExportResponseRowCountMaxOne),zod.null()]),
