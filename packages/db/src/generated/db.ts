@@ -101,6 +101,21 @@ export interface AuditEvent {
   version_no: number | null;
 }
 
+export interface AuditExport {
+  content: Buffer | null;
+  created_at: Generated<Timestamp>;
+  error: string | null;
+  expires_at: Generated<Timestamp>;
+  filters: Generated<Json>;
+  finished_at: Timestamp | null;
+  id: string;
+  requested_by: string | null;
+  row_count: number | null;
+  status: Generated<string>;
+  tenant_id: string;
+  truncated: Generated<boolean>;
+}
+
 export interface AuditSeal {
   audit_id: string;
   audit_occurred_at: Timestamp;
@@ -158,6 +173,57 @@ export interface DevClock {
   updated_at: Generated<Timestamp>;
 }
 
+export interface DispositionBatch {
+  approved_at: Timestamp | null;
+  approved_by: string | null;
+  auto_approved: Generated<boolean>;
+  code: string;
+  created_at: Generated<Timestamp>;
+  finished_at: Timestamp | null;
+  id: string;
+  item_count: Generated<number>;
+  reject_reason: string | null;
+  rejected_at: Timestamp | null;
+  rejected_by: string | null;
+  requested_at: Generated<Timestamp>;
+  requested_by: string | null;
+  row_version: Generated<number>;
+  source: Generated<string>;
+  started_at: Timestamp | null;
+  status: Generated<string>;
+  tenant_id: string;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface DispositionEvent {
+  actor_id: string | null;
+  at: Generated<Timestamp>;
+  batch_id: string;
+  details: Generated<Json>;
+  document_id: string | null;
+  id: string;
+  kind: string;
+  tenant_id: string;
+}
+
+export interface DispositionItem {
+  action: string;
+  batch_id: string;
+  created_at: Generated<Timestamp>;
+  document_id: string;
+  document_name: string;
+  due_at: Timestamp;
+  executed_at: Timestamp | null;
+  folder_path: string | null;
+  id: string;
+  open: Generated<boolean>;
+  reason: Json | null;
+  schedule_code: string;
+  schedule_id: string | null;
+  status: Generated<string>;
+  tenant_id: string;
+}
+
 export interface Document {
   acl_id: string;
   acl_inherited: Generated<boolean>;
@@ -193,6 +259,31 @@ export interface Document {
   trashed_at: Timestamp | null;
   trashed_by: string | null;
   updated_at: Generated<Timestamp>;
+}
+
+export interface DocumentDisposition {
+  action: string;
+  approved_by: string | null;
+  batch_code: string;
+  batch_id: string;
+  certificate_no: string;
+  certificate_pdf: Buffer;
+  created_at: Generated<Timestamp>;
+  disposed_at: Timestamp;
+  document_id: string;
+  evidence: Generated<Json>;
+  folder_path: string | null;
+  id: string;
+  name: string;
+  page_count: number;
+  schedule_code: string;
+  schedule_id: string | null;
+  schedule_name: string | null;
+  size_bytes: Int8;
+  template_name: string | null;
+  tenant_id: string;
+  version_count: number;
+  was_record: boolean;
 }
 
 export interface DocumentLink {
@@ -1113,12 +1204,17 @@ export interface DB {
   acl_grant: AclGrant;
   annotation: Annotation;
   audit_event: AuditEvent;
+  audit_export: AuditExport;
   audit_seal: AuditSeal;
   break_glass_grant: BreakGlassGrant;
   capture_seen: CaptureSeen;
   capture_source: CaptureSource;
   dev_clock: DevClock;
+  disposition_batch: DispositionBatch;
+  disposition_event: DispositionEvent;
+  disposition_item: DispositionItem;
   document: Document;
+  document_disposition: DocumentDisposition;
   document_link: DocumentLink;
   document_lock: DocumentLock;
   document_tag: DocumentTag;
