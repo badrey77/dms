@@ -1,4 +1,4 @@
-import type { NotificationOutput, TaskCommentOutput, TaskOutput, WorkflowDefOutput, WorkflowInstanceOutput } from '../generated/model';
+import type { LegalHoldOutput, RetentionScheduleOutput, NotificationOutput, TaskCommentOutput, TaskOutput, WorkflowDefOutput, WorkflowInstanceOutput } from '../generated/model';
 import type { ActivityEntry, Annotation, ReviewItem, CaptureSource, MaintenanceRun, Document, DocumentVersion, IngestJob, Stamp, Upload, UserSummary } from '../generated/model';
 import type { FolderChildItem, IngestErrorCode, StageName } from '../phase1/types';
 import { RIGHT_PRESETS, type Right } from '../phase2/types';
@@ -117,6 +117,21 @@ export interface MockWorld {
   maintenance?: MaintenanceRun[];
   /** Phase 12: workflow definitions, runs and tasks (see mocks/phase12engine.ts). */
   workflow?: WfState;
+  /** Phase 14: retention schedules, their assignments, legal holds and declared records (see mocks/phase14.ts). */
+  records?: RecordsState;
+}
+
+/** Phase 14: a legal hold with the documents it materialised (`source` as the API reports them). */
+export interface MockHold extends LegalHoldOutput {
+  items: Array<{ documentId: string; source: 'folder' | 'search' | 'document'; addedAt: string }>;
+}
+
+export interface RecordsState {
+  schedules: RetentionScheduleOutput[];
+  assignments: Array<{ scheduleId: string; targetType: 'template' | 'folder' | 'document'; targetId: string; createdAt: string }>;
+  holds: MockHold[];
+  /** document id -> who declared it a record and when. */
+  declared: Record<string, { at: string; by: UserSummary }>;
 }
 
 /** Phase 12: a task with the users who may act on it and its comments. */
@@ -288,6 +303,9 @@ export function createDoc(world: MockWorld, input: NewDocInput): MockDoc {
       currentVersion: version,
       lock: null,
       legalHold: false,
+      holds: [],
+      isRecord: false,
+      actions: openActions(),
       failureReason: null,
       rights: [...ALL_RIGHTS],
       template: null,
@@ -330,6 +348,12 @@ export function addVersion(world: MockWorld, md: MockDoc, input: { contentType: 
   return version;
 }
 
+/** Every guarded action allowed (no hold, no record), the default of a mock document (Phase 14). */
+export function openActions(): Document['actions'] {
+  const ok = { allowed: true, reason: null };
+  return { delete: ok, checkOut: ok, checkIn: ok, editContent: ok, editMetadata: ok, redact: ok, restoreVersion: ok };
+}
+
 export function toChildItem(md: MockDoc, rights: Right[] = md.doc.rights): FolderChildItem {
   return {
     kind: 'document',
@@ -341,6 +365,9 @@ export function toChildItem(md: MockDoc, rights: Right[] = md.doc.rights): Folde
     status: md.doc.status,
     processingStage: md.doc.processingStage,
     legalHold: md.doc.legalHold,
+    holds: md.doc.holds,
+    isRecord: md.doc.isRecord,
+    actions: md.doc.actions,
     failureReason: md.failureReason ?? null,
     rowVersion: md.rowVersion,
     currentVersionNo: md.doc.currentVersion?.versionNo ?? null,
@@ -556,11 +583,16 @@ function applyStage(world: MockWorld, mj: MockJob, stage: StageName, submitter: 
   }
 }
 
-/** Advances a job to where it should be after `stageMs` per stage. Idempotent. */
-export function tickJob(world: MockWorld, mj: MockJob, stageMs: number, submitter: UserSummary, now = Date.now()) {
+/**
+ * Advances a job to where it should be after `stageMs` per stage. Idempotent. `holdStage` (knob `dms.mock.holdStage`) keeps the job
+ * waiting before that stage, whatever the clock says, so a test can observe an intermediate state without racing the timer.
+ */
+export function tickJob(world: MockWorld, mj: MockJob, stageMs: number, submitter: UserSummary, now = Date.now(), holdStage?: StageName | null) {
   const { job } = mj;
   if (job.status === 'completed' || job.status === 'failed' || job.status === 'cancelled') return;
-  const due = Math.min(Math.floor((now - mj.createdMs) / Math.max(stageMs, 1)) + (stageMs <= 0 ? job.stages.length : 0), job.stages.length);
+  const held = holdStage ? job.stages.indexOf(holdStage) : -1;
+  const cap = held >= 0 ? held : job.stages.length;
+  const due = Math.min(Math.floor((now - mj.createdMs) / Math.max(stageMs, 1)) + (stageMs <= 0 ? job.stages.length : 0), cap);
   // applyStage mutates job.status; read it through a helper so TS does not keep the narrowing from above.
   const failed = () => (job.status as IngestJob['status']) === 'failed';
   while (mj.applied < due && !failed()) {
@@ -591,7 +623,7 @@ function tenantIdOffset(slug: string): number {
   return (h + 1) * 0x10000000;
 }
 
-export type MockSample = boolean | 'phase2' | 'phase3' | 'phase4' | 'phase5' | 'phase6' | 'phase8' | 'phase9' | 'phase12';
+export type MockSample = boolean | 'phase2' | 'phase3' | 'phase4' | 'phase5' | 'phase6' | 'phase8' | 'phase9' | 'phase12' | 'phase14';
 
 export function createWorld(tenant: MockTenant, folders: Map<string, MockFolderNode>, sample: MockSample): MockWorld {
   const world: MockWorld = {
@@ -610,13 +642,13 @@ export function createWorld(tenant: MockTenant, folders: Map<string, MockFolderN
     aclVersions: new Map(),
     aclIds: new Map(),
   };
-  if (sample === 'phase2' || sample === 'phase3' || sample === 'phase4' || sample === 'phase5' || sample === 'phase6' || sample === 'phase8' || sample === 'phase9' || sample === 'phase12') {
+  if (sample === 'phase2' || sample === 'phase3' || sample === 'phase4' || sample === 'phase5' || sample === 'phase6' || sample === 'phase8' || sample === 'phase9' || sample === 'phase12' || sample === 'phase14') {
     seedPhase2(world);
     if (sample !== 'phase2') seedPhase3(world);
-    if (sample === 'phase4' || sample === 'phase5' || sample === 'phase6' || sample === 'phase8' || sample === 'phase9' || sample === 'phase12') seedPhase4(world);
-    if (sample === 'phase5' || sample === 'phase6' || sample === 'phase8' || sample === 'phase9' || sample === 'phase12') seedPhase5(world);
-    if (sample === 'phase6' || sample === 'phase8' || sample === 'phase9' || sample === 'phase12') seedPhase6(world);
-    if (sample === 'phase8' || sample === 'phase9' || sample === 'phase12') seedPhase8(world);
+    if (sample === 'phase4' || sample === 'phase5' || sample === 'phase6' || sample === 'phase8' || sample === 'phase9' || sample === 'phase12' || sample === 'phase14') seedPhase4(world);
+    if (sample === 'phase5' || sample === 'phase6' || sample === 'phase8' || sample === 'phase9' || sample === 'phase12' || sample === 'phase14') seedPhase5(world);
+    if (sample === 'phase6' || sample === 'phase8' || sample === 'phase9' || sample === 'phase12' || sample === 'phase14') seedPhase6(world);
+    if (sample === 'phase8' || sample === 'phase9' || sample === 'phase12' || sample === 'phase14') seedPhase8(world);
     return world;
   }
   // Phase 1 seed (D-31): "everyone: Owner" on the root.

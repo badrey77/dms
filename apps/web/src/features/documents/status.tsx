@@ -1,5 +1,6 @@
-import type { DocumentLock, DocumentStatusName } from '@dms/api-client';
+import type { DocumentLock, DocumentStatusName, HoldRefOutput } from '@dms/api-client';
 import { StatusPill } from '@dms/ui';
+import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 
 export interface StatusSource {
@@ -7,6 +8,8 @@ export interface StatusSource {
   processingStage?: string | null;
   lock?: DocumentLock | null;
   legalHold?: boolean;
+  holds?: HoldRefOutput[];
+  isRecord?: boolean;
 }
 
 /** Statuses during which the pipeline still works on the document (the browser polls while any row has one). */
@@ -14,11 +17,40 @@ export function isProcessing(item: StatusSource): boolean {
   return item.status === 'captured' || item.status === 'processing';
 }
 
+/** The "Legal hold" and "Record" pills (Phase 14), with the names of the holds as a tooltip. */
+function recordPills(item: StatusSource, t: TFunction) {
+  const pills = [];
+  if (item.legalHold) {
+    pills.push(
+      <span key="hold" title={item.holds?.map((h) => h.name).join(', ')}>
+        <StatusPill tone="records" icon="shield" className="normal-case">
+          {t('status.legalHold')}
+        </StatusPill>
+      </span>,
+    );
+  }
+  if (item.isRecord) {
+    pills.push(
+      <StatusPill key="record" tone="records" icon="lock" className="normal-case">
+        {t('status.record')}
+      </StatusPill>,
+    );
+  }
+  return pills;
+}
+
+/** Just the records pills, for lists that show no other status (home, search results). */
+export function RecordPills({ item }: { item: StatusSource }) {
+  const { t } = useTranslation();
+  const pills = recordPills(item, t);
+  return pills.length === 0 ? null : <span className="inline-flex flex-wrap gap-1">{pills}</span>;
+}
+
 /**
  * Status badges for a document. Every badge carries text (never colour or an icon alone): "Processing",
  * "Failed", "Needs review", "Checked out by you" / "Checked out by Alice Martin", "Legal hold".
  */
-export function DocumentStatusBadges({ item, meId, showStage = false }: { item: StatusSource; meId: string; showStage?: boolean }) {
+export function DocumentStatusBadges({ item, meId, showStage = false, wrap = true }: { item: StatusSource; meId: string; showStage?: boolean; wrap?: boolean }) {
   const { t } = useTranslation();
   const pills = [];
   if (isProcessing(item)) {
@@ -49,15 +81,10 @@ export function DocumentStatusBadges({ item, meId, showStage = false }: { item: 
       </StatusPill>,
     );
   }
-  if (item.legalHold) {
-    pills.push(
-      <StatusPill key="hold" tone="records">
-        {t('status.legalHold')}
-      </StatusPill>,
-    );
-  }
+  pills.push(...recordPills(item, t));
   if (pills.length === 0) return null;
-  return <span className="inline-flex flex-wrap gap-1">{pills}</span>;
+  // Grid rows have a fixed height: there the pills stay on one line (the column is wide enough for "Record" + "Legal hold").
+  return <span className={`inline-flex gap-1 ${wrap ? 'flex-wrap' : 'flex-nowrap whitespace-nowrap'}`}>{pills}</span>;
 }
 
 /**

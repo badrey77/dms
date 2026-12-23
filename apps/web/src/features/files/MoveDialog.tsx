@@ -18,10 +18,12 @@ interface PickerNodeProps {
   fromFolderId: string;
   /** Folder names by id, for the "Move to <name>" label. */
   names: Map<string, string>;
+  /** The right a folder needs to be chosen (default `create`: a move target; `readMeta` for retention and legal holds). */
+  requireRight?: string;
 }
 
 /** One folder of the picker; loads its subfolders when expanded. Folders refusing new items are disabled. */
-export function PickerNode({ id, name, isDisabled, expanded, excluded, fromFolderId, names }: PickerNodeProps) {
+export function PickerNode({ id, name, isDisabled, expanded, excluded, fromFolderId, names, requireRight = 'create' }: PickerNodeProps) {
   const { t } = useTranslation();
   const isExpanded = expanded.has(id);
   const children = useQuery({ ...getListFolderChildrenQueryOptions(id, { limit: PAGE }), enabled: isExpanded });
@@ -43,11 +45,12 @@ export function PickerNode({ id, name, isDisabled, expanded, excluded, fromFolde
           key={f.id}
           id={f.id}
           name={f.name}
-          isDisabled={f.id === fromFolderId || !f.rights.includes('create')}
+          isDisabled={f.id === fromFolderId || !f.rights.includes(requireRight as never)}
           expanded={expanded}
           excluded={excluded}
           fromFolderId={fromFolderId}
           names={names}
+          requireRight={requireRight}
         />
       ))}
     </TreeItem>

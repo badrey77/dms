@@ -32,6 +32,7 @@ import { ConflictDialog, TemplateChangeDialog } from './MetadataDialogs';
 import { HistoryView, LinksSection, TagsSection } from './MetadataSections';
 import { afterMetadataWrite, serverFieldErrors, useFormMessages, useMetadata, useTemplates } from './queries';
 import { intlLocale } from '../../app/i18n';
+import { useGuard } from '../records/guards';
 
 /** Users for `user` fields (`GET /principals?q=`, users only). */
 async function searchUsers(q: string, signal: AbortSignal): Promise<PrincipalOption[]> {
@@ -121,10 +122,12 @@ function FieldsEditor({ documentId, meta, onDone }: { documentId: string; meta: 
 /** Details: template picker, fields (read or edit), tags and links. */
 function Details({ doc, meta }: { doc: Document; meta: WithEtag<MetadataView> }) {
   const { t, i18n } = useTranslation();
+  const guard = useGuard();
   const qc = useQueryClient();
   const { toast } = useToast();
   const messages = useFormMessages();
-  const canEdit = doc.rights.includes('editMeta');
+  const editReason = guard(doc, 'editMetadata');
+  const canEdit = doc.rights.includes('editMeta') && !editReason;
   const [editing, setEditing] = useState(false);
   const [changingTo, setChangingTo] = useState<string | null>(null);
   const templates = useTemplates();
@@ -207,11 +210,18 @@ function Details({ doc, meta }: { doc: Document; meta: WithEtag<MetadataView> })
         ) : (
           <>
             <DynamicFieldsView fields={template.fields} values={meta.data.values} locale={intlLocale(i18n.language)} messages={messages} annotations={annotations} />
-            {canEdit && (
-              <Button className="self-start" onPress={() => setEditing(true)}>
-                <Icon name="pencil" />
-                {t('metadata.edit')}
-              </Button>
+            {(canEdit || editReason) && (
+              <>
+                <Button className="self-start" onPress={() => setEditing(true)} isDisabled={!!editReason} aria-describedby={editReason ? 'metadata-edit-reason' : undefined}>
+                  <Icon name="pencil" />
+                  {t('metadata.edit')}
+                </Button>
+                {editReason && (
+                  <p id="metadata-edit-reason" className="m-0 text-sm text-fg" data-testid="metadata-edit-reason">
+                    {editReason}
+                  </p>
+                )}
+              </>
             )}
           </>
         )}

@@ -36,6 +36,7 @@ import { PageHeader } from '../../app/PageHeader';
 import { useSession } from '../auth/session';
 import { POLL_MS, useDocument } from '../documents/queries';
 import { DocumentStatusBadges, isProcessing } from '../documents/status';
+import { useGuard } from '../records/guards';
 import { ForbiddenPage } from '../errors/ErrorPages';
 import { MoveDialog, TrashDialog } from '../files/MoveDialog';
 import { useBulkOperations } from '../files/bulk';
@@ -194,6 +195,7 @@ function isNotFound(error: unknown): error is ApiError {
 export function BrowsePage() {
   const { t, i18n } = useTranslation();
   const { user } = useSession();
+  const guard = useGuard();
   const navigate = useNavigate();
   const { folderId: paramId } = useParams();
   const [search, setSearch] = useSearchParams();
@@ -284,7 +286,8 @@ export function BrowsePage() {
       {
         id: 'status',
         header: t('browse.columnStatus'),
-        cell: (r) => (r.kind === 'document' ? <DocumentStatusBadges item={r} meId={user.id} /> : null),
+        minWidth: 220,
+        cell: (r) => (r.kind === 'document' ? <DocumentStatusBadges item={r} meId={user.id} wrap={false} /> : null),
       },
       {
         id: 'type',
@@ -340,10 +343,15 @@ export function BrowsePage() {
     ...current.ancestors.map((a) => ({ id: a.id, label: a.name, href: browseHref(a.id, rootId) })),
     { id: current.id, label: current.name },
   ];
-  const renameTarget = single && canEditMeta(single) ? single : null;
+  // Lifecycle guards (Phase 14): rows held or frozen keep their buttons, disabled, with the translated reason as visible text.
+  const moveReason = guard(selectedItems, 'editMetadata');
+  const trashReason = guard(selectedItems, 'delete');
+  const renameReason = single ? guard(single, 'editMetadata') : null;
+  const renameTarget = single && canEditMeta(single) && !renameReason ? single : null;
   const canCreate = has(current, 'create');
-  const canMove = selectedItems.length > 0 && selectedItems.every((i) => has(i, 'editMeta'));
-  const canTrash = selectedItems.length > 0 && selectedItems.every((i) => has(i, 'delete'));
+  const canMove = selectedItems.length > 0 && selectedItems.every((i) => has(i, 'editMeta')) && !moveReason;
+  const canTrash = selectedItems.length > 0 && selectedItems.every((i) => has(i, 'delete')) && !trashReason;
+  const blockedReason = trashReason ?? moveReason ?? renameReason;
   const pathIds = [...current.ancestors.map((a) => a.id), current.id];
   const dropOnFolder = (target: { id: string; name: string }, dropped: OpItem[]) => {
     setSelection(new Set());
@@ -372,14 +380,19 @@ export function BrowsePage() {
             {t('browse.rename')}
             <span className="sr-only md:not-sr-only text-muted label-mono">F2</span>
           </Button>
-          <Button isDisabled={!canMove} onPress={() => setDialog({ kind: 'move', items: selectedItems.map(toOp) })}>
+          <Button isDisabled={!canMove} aria-describedby={moveReason ? 'bulk-reason' : undefined} onPress={() => setDialog({ kind: 'move', items: selectedItems.map(toOp) })}>
             <Icon name="move" />
             {t('ops.move.action')}
           </Button>
-          <Button isDisabled={!canTrash} onPress={() => setDialog({ kind: 'trash', items: selectedItems.map(toOp) })}>
+          <Button isDisabled={!canTrash} aria-describedby={trashReason ? 'bulk-reason' : undefined} onPress={() => setDialog({ kind: 'trash', items: selectedItems.map(toOp) })}>
             <Icon name="trash" />
             {t('ops.trash.action')}
           </Button>
+          {blockedReason && (
+            <span id="bulk-reason" className="text-sm text-fg" data-testid="bulk-reason">
+              {blockedReason}
+            </span>
+          )}
         </>
       )}
       <Menu
@@ -498,13 +511,13 @@ export function BrowsePage() {
                 onRowKeyDown={(e, id) => {
                   const item = items.find((i) => i.id === id);
                   if (!item) return;
-                  if (e.key === 'F2' && canEditMeta(item)) {
+                  if (e.key === 'F2' && canEditMeta(item) && !guard(item, 'editMetadata')) {
                     e.preventDefault();
                     setDialog({ kind: 'rename', item });
                   }
                   if (e.key === 'Delete') {
                     const targets = selectedIds.includes(id) ? selectedItems : [item];
-                    if (targets.every((i) => has(i, 'delete'))) {
+                    if (targets.every((i) => has(i, 'delete')) && !guard(targets, 'delete')) {
                       e.preventDefault();
                       setDialog({ kind: 'trash', items: targets.map(toOp) });
                     }

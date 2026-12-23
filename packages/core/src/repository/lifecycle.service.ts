@@ -53,6 +53,8 @@ export class DocumentLifecycleService {
         previous_status: to === 'trashed' ? from : null,
         processing_stage: to === 'processing' ? (opts.stage ?? null) : null,
         failure_reason: to === 'failed' ? (opts.reason ?? null) : null,
+        // First time filed: the start of the `filed` retention trigger (T14.02).
+        ...(to === 'filed' ? { filed_at: sql<Date>`coalesce(filed_at, now())` } : {}),
         row_version: sql<number>`row_version + 1`,
       })
       .where('id', '=', documentId)

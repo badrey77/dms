@@ -96,6 +96,10 @@ export default defineConfig(({ mode }) => {
       css: false,
       // Multi-step jsdom flows run close to vitest's 5 s default when turbo runs every package's tests at once.
       testTimeout: 15_000,
+      // jsdom flows (pdf viewer find, upload polling) starve when turbo runs every package's tests at once and vitest takes one worker
+      // per core: the viewer's passive effects then lag by seconds. Six workers keep the run as fast and the timings honest.
+      minWorkers: 1,
+      maxWorkers: 6,
     },
   };
 });

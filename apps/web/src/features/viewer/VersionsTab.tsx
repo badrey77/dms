@@ -14,6 +14,8 @@ export interface VersionsTabProps {
   viewingVersionNo: number | null;
   /** editContent and not checked out by someone else: "Restore as new version" is offered. */
   canRestore: boolean;
+  /** Why "Restore" is disabled (a record is frozen): the control stays, disabled, with this text. */
+  restoreBlocked?: string | null;
   onRestore: (versionNo: number) => void;
 }
 
@@ -72,7 +74,7 @@ function CompareEntry({ documentId, versionNos }: { documentId: string; versionN
  * Versions tab (T1.44, T3.42): number, author, date, comment; view an old version (read-only, "not current"
  * banner); download it; restore it as a new version.
  */
-export function VersionsTab({ documentId, currentVersionNo, viewingVersionNo, canRestore, onRestore }: VersionsTabProps) {
+export function VersionsTab({ documentId, currentVersionNo, viewingVersionNo, canRestore, restoreBlocked, onRestore }: VersionsTabProps) {
   const { t, i18n } = useTranslation();
   const versions = useListDocumentVersions(documentId);
   const date = new Intl.DateTimeFormat(intlLocale(i18n.language), { dateStyle: 'medium', timeStyle: 'short' });
@@ -113,7 +115,7 @@ export function VersionsTab({ documentId, currentVersionNo, viewingVersionNo, ca
               {v.pageCount != null && <span>{t('viewer.pageCount', { count: v.pageCount })}</span>}
               <span className="ms-auto flex gap-1">
                 {canRestore && !isCurrent && (
-                  <Button variant="ghost" className="h-7 px-2 text-xs" onPress={() => onRestore(v.versionNo)}>
+                  <Button variant="ghost" className="h-7 px-2 text-xs" onPress={() => onRestore(v.versionNo)} isDisabled={!!restoreBlocked} aria-describedby={restoreBlocked ? 'records-reason' : undefined}>
                     <Icon name="restore" size={14} />
                     {t('versions.restore')}
                     <span className="sr-only"> (v{v.versionNo})</span>

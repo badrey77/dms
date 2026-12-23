@@ -37,6 +37,9 @@ import { IdentityAdminController } from './admin/identity-admin.controller.js';
 import { ClassificationAdminController } from './admin/classification-admin.controller.js';
 import { ReviewController } from './review/review.controller.js';
 import { WorkflowDefsController } from './workflow/workflow-defs.controller.js';
+import { RetentionController } from './records/retention.controller.js';
+import { LegalHoldsController } from './records/legal-holds.controller.js';
+import { DocumentRecordsController } from './records/document-records.controller.js';
 import { WorkflowsController } from './workflow/workflows.controller.js';
 import { TasksController } from './workflow/tasks.controller.js';
 import { NotificationsController } from './notifications/notifications.controller.js';
@@ -82,6 +85,9 @@ export const API_CONTROLLERS = [
   AnnotationsController,
   StampsController,
   WorkflowDefsController,
+  RetentionController,
+  LegalHoldsController,
+  DocumentRecordsController,
   WorkflowsController,
   TasksController,
   NotificationsController,

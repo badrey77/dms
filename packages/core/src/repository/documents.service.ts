@@ -46,6 +46,7 @@ import { INGEST_SUBMISSION_PORT, type IngestSubmissionPort } from './ingest-subm
 import { FolderAccess } from './folder-access.js';
 import { displayPath } from './folder-paths.js';
 import { DocumentLifecycleService } from './lifecycle.service.js';
+import { activeHoldsOf, documentActions, holdsOfDocuments } from './record-guards.js';
 import { VERSION_CONTENT_PORT, type VersionContentPort } from './version-content.port.js';
 
 /** Check-out lock lifetime (D-22): 7 days, then the lock is ignored and replaced by the next checkout. */
@@ -97,7 +98,7 @@ export class DocumentsService {
   async rename(id: string, ifMatch: string | undefined, input: { name: string }): Promise<DocumentResult> {
     const name = input.name.trim();
     return this.db.tx(async (trx) => {
-      const a = await this.access.loadIn(trx, id, Rights.EDIT_META, { forUpdate: true });
+      const a = await this.access.loadIn(trx, id, Rights.EDIT_META, { forUpdate: true, guard: 'metadata' });
       checkIfMatch(ifMatch, a.document.rowVersion, 'document');
       if (!canEditMetadata(a.document.status)) {
         throw new AppError('INVALID_TRANSITION', `A document in status ${a.document.status} cannot be renamed`);
@@ -153,7 +154,7 @@ export class DocumentsService {
   async restoreVersion(id: string, n: number, ifMatch: string | undefined, input: { comment?: string | undefined }): Promise<DocumentResult & { versionNo: number }> {
     const me = this.ctx.requirePrincipal().userId;
     return this.db.tx(async (trx) => {
-      const a = await this.access.loadIn(trx, id, Rights.READ_META, { forUpdate: true, ignoreLock: true, version: n });
+      const a = await this.access.loadIn(trx, id, Rights.READ_META, { forUpdate: true, ignoreLock: true, version: n, guard: 'content' });
       if (a.lock && a.lock.lockedBy !== me) throw await this.lockedError(trx, a.lock);
       await this.assertRights(a, Rights.EDIT_CONTENT);
       checkIfMatch(ifMatch, a.document.rowVersion, 'document');
@@ -219,7 +220,7 @@ export class DocumentsService {
   async checkout(id: string): Promise<{ lock: DocumentLock; etag: number }> {
     const me = this.ctx.requirePrincipal().userId;
     return this.db.tx(async (trx) => {
-      const a = await this.access.loadIn(trx, id, Rights.READ_META, { forUpdate: true, ignoreLock: true, version: 'none' });
+      const a = await this.access.loadIn(trx, id, Rights.READ_META, { forUpdate: true, ignoreLock: true, version: 'none', guard: 'content' });
       if (a.lock && a.lock.lockedBy !== me) throw await this.lockedError(trx, a.lock);
       await this.assertRights(a, Rights.EDIT_CONTENT);
       if (a.lock) return { lock: await this.lockDto(trx, a.lock), etag: a.document.rowVersion };
@@ -283,7 +284,7 @@ export class DocumentsService {
   async checkin(id: string, ifMatch: string | undefined, input: { uploadId?: string | undefined; comment?: string | undefined }, idempotencyKey: string | null): Promise<CheckinOutcome> {
     const me = this.ctx.requirePrincipal().userId;
     return this.db.tx(async (trx) => {
-      const a = await this.access.loadIn(trx, id, Rights.READ_META, { forUpdate: true, ignoreLock: true });
+      const a = await this.access.loadIn(trx, id, Rights.READ_META, { forUpdate: true, ignoreLock: true, guard: 'content' });
       if (a.lock && a.lock.lockedBy !== me) throw await this.lockedError(trx, a.lock);
       await this.assertRights(a, Rights.EDIT_CONTENT);
       checkIfMatch(ifMatch, a.document.rowVersion, 'document');
@@ -362,7 +363,7 @@ export class DocumentsService {
   /** `POST /documents/{id}/move` (T2.06): EDIT_META on the document, CREATE on the target folder. */
   async move(id: string, ifMatch: string | undefined, targetFolderId: string): Promise<DocumentResult> {
     return this.db.tx(async (trx) => {
-      const a = await this.access.loadIn(trx, id, Rights.EDIT_META, { forUpdate: true });
+      const a = await this.access.loadIn(trx, id, Rights.EDIT_META, { forUpdate: true, guard: 'metadata' });
       checkIfMatch(ifMatch, a.document.rowVersion, 'document');
       if (a.document.status === 'trashed' || IN_CAPTURE.includes(a.document.status)) {
         throw new AppError('INVALID_TRANSITION', `A document in status ${a.document.status} cannot be moved`);
@@ -396,12 +397,10 @@ export class DocumentsService {
   async trash(id: string, ifMatch: string | undefined): Promise<DocumentResult> {
     const me = this.ctx.requirePrincipal().userId;
     return this.db.tx(async (trx) => {
-      const a = await this.access.loadIn(trx, id, Rights.READ_META, { forUpdate: true, ignoreLock: true, version: 'none' });
+      const a = await this.access.loadIn(trx, id, Rights.READ_META, { forUpdate: true, ignoreLock: true, version: 'none', guard: 'delete' });
       checkIfMatch(ifMatch, a.document.rowVersion, 'document');
       if (a.document.status === 'trashed') return this.toResult(trx, await this.access.loadIn(trx, id, Rights.READ_META));
       if (a.lock && a.lock.lockedBy !== me) throw await this.lockedError(trx, a.lock);
-      if (a.document.legalHold) throw new AppError('LEGAL_HOLD_ACTIVE', 'A legal hold is active on this document');
-      if (a.document.isRecord) throw new AppError('INVALID_TRANSITION', 'Records cannot be deleted');
       await this.assertRights(a, Rights.DELETE);
       if (!TRASHABLE.includes(a.document.status)) {
         throw new AppError('INVALID_TRANSITION', `A document in status ${a.document.status} cannot be deleted`, { from: a.document.status, to: 'trashed' });
@@ -581,6 +580,7 @@ export class DocumentsService {
     const masks = await this.authz.masksForAcls(trx, pageRows.map((r) => r.acl_id), ps);
     const users = await this.users.summaries(trx, pageRows.flatMap((r) => [r.locked_by, r.trashed_by]));
     const paths = await folderDisplayPaths(trx, pageRows.map((r) => r.folder_path));
+    const holds = await holdsOfDocuments(trx, pageRows.filter((r) => r.legal_hold).map((r) => r.id));
     return pageRows.map((r) => ({
       kind: 'document',
       id: r.id,
@@ -594,6 +594,9 @@ export class DocumentsService {
       failureReason: r.failure_reason,
       lock: r.locked_by && r.locked_at && r.expires_at ? { lockedBy: users.get(r.locked_by)!, lockedAt: r.locked_at.toISOString(), expiresAt: r.expires_at.toISOString() } : null,
       legalHold: r.legal_hold,
+      holds: holds.get(r.id) ?? [],
+      isRecord: r.is_record,
+      actions: documentActions(r.is_record, holds.get(r.id) ?? []),
       currentVersionNo: r.version_no,
       mime: r.mime,
       pageCount: r.page_count,
@@ -631,6 +634,7 @@ export class DocumentsService {
   async toResult(trx: Tx, a: DocumentAccess): Promise<DocumentResult> {
     const users = await this.users.summaries(trx, [a.document.createdBy, a.version?.createdBy, a.lock?.lockedBy]);
     const d = a.document;
+    const holds = await activeHoldsOf(trx, d.id, d.folderId);
     return {
       etag: d.rowVersion,
       document: {
@@ -642,7 +646,10 @@ export class DocumentsService {
         failureReason: d.failureReason,
         currentVersion: a.version && a.version.id === d.currentVersionId ? toVersionDto(a.version, users) : await this.currentVersionDto(trx, d.id, d.currentVersionId),
         lock: a.lock ? toLockDto(a.lock, users) : null,
-        legalHold: d.legalHold,
+        legalHold: d.legalHold || holds.length > 0,
+        holds,
+        isRecord: d.isRecord,
+        actions: documentActions(d.isRecord, holds),
         rights: a.rights,
         template: await templateRef(trx, d.templateId),
         createdAt: d.createdAt.toISOString(),
@@ -748,6 +755,7 @@ function listQuery(trx: Tx, userId: string, readable: readonly string[], seesCap
       'd.processing_stage',
       'd.failure_reason',
       'd.legal_hold',
+      'd.is_record',
       'd.created_by',
       'd.trashed_at',
       'd.trashed_by',

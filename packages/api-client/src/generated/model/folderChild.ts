@@ -5,8 +5,10 @@
  * Multi-tenant DMS API. The tenant is the Host (`<slug>.<domain>`). Versioned API under `/api/v1`; BFF auth under `/auth` (cookie `dms_sid`, CSRF header `X-CSRF-Token` = cookie `dms_csrf` on mutations); health under `/health`. Errors are RFC 9457 `application/problem+json` with a stable `code`.
  * OpenAPI spec version: 0.1.0
  */
+import type { DocumentActions } from './documentActions';
 import type { FolderChildCurrentVersionNo } from './folderChildCurrentVersionNo';
 import type { FolderChildFailureReason } from './folderChildFailureReason';
+import type { HoldRef } from './holdRef';
 import type { FolderChildKind } from './folderChildKind';
 import type { FolderChildLock } from './folderChildLock';
 import type { FolderChildMime } from './folderChildMime';
@@ -17,10 +19,13 @@ import type { FolderChildSizeBytes } from './folderChildSizeBytes';
 import type { FolderChildStatus } from './folderChildStatus';
 
 export interface FolderChild {
+  actions?: DocumentActions;
   currentVersionNo?: FolderChildCurrentVersionNo;
   failureReason?: FolderChildFailureReason;
+  holds?: HoldRef[];
   /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   id: string;
+  isRecord?: boolean;
   kind: FolderChildKind;
   legalHold?: boolean;
   lock?: FolderChildLock;

@@ -333,7 +333,7 @@ export class MetadataService {
   }
 
   private async loadForEdit(trx: Tx, id: string, ifMatch: string | undefined): Promise<DocumentRecord> {
-    const a = await this.access.loadIn(trx, id, Rights.EDIT_META, { forUpdate: true, version: 'none' });
+    const a = await this.access.loadIn(trx, id, Rights.EDIT_META, { forUpdate: true, version: 'none', guard: 'metadata' });
     checkIfMatch(ifMatch, a.document.metadataVersion, 'metadata');
     if (!canEditMetadata(a.document.status)) throw new AppError('INVALID_TRANSITION', `The metadata of a document in status ${a.document.status} cannot change`);
     return a.document;

@@ -10,6 +10,7 @@ import type {
   UpdateFolder,
 } from '../generated/model';
 import type { UserSummary } from '../generated/model';
+import type { StageName } from '../phase1/types';
 import type { Right } from '../phase2/types';
 import { authed, currentUser, problem, storage, worldOf } from './common';
 import type { MockUser } from './identity';
@@ -43,7 +44,7 @@ function stageMs(): number {
 export function tickAll(world: MockWorld) {
   for (const mj of world.jobs.values()) {
     const submitter = world.dir.users.find((u) => u.user.id === mj.job.submittedBy)?.user ?? world.tenant.user;
-    tickJob(world, mj, stageMs(), submitter);
+    tickJob(world, mj, stageMs(), submitter, Date.now(), (storage().getItem('dms.mock.holdStage') as StageName | null) || null);
   }
 }
 

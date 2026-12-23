@@ -57,6 +57,10 @@ const probes = {
   // Phase 13: isolation (notifications, delegate, bulk, external reply), then SLA escalation after +3d, the Mailpit email, notifications and read-all,
   // delegation with the workflow grant (tools/demo/phase13-probe.mjs). Browser script: the UI stream's phase13.demo.ts.
   13: ['tools/demo/cross-tenant-probe.mjs', 'tools/isolation/run.mjs', 'tools/demo/phase13-probe.mjs'],
+  // Phase 14: isolation (retention schedules, legal holds, records), then the 4 demo steps by API: INV-7Y on a folder with the impact preview and the due date,
+  // declare record and every frozen path (409 RECORD_FROZEN), a legal hold on a folder and every refused delete (409 LEGAL_HOLD_ACTIVE), release
+  // (tools/demo/phase14-probe.mjs). Browser script: the UI stream's phase14.demo.ts.
+  14: ['tools/demo/cross-tenant-probe.mjs', 'tools/isolation/run.mjs', 'tools/demo/phase14-probe.mjs'],
 };
 for (const probe of probes[phase] ?? []) {
   console.log(`\n== Phase ${phase}: ${probe}`);

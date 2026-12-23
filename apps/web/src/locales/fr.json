@@ -36,7 +36,10 @@
     "adminCaptureSources": "Sources de capture",
     "tasks": "Tâches",
     "tasksBadge": "{{mine}} tâches qui vous sont assignées, {{queue}} dans les files de vos groupes",
-    "adminWorkflows": "Workflows"
+    "adminWorkflows": "Workflows",
+    "retention": "Conservation",
+    "legalHolds": "Gels juridiques",
+    "records": "Archives"
   },
   "user": {
     "menuSuffix": ", menu du compte",
@@ -153,7 +156,7 @@
     "processingStage": "Traitement : {{stage}}",
     "failed": "Échec",
     "review": "À vérifier",
-    "legalHold": "Conservation légale",
+    "legalHold": "Gel juridique",
     "lifecycle": {
       "captured": "Capturé",
       "processing": "En traitement",
@@ -166,7 +169,8 @@
       "disposed": "Éliminé",
       "failed": "Échec",
       "trashed": "Dans la corbeille"
-    }
+    },
+    "record": "Archive"
   },
   "stage": {
     "scan": "analyse",
@@ -259,7 +263,7 @@
     "FORBIDDEN": "Vous n’avez pas l’autorisation de faire ceci.",
     "ACL_DENIED": "Vous n’avez pas l’autorisation de faire ceci.",
     "NOT_IMPLEMENTED": "Cette fonction n’est pas encore disponible sur ce serveur.",
-    "LEGAL_HOLD_ACTIVE": "Ce document est sous conservation légale.",
+    "LEGAL_HOLD_ACTIVE": "Ce document est sous gel juridique.",
     "FOLDER_NOT_EMPTY": "Seuls les dossiers vides peuvent être supprimés.",
     "INVALID_MOVE": "Un dossier ne peut pas être déplacé dans lui-même ou dans l’un de ses sous-dossiers.",
     "INGEST_NOT_RETRYABLE": "Cet envoi a échoué définitivement et ne peut pas être relancé.",
@@ -276,7 +280,8 @@
     "RATE_LIMITED": "Trop de requêtes. Patientez un instant puis réessayez.",
     "IDP_UNREACHABLE": "Le fournisseur d'identité est injoignable.",
     "TENANT_SUSPENDED": "Cet espace de travail est suspendu.",
-    "SUPPORT_ACCESS_READ_ONLY": "L'accès support est en lecture seule : cette modification n'a pas été faite."
+    "SUPPORT_ACCESS_READ_ONLY": "L'accès support est en lecture seule : cette modification n'a pas été faite.",
+    "RECORD_FROZEN": "Archive : contenu figé"
   },
   "viewer": {
     "loading": "Chargement du document",
@@ -356,7 +361,8 @@
     },
     "tabMetadata": "Métadonnées",
     "tabAnnotations": "Annotations",
-    "tabWorkflow": "Workflow"
+    "tabWorkflow": "Workflow",
+    "tabRecords": "Archivage"
   },
   "activity": {
     "loading": "Chargement de l’activité",
@@ -519,10 +525,11 @@
       "FORBIDDEN": "Vous n’avez pas le droit de déplacer « {{name}} » vers {{target}}. Il faut pouvoir modifier l’élément et ajouter des éléments au dossier.",
       "NOT_FOUND": "« {{name}} » ou le dossier de destination n’existe plus, ou vous ne pouvez pas le voir.",
       "DOCUMENT_LOCKED": "« {{name}} » est extrait par quelqu’un d’autre. Il pourra être déplacé une fois réintégré.",
-      "LEGAL_HOLD_ACTIVE": "« {{name}} » est sous conservation légale et ne peut pas être déplacé.",
+      "LEGAL_HOLD_ACTIVE": "« {{name}} » est sous gel juridique et ne peut pas être déplacé.",
       "NAME_CONFLICT": "{{target}} contient déjà un dossier nommé « {{name}} ».",
       "INVALID_MOVE": "Un dossier ne peut pas être déplacé dans lui-même ou dans l’un de ses sous-dossiers.",
-      "VERSION_CONFLICT": "« {{name}} » a changé depuis le chargement de la page. Rechargez et réessayez."
+      "VERSION_CONFLICT": "« {{name}} » a changé depuis le chargement de la page. Rechargez et réessayez.",
+      "RECORD_FROZEN": "« {{name}} » est une archive : son contenu est figé, il ne peut pas être déplacé."
     },
     "trash": {
       "action": "Supprimer",
@@ -536,10 +543,11 @@
       "FORBIDDEN": "Vous n’avez pas le droit de supprimer « {{name}} ».",
       "NOT_FOUND": "« {{name}} » n’existe plus, ou vous ne pouvez pas le voir.",
       "DOCUMENT_LOCKED": "« {{name}} » est extrait par quelqu’un d’autre. Il pourra être supprimé une fois réintégré.",
-      "LEGAL_HOLD_ACTIVE": "« {{name}} » est sous conservation légale et ne peut pas être supprimé.",
+      "LEGAL_HOLD_ACTIVE": "« {{name}} » est sous gel juridique et ne peut pas être supprimé.",
       "FOLDER_NOT_EMPTY": "« {{name}} » n’est pas vide. Déplacez ou supprimez d’abord son contenu.",
       "INVALID_TRANSITION": "« {{name}} » est encore en cours de traitement. Réessayez quand il sera prêt.",
-      "VERSION_CONFLICT": "« {{name}} » a changé depuis le chargement de la page. Rechargez et réessayez."
+      "VERSION_CONFLICT": "« {{name}} » a changé depuis le chargement de la page. Rechargez et réessayez.",
+      "RECORD_FROZEN": "« {{name}} » est une archive et ne peut pas être supprimé."
     }
   },
   "trash": {
@@ -1297,7 +1305,8 @@
       "INVALID_TRANSITION": "Le document est dans un état qui ne le permet pas.",
       "INVALID_MOVE": "Le document ne peut pas être déplacé à cet endroit.",
       "NAME_CONFLICT": "Un document de même nom existe déjà dans le dossier.",
-      "INTERNAL": "Une erreur interne s’est produite."
+      "INTERNAL": "Une erreur interne s’est produite.",
+      "RECORD_FROZEN": "Le document est une archive : son contenu est figé."
     }
   },
   "usage": {
@@ -2170,5 +2179,227 @@
     "showAll": "Tout afficher",
     "showUnread": "Non lues seulement",
     "panel": "Dernières notifications"
+  },
+  "records": {
+    "reason": {
+      "RECORD_FROZEN": "Archive : contenu figé",
+      "LEGAL_HOLD_ACTIVE": "Sous gel juridique : {{names}}",
+      "BLOCKED": "Indisponible"
+    },
+    "banner": {
+      "title": "Pourquoi certaines actions sont indisponibles"
+    },
+    "period": {
+      "years_one": "{{count}} an",
+      "years_other": "{{count}} ans",
+      "months_one": "{{count}} mois",
+      "months_other": "{{count}} mois",
+      "days_one": "{{count}} jour",
+      "days_other": "{{count}} jours"
+    },
+    "trigger": {
+      "created": "Création",
+      "filed": "Classement",
+      "declared": "Déclaration en archive",
+      "event": "Événement externe",
+      "createdHint": "La durée démarre à la création du document.",
+      "filedHint": "La durée démarre la première fois que le document est classé dans un dossier.",
+      "declaredHint": "La durée démarre quand le document est déclaré archive.",
+      "eventHint": "La durée démarre sur un événement externe (pas encore disponible : l'horloge ne démarre pas)."
+    },
+    "action": {
+      "destroy": "Détruire",
+      "review": "Réviser",
+      "transfer": "Transférer"
+    },
+    "admin": {
+      "title": "Conservation",
+      "intro": "Les règles de conservation disent combien de temps les documents sont gardés et ce qui se passe ensuite. Affectez une règle à un modèle, un dossier ou un document ; l'affectation la plus proche l'emporte (document, puis dossier, puis modèle).",
+      "new": "Nouvelle règle",
+      "newTitle": "Nouvelle règle de conservation",
+      "editTitle": "Modifier {{code}}",
+      "code": "Code",
+      "codeHint": "Lettres, chiffres, point, tiret ou tiret bas. Définitif après création.",
+      "codePermanent": "Le code ne peut pas être modifié.",
+      "codeInvalid": "Utilisez des lettres, chiffres, point, tiret ou tiret bas (40 caractères au plus).",
+      "codeTaken": "Une règle avec ce code existe déjà.",
+      "name": "Nom",
+      "nameRequired": "Saisissez un nom.",
+      "trigger": "La conservation démarre à",
+      "period": "Durée de conservation",
+      "years": "Années",
+      "months": "Mois",
+      "days": "Jours",
+      "periodRequired": "Saisissez une durée d'au moins un jour.",
+      "action": "À la fin de la durée",
+      "approvalRequired": "Approbation requise avant la disposition",
+      "approval": "Approbation",
+      "approvalYes": "Requise",
+      "approvalNo": "Non requise",
+      "assignments": "Affectée à",
+      "assignmentCounts": "{{templates}} modèles, {{folders}} dossiers, {{documents}} documents",
+      "columnActions": "Actions",
+      "edit": "Modifier {{code}}",
+      "editShort": "Modifier",
+      "assign": "Affecter {{code}}",
+      "assignShort": "Affecter",
+      "viewAssignments": "Affectations de {{code}}",
+      "viewShort": "Affectations",
+      "delete": "Supprimer {{code}}",
+      "save": "Enregistrer",
+      "create": "Créer la règle",
+      "savedToast": "Règle {{code}} enregistrée",
+      "createdToast": "Règle {{code}} créée",
+      "deletedToast": "Règle {{code}} supprimée",
+      "deleteFailed": "Impossible de supprimer {{code}}",
+      "emptyTitle": "Aucune règle de conservation",
+      "emptyBody": "Créez une règle, puis affectez-la à un modèle ou à un dossier."
+    },
+    "assign": {
+      "title": "Affecter {{code}}",
+      "schedule": "Règle",
+      "targetType": "Affecter à",
+      "template": "Modèle",
+      "folder": "Dossier (avec ses sous-dossiers)",
+      "chooseTemplate": "Choisir un modèle",
+      "toDocument": "Affecter au document « {{name}} ».",
+      "confirm": "Affecter",
+      "done": "{{code}} affectée à {{target}}",
+      "documentAction": "Affecter une règle",
+      "listTitle": "Affectations de {{code}}",
+      "none": "Pas encore affectée.",
+      "type": {
+        "template": "Modèle",
+        "folder": "Dossier",
+        "document": "Document"
+      },
+      "remove": "Retirer {{name}}",
+      "removeShort": "Retirer",
+      "removeFailed": "Impossible de retirer l'affectation"
+    },
+    "impact": {
+      "title": "Aperçu de l'impact",
+      "loading": "Calcul de l'impact…",
+      "affects_one": "Concerne environ {{count}} document",
+      "affects_other": "Concerne environ {{count}} documents",
+      "breakdown": "{{changing}} changent de règle, {{overridden}} gardent une affectation plus proche, {{unchanged}} ont déjà cette règle ({{inScope}} dans le périmètre).",
+      "sample_one": "Échantillon : {{count}} document concerné",
+      "sample_other": "Échantillon : {{count}} documents concernés",
+      "document": "Document",
+      "folder": "Dossier",
+      "current": "Règle actuelle",
+      "none": "Aucune"
+    },
+    "declare": {
+      "action": "Déclarer en archive",
+      "title": "Déclarer « {{name}} » en archive",
+      "permanentTitle": "Cette action est définitive",
+      "permanentBody": "Une archive ne peut pas être annulée. Son contenu, ses métadonnées et ses versions sont figés : on ne peut ni la verrouiller, ni la modifier, ni la caviarder, ni restaurer une version, et elle ne quitte l'état conservé que par une disposition.",
+      "reason": "Motif (facultatif)",
+      "confirm": "Déclarer en archive",
+      "done": "« {{name}} » est maintenant une archive"
+    },
+    "state": {
+      "record": "Archive",
+      "notRecord": "Pas une archive"
+    },
+    "status": "Statut",
+    "declaredLabel": "Déclaré",
+    "declaredBy": "{{when}} par {{who}}",
+    "schedule": "Règle de conservation",
+    "noSchedule": "Aucune règle de conservation ne s'applique",
+    "sourceLabel": "Règle héritée de",
+    "source": {
+      "document": "Ce document",
+      "folder": "Dossier {{name}}",
+      "template": "Modèle {{name}}"
+    },
+    "rule": "Règle",
+    "start": "Début de la conservation",
+    "due": "Disposition due le",
+    "awaitingTrigger": "En attente du déclencheur",
+    "holdsLabel": "Gels juridiques",
+    "noHolds": "Aucun",
+    "blocked": {
+      "title": "Actions indisponibles",
+      "delete": "Supprimer",
+      "checkOut": "Verrouiller",
+      "checkIn": "Déverrouiller",
+      "editContent": "Modifier le contenu",
+      "editMetadata": "Modifier les métadonnées",
+      "redact": "Caviarder",
+      "restoreVersion": "Restaurer une version"
+    },
+    "holds": {
+      "title": "Gels juridiques",
+      "intro": "Un gel juridique empêche la suppression de ses documents tant qu'il n'est pas levé. Choisissez des dossiers (avec leurs sous-dossiers), des recherches enregistrées ou des documents.",
+      "new": "Nouveau gel",
+      "newTitle": "Nouveau gel juridique",
+      "editTitle": "Modifier {{name}}",
+      "name": "Nom",
+      "description": "Description",
+      "scope": "Périmètre",
+      "scopeHint": "Un document qui quitte un dossier gelé reste gelé jusqu'à la levée.",
+      "scopeFolders": "Dossiers",
+      "scopeSearches": "Recherches enregistrées",
+      "scopeDocuments": "Documents",
+      "removeFromScope": "Retirer {{name}} du périmètre",
+      "addTo": "Ajouter au périmètre",
+      "kindFolder": "Dossier",
+      "kindSearch": "Recherche enregistrée",
+      "kindDocument": "Document",
+      "add": "Ajouter {{name}}",
+      "addShort": "Ajouter",
+      "noSavedSearches": "Vous n'avez aucune recherche enregistrée.",
+      "findDocument": "Trouver un document par son nom",
+      "find": "Chercher",
+      "noDocuments": "Aucun document trouvé.",
+      "nameRequired": "Saisissez un nom.",
+      "scopeRequired": "Ajoutez au moins un dossier, une recherche enregistrée ou un document.",
+      "save": "Enregistrer",
+      "create": "Créer le gel",
+      "savedToast": "Gel « {{name}} » enregistré",
+      "createdToast": "Gel « {{name}} » créé : {{count}} documents gelés",
+      "releaseTitle": "Lever « {{name}} »",
+      "releaseBody": "{{count}} documents sont gelés. Ceux qui ne relèvent d'aucun autre gel redeviennent supprimables après la levée.",
+      "releaseReason": "Motif de la levée",
+      "releaseReasonRequired": "Un motif est obligatoire.",
+      "release": "Lever",
+      "releaseFor": "Lever {{name}}",
+      "releasedToast": "Gel « {{name}} » levé",
+      "items": "Documents gelés",
+      "status": "Statut",
+      "active": "Actif",
+      "released": "Levé",
+      "created": "Création",
+      "createdBy": "{{date}} par {{who}}",
+      "releasedColumn": "Levée",
+      "releasedOn": "{{date}}",
+      "columnActions": "Actions",
+      "viewItems": "Documents gelés par {{name}}",
+      "viewItemsShort": "Documents",
+      "edit": "Modifier {{name}}",
+      "editShort": "Modifier",
+      "reconcile": "Réconcilier maintenant : {{name}}",
+      "reconcileShort": "Réconcilier maintenant",
+      "reconciledToast": "« {{name}} » réconcilié : {{count}} documents gelés",
+      "reconcileFailed": "Impossible de réconcilier « {{name}} »",
+      "itemsTitle": "Documents gelés par {{name}}",
+      "itemsTotal_one": "{{count}} document gelé.",
+      "itemsTotal_other": "{{count}} documents gelés.",
+      "itemsHidden_one": "{{count}} document que vous ne pouvez pas lire n'est pas listé.",
+      "itemsHidden_other": "{{count}} documents que vous ne pouvez pas lire ne sont pas listés.",
+      "itemSource": "Gelé via",
+      "source": {
+        "folder": "Dossier",
+        "search": "Recherche enregistrée",
+        "document": "Document"
+      },
+      "previous": "Précédent",
+      "next": "Suivant",
+      "scopeSummary": "{{folders}} dossiers, {{searches}} recherches enregistrées, {{documents}} documents",
+      "emptyTitle": "Aucun gel juridique",
+      "emptyBody": "Créez un gel juridique pour protéger des documents de la suppression."
+    }
   }
 }

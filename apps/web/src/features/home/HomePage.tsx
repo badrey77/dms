@@ -1,4 +1,4 @@
-import { checkedOutByMeQueryKey, listCheckedOutByMe, listRecentDocuments, recentDocumentsQueryKey } from '@dms/api-client';
+import { type HoldRefOutput, checkedOutByMeQueryKey, listCheckedOutByMe, listRecentDocuments, recentDocumentsQueryKey } from '@dms/api-client';
 import { Icon, Link, LinkButton, Skeleton } from '@dms/ui';
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { PageHeader } from '../../app/PageHeader';
 import { problemMessage } from '../../lib/problems';
 import { useSession } from '../auth/session';
+import { RecordPills } from '../documents/status';
 import { documentHref } from '../viewer/paths';
 import { intlLocale } from '../../app/i18n';
 
@@ -14,6 +15,9 @@ interface Row {
   name: string;
   folderPath: string;
   when: string | null;
+  legalHold?: boolean;
+  holds?: HoldRefOutput[];
+  isRecord?: boolean;
 }
 
 function DocList({
@@ -56,6 +60,7 @@ function DocList({
                 </Link>
                 <span className="text-xs text-muted truncate block"><bdi dir="ltr">{r.folderPath || '/'}</bdi></span>
               </div>
+              <RecordPills item={r} />
               {r.when && <span className="text-xs text-fg whitespace-nowrap">{whenLabel(r.when)}</span>}
             </li>
           ))}
@@ -91,7 +96,7 @@ export function HomePage() {
         <DocList
           id="home-recent"
           title={t('home.recent')}
-          rows={(recent.data?.items ?? []).map((d) => ({ id: d.id, name: d.name, folderPath: d.folderPath, when: d.lastViewedAt }))}
+          rows={(recent.data?.items ?? []).map((d) => ({ id: d.id, name: d.name, folderPath: d.folderPath, when: d.lastViewedAt, legalHold: d.legalHold, holds: d.holds, isRecord: d.isRecord }))}
           isPending={recent.isPending}
           error={recent.error}
           empty={t('home.recentEmpty')}
@@ -100,7 +105,7 @@ export function HomePage() {
         <DocList
           id="home-checked-out"
           title={t('home.checkedOut')}
-          rows={(mine.data?.items ?? []).map((d) => ({ id: d.id, name: d.name, folderPath: d.folderPath, when: d.lock?.lockedAt ?? null }))}
+          rows={(mine.data?.items ?? []).map((d) => ({ id: d.id, name: d.name, folderPath: d.folderPath, when: d.lock?.lockedAt ?? null, legalHold: d.legalHold, holds: d.holds, isRecord: d.isRecord }))}
           isPending={mine.isPending}
           error={mine.error}
           empty={t('home.checkedOutEmpty')}

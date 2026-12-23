@@ -47,7 +47,11 @@ export class CorePipeAccessAdapter implements PipeAccessPort {
 
   async loadVersion(trx: Tx, _userId: string, documentId: string, right: ContentRight, versionNo?: number): Promise<ContentVersionRef> {
     // Redacting needs to read the content too.
-    const access = await this.documents.loadIn(trx, documentId, right === 'redact' ? ['readContent', 'redact'] : right, { version: versionNo ?? 'current' });
+    const access = await this.documents.loadIn(trx, documentId, right === 'redact' ? ['readContent', 'redact'] : right, {
+      version: versionNo ?? 'current',
+      // A record's content is frozen: no redaction (T14.03).
+      ...(right === 'redact' ? { guard: 'content' as const } : {}),
+    });
     const v = access.version;
     if (!v) throw new AppError('NOT_FOUND', 'The document has no version yet');
     return {

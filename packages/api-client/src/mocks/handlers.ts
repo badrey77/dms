@@ -32,6 +32,7 @@ import { phase10Handlers } from './phase10';
 import { phase11Handlers } from './phase11';
 import { phase12Handlers } from './phase12';
 import { phase13Handlers } from './phase13';
+import { phase14Handlers } from './phase14';
 import { childrenOf, etagOf, rightsFor } from './world';
 
 /**
@@ -56,6 +57,7 @@ import { childrenOf, etagOf, rightsFor } from './world';
  *   dms.mock.contentFails = '1'      -> GET …/content answers 503 (pdf.js fallback to page images)
  *   dms.mock.persist = '0'           -> keep mock data in memory only (default: saved to localStorage)
  *   dms.mock.stageMs = '700'         -> duration of one ingest stage (0 = jobs finish on the first poll)
+ *   dms.mock.holdStage = 'file'      -> ingest jobs wait before that stage until the key is removed (deterministic tests)
  */
 
 export { isMockSignedIn, mockSignIn, mockSignOut, problem } from './common';
@@ -163,4 +165,4 @@ function persisting(handler: HttpHandler): HttpHandler {
 
 // Phase 4 then Phase 3 first: they extend `GET /documents` (`?q=`, `?checkedOutBy=me`) and Phase 3 overrides Phase 1's
 // `content` for PDFs (fall through otherwise).
-export const handlers: HttpHandler[] = [...phase13Handlers, ...phase12Handlers, ...phase11Handlers, ...phase10Handlers, ...phase9Handlers, ...phase8Handlers, ...phase7Handlers, ...phase6Handlers, ...phase5Handlers, ...phase4Handlers, ...phase3Handlers, ...phase0Handlers, ...phase2Handlers, ...phase1Handlers].map(persisting);
+export const handlers: HttpHandler[] = [...phase14Handlers, ...phase13Handlers, ...phase12Handlers, ...phase11Handlers, ...phase10Handlers, ...phase9Handlers, ...phase8Handlers, ...phase7Handlers, ...phase6Handlers, ...phase5Handlers, ...phase4Handlers, ...phase3Handlers, ...phase0Handlers, ...phase2Handlers, ...phase1Handlers].map(persisting);

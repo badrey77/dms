@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { PageHeader } from '../../app/PageHeader';
 import { problemMessage } from '../../lib/problems';
 import { invalidateDocument, invalidateFolder } from '../documents/queries';
+import { RecordPills } from '../documents/status';
 import { intlLocale } from '../../app/i18n';
 
 /**
@@ -54,6 +55,7 @@ export function TrashPage() {
           <span className="inline-flex items-center gap-2">
             <Icon name="document" size={18} className="text-muted shrink-0" />
             <bdi>{r.name}</bdi>
+            <RecordPills item={r} />
           </span>
         ),
       },
