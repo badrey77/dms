@@ -57,6 +57,7 @@ import { childrenOf, etagOf, rightsFor } from './world';
  *   dms.mock.contentFails = '1'      -> GET …/content answers 503 (pdf.js fallback to page images)
  *   dms.mock.persist = '0'           -> keep mock data in memory only (default: saved to localStorage)
  *   dms.mock.stageMs = '700'         -> duration of one ingest stage (0 = jobs finish on the first poll)
+ *   dms.mock.holdStage = 'file'      -> ingest jobs wait before that stage until the key is removed (deterministic tests)
  */
 
 export { isMockSignedIn, mockSignIn, mockSignOut, problem } from './common';

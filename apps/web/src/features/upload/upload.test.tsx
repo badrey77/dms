@@ -15,7 +15,10 @@ const png = (name: string) => new File([new Uint8Array([137, 80, 78, 71])], name
 
 describe('upload dialog (T1.42)', () => {
   it('uploads several files into the current folder; rows appear "Processing", then become active', async () => {
-    localStorage.setItem('dms.mock.stageMs', '1000'); // register after 2 s, active after 4 s
+    // Stages of 300 ms, and the jobs wait before "file" until the test lets them go: the "Processing" rows are observed without
+    // racing the mock clock (under full parallelism a poll could land after the document was already active).
+    localStorage.setItem('dms.mock.stageMs', '300');
+    localStorage.setItem('dms.mock.holdStage', 'file');
     const user = userEvent.setup();
     renderApp('/browse');
     await screen.findByRole('heading', { name: 'This folder is empty' });
@@ -37,6 +40,7 @@ describe('upload dialog (T1.42)', () => {
     // The grid (behind the modal, so aria-hidden for now) shows the new documents with a text "Processing" badge…
     const grid = await screen.findByRole('grid', { name: 'Contents of Acme Corp', hidden: true }, { timeout: 8000 });
     await waitFor(() => expect(within(grid).getAllByText('Processing').length).toBeGreaterThan(0), { timeout: 8000 });
+    localStorage.removeItem('dms.mock.holdStage');
 
     // …and the dialog reports both done.
     expect(await within(dialog).findByText('Finished: 2 added, 0 failed.', undefined, { timeout: 12000 })).toBeInTheDocument();

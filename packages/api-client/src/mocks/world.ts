@@ -583,11 +583,16 @@ function applyStage(world: MockWorld, mj: MockJob, stage: StageName, submitter: 
   }
 }
 
-/** Advances a job to where it should be after `stageMs` per stage. Idempotent. */
-export function tickJob(world: MockWorld, mj: MockJob, stageMs: number, submitter: UserSummary, now = Date.now()) {
+/**
+ * Advances a job to where it should be after `stageMs` per stage. Idempotent. `holdStage` (knob `dms.mock.holdStage`) keeps the job
+ * waiting before that stage, whatever the clock says, so a test can observe an intermediate state without racing the timer.
+ */
+export function tickJob(world: MockWorld, mj: MockJob, stageMs: number, submitter: UserSummary, now = Date.now(), holdStage?: StageName | null) {
   const { job } = mj;
   if (job.status === 'completed' || job.status === 'failed' || job.status === 'cancelled') return;
-  const due = Math.min(Math.floor((now - mj.createdMs) / Math.max(stageMs, 1)) + (stageMs <= 0 ? job.stages.length : 0), job.stages.length);
+  const held = holdStage ? job.stages.indexOf(holdStage) : -1;
+  const cap = held >= 0 ? held : job.stages.length;
+  const due = Math.min(Math.floor((now - mj.createdMs) / Math.max(stageMs, 1)) + (stageMs <= 0 ? job.stages.length : 0), cap);
   // applyStage mutates job.status; read it through a helper so TS does not keep the narrowing from above.
   const failed = () => (job.status as IngestJob['status']) === 'failed';
   while (mj.applied < due && !failed()) {
