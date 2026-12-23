@@ -167,3 +167,42 @@ test.describe('phase9 sample', () => {
     await expectNoAxeViolations(page, 'review workbench in Arabic');
   });
 });
+
+test.describe('phase14 sample', () => {
+  test.beforeEach(useSample('phase14'));
+
+  test('records: retention and legal holds screens, Legal hold / Record pills and the disabled-action reasons', async ({ page }) => {
+    test.setTimeout(90_000);
+    await signInAr(page, 'Rita Records');
+    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+    await navLink(page, '/admin/retention').click();
+    await expect(page.getByRole('heading', { level: 1, name: 'الاحتفاظ' })).toBeVisible();
+    await expectNoAxeViolations(page, 'retention in Arabic');
+    await navLink(page, '/records/legal-holds').click();
+    await expect(page.getByRole('heading', { level: 1, name: 'الحجز القانوني' })).toBeVisible();
+    await expect(page.getByRole('row').filter({ hasText: 'Audit 2025' })).toBeVisible();
+    await expectNoAxeViolations(page, 'legal holds in Arabic');
+
+    // The sample: the hold "Audit 2025" holds INV-5001, INV-5003 is a declared record (Finance / Invoices 2026).
+    const ids = await page.evaluate(async () => {
+      const get = async (u: string) => (await fetch(u, { credentials: 'same-origin' })).json();
+      const child = async (id: string, name: string) => (await get(`/api/v1/folders/${id}/children?limit=200`)).items.find((i: { name: string }) => i.name === name);
+      const root = await get('/api/v1/folders/root');
+      const folder = await child((await child(root.id, 'Finance')).id, 'Invoices 2026');
+      return { folder: folder.id as string, held: (await child(folder.id, 'INV-5001.pdf')).id as string, record: (await child(folder.id, 'INV-5003 Globex.pdf')).id as string };
+    });
+    await page.goto(`${acme}/browse/${ids.folder}`);
+    const g = page.getByRole('grid', { name: 'محتويات Invoices 2026' });
+    await expect(g.getByText('حجز قانوني', { exact: true }).first()).toBeVisible();
+    await expect(g.getByText('سجل', { exact: true }).first()).toBeVisible();
+    await expectNoAxeViolations(page, 'browse with records pills in Arabic');
+
+    await page.goto(`${acme}/documents/${ids.held}`);
+    await expect(page.getByText('تحت الحجز القانوني: Audit 2025').first()).toBeVisible();
+    await page.goto(`${acme}/documents/${ids.record}`);
+    const checkOut = page.getByRole('button', { name: 'سحب للتحرير' });
+    await expect(checkOut).toBeDisabled();
+    await expect(checkOut).toHaveAccessibleDescription(/سجل: المحتوى مجمّد/);
+    await expectNoAxeViolations(page, 'a record in the viewer in Arabic');
+  });
+});
