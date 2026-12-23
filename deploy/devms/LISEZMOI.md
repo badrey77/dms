@@ -48,5 +48,6 @@ locale générée par le script (à faire approuver par les navigateurs : le scr
 
 ## Dimensionnement
 
-Minimum 4 CPU, 8 Go de RAM, 50 Go de disque. 16 Go recommandés (active l'antivirus ClamAV). Voir le fichier `README.md`
+Minimum 4 CPU, 8 Go de RAM, 50 Go de disque. 16 Go recommandés (active l'antivirus ClamAV ; sans lui, les fichiers déposés
+ne sont **pas** analysés : `DEVMS_CLAMAV=on` pour l'imposer). Voir le fichier `README.md`
 (en anglais) pour la configuration complète, le dépannage et les notes de sécurité.

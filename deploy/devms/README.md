@@ -82,7 +82,11 @@ URLs carry `:port` and Let's Encrypt still needs port 80 to reach Caddy's HTTP p
 `DEVMS_DOMAIN=test` uses names such as `acme.192-168-1-20.nip.io` (nip.io resolves them to the embedded IP; set
 `DEVMS_TEST_IP` to override the detected address). The script generates its own certificate authority and a wildcard certificate;
 browsers will warn until you trust `/opt/devms/certs/ca.crt` (the install prints the commands for Linux, macOS, Windows, Firefox).
-On Windows, test mode uses the Windows host's LAN IP and prints the `certutil` command.
+On Windows, test mode uses the Windows host's LAN IP and prints the `certutil` command. If you run `devms.sh` yourself in a
+WSL2 distro in NAT mode (not through `devms.ps1`), it picks `127.0.0.1` (`acme.127-0-0-1.nip.io`): the distro's own address
+changes at every WSL restart, while Windows forwards localhost ports into WSL, so only that Windows machine can reach it. Set
+`DEVMS_TEST_IP` to the Windows LAN IP and add port forwarding yourself for LAN access, and keep the distro running (WSL stops
+an idle distro; `devms.ps1` installs a scheduled task for that).
 
 ## Commands
 
@@ -108,9 +112,13 @@ Required: `DEVMS_DOMAIN`, `DEVMS_ADMIN_EMAIL`, `DEVMS_COMPANY`, `DEVMS_COMPANY_S
 `DEVMS_HTTPS_PORT=443`, `DEVMS_REGISTRY=ghcr.io/badrey77`, `DEVMS_REGISTRY_TOKEN=`, `DEVMS_TEST_IP=`. Every key is validated and
 errors name the key and the rule. The file is parsed, never executed; environment variables of the same names override it.
 
+Without ClamAV (`DEVMS_CLAMAV=off`, or `auto` below 16 GB RAM) uploads are **not scanned for malware**: they are still hashed and
+type-checked, and the scan engine is recorded as `disabled`. Turn it on (`DEVMS_CLAMAV=on`, re-run install) for files from
+outside the company.
+
 E-mail: `DEVMS_SMTP_URL=smtp://user:pass@host:587` (STARTTLS) or `smtps://...:465`, optional `?from=dms@example.com`; used for
-Keycloak mails (password reset, invitations). The API's own mails (workspace ready, workflow notifications) use a plain
-unauthenticated SMTP relay only: they work when the URL is a relay on port 25 without credentials and are skipped otherwise.
+Keycloak mails (password reset, invitations) and the API's own mails (workspace ready, workflow notifications). Port 25
+means a plain relay (add `?tls=none` to force plain on another port); credentials are only ever sent over TLS.
 
 ## Backup, restore, upgrade
 
@@ -149,6 +157,30 @@ database) and leaves room for OCR bursts. Disk grows with documents, plus 7 back
 | A service restarts | `devms status`, `devms logs <service>` (api, worker, keycloak, imaging...) |
 | Forgot the admin password | Keycloak admin (`auth.<domain>/admin`, user `admin`, password in `secrets.env`), realm `t-<slug>`, reset the user |
 | Install interrupted | just re-run `install`: it resumes and keeps secrets |
+
+## Tested on
+
+**2026-12-23, devMS 1.0.0 → 1.0.1, Linux installer for real** in a throwaway WSL2 distro (official Ubuntu 24.04.5 WSL image,
+systemd on, NAT networking, Docker Engine 29 installed by the script, 16 GB / 20 CPU visible), Windows 11 Home build 26300 host,
+images from `save-images.mjs` (`--images`, offline), test mode (`DEVMS_DOMAIN=test` → `127-0-0-1.nip.io`), ports 18080/18443,
+`DEVMS_CLAMAV=off`. Checked from Windows with Playwright (Chromium) and curl:
+
+| Check | Result |
+|---|---|
+| `install`: all services healthy; no mail catcher, demo service or dev clock; `DEV_CLOCK` unset; no default password in `.env`, `Caddyfile`, `devms.conf`; `secrets.env`/`.env` 600 | pass |
+| First sign-in with the printed one-time password → forced password change → home page | pass |
+| Upload a PDF and a 300 dpi scanned TIFF (presigned PUT to `s3.<base>`), processing, download back through `s3.<base>` byte-identical, OCR phrase found by search, Arabic preference renders RTL | pass |
+| Second `install`: secrets unchanged, no password printed | pass |
+| `platform on`: operator signs in at `platform.<base>`, sees the company; `platform off`: the host answers 404 | pass |
+| `backup` → `uninstall --purge` → fresh `install` → `restore`: pre-backup password signs in, document back byte-identical, search works | pass |
+| `upgrade 1.0.1 --images`: backup taken, images switched, data and secrets kept | pass |
+| `tls-ask`: 200 for company/auth/platform/s3 hosts, 404 for unknown and nested hosts, 403 with `X-Forwarded-For`/`-Host`; `/internal/*` and `/metrics` 404 through Caddy | pass |
+| `uninstall` keeps `/opt/devms/data` and secrets (re-install over it signs in again); `uninstall --purge` removes containers, volumes, units, files | pass |
+| `devms.ps1 install -DryRun` (non-elevated): plan, preflight (warns not elevated, flags low C: space), changes nothing; Pester 20/20 | pass |
+
+Not tested yet: domain mode with Let's Encrypt (on-demand TLS against real DNS), an elevated `devms.ps1 install` (WSL feature
+enablement, reboot/resume, distro import, portproxy, firewall, scheduled task, boot start), Windows Server 2022/2025 and
+Windows 10, ClamAV on (16 GB host), e-mail delivery through an authenticated SMTP server, arm64.
 
 ## Developing devMS itself
 
