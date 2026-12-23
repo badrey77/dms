@@ -201,5 +201,9 @@ plan="$(DEVMS_HOME="$D/home" bash "$HERE/../devms.sh" --dry-run --config "$D/c.c
 eq "invalid config exits 2" "$rc" 2
 has "invalid config message" "$plan" "DEVMS_ADMIN_EMAIL is required"
 
+# ---- offline archive version ------------------------------------------------------------------------------------
+eq "archive version from docker load output" "$(printf 'Loaded image: caddy:2-alpine\nLoaded image: ghcr.io/x/dms-api:1.0.0\nLoaded image: ghcr.io/x/dms-web:1.0.0\n' | loaded_app_version ghcr.io/x)" "1.0.0"
+eq "archive version: other registry ignored" "$(printf 'Loaded image: ghcr.io/y/dms-api:2.0.0\n' | loaded_app_version ghcr.io/x)" ""
+
 echo "devms.sh tests: $PASS passed, $FAIL failed"
 ((FAIL == 0))

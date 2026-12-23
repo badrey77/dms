@@ -121,6 +121,14 @@ Describe 'Dry-run plan and boot script' {
         Assert-Match $b 'sleep'; Assert-Match $b 'portproxy'
         Assert-True ($b -notlike '*--shutdown*')
     }
+    It 'boot script reads -Ports 18080,18443 from the task command line as two ports' {
+        $head = (Get-BootScriptText) -split '\$keep = \$null' | Select-Object -First 1
+        $f = Join-Path ([IO.Path]::GetTempPath()) ('devms-boot-' + [guid]::NewGuid().ToString('N') + '.ps1')
+        Set-Content -Path $f -Value ($head + "`n`$PortList -join '|'") -Encoding ASCII
+        try { $out = (& powershell.exe -NoProfile -ExecutionPolicy Bypass -File $f -Distro devms -Ports 18080,18443 | Out-String).Trim() }
+        finally { Remove-Item -Force $f }
+        Assert-Equal $out '18080|18443'
+    }
     It 'names tasks and rules per distro' {
         Assert-Match (Get-TaskName 'devms') 'devms'; Assert-Match (Get-FirewallRuleName 'x1') 'x1'
     }

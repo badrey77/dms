@@ -102,6 +102,7 @@ Options: --yes  --dry-run  --skip-checks  --no-backup  --config FILE  --images F
 ```
 
 `install` is idempotent: re-running it repairs, applies a changed `devms.conf`, and upgrades if `DEVMS_VERSION` changed.
+With `--images` and `DEVMS_VERSION` left at `latest`, install uses the version the archive carries (for example 1.0.0).
 The install log is `/opt/devms/logs/install-<timestamp>.log`.
 
 ## Configuration
@@ -178,9 +179,33 @@ images from `save-images.mjs` (`--images`, offline), test mode (`DEVMS_DOMAIN=te
 | `uninstall` keeps `/opt/devms/data` and secrets (re-install over it signs in again); `uninstall --purge` removes containers, volumes, units, files | pass |
 | `devms.ps1 install -DryRun` (non-elevated): plan, preflight (warns not elevated, flags low C: space), changes nothing; Pester 20/20 | pass |
 
-Not tested yet: domain mode with Let's Encrypt (on-demand TLS against real DNS), an elevated `devms.ps1 install` (WSL feature
-enablement, reboot/resume, distro import, portproxy, firewall, scheduled task, boot start), Windows Server 2022/2025 and
-Windows 10, ClamAV on (16 GB host), e-mail delivery through an authenticated SMTP server, arm64.
+**2026-12-23, devMS 1.0.0, Windows installer for real** (elevated `devms.ps1`), Windows 11 Home build 26300, WSL 2.1.5, 32 GB /
+20 CPU, WSL already enabled (no reboot), no `.wslconfig` (NAT networking, so `netsh portproxy`), Docker Desktop installed but
+quit, two other distros (`Ubuntu`, `docker-desktop`) left stopped and untouched. Minimal `devms.conf` (the 4 keys, ports
+18080/18443, `DEVMS_CLAMAV=off`), `-Images devms-images.tar`, `-InstallDir D:\devms-win`. Checked from Windows with Playwright
+(Chromium) and curl against `testco.192-168-0-212.nip.io:18443` (the host's LAN IP):
+
+| Check | Result |
+|---|---|
+| `install -DryRun` then `install`: Ubuntu 24.04.5 rootfs downloaded and SHA256-checked, distro `devms` imported on D:, systemd on, Docker Engine 29 inside (not Docker Desktop), all services healthy; the downloaded rootfs is deleted after import | pass (after fixes) |
+| Windows side: portproxy 18080/18443 to the distro IP, firewall rule for both ports, scheduled task (S4U, at startup) running the boot helper with its keep-alive | pass (after fixes) |
+| One-time password → forced password change → home; PDF + 300 dpi TIFF uploaded through the UI (presigned PUT to `s3.<base>`), PDF downloaded back byte-identical, text and OCR phrase found by search | pass |
+| Boot without rebooting: task stopped, portproxy entries deleted, `wsl --terminate devms`, `Start-ScheduledTask`: site back in 12 s, portproxy re-created, same user signs in and uploads again | pass (after fixes) |
+| Keep-alive: 10 min with no client, distro still running, site 200 | pass |
+| Second `install`: secrets and `.env` unchanged, "password is unchanged", no password printed; `status`, `logs`, `stop`/`start`, `backup`, `version` through the wrapper (also with output redirected) | pass (after fixes) |
+| Never `wsl --shutdown`, `.wslconfig` never created; other distros still registered and stopped | pass |
+| `uninstall -Purge -Yes` (with and without `-InstallDir`): distro unregistered, task and its helper processes gone, portproxy entries and firewall rule removed, install dir and `%ProgramData%\devms` removed | pass (after fixes) |
+
+Fixed by this test: the boot helper read `-Ports 18080,18443` as the single port 1808018443 (no forwarding after a reboot);
+uninstall deleted the ports file before reading it (portproxy entries left), left the boot helper running and its folder,
+and missed an install dir given with `-InstallDir`; a re-install was blocked by WSL's own `wslrelay` on the ports and kept
+the old helper running; wrapper commands died on docker compose's stderr when output was redirected; `DEVMS_VERSION=latest`
+with a 1.0.0 archive failed (the archive's version is now used); the rootfs download stayed in `%TEMP%`.
+
+Not tested yet: a real reboot (the boot task was started by hand), WSL feature enablement and the reboot/resume path, mirrored
+networking (`-ConfigureWslNetworking`), Windows Server 2022/2025 and Windows 10, LAN access from another computer, domain mode
+with Let's Encrypt (on-demand TLS against real DNS), ClamAV on (16 GB host), e-mail delivery through an authenticated SMTP
+server, arm64.
 
 ## Developing devMS itself
 
