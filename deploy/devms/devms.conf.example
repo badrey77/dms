@@ -27,3 +27,9 @@ DEVMS_COMPANY_SLUG=example
 #DEVMS_REGISTRY=ghcr.io/badrey77         # where the dms-* images are pulled from
 #DEVMS_REGISTRY_TOKEN=                   # access token when the registry is private
 #DEVMS_TEST_IP=                          # test mode only: IP to put in the nip.io names (default: this server's address)
+
+# ---- LAN / fully offline (no internet, no public DNS): see README "Offline install" and "LAN mode" ------------------
+#DEVMS_NETWORK=internet                  # internet | lan. lan = a private DEVMS_DOMAIN (dms.internal, never .local), the script's own CA,
+#                                        # no Let's Encrypt. An offline install (install --offline BUNDLE) implies lan unless set.
+#DEVMS_LAN_DNS=hosts                     # lan: hosts (print hosts-file lines for the clients) | dnsmasq (a small DNS container on port 53)
+#DEVMS_LAN_IP=                           # lan: this server's address for the clients (default: its primary private IPv4)

@@ -1680,7 +1680,7 @@ main() {
       --no-backup) OPT_NO_BACKUP=1 ;;
       --images) shift; OPT_IMAGES="${1:-}"; [[ -n "$OPT_IMAGES" ]] || die "--images needs a file" ;;
       --images=*) OPT_IMAGES="${1#--images=}" ;;
-      --offline) if [[ -n "${2:-}" && "${2:0:1}" != "-" ]]; then shift; OPT_OFFLINE="$1"; else OPT_OFFLINE=auto; fi ;;
+      --offline) if [[ -n "${2:-}" && "${2:0:1}" != "-" && "$2" != install && "$2" != upgrade ]]; then shift; OPT_OFFLINE="$1"; else OPT_OFFLINE=auto; fi ;;
       --offline=*) OPT_OFFLINE="${1#--offline=}" ;;
       --config) shift; OPT_CONF="${1:-}"; [[ -n "$OPT_CONF" ]] || die "--config needs a file" ;;
       --config=*) OPT_CONF="${1#--config=}" ;;
