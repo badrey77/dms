@@ -103,8 +103,8 @@ node tools/devms/save-images.mjs --offline --version 1.0.0 [--arch amd64] [--wit
 | `MANIFEST.txt` | versions (`devms-version`, `arch`, Docker packages per OS) and the SHA256 of every file (its hash lines are `sha256sum -c` compatible) |
 | `images/devms-images.tar` | the application images and the pinned third-party images (including dnsmasq) |
 | `devms/` | `devms.sh`, `devms.ps1`, `compose.yml`, templates, the Keycloak theme and MinIO bootstrap files |
-| `debs/ubuntu-24.04-<arch>/`, `debs/debian-12-<arch>/` | Docker Engine, compose plugin, containerd, buildx **and all their dependencies**, plus openssl, curl, ca-certificates, gnupg (fetched with `apt-get install` in throwaway `ubuntu:24.04` / `debian:12` containers: `tools/devms/fetch-debs.sh`) |
-| `windows/ubuntu-24.04.N-wsl-<arch>.wsl` + `.sha256` | the WSL root filesystem for `devms.ps1` |
+| `debs/ubuntu-24.04-<arch>/`, `debs/debian-12-<arch>/` | Docker Engine, compose plugin, containerd, buildx, openssl, curl, ca-certificates **and their complete dependency closure** (libc6 included), with a `Packages` index: a local apt repository (fetched in throwaway `ubuntu:24.04` / `debian:12` containers with an empty dpkg status, so nothing the container already has is left out: `tools/devms/fetch-debs.sh`) |
+| `windows/ubuntu-24.04.N-wsl-<arch>.wsl` + `.sha256` | the WSL root filesystem for `devms.ps1` (downloaded once into `<out>/cache/` and reused by later builds while its SHA256 matches) |
 | `clamav-db/` | optional (`--with-clamav-db`): a ClamAV signature snapshot |
 
 Linux (copy the `.tar` to the server, any medium):
@@ -118,7 +118,9 @@ sudo devms upgrade --offline /path/to/devms-offline-1.0.1   # later: backup, loa
 ```
 
 `--offline` takes a bundle folder or the `.tar` itself (extracted to `/var/tmp`, removed at the end). The installer installs Docker
-from the bundled `.deb` files (`apt-get install --no-download`, no sources needed), loads the images from the bundle, never pulls and
+from the bundle's `debs/<os>-<arch>/` used as the only apt source (a `file:` repository with its own lists directory: the
+system's sources and lists are not touched). apt keeps a library the server already has when it is recent enough and upgrades it
+from the bundle when the new packages need a newer one (a server installed from an older point release). It loads the images from the bundle, never pulls and
 never calls the network. If the bundle lacks something for this OS or architecture the install stops before changing anything and
 names the missing piece (for example `debs/debian-12-amd64/docker-ce_*.deb`). Offline implies `DEVMS_NETWORK=lan` unless you set it.
 With `DEVMS_VERSION=latest` the bundle's own version is installed.
@@ -147,14 +149,17 @@ be downloaded offline). `upgrade -Offline <extracted newer bundle>` works the sa
     for `C:\Windows\System32\drivers\etc\hosts` (Windows) or `/etc/hosts` (Linux/macOS). A hosts file has no wildcard, hence four names.
   * `dnsmasq`: a small container (`dockurr/dnsmasq`, pinned) answers `*.dms.internal` with the LAN address, **bound to that address on port 53 only**
     (Ubuntu's systemd-resolved keeps `127.0.0.53:53` and is not touched; preflight fails if something else holds port 53 on that address). Point
-    the clients, or the router's DHCP, at the server's address; other names are forwarded to the server's own resolvers. Linux only: WSL2
+    the clients, or the router's DHCP, at the server's address; other names are forwarded to the server's own resolvers (with none reachable they time out). No extra container
+    capability (NET_ADMIN is only for DHCP, which is not used). Linux only: WSL2
     port forwarding is TCP only, so `devms.ps1` refuses `dnsmasq`.
 
 Client setup: copy `/opt/devms/client/` (Windows: `%ProgramData%\devms\devms-client\`) to every PC and run, as administrator/root,
 `trust-ca-windows.ps1 [-AddHosts]` or `sudo ./trust-ca-linux.sh [--add-hosts]` (imports `ca.crt` into the system root store, and adds the
 hosts line on request). macOS: `sudo security add-trusted-cert ...`; Firefox has its own store (Import `ca.crt`); `README-clients.txt`
 repeats all of this with the server's real values. `devms.ps1` touches the Windows server's own hosts file only with
-`-AddHostsEntries` and its certificate store only with `-TrustCA` (never by default; `uninstall` removes its hosts block).
+`-AddHostsEntries` and its certificate store only with `-TrustCA` (never by default; `uninstall` removes its hosts block and the CA it imported, by thumbprint).
+Windows `curl.exe` (Schannel) fails on a private CA it cannot check for revocation: use `curl.exe --ssl-revoke-best-effort`;
+browsers and PowerShell accept the trusted CA as is.
 
 ## Commands
 
@@ -229,6 +234,41 @@ database) and leaves room for OCR bursts. Disk grows with documents, plus 7 back
 | Install interrupted | just re-run `install`: it resumes and keeps secrets |
 
 ## Tested on
+
+**2026-12-24, devMS 1.1.0 → 1.1.1, fully offline** on Windows 11 Home build 26300 (WSL 2.1.5, NAT networking, Docker Desktop
+quit during the tests). Bundle: `save-images.mjs --offline --version 1.1.0 --with-clamav-db` (2.7 GB: images 1.8 GB, debs 94 MB
+Ubuntu / 107 MB Debian, rootfs 371 MB, ClamAV snapshot 168 MB); 1.1.1 = the same bundle with re-tagged images. Three throwaway
+WSL2 distros, systemd on, Windows interop off: `devms-off-ubuntu` (the official Ubuntu 24.04.5 WSL rootfs of the bundle, plus
+`nftables` and `dnsutils` for the test), `devms-off-debian` (`docker export` of a `debian:12` container with systemd, iproute2,
+nftables; no curl, no openssl), and `devms-off-win` (created by `devms.ps1`). Before each install the internet was cut inside
+WSL with nftables (output and forward policy drop except loopback, RFC 1918, link-local; DNS only to the host itself and the
+Docker bridges): `curl https://download.docker.com` and `getent hosts nip.io` fail. LAN mode, `DEVMS_DOMAIN=dms.internal`.
+Checked from Windows with Playwright (Chromium) and curl (`--cacert ca.crt`, names given with `--resolve` / `--host-resolver-rules`;
+on the Windows install through the real hosts file and the machine's trust store, without ignoring certificate errors):
+
+| Check | Result |
+|---|---|
+| `install --dry-run --offline`: the plan has no network action (no pull, no repository, no curl) | pass |
+| Ubuntu (`--offline <the .tar>`, ClamAV on, 18080/18443): Docker Engine 29.10.2 from the bundle, the system's apt sources and lists untouched, 12 images loaded, nothing pulled, all services healthy, also after a cold restart of the distro | pass (after fixes) |
+| Debian (bundle extracted, auto-detected next to `devms/`, ClamAV off, 28080/28443): Docker, curl and openssl from the bundle, all services healthy | pass |
+| One-time password → forced change → home; PDF + 300 dpi TIFF uploaded through the UI, downloaded back through `s3.dms.internal` byte-identical, OCR phrase found by search (both distros and Windows) | pass |
+| ClamAV with the bundled snapshot, freshclam off: the EICAR file is rejected at upload | pass |
+| api/worker never resolve `auth.`/`s3.dms.internal` (internal URLs only) | pass |
+| `DEVMS_LAN_DNS=dnsmasq` (Ubuntu, systemd-resolved running): bound to `<LAN IP>:53` only, the four names and any `*.dms.internal` answer (also from Windows `nslookup`), other names forwarded (time out with the internet cut); runs without NET_ADMIN | pass (after fixes) |
+| `upgrade --offline <1.1.1 folder>`: version taken from the manifest, backup first, images switched, password, documents and search kept | pass |
+| Online re-install afterwards (`--images`, internet back): `DEVMS_OFFLINE=0`, freshclam running again | pass (after fixes) |
+| Windows: `devms.ps1 install -Offline <tar-extracted bundle> -AddHostsEntries -TrustCA -Yes` (elevated, distro `devms-off-win` on D:): rootfs SHA256 verified, no `wsl --update`, no download in the transcript, hosts block and CA (LocalMachine\Root) added, portproxy, firewall rule, boot task | pass |
+| Windows: a damaged rootfs (wrong SHA256) is refused | pass |
+| Windows: `uninstall -Purge -Yes` removes the distro, task, portproxy, firewall rule, hosts block **and the CA** | pass (after fixes) |
+
+Fixed by this test: the bundled `.deb` files lacked every dependency the build container already had, so a server from an
+older point release could not install them (`libsystemd0 (= 8.19) but 8.17 is to be installed`): the full closure is now
+fetched and used as a local repository; a re-install without `--offline` kept freshclam off; dnsmasq asked for NET_ADMIN and
+fell back to a public resolver when the server had only one; `uninstall` left the CA imported by `-TrustCA`; transient
+registry errors failed the bundle build (pulls are retried); every rebuild downloaded the rootfs again (cached now).
+
+Not tested yet: arm64; a server whose packages are newer than the bundle's (apt keeps them when they satisfy the dependencies);
+a machine without WSL (the offline path stops with the instructions); clients on another computer of a real LAN.
 
 **2026-12-23, devMS 1.0.0 → 1.0.1, Linux installer for real** in a throwaway WSL2 distro (official Ubuntu 24.04.5 WSL image,
 systemd on, NAT networking, Docker Engine 29 installed by the script, 16 GB / 20 CPU visible), Windows 11 Home build 26300 host,

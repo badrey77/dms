@@ -51,6 +51,17 @@ function sh(cmd, args, opts = {}) {
   if (r.status !== 0) throw new Error(`${cmd} ${args.join(' ')} failed (${r.status})`);
 }
 
+/** docker pull with retries: registry downloads fail transiently ("httpReadSeeker: failed open"). */
+function pull(image, platform) {
+  for (let n = 1; ; n++) {
+    const r = spawnSync('docker', ['pull', ...(platform ? ['--platform', platform] : []), image], { stdio: 'inherit', cwd: ROOT });
+    if (r.status === 0) return;
+    if (n >= 3) throw new Error(`docker pull ${image} failed ${n} times`);
+    console.log(`   pull failed, retrying (${n}/3)`);
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10_000); // 10 s
+  }
+}
+
 /** OS targets of the offline debs: id passed to fetch-debs.sh, container image, folder prefix. */
 export const DEB_TARGETS = [
   { id: 'ubuntu', image: 'ubuntu:24.04', key: 'ubuntu-24.04' },
@@ -149,7 +160,7 @@ async function buildOffline(values) {
   const header = { 'devms-version': values.version, arch, built: new Date().toISOString(), registry: values.registry };
 
   buildApps(values, apps);
-  for (const img of third) if (!dockerHas(img)) { console.log(`\n== pull ${img}`); sh('docker', ['pull', '--platform', `linux/${arch}`, img]); }
+  for (const img of third) if (!dockerHas(img)) { console.log(`\n== pull ${img}`); pull(img, `linux/${arch}`); }
   console.log('\n== docker save');
   sh('docker', ['save', '-o', join(dir, 'images/devms-images.tar'), ...apps, ...third]);
   stageDeploy(join(dir, 'devms'));
@@ -161,6 +172,7 @@ async function buildOffline(values) {
     mkdirSync(dest, { recursive: true });
     const had = dockerHas(t.image);
     console.log(`\n== Docker debs for ${t.key} (${arch}) in a throwaway ${t.image} container`);
+    if (!had) pull(t.image, `linux/${arch}`);
     sh('docker', ['run', '--rm', '--platform', `linux/${arch}`, '-v', `${dest}:/out`, '-v', `${script}:/fetch-debs.sh:ro`, t.image, 'bash', '/fetch-debs.sh', t.id]);
     if (!had) spawnSync('docker', ['rmi', t.image], { stdio: 'ignore' });
     const files = readdirSync(dest);
@@ -176,7 +188,14 @@ async function buildOffline(values) {
   const rootfs = selectRootfs(sums, arch);
   if (!rootfs) throw new Error(`no ubuntu-24.04 WSL image for ${arch} in ${base}/SHA256SUMS`);
   const rootfsPath = join(dir, 'windows', rootfs.name);
-  await download(`${base}/${rootfs.name}`, rootfsPath);
+  // Cached in <out>/cache/ (about 370 MB, slow mirrors): a rebuild reuses it when its SHA256 still matches.
+  const cached = join(out, 'cache', rootfs.name);
+  mkdirSync(dirname(cached), { recursive: true });
+  if (!existsSync(cached) || (await sha256File(cached)) !== rootfs.sha256) {
+    await download(`${base}/${rootfs.name}`, `${cached}.part`);
+    renameSync(`${cached}.part`, cached);
+  } else console.log(`   reusing ${cached}`);
+  cpSync(cached, rootfsPath);
   const got = await sha256File(rootfsPath);
   if (got !== rootfs.sha256) throw new Error(`checksum mismatch for ${rootfs.name}: got ${got}, expected ${rootfs.sha256}`);
   writeFileSync(`${rootfsPath}.sha256`, `${got}  ${rootfs.name}\n`);

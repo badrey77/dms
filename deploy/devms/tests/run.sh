@@ -326,7 +326,9 @@ done
 printf '#!/bin/sh\necho "docker $*" >>"%s"\nexit 1\n' "$NETLOG" >"$SH/docker"; chmod +x "$SH/docker"
 lan_conf 'DEVMS_LAN_IP=192.168.1.20'
 offplan="$(PATH="$SH:$PATH" DEVMS_FORCE_OS=ubuntu:24.04:amd64 DEVMS_HOME="$D/home2" bash "$HERE/../devms.sh" --dry-run --skip-checks --config "$D/c.conf" install --offline "$D/bundle" 2>&1)"
-has "offline plan: installs docker from the bundle" "$offplan" "apt-get install -y --no-download --no-install-recommends $D/bundle/debs/ubuntu-24.04-amd64/*.deb"
+has "offline plan: installs docker from the bundle" "$offplan" "apt-get install -y --no-install-recommends docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin"
+has "offline plan: the bundle is the only package source" "$offplan" "(source: file:$D/bundle/debs/ubuntu-24.04-amd64 only)"
+has "offline apt options: own sources and lists only" "$(offline_apt_opts /x | tr "\n" " ")" "-o Dir::Etc::sourcelist=/x/sources.list -o Dir::Etc::sourceparts=- -o Dir::State::Lists=/x/lists"
 has "offline plan: loads the bundled images" "$offplan" "docker load -i $D/bundle/images/devms-images.tar"
 has "offline plan: version from the bundle" "$offplan" "installing the version the offline bundle carries, 1.2.3"
 has "offline plan: lan mode" "$offplan" "LAN mode: hostnames use dms.internal on 192.168.1.20"

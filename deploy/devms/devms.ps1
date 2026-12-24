@@ -272,6 +272,7 @@ function Get-PortProxyCommands([int[]] $Ports, [string] $TargetIp) {
 
 function Get-FirewallRuleName([string] $Distro) { return "devMS ($Distro) HTTP/HTTPS" }
 function Get-TaskName([string] $Distro) { return "devMS ($Distro) boot" }
+function Get-TrustedCaRecord([string] $Distro) { return (Join-Path (Join-Path $env:ProgramData 'devms') "$Distro-trusted-ca.txt") }
 
 # Who is holding a port on Windows. Returns objects with Port, Process, Pid. Pure over the data passed in.
 function Get-PortHolders([int[]] $Ports, $Listeners, $ProcessById) {
@@ -718,8 +719,10 @@ function Install-LanClientSide([hashtable] $Conf) {
         Write-Ok "hosts file of this machine updated: $($hostsLines -join ' / ')"
     } else { Write-Info "this machine's hosts file was NOT changed. Re-run with -AddHostsEntries, or add this line yourself:"; foreach ($l in $hostsLines) { Write-Info "  $l" } }
     if ($TrustCA) {
-        Import-Certificate -FilePath (Join-Path $dest 'ca.crt') -CertStoreLocation Cert:\LocalMachine\Root | Out-Null
-        Write-Ok 'devMS certificate authority imported into this machine''s Trusted Root store (Chrome, Edge; Firefox has its own store)'
+        $cert = Import-Certificate -FilePath (Join-Path $dest 'ca.crt') -CertStoreLocation Cert:\LocalMachine\Root
+        # Recorded so that uninstall removes exactly this certificate (and nothing it did not add).
+        [IO.File]::WriteAllText((Get-TrustedCaRecord $script:Distro), "$($cert.Thumbprint)`n")
+        Write-Ok "devMS certificate authority imported into this machine's Trusted Root store ($($cert.Thumbprint); Chrome, Edge; Firefox has its own store)"
     } else { Write-Info "the devMS CA was NOT trusted on this machine. Re-run with -TrustCA, or: certutil -addstore -f Root `"$(Join-Path $dest 'ca.crt')`"" }
     Write-Info 'Other computers: copy that folder and run trust-ca-windows.ps1 [-AddHosts] (Windows) or trust-ca-linux.sh [--add-hosts] (Linux, macOS) there.'
 }
@@ -877,6 +880,15 @@ function Invoke-Uninstall {
     $hostsFile = Join-Path $env:SystemRoot 'System32\drivers\etc\hosts'
     if ((Test-Path $hostsFile) -and ((Get-Content $hostsFile -Raw) -like "*# BEGIN devMS ($($script:Distro))*")) {
         Do-Step "remove the devMS block of the hosts file ($hostsFile)" { [IO.File]::WriteAllText($hostsFile, (Remove-HostsBlock (Get-Content $hostsFile -Raw) $script:Distro)) }
+    }
+    # The CA that -TrustCA imported (its thumbprint was recorded at install): removed like the hosts block.
+    $caRecord = Get-TrustedCaRecord $script:Distro
+    if (Test-Path $caRecord) {
+        $thumb = (Get-Content $caRecord -Raw).Trim()
+        Do-Step "remove the devMS certificate authority $thumb from the Trusted Root store" {
+            if ($thumb -match '^[0-9A-Fa-f]{40}$') { Remove-Item -Force "Cert:\LocalMachine\Root\$thumb" -ErrorAction SilentlyContinue }
+            Remove-Item -Force $caRecord -ErrorAction SilentlyContinue
+        }
     }
     if ($Purge) {
         if ($exists) { Do-Step "wsl --unregister $($script:Distro) (only this distro)" { & wsl.exe --unregister $script:Distro | Out-Null } }

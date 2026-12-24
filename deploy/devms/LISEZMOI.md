@@ -59,6 +59,12 @@ fichier `hosts` de chaque poste : `IP acme.dms.internal auth.dms.internal platfo
 poste. Avec `DEVMS_CLAMAV=on`, la base ClamAV du bundle est utilisée sans mise à jour réseau ; sans elle, l'installation est
 refusée (utiliser `--with-clamav-db` ou `DEVMS_CLAMAV=off`).
 
+Les paquets Docker du bundle forment un dépôt apt local complet (toutes les dépendances) : un serveur installé depuis une
+version plus ancienne d'Ubuntu 24.04 ou de Debian 12 reçoit les bibliothèques plus récentes nécessaires, sans réseau.
+`uninstall` retire aussi l'autorité de certification importée par `-TrustCA`. Sous Windows, `curl.exe` demande
+`--ssl-revoke-best-effort` avec cette autorité privée (les navigateurs l'acceptent tels quels). Testé hors ligne le 2026-12-24
+(Ubuntu 24.04, Debian 12, Windows 11) : voir « Tested on » dans `README.md`.
+
 ## Commandes
 
 `install`, `status`, `logs [service]`, `start`, `stop`, `upgrade [version]`, `backup`, `restore <fichier>`,

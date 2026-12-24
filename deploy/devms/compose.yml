@@ -299,7 +299,7 @@ services:
     environment:
       DNS1: ${DEVMS_DNSMASQ_DNS1:-1.0.0.1}
       DNS2: ${DEVMS_DNSMASQ_DNS2:-1.1.1.1}
-    cap_add: [NET_ADMIN]
+    # No extra capability: NET_ADMIN is only for DHCP, which devMS does not use (tested: DNS answers without it).
     ports:
       - '${DEVMS_LAN_IP:-127.0.0.1}:53:53/udp'
       - '${DEVMS_LAN_IP:-127.0.0.1}:53:53/tcp'

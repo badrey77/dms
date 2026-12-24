@@ -132,6 +132,11 @@ Describe 'Dry-run plan and boot script' {
     It 'names tasks and rules per distro' {
         Assert-Match (Get-TaskName 'devms') 'devms'; Assert-Match (Get-FirewallRuleName 'x1') 'x1'
     }
+    It 'records the trusted CA per distro under ProgramData (uninstall removes exactly that certificate)' {
+        $r = Get-TrustedCaRecord 'devms-a'
+        Assert-True ($r.StartsWith((Join-Path $env:ProgramData 'devms'))) $r
+        Assert-True ($r.EndsWith('devms-a-trusted-ca.txt')) $r
+    }
 }
 
 Describe 'devms.ps1 dry run (separate process, nothing changes)' {
