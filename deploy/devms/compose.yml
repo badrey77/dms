@@ -278,6 +278,7 @@ services:
     profiles: [clamav]
     environment:
       CLAMAV_NO_MILTERD: 'true'
+      CLAMAV_NO_FRESHCLAMD: ${DEVMS_CLAMAV_NO_FRESHCLAMD:-false} # true on an offline install: the bundled signature snapshot is used as is
     volumes:
       - ${DEVMS_DATA_DIR}/clamav:/var/lib/clamav
     healthcheck:
@@ -287,6 +288,24 @@ services:
       retries: 10
       start_period: 150s
     mem_limit: 3g
+    logging: *logging
+    restart: unless-stopped
+
+  # LAN mode with DEVMS_LAN_DNS=dnsmasq: answers *.<domain> with the server's LAN address. Bound to that address only
+  # (systemd-resolved keeps 127.0.0.53:53 on Ubuntu). Profile "dnsmasq".
+  dnsmasq:
+    image: ${DEVMS_DNSMASQ_IMAGE}
+    profiles: [dnsmasq]
+    environment:
+      DNS1: ${DEVMS_DNSMASQ_DNS1:-1.0.0.1}
+      DNS2: ${DEVMS_DNSMASQ_DNS2:-1.1.1.1}
+    cap_add: [NET_ADMIN]
+    ports:
+      - '${DEVMS_LAN_IP:-127.0.0.1}:53:53/udp'
+      - '${DEVMS_LAN_IP:-127.0.0.1}:53:53/tcp'
+    volumes:
+      - ./dnsmasq:/etc/dnsmasq.d:ro
+    mem_limit: 64m
     logging: *logging
     restart: unless-stopped
 

@@ -7,6 +7,7 @@
 
     .\devms.ps1 install                      # reads .\devms.conf (same file as on Linux)
     .\devms.ps1 install -Images .\devms-images.tar
+    .\devms.ps1 install -Offline D:\devms-offline-1.0.0      # fully offline: no download of any kind (LAN mode)
     .\devms.ps1 status | logs [service] | start | stop | upgrade [version] | backup | restore <file>
     .\devms.ps1 platform on|off | uninstall [-Purge] | version | help
 
@@ -23,6 +24,15 @@
   restart (wsl --shutdown, which this script never runs) to take effect.
 .PARAMETER DryRun
   Print the plan and the read-only checks; change nothing.
+.PARAMETER Offline
+  An offline bundle (folder, or .tar extracted with tar.exe) made by tools/devms/save-images.mjs --offline. The Ubuntu root
+  filesystem (SHA256-checked), the images, Docker Engine and ClamAV signatures all come from it: no download, no wsl --update.
+  Without a value this is also detected: a MANIFEST.txt next to the script's folder (the bundle root) or an offline\ folder.
+  Offline implies DEVMS_NETWORK=lan unless set.
+.PARAMETER AddHostsEntries
+  LAN mode: add the devMS names to THIS Windows machine's hosts file (a marked block, replaced on re-run).
+.PARAMETER TrustCA
+  LAN mode: import the devMS certificate authority into THIS machine's Trusted Root store.
 #>
 [CmdletBinding()]
 param(
@@ -31,6 +41,7 @@ param(
     [string] $Config = '',
     [string] $Images = '',
     [string] $RootfsPath = '',
+    [string] $Offline = '',
     [string] $DistroName = 'devms',
     [string] $InstallDir = '',
     [switch] $Yes,
@@ -38,7 +49,9 @@ param(
     [switch] $Purge,
     [switch] $SkipChecks,
     [switch] $NoBackup,
-    [switch] $ConfigureWslNetworking
+    [switch] $ConfigureWslNetworking,
+    [switch] $AddHostsEntries,
+    [switch] $TrustCA
 )
 
 Set-StrictMode -Version 2
@@ -47,7 +60,7 @@ $script:DevmsPsVersion = '1.0.0'
 $script:ReservedSlugs = @('www', 'api', 'app', 'auth', 'platform', 'admin', 'console', 'static', 'mail', 'status', 's3')
 $script:ConfKeys = @('DEVMS_DOMAIN', 'DEVMS_ADMIN_EMAIL', 'DEVMS_COMPANY', 'DEVMS_COMPANY_SLUG', 'DEVMS_VERSION', 'DEVMS_DATA_DIR',
     'DEVMS_LANG', 'DEVMS_SMTP_URL', 'DEVMS_OCR_ARABIC', 'DEVMS_BACKUP', 'DEVMS_CLAMAV', 'DEVMS_IMAP', 'DEVMS_HTTP_PORT',
-    'DEVMS_HTTPS_PORT', 'DEVMS_REGISTRY', 'DEVMS_REGISTRY_TOKEN', 'DEVMS_TEST_IP')
+    'DEVMS_HTTPS_PORT', 'DEVMS_REGISTRY', 'DEVMS_REGISTRY_TOKEN', 'DEVMS_TEST_IP', 'DEVMS_NETWORK', 'DEVMS_LAN_DNS', 'DEVMS_LAN_IP')
 
 # ---------------------------------------------------------------------------------------------------------------------
 # output
@@ -73,7 +86,7 @@ function Get-DevmsDefaults {
         DEVMS_VERSION = 'latest'; DEVMS_DATA_DIR = '/opt/devms/data'; DEVMS_LANG = 'en'; DEVMS_SMTP_URL = ''
         DEVMS_OCR_ARABIC = 'on'; DEVMS_BACKUP = 'on'; DEVMS_CLAMAV = 'auto'; DEVMS_IMAP = 'off'
         DEVMS_HTTP_PORT = '80'; DEVMS_HTTPS_PORT = '443'; DEVMS_REGISTRY = 'ghcr.io/badrey77'
-        DEVMS_REGISTRY_TOKEN = ''; DEVMS_TEST_IP = ''
+        DEVMS_REGISTRY_TOKEN = ''; DEVMS_TEST_IP = ''; DEVMS_NETWORK = ''; DEVMS_LAN_DNS = 'hosts'; DEVMS_LAN_IP = ''
     }
 }
 
@@ -113,8 +126,30 @@ function Test-DevmsSlug([string] $s) {
 }
 function Test-DevmsPort([string] $p) { return (($p -match '^[0-9]{1,5}$') -and ([int]$p -ge 1) -and ([int]$p -le 65535)) }
 
+# internet | lan ("" = internet, or lan with an offline install)
+function Get-EffectiveNetwork([hashtable] $v, [bool] $Offline = $false) {
+    if ($v['DEVMS_NETWORK']) { return $v['DEVMS_NETWORK'] }
+    if ($Offline) { return 'lan' }
+    return 'internet'
+}
+# ok | local | public: .local is mDNS and clashes with Bonjour/Avahi; public suffixes only warn.
+function Get-LanDomainClass([string] $d) {
+    $tld = ($d -split '\.')[-1]
+    if ($tld -eq 'local') { return 'local' }
+    if ($tld -in 'internal', 'lan', 'home', 'corp', 'intranet', 'private', 'localdomain', 'arpa') { return 'ok' }
+    return 'public'
+}
+# Warnings for a valid configuration (the same ones devms.sh prints).
+function Get-DevmsConfWarnings([hashtable] $v, [bool] $Offline = $false) {
+    $w = @()
+    if ((Get-EffectiveNetwork $v $Offline) -eq 'lan' -and $v['DEVMS_DOMAIN'] -and $v['DEVMS_DOMAIN'] -ne 'test' -and (Get-LanDomainClass $v['DEVMS_DOMAIN']) -eq 'public') {
+        $w += "DEVMS_DOMAIN='$($v['DEVMS_DOMAIN'])' ends in a public suffix: in LAN mode nothing prevents a clash with the real internet name. A private suffix such as .internal is recommended"
+    }
+    return @($w)
+}
+
 # Test-DevmsConf: same rules as conf_validate in devms.sh. Returns the list of error messages (empty = valid).
-function Test-DevmsConf([hashtable] $v) {
+function Test-DevmsConf([hashtable] $v, [bool] $Offline = $false) {
     $e = New-Object System.Collections.Generic.List[string]
     foreach ($k in 'DEVMS_DOMAIN', 'DEVMS_ADMIN_EMAIL', 'DEVMS_COMPANY', 'DEVMS_COMPANY_SLUG') {
         if (-not $v.ContainsKey($k) -or [string]::IsNullOrWhiteSpace([string]$v[$k])) { $e.Add("$k is required (see devms.conf.example)") }
@@ -139,6 +174,15 @@ function Test-DevmsConf([hashtable] $v) {
     }
     if ($v['DEVMS_TEST_IP'] -and $v['DEVMS_TEST_IP'] -notmatch '^((25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])\.){3}(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])$') {
         $e.Add("DEVMS_TEST_IP='$($v['DEVMS_TEST_IP'])' is not an IPv4 address")
+    }
+    if ($v['DEVMS_NETWORK'] -and $v['DEVMS_NETWORK'] -notin 'internet', 'lan') { $e.Add("DEVMS_NETWORK='$($v['DEVMS_NETWORK'])' must be internet or lan") }
+    if ($v['DEVMS_LAN_DNS'] -notin 'hosts', 'dnsmasq') { $e.Add("DEVMS_LAN_DNS='$($v['DEVMS_LAN_DNS'])' must be hosts or dnsmasq") }
+    if ($v['DEVMS_LAN_IP'] -and $v['DEVMS_LAN_IP'] -notmatch '^((25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])\.){3}(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])$') {
+        $e.Add("DEVMS_LAN_IP='$($v['DEVMS_LAN_IP'])' is not an IPv4 address")
+    }
+    if ((Get-EffectiveNetwork $v $Offline) -eq 'lan' -and $v['DEVMS_DOMAIN']) {
+        if ($v['DEVMS_DOMAIN'] -eq 'test') { $e.Add('DEVMS_DOMAIN=test needs public DNS (nip.io): in LAN/offline mode use a private name such as dms.internal') }
+        elseif ((Get-LanDomainClass $v['DEVMS_DOMAIN']) -eq 'local') { $e.Add("DEVMS_DOMAIN='$($v['DEVMS_DOMAIN'])' ends in .local, which is reserved for mDNS (Bonjour/Avahi) and clashes with it: use a name such as dms.internal") }
     }
     foreach ($k in $script:ConfKeys) {
         if ($v[$k] -and $v[$k] -match '["`\\]') { $e.Add("$k must not contain double quotes, backslashes or backticks") }
@@ -244,12 +288,17 @@ function Get-PortHolders([int[]] $Ports, $Listeners, $ProcessById) {
 }
 
 # The dry-run plan: what install would do, in order. Pure (no Windows calls).
-function Get-DevmsPlan([hashtable] $Conf, [string] $Distro, [bool] $DistroExists, [string] $Networking, [bool] $Mirrored, [bool] $Offline, [bool] $ConfigureNet = $false) {
+function Get-DevmsPlan([hashtable] $Conf, [string] $Distro, [bool] $DistroExists, [string] $Networking, [bool] $Mirrored, [bool] $Offline, [bool] $ConfigureNet = $false,
+    [bool] $FullOffline = $false, [bool] $AddHosts = $false, [bool] $TrustCa = $false) {
     $http = [int]$Conf['DEVMS_HTTP_PORT']; $https = [int]$Conf['DEVMS_HTTPS_PORT']
     $plan = New-Object System.Collections.Generic.List[string]
     $plan.Add('Check administrator rights, Windows build, virtualization, WSL features, free RAM and disk, Windows ports')
     $plan.Add('Enable the WSL and Virtual Machine Platform features if missing (a reboot is then required: the script stops and asks you to re-run it)')
     if ($DistroExists) { $plan.Add("Distro '$Distro' already exists: keep it (idempotent re-run)") }
+    elseif ($FullOffline) {
+        $plan.Add('Use the Ubuntu 24.04 WSL root filesystem from the offline bundle (no download) and verify its SHA256')
+        $plan.Add("wsl --import $Distro <install dir> <rootfs> --version 2")
+    }
     else {
         $plan.Add('Download the official Ubuntu 24.04 WSL root filesystem and verify its SHA256')
         $plan.Add("wsl --import $Distro <install dir> <rootfs> --version 2")
@@ -257,7 +306,8 @@ function Get-DevmsPlan([hashtable] $Conf, [string] $Distro, [bool] $DistroExists
     $plan.Add("Write /etc/wsl.conf in '$Distro' (systemd=true, appendWindowsPath=false) and wsl --terminate $Distro (only this distro)")
     $plan.Add("Copy devms.sh, compose.yml, templates and your devms.conf into '$Distro'")
     $installCmd = 'run devms.sh install inside the distro'
-    if ($Offline) { $installCmd += ' with --images' }
+    if ($FullOffline) { $installCmd += ' with --offline (Docker Engine from the bundled .deb files, images and ClamAV signatures from the bundle; no network)' }
+    elseif ($Offline) { $installCmd += ' with --images' }
     $plan.Add($installCmd + ' (Docker Engine, secrets, images, migrations, company bootstrap)')
     if ($Mirrored) { $plan.Add('Mirrored networking is active: no port forwarding needed') }
     else {
@@ -266,8 +316,50 @@ function Get-DevmsPlan([hashtable] $Conf, [string] $Distro, [bool] $DistroExists
     }
     $plan.Add("Windows Firewall rule '$(Get-FirewallRuleName $Distro)' for TCP $http,$https")
     $plan.Add("Scheduled task '$(Get-TaskName $Distro)': at boot start the distro, keep it alive, refresh the port forwarding")
+    if ((Get-EffectiveNetwork $Conf $FullOffline) -eq 'lan') {
+        $plan.Add("LAN mode: client files (ca.crt, hosts.txt, trust scripts) copied to %ProgramData%\devms\$Distro-client")
+        if ($AddHosts) { $plan.Add('Add the devMS names to this machine''s hosts file (-AddHostsEntries)') }
+        if ($TrustCa) { $plan.Add('Import the devMS certificate authority into this machine''s Trusted Root store (-TrustCA)') }
+    }
     return @($plan)
 }
+
+# ---------------------------------------------------------------------------------------------------------------------
+# offline bundle and LAN mode (pure helpers)
+# ---------------------------------------------------------------------------------------------------------------------
+# Missing pieces of an offline bundle folder for Windows (the debs are checked by devms.sh inside the distro).
+function Get-OfflineBundleProblems([string] $Dir, [string] $Arch = 'amd64', [bool] $NeedRootfs = $true) {
+    $p = @()
+    if (-not (Test-Path (Join-Path $Dir 'MANIFEST.txt'))) { $p += 'MANIFEST.txt (this does not look like a devMS offline bundle: build one with node tools/devms/save-images.mjs --offline)' }
+    if (-not (Test-Path (Join-Path $Dir 'images\devms-images.tar'))) { $p += 'images\devms-images.tar (the container images)' }
+    if ($NeedRootfs) {
+        $a = if ($Arch -match 'ARM') { 'arm64' } else { 'amd64' }
+        $wsl = @(Get-ChildItem -Path (Join-Path $Dir 'windows') -Filter "ubuntu-24.04*-wsl-$a.wsl" -ErrorAction SilentlyContinue)
+        if ($wsl.Count -eq 0) { $p += "windows\ubuntu-24.04*-wsl-$a.wsl (Ubuntu 24.04 WSL root filesystem for ${a}: rebuild the bundle with --arch $a)" }
+        elseif (-not (Test-Path "$($wsl[0].FullName).sha256")) { $p += "windows\$($wsl[0].Name).sha256 (checksum of the root filesystem)" }
+    }
+    return @($p)
+}
+
+# "key: value" header line of MANIFEST.txt lines, or ''.
+function Get-ManifestValue([string[]] $Lines, [string] $Key) {
+    foreach ($l in $Lines) { if ($l -match ('^' + [regex]::Escape($Key) + ':\s*(.*)$')) { return $Matches[1].Trim() } }
+    return ''
+}
+
+# The hosts-file block of one distro: lines between "# BEGIN devMS (distro)" and "# END devMS (distro)".
+function Remove-HostsBlock([string] $Text, [string] $Distro) {
+    if ($null -eq $Text) { return '' }
+    $b = [regex]::Escape("# BEGIN devMS ($Distro)"); $e = [regex]::Escape("# END devMS ($Distro)")
+    return [regex]::Replace($Text, "(?ms)^$b.*?^$e[ \t]*\r?\n?", '')
+}
+function Set-HostsBlock([string] $Text, [string[]] $Lines, [string] $Distro) {
+    $t = Remove-HostsBlock $Text $Distro
+    if ($t.Length -gt 0 -and -not $t.EndsWith("`n")) { $t += "`r`n" }
+    return ($t + "# BEGIN devMS ($Distro)`r`n" + ($Lines -join "`r`n") + "`r`n# END devMS ($Distro)`r`n")
+}
+# The data lines of client/hosts.txt (comments and blanks dropped).
+function Get-HostsDataLines([string[]] $Lines) { return @($Lines | ForEach-Object { $_.TrimEnd("`r") } | Where-Object { $_ -and $_ -notmatch '^\s*#' }) }
 
 # The boot script written to %ProgramData%\devms. Plain text, no dependency on this file.
 function Get-BootScriptText {
@@ -440,6 +532,20 @@ function New-StagingDir([string] $Source, [string] $ConfPath) {
     return $stage
 }
 
+# The bundled Ubuntu 24.04 rootfs, verified against its .sha256 file (and the SHA256 in MANIFEST.txt when listed there).
+function Get-BundleRootfs([string] $Bundle, [string] $Arch) {
+    $a = if ($Arch -match 'ARM') { 'arm64' } else { 'amd64' }
+    $f = @(Get-ChildItem (Join-Path $Bundle 'windows') -Filter "ubuntu-24.04*-wsl-$a.wsl" | Select-Object -First 1)
+    if ($f.Count -eq 0) { throw "no ubuntu-24.04 WSL root filesystem for $a in $Bundle\windows" }
+    $want = ((Get-Content "$($f[0].FullName).sha256" -TotalCount 1) -split '\s+')[0].ToLower()
+    $got = (Get-FileHash -Algorithm SHA256 -Path $f[0].FullName).Hash.ToLower()
+    if ($got -ne $want) { throw "checksum mismatch for $($f[0].Name) (got $got, expected $want): the bundle is damaged" }
+    $manifest = @(Get-Content (Join-Path $Bundle 'MANIFEST.txt') | Where-Object { $_ -match ('^' + $got + '\s+') })
+    if ($manifest.Count -eq 0) { Write-Warn "$($f[0].Name) is not listed in MANIFEST.txt with this checksum" }
+    Write-Ok 'bundled root filesystem verified (SHA256)'
+    return $f[0].FullName
+}
+
 function Import-DevmsDistro([string] $Dir, [string] $Rootfs, [string] $Arch) {
     New-Item -ItemType Directory -Force -Path $Dir | Out-Null
     $downloaded = -not $Rootfs
@@ -524,7 +630,7 @@ function Register-BootTask([int[]] $Ports) {
     }
 }
 
-function Invoke-WindowsPreflight([hashtable] $Conf, [int[]] $Ports) {
+function Invoke-WindowsPreflight([hashtable] $Conf, [int[]] $Ports, [string] $Network = 'internet') {
     Write-Step 'Windows preflight checks'
     function Fail([string] $m) { if ($SkipChecks) { Write-Warn "$m (ignored: -SkipChecks)" } else { Write-Fail $m; $script:PfFails++ } }
     $script:PfFails = 0
@@ -547,7 +653,8 @@ function Invoke-WindowsPreflight([hashtable] $Conf, [int[]] $Ports) {
     $holders = @($holders | Where-Object { $relayed -notcontains $_ })
     foreach ($h in $holders) { Fail "Windows port $($h.Port) is used by $($h.Process) (pid $($h.Pid)). Docker Desktop or IIS must release it (or change DEVMS_HTTP_PORT / DEVMS_HTTPS_PORT)" }
     if (-not $holders -and -not $relayed) { Write-Ok "Windows ports $($Ports -join ', ') are free" }
-    if ($Conf['DEVMS_DOMAIN'] -ne 'test') { Test-WindowsDns $Conf }
+    # Public-DNS and public-address checks only where they make sense: never in LAN/offline mode (no network call there).
+    if ($Network -eq 'internet' -and $Conf['DEVMS_DOMAIN'] -ne 'test') { Test-WindowsDns $Conf }
     if ($script:PfFails -gt 0 -and -not $script:IsDry) { throw "$($script:PfFails) preflight check(s) failed (fix them, or re-run with -SkipChecks at your own risk)" }
 }
 
@@ -564,14 +671,74 @@ function Test-WindowsDns([hashtable] $Conf) {
     }
 }
 
+# The offline bundle folder: -Offline <folder|.tar>, or detected next to this script (the bundle root holding MANIFEST.txt,
+# or an offline\ folder). A .tar is extracted with tar.exe into a temp folder (removed at the end). Returns $null when online.
+function Resolve-OfflineBundle {
+    $src = $Offline
+    if (-not $src -or $src -eq 'auto') {
+        foreach ($d in @((Join-Path $PSScriptRoot 'offline'), (Join-Path $PSScriptRoot '..'))) {
+            if (Test-Path (Join-Path $d 'MANIFEST.txt')) { $src = (Resolve-Path $d).Path; break }
+        }
+        if ($Offline -eq 'auto' -and (-not $src -or $src -eq 'auto')) { throw '-Offline: no offline bundle found next to the script (expected offline\ or the bundle root holding MANIFEST.txt)' }
+        if (-not $src -or $src -eq 'auto') { return $null }
+    }
+    if (-not (Test-Path $src)) { throw "offline bundle not found: $src" }
+    $item = Get-Item $src
+    if ($item.PSIsContainer) {
+        if (-not (Test-Path (Join-Path $item.FullName 'MANIFEST.txt'))) {
+            $inner = @(Get-ChildItem $item.FullName -Directory | Where-Object { Test-Path (Join-Path $_.FullName 'MANIFEST.txt') })
+            if ($inner.Count -eq 1) { return $inner[0].FullName }
+        }
+        return $item.FullName
+    }
+    if ($script:IsDry) { Write-Info "[dry-run] $src is a .tar: it would be extracted with tar.exe first"; return $null }
+    $tmp = Join-Path ([IO.Path]::GetTempPath()) ('devms-offline-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
+    New-Item -ItemType Directory -Force -Path $tmp | Out-Null
+    $script:OfflineTmp = $tmp
+    Write-Info "extracting $src to $tmp (removed when the install ends)"
+    & tar.exe -xf $item.FullName -C $tmp
+    if ($LASTEXITCODE -ne 0) { throw "tar.exe could not extract ${src}" }
+    $root = @(Get-ChildItem $tmp -Recurse -Filter MANIFEST.txt | Sort-Object { $_.FullName.Length } | Select-Object -First 1)
+    if ($root.Count -eq 0) { throw "no MANIFEST.txt in ${src}: not a devMS offline bundle" }
+    return $root[0].DirectoryName
+}
+
+# Copy the LAN client files out of the distro, then (only when asked) hosts entries and CA trust on THIS machine.
+function Install-LanClientSide([hashtable] $Conf) {
+    $dest = Join-Path (Join-Path $env:ProgramData 'devms') "$($script:Distro)-client"
+    New-Item -ItemType Directory -Force -Path $dest | Out-Null
+    Copy-Item -Recurse -Force "\\wsl.localhost\$($script:Distro)\opt\devms\client\*" $dest
+    Write-Ok "client files for the other computers: $dest (ca.crt, hosts.txt, trust-ca-windows.ps1, trust-ca-linux.sh, README-clients.txt)"
+    $hostsLines = Get-HostsDataLines (Get-Content (Join-Path $dest 'hosts.txt'))
+    if ($AddHostsEntries) {
+        $hostsFile = Join-Path $env:SystemRoot 'System32\drivers\etc\hosts'
+        $text = ''
+        if (Test-Path $hostsFile) { $text = Get-Content $hostsFile -Raw }
+        [IO.File]::WriteAllText($hostsFile, (Set-HostsBlock $text $hostsLines $script:Distro))
+        Write-Ok "hosts file of this machine updated: $($hostsLines -join ' / ')"
+    } else { Write-Info "this machine's hosts file was NOT changed. Re-run with -AddHostsEntries, or add this line yourself:"; foreach ($l in $hostsLines) { Write-Info "  $l" } }
+    if ($TrustCA) {
+        Import-Certificate -FilePath (Join-Path $dest 'ca.crt') -CertStoreLocation Cert:\LocalMachine\Root | Out-Null
+        Write-Ok 'devMS certificate authority imported into this machine''s Trusted Root store (Chrome, Edge; Firefox has its own store)'
+    } else { Write-Info "the devMS CA was NOT trusted on this machine. Re-run with -TrustCA, or: certutil -addstore -f Root `"$(Join-Path $dest 'ca.crt')`"" }
+    Write-Info 'Other computers: copy that folder and run trust-ca-windows.ps1 [-AddHosts] (Windows) or trust-ca-linux.sh [--add-hosts] (Linux, macOS) there.'
+}
+
 function Invoke-Install {
     Write-Step "devMS $script:DevmsPsVersion for Windows"
     $confPath = $Config
     if (-not $confPath) { foreach ($c in @((Join-Path (Get-Location) 'devms.conf'), (Join-Path $PSScriptRoot 'devms.conf'))) { if (Test-Path $c) { $confPath = $c; break } } }
     if (-not $confPath -or -not (Test-Path $confPath)) { throw 'no devms.conf found: copy devms.conf.example to devms.conf, fill the 4 required keys, or pass -Config <file>' }
+    $bundle = Resolve-OfflineBundle
+    $isOffline = [bool]$bundle
     $parsed = Read-DevmsConf (Get-Content -Path $confPath) $confPath
-    $errs = @($parsed.Errors) + @(Test-DevmsConf $parsed.Values)
+    $errs = @($parsed.Errors) + @(Test-DevmsConf $parsed.Values $isOffline)
+    $network = Get-EffectiveNetwork $parsed.Values $isOffline
+    if ($network -eq 'lan' -and $parsed.Values['DEVMS_LAN_DNS'] -eq 'dnsmasq') {
+        $errs += 'DEVMS_LAN_DNS=dnsmasq is not supported on Windows: WSL2 port forwarding (netsh portproxy) is TCP only and DNS needs UDP 53. Use DEVMS_LAN_DNS=hosts, or run devms.sh on a Linux server'
+    }
     if ($errs.Count -gt 0) { foreach ($e in $errs) { Write-Fail $e }; exit 2 }
+    foreach ($w in (Get-DevmsConfWarnings $parsed.Values $isOffline)) { Write-Warn $w }
     if (-not (Test-DistroName $script:Distro)) { throw "invalid -DistroName '$($script:Distro)'" }
     Write-Ok "configuration is valid ($confPath)"
     $conf = $parsed.Values
@@ -587,8 +754,15 @@ function Invoke-Install {
         Write-Info 'Windows 11 22H2+ detected: mirrored networking is recommended (re-run with -ConfigureWslNetworking to set it in .wslconfig; it affects all your WSL distros). Using port forwarding for now.'
     }
     Write-Step 'Plan'
-    foreach ($p in (Get-DevmsPlan $conf $script:Distro $exists $mode $mirrored ([bool]$Images) ([bool]$ConfigureWslNetworking))) { Write-Info "- $p" }
-    Invoke-WindowsPreflight $conf $ports
+    foreach ($p in (Get-DevmsPlan $conf $script:Distro $exists $mode $mirrored ([bool]$Images) ([bool]$ConfigureWslNetworking) $isOffline ([bool]$AddHostsEntries) ([bool]$TrustCA))) { Write-Info "- $p" }
+    if ($isOffline) {
+        Write-Step 'Offline bundle'
+        $problems = @(Get-OfflineBundleProblems $bundle $f.Arch (-not $exists -and -not $RootfsPath))
+        foreach ($pr in $problems) { Write-Fail "the offline bundle lacks $pr" }
+        if ($problems.Count -gt 0) { if ($script:IsDry) { Write-Warn 'a real run would stop here' } else { throw 'the offline bundle is incomplete' } }
+        else { Write-Ok "bundle: $bundle (no network access will be used)" }
+    } elseif ($network -eq 'lan') { Write-Info 'LAN mode: certificates come from devMS''s own CA, no Let''s Encrypt, no public DNS' }
+    Invoke-WindowsPreflight $conf $ports $network
     if ($script:IsDry) { Write-Info ''; Write-Info 'dry run finished: nothing was changed'; return }
 
     Write-Step 'WSL2'
@@ -597,13 +771,18 @@ function Invoke-Install {
         exit 3
     }
     & wsl.exe --status 2>&1 | Out-Null
+    if ($LASTEXITCODE -ne 0 -and $isOffline) {
+        throw 'WSL is not installed or not ready and offline mode cannot download it. Install the WSL package first (wsl --install --no-distribution while online, or the WSL .msi from github.com/microsoft/WSL/releases copied here), then re-run.'
+    }
     if ($LASTEXITCODE -ne 0) {
         Write-Info 'installing/updating the WSL package'
         & wsl.exe --update 2>&1 | Out-Null
         if ($LASTEXITCODE -ne 0) { & wsl.exe --update --web-download 2>&1 | Out-Null }
     }
     if (-not $exists) {
-        Import-DevmsDistro $script:InstallPath $RootfsPath $f.Arch
+        $rootfs = $RootfsPath
+        if ($isOffline -and -not $rootfs) { $rootfs = Get-BundleRootfs $bundle $f.Arch }
+        Import-DevmsDistro $script:InstallPath $rootfs $f.Arch
         Write-Ok "distro '$($script:Distro)' imported into $($script:InstallPath)"
     } else { Write-Ok "distro '$($script:Distro)' already exists" }
     Set-DistroConfig
@@ -624,11 +803,17 @@ function Invoke-Install {
     Write-Step 'Running devms.sh inside the distro'
     $envs = 'DEVMS_ASSUME_DNS=1'
     if ($conf['DEVMS_DOMAIN'] -eq 'test' -and -not $conf['DEVMS_TEST_IP']) { $envs += " DEVMS_TEST_IP=$(Get-HostLanIp)" }
+    # LAN mode: the clients reach the Windows machine, not the distro (whose address is private to WSL and changes).
+    if ($network -eq 'lan' -and -not $conf['DEVMS_LAN_IP']) { $envs += " DEVMS_LAN_IP=$(Get-HostLanIp)" }
     $flags = '--config devms.conf'
     if ($Images) {
         if (-not (Test-Path $Images)) { throw "image archive not found: $Images" }
         $wslPath = (& wsl.exe -d $script:Distro -u root --exec wslpath -a (Resolve-Path $Images).Path)
         $flags += " --images '$wslPath'"
+    }
+    if ($isOffline) {
+        $wslBundle = (& wsl.exe -d $script:Distro -u root --exec wslpath -a (Resolve-Path $bundle).Path)
+        $flags += " --offline '$wslBundle'"
     }
     if ($Yes) { $flags += ' --yes' }
     if ($SkipChecks) { $flags += ' --skip-checks' }
@@ -638,6 +823,7 @@ function Invoke-Install {
     Write-Step 'Windows networking, firewall and autostart'
     Set-WindowsNetworking $ports $mirrored
     Register-BootTask $ports
+    if ($network -eq 'lan') { Install-LanClientSide $conf }
     if ($conf['DEVMS_DOMAIN'] -eq 'test') {
         $dest = Join-Path $env:ProgramData 'devms'
         New-Item -ItemType Directory -Force -Path $dest | Out-Null
@@ -649,6 +835,7 @@ function Invoke-Install {
         Write-Host '    Other computers: copy that file and import it as a trusted root authority.'
     }
     Write-Host ''
+    if ($script:OfflineTmp) { Remove-Item -Recurse -Force $script:OfflineTmp -ErrorAction SilentlyContinue }
     Write-Ok 'devMS is installed. Manage it with:  .\devms.ps1 status | logs | stop | start | backup | upgrade | uninstall'
 }
 
@@ -687,11 +874,16 @@ function Invoke-Uninstall {
     }
     $rule = Get-FirewallRuleName $script:Distro
     Do-Step "remove firewall rule '$rule'" { Get-NetFirewallRule -DisplayName $rule -ErrorAction SilentlyContinue | Remove-NetFirewallRule }
+    $hostsFile = Join-Path $env:SystemRoot 'System32\drivers\etc\hosts'
+    if ((Test-Path $hostsFile) -and ((Get-Content $hostsFile -Raw) -like "*# BEGIN devMS ($($script:Distro))*")) {
+        Do-Step "remove the devMS block of the hosts file ($hostsFile)" { [IO.File]::WriteAllText($hostsFile, (Remove-HostsBlock (Get-Content $hostsFile -Raw) $script:Distro)) }
+    }
     if ($Purge) {
         if ($exists) { Do-Step "wsl --unregister $($script:Distro) (only this distro)" { & wsl.exe --unregister $script:Distro | Out-Null } }
         Do-Step "remove $basePath and $dataDir\$($script:Distro)-ca.crt" {
             if (Test-Path $basePath) { Remove-Item -Recurse -Force $basePath -ErrorAction SilentlyContinue }
             Remove-Item -Force (Join-Path $dataDir "$($script:Distro)-ca.crt") -ErrorAction SilentlyContinue
+            Remove-Item -Recurse -Force (Join-Path $dataDir "$($script:Distro)-client") -ErrorAction SilentlyContinue
             if ((Test-Path $dataDir) -and -not (Get-ChildItem -Force $dataDir)) { Remove-Item -Force $dataDir }
         }
     }
@@ -705,6 +897,12 @@ function Invoke-Passthrough([string] $Cmd) {
     if ($Yes) { $parts += '--yes' }
     if ($NoBackup) { $parts += '--no-backup' }
     if ($DryRun) { $parts += '--dry-run' }
+    if ($Cmd -eq 'upgrade' -and $Offline) {
+        # upgrade -Offline <newer bundle>: the bundle must be a folder (extract a .tar first with tar.exe)
+        if (-not (Test-Path $Offline -PathType Container)) { throw "-Offline for upgrade must be an extracted bundle folder: $Offline" }
+        $parts += '--offline'
+        $parts += (& wsl.exe -d $script:Distro -u root --exec wslpath -a (Resolve-Path $Offline).Path)
+    }
     if ($Cmd -eq 'restore' -and $Rest.Count -gt 0 -and (Test-Path $Rest[0])) {
         $parts[1] = (& wsl.exe -d $script:Distro -u root --exec wslpath -a (Resolve-Path $Rest[0]).Path)
     }
@@ -721,6 +919,7 @@ Usage: .\devms.ps1 <command> [options]      (elevated PowerShell)
 
 Commands:
   install [-Images FILE]   install or repair (idempotent); reads .\devms.conf (-Config FILE)
+  install -Offline BUNDLE  fully offline (no download of any kind): rootfs, Docker, images from the bundle; LAN mode
   status | logs [service] | start | stop
   upgrade [version]        backup, pull (or load -Images), migrate, restart
   backup | restore <file>  backups live inside the distro under <data>/backups
@@ -729,12 +928,14 @@ Commands:
   version | help
 
 Options: -DistroName devms  -Yes  -DryRun  -SkipChecks  -NoBackup  -Purge  -ConfigureWslNetworking  -RootfsPath FILE  -InstallDir DIR
+         -Offline BUNDLE  -AddHostsEntries  -TrustCA     (LAN/offline: only these two switches touch this machine's hosts file / certificate store)
 "@
 }
 
 function Main {
     $script:Distro = $DistroName
     $script:IsDry = [bool]$DryRun
+    $script:OfflineTmp = $null
     if (-not (Test-DistroName $script:Distro)) { Write-Fail "invalid -DistroName '$DistroName'"; exit 2 }
     $script:InstallPath = $InstallDir
     if (-not $script:InstallPath) { $script:InstallPath = Join-Path $env:ProgramData "devms\$($script:Distro)" }
