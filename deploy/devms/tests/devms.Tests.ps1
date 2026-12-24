@@ -156,3 +156,100 @@ Describe 'devms.ps1 dry run (separate process, nothing changes)' {
         Assert-Match $out 'DEVMS_ADMIN_EMAIL is required'
     }
 }
+
+Describe 'LAN mode and offline install' {
+    function New-LanConf([string[]] $Extra = @()) {
+        (Read-DevmsConf (@('DEVMS_DOMAIN=dms.internal', 'DEVMS_ADMIN_EMAIL=a@b.co', 'DEVMS_COMPANY=X', 'DEVMS_COMPANY_SLUG=xx') + $Extra)).Values
+    }
+    It 'accepts a private name in LAN mode and defaults the new keys' {
+        $c = New-LanConf @('DEVMS_NETWORK=lan')
+        Assert-Equal @(Test-DevmsConf $c).Count 0
+        Assert-Equal $c['DEVMS_LAN_DNS'] 'hosts'
+        Assert-Equal (Get-EffectiveNetwork $c $false) 'lan'
+    }
+    It 'default network is internet, offline implies lan unless set' {
+        $c = New-LanConf
+        Assert-Equal (Get-EffectiveNetwork $c $false) 'internet'
+        Assert-Equal (Get-EffectiveNetwork $c $true) 'lan'
+        $c['DEVMS_NETWORK'] = 'internet'
+        Assert-Equal (Get-EffectiveNetwork $c $true) 'internet'
+    }
+    It 'rejects .local and DEVMS_DOMAIN=test in LAN mode, warns on public suffixes' {
+        $m = (Test-DevmsConf (New-LanConf @('DEVMS_NETWORK=lan', 'DEVMS_DOMAIN=dms.local'))) -join ' | '
+        Assert-Match $m 'mDNS'
+        $m = (Test-DevmsConf (New-LanConf @('DEVMS_DOMAIN=test')) $true) -join ' | '
+        Assert-Match $m 'needs public DNS'
+        $c = New-LanConf @('DEVMS_NETWORK=lan', 'DEVMS_DOMAIN=dms.example.com')
+        Assert-Equal @(Test-DevmsConf $c).Count 0
+        Assert-Match ((Get-DevmsConfWarnings $c) -join ' ') 'public suffix'
+        Assert-Equal @(Get-DevmsConfWarnings (New-LanConf @('DEVMS_NETWORK=lan'))).Count 0
+    }
+    It 'validates the new keys' {
+        $m = (Test-DevmsConf (New-LanConf @('DEVMS_NETWORK=mesh', 'DEVMS_LAN_DNS=bind', 'DEVMS_LAN_IP=300.1.1.1'))) -join ' | '
+        Assert-Match $m "DEVMS_NETWORK='mesh'"; Assert-Match $m "DEVMS_LAN_DNS='bind'"; Assert-Match $m "DEVMS_LAN_IP='300.1.1.1'"
+    }
+    It 'full offline plan: bundled rootfs, --offline, no download, hosts and CA only with the switches' {
+        $c = New-LanConf
+        $p = (Get-DevmsPlan $c 'devms' $false 'nat' $false $false $false $true $false $false) -join "`n"
+        Assert-Match $p 'offline bundle'; Assert-Match $p '--offline'; Assert-Match $p 'no network'
+        Assert-True ($p -notlike '*Download the official*') 'an offline plan must not download anything'
+        Assert-True ($p -notlike '*wsl --update*'); Assert-True ($p -notlike '*wsl --shutdown*')
+        Assert-True ($p -notlike '*hosts file*') 'hosts file untouched without -AddHostsEntries'
+        Assert-True ($p -notlike '*Trusted Root*') 'CA store untouched without -TrustCA'
+        $p = (Get-DevmsPlan $c 'devms' $false 'nat' $false $false $false $true $true $true) -join "`n"
+        Assert-Match $p 'hosts file'; Assert-Match $p 'Trusted Root'
+    }
+    It 'online plan is unchanged and still downloads the rootfs' {
+        $c = (Read-DevmsConf @('DEVMS_DOMAIN=dms.example.com', 'DEVMS_ADMIN_EMAIL=a@b.co', 'DEVMS_COMPANY=X', 'DEVMS_COMPANY_SLUG=xx')).Values
+        Assert-Match ((Get-DevmsPlan $c 'devms' $false 'nat' $false $false) -join "`n") 'Download the official Ubuntu'
+    }
+    It 'hosts block is replaced, not duplicated, and removable' {
+        $orig = "127.0.0.1 localhost`r`n"
+        $a = Set-HostsBlock $orig @('192.168.1.20 acme.dms.internal') 'devms'
+        $b = Set-HostsBlock $a @('192.168.1.21 acme.dms.internal') 'devms'
+        Assert-Equal ([regex]::Matches($b, 'BEGIN devMS').Count) 1
+        Assert-Match $b '192.168.1.21'; Assert-True ($b -notlike '*192.168.1.20*')
+        Assert-Match $b '127.0.0.1 localhost'
+        Assert-Equal (Remove-HostsBlock $b 'devms') $orig
+        Assert-Match (Set-HostsBlock $b @('10.0.0.1 x') 'other') 'BEGIN devMS (other)'
+    }
+    It 'reads the data lines of hosts.txt' {
+        $l = Get-HostsDataLines @('# comment', '', '192.168.1.20 acme.dms.internal auth.dms.internal platform.dms.internal s3.dms.internal')
+        Assert-Equal @($l).Count 1
+    }
+    It 'checks the bundle folder and the manifest' {
+        $d = Join-Path ([IO.Path]::GetTempPath()) ('devms-bundle-' + [guid]::NewGuid().ToString('N'))
+        New-Item -ItemType Directory -Path "$d\images", "$d\windows" | Out-Null
+        try {
+            Assert-Equal @(Get-OfflineBundleProblems $d 'AMD64').Count 3
+            Set-Content "$d\MANIFEST.txt" @('devms-offline-bundle: 1', 'devms-version: 1.2.3', 'arch: amd64')
+            Set-Content "$d\images\devms-images.tar" 'x'
+            Set-Content "$d\windows\ubuntu-24.04.5-wsl-amd64.wsl" 'x'
+            Assert-Match ((Get-OfflineBundleProblems $d 'AMD64') -join ' ') '.sha256'
+            Set-Content "$d\windows\ubuntu-24.04.5-wsl-amd64.wsl.sha256" 'abc  x'
+            Assert-Equal @(Get-OfflineBundleProblems $d 'AMD64').Count 0
+            Assert-Match ((Get-OfflineBundleProblems $d 'ARM64') -join ' ') 'arm64'
+            Assert-Equal (Get-ManifestValue (Get-Content "$d\MANIFEST.txt") 'devms-version') '1.2.3'
+        } finally { Remove-Item -Recurse -Force $d }
+    }
+    It 'refuses DEVMS_LAN_DNS=dnsmasq on Windows and never runs a DNS lookup in LAN mode (separate process dry run)' {
+        $tmp = Join-Path ([IO.Path]::GetTempPath()) ('devms-pester-' + [guid]::NewGuid().ToString('N'))
+        New-Item -ItemType Directory -Path "$tmp\images", "$tmp\windows" | Out-Null
+        Set-Content "$tmp\MANIFEST.txt" @('devms-offline-bundle: 1', 'devms-version: 1.2.3', 'arch: amd64')
+        Set-Content "$tmp\images\devms-images.tar" 'x'
+        Set-Content "$tmp\windows\ubuntu-24.04.5-wsl-amd64.wsl" 'x'
+        Set-Content "$tmp\windows\ubuntu-24.04.5-wsl-amd64.wsl.sha256" 'abc  x'
+        $ps1 = Join-Path $here '..\devms.ps1'
+        try {
+            Set-Content "$tmp\a.conf" @('DEVMS_DOMAIN=dms.internal', 'DEVMS_ADMIN_EMAIL=a@b.co', 'DEVMS_COMPANY=Acme', 'DEVMS_COMPANY_SLUG=acme', 'DEVMS_LAN_DNS=dnsmasq')
+            $out = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $ps1 install -Config "$tmp\a.conf" -Offline $tmp -DryRun -SkipChecks 2>&1 | Out-String
+            Assert-Equal $LASTEXITCODE 2; Assert-Match $out 'not supported on Windows'
+            Set-Content "$tmp\b.conf" @('DEVMS_DOMAIN=dms.internal', 'DEVMS_ADMIN_EMAIL=a@b.co', 'DEVMS_COMPANY=Acme', 'DEVMS_COMPANY_SLUG=acme')
+            $out = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $ps1 install -Config "$tmp\b.conf" -Offline $tmp -DryRun -SkipChecks 2>&1 | Out-String
+            Assert-Equal $LASTEXITCODE 0
+            Assert-Match $out 'offline bundle'; Assert-Match $out 'no network access will be used'; Assert-Match $out 'dry run finished'
+            Assert-True ($out -notlike '*DNS:*') 'no DNS/public-address check in LAN mode'
+            Assert-True ($out -notlike '*downloading*')
+        } finally { Remove-Item -Recurse -Force $tmp }
+    }
+}

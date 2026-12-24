@@ -27,7 +27,7 @@ At the end it prints the company URL and the admin's **one-time password** (show
 choose a new password at first sign-in. Everything else (database passwords, Keycloak admin, session keys, platform operator)
 is generated randomly into `/opt/devms/secrets.env` (root only). There are no default passwords anywhere.
 
-Offline or private-registry installs:
+Images-only offline or private-registry installs (Docker must be installable, see "Offline install" for a server with no internet at all):
 
 ```bash
 node tools/devms/save-images.mjs --version 1.0.0          # on a machine with Docker + the repository
@@ -88,6 +88,74 @@ changes at every WSL restart, while Windows forwards localhost ports into WSL, s
 `DEVMS_TEST_IP` to the Windows LAN IP and add port forwarding yourself for LAN access, and keep the distro running (WSL stops
 an idle distro; `devms.ps1` installs a scheduled task for that).
 
+## Offline install
+
+For a server with **no internet at all**: no Docker apt repository, no image pulls, no Let's Encrypt, no public DNS, no
+public-IP lookup. Everything comes from one bundle built on a connected machine (with Docker, Node and this repository):
+
+```bash
+node tools/devms/save-images.mjs --offline --version 1.0.0 [--arch amd64] [--with-clamav-db] [--keep-dir] [--no-build]
+#   -> .tmp/devms/devms-offline-1.0.0.tar
+```
+
+| In the bundle | What it is for |
+|---|---|
+| `MANIFEST.txt` | versions (`devms-version`, `arch`, Docker packages per OS) and the SHA256 of every file (its hash lines are `sha256sum -c` compatible) |
+| `images/devms-images.tar` | the application images and the pinned third-party images (including dnsmasq) |
+| `devms/` | `devms.sh`, `devms.ps1`, `compose.yml`, templates, the Keycloak theme and MinIO bootstrap files |
+| `debs/ubuntu-24.04-<arch>/`, `debs/debian-12-<arch>/` | Docker Engine, compose plugin, containerd, buildx **and all their dependencies**, plus openssl, curl, ca-certificates, gnupg (fetched with `apt-get install` in throwaway `ubuntu:24.04` / `debian:12` containers: `tools/devms/fetch-debs.sh`) |
+| `windows/ubuntu-24.04.N-wsl-<arch>.wsl` + `.sha256` | the WSL root filesystem for `devms.ps1` |
+| `clamav-db/` | optional (`--with-clamav-db`): a ClamAV signature snapshot |
+
+Linux (copy the `.tar` to the server, any medium):
+
+```bash
+tar xf devms-offline-1.0.0.tar && cd devms-offline-1.0.0/devms
+cp devms.conf.example devms.conf && $EDITOR devms.conf      # DEVMS_DOMAIN=dms.internal (a private name, see LAN mode)
+sudo bash devms.sh install --dry-run --offline ..           # the plan: no network action at all
+sudo bash devms.sh install --offline ..                     # or just `install`: the bundle root next to devms/ (or ./offline/) is detected
+sudo devms upgrade --offline /path/to/devms-offline-1.0.1   # later: backup, load the newer images, migrate (run it from the new bundle's devms/)
+```
+
+`--offline` takes a bundle folder or the `.tar` itself (extracted to `/var/tmp`, removed at the end). The installer installs Docker
+from the bundled `.deb` files (`apt-get install --no-download`, no sources needed), loads the images from the bundle, never pulls and
+never calls the network. If the bundle lacks something for this OS or architecture the install stops before changing anything and
+names the missing piece (for example `debs/debian-12-amd64/docker-ce_*.deb`). Offline implies `DEVMS_NETWORK=lan` unless you set it.
+With `DEVMS_VERSION=latest` the bundle's own version is installed.
+
+Windows: extract the `.tar` (`tar -xf`), then from an elevated PowerShell `.\devms\devms.ps1 install -Offline <bundle folder>` (also
+detected when the bundle root is the parent of `devms\`). The root filesystem is taken from the bundle and verified by SHA256,
+`wsl --update` is not run, nothing is downloaded (`-DryRun` shows it). WSL itself must already be installed (a missing WSL cannot
+be downloaded offline). `upgrade -Offline <extracted newer bundle>` works the same way.
+
+**ClamAV offline**: with `DEVMS_CLAMAV=on` the bundled snapshot is copied to `<data>/clamav` and freshclam updates are switched off
+(`CLAMAV_NO_FRESHCLAMD`). Without a snapshot an explicit `DEVMS_CLAMAV=on` is refused with the way out (`--with-clamav-db`, or
+`DEVMS_CLAMAV=off`), and `auto` falls back to off with a warning. Signatures age: rebuild the bundle and `upgrade --offline` to refresh them.
+
+## LAN mode
+
+`DEVMS_NETWORK=lan` is for a private network with no public DNS and no Let's Encrypt (implied by an offline install):
+
+* `DEVMS_DOMAIN` is a private name, recommended **`dms.internal`** (the IETF-reserved `.internal`; `.lan`, `.home.arpa`, `.corp`... also work).
+  **`.local` is rejected** (mDNS: Bonjour/Avahi answer it and break resolution). A public suffix (`.com`...) only warns, and `test` is
+  refused (it needs nip.io, i.e. public DNS).
+* Certificates come from the script's own CA and a wildcard `*.dms.internal` certificate (the test-mode code): the clients must trust `ca.crt`.
+* `DEVMS_LAN_IP` is the address the clients use (default: the primary private IPv4, printed). On Windows it is the host's LAN address.
+* `DEVMS_LAN_DNS` chooses how clients resolve the four names (company, `auth`, `platform`, `s3`):
+  * `hosts` (default): the install prints the exact line and writes it to `/opt/devms/client/hosts.txt`:
+    `192.168.1.20 acme.dms.internal auth.dms.internal platform.dms.internal s3.dms.internal`
+    for `C:\Windows\System32\drivers\etc\hosts` (Windows) or `/etc/hosts` (Linux/macOS). A hosts file has no wildcard, hence four names.
+  * `dnsmasq`: a small container (`dockurr/dnsmasq`, pinned) answers `*.dms.internal` with the LAN address, **bound to that address on port 53 only**
+    (Ubuntu's systemd-resolved keeps `127.0.0.53:53` and is not touched; preflight fails if something else holds port 53 on that address). Point
+    the clients, or the router's DHCP, at the server's address; other names are forwarded to the server's own resolvers. Linux only: WSL2
+    port forwarding is TCP only, so `devms.ps1` refuses `dnsmasq`.
+
+Client setup: copy `/opt/devms/client/` (Windows: `%ProgramData%\devms\devms-client\`) to every PC and run, as administrator/root,
+`trust-ca-windows.ps1 [-AddHosts]` or `sudo ./trust-ca-linux.sh [--add-hosts]` (imports `ca.crt` into the system root store, and adds the
+hosts line on request). macOS: `sudo security add-trusted-cert ...`; Firefox has its own store (Import `ca.crt`); `README-clients.txt`
+repeats all of this with the server's real values. `devms.ps1` touches the Windows server's own hosts file only with
+`-AddHostsEntries` and its certificate store only with `-TrustCA` (never by default; `uninstall` removes its hosts block).
+
 ## Commands
 
 ```
@@ -98,7 +166,7 @@ devms backup | restore <file>
 devms platform on|off
 devms uninstall [--purge]  keeps your data unless --purge
 devms version | help
-Options: --yes  --dry-run  --skip-checks  --no-backup  --config FILE  --images FILE
+Options: --yes  --dry-run  --skip-checks  --no-backup  --config FILE  --images FILE  --offline [BUNDLE]
 ```
 
 `install` is idempotent: re-running it repairs, applies a changed `devms.conf`, and upgrades if `DEVMS_VERSION` changed.
@@ -110,7 +178,8 @@ The install log is `/opt/devms/logs/install-<timestamp>.log`.
 Required: `DEVMS_DOMAIN`, `DEVMS_ADMIN_EMAIL`, `DEVMS_COMPANY`, `DEVMS_COMPANY_SLUG`. Optional (defaults):
 `DEVMS_VERSION=latest`, `DEVMS_DATA_DIR=/opt/devms/data`, `DEVMS_LANG=en` (en|fr|ar), `DEVMS_SMTP_URL=` (empty: e-mail off),
 `DEVMS_OCR_ARABIC=on`, `DEVMS_BACKUP=on`, `DEVMS_CLAMAV=auto` (on from 16 GB RAM), `DEVMS_IMAP=off`, `DEVMS_HTTP_PORT=80`,
-`DEVMS_HTTPS_PORT=443`, `DEVMS_REGISTRY=ghcr.io/badrey77`, `DEVMS_REGISTRY_TOKEN=`, `DEVMS_TEST_IP=`. Every key is validated and
+`DEVMS_HTTPS_PORT=443`, `DEVMS_REGISTRY=ghcr.io/badrey77`, `DEVMS_REGISTRY_TOKEN=`, `DEVMS_TEST_IP=`, `DEVMS_NETWORK=internet` (internet|lan), `DEVMS_LAN_DNS=hosts`
+(hosts|dnsmasq), `DEVMS_LAN_IP=`. Every key is validated and
 errors name the key and the rule. The file is parsed, never executed; environment variables of the same names override it.
 
 Without ClamAV (`DEVMS_CLAMAV=off`, or `auto` below 16 GB RAM) uploads are **not scanned for malware**: they are still hashed and
@@ -213,5 +282,6 @@ server, arm64.
 * Bootstrap CLI in the API image: `node dist/cli/devms-bootstrap.js --slug S --name N --admin-email E --lang en` (idempotent; creates
   the `platform` realm with its operator when `DEVMS_OPERATOR_PASSWORD` is set, the tenant, its Keycloak realm and the first admin with a
   temporary password; prints `KEY=value` lines).
-* Tests: `bash deploy/devms/tests/run.sh` (config/rendering, no Docker), shellcheck on `devms.sh`, Pester on `devms.ps1`
+* Offline bundle: `node tools/devms/save-images.mjs --offline` (see "Offline install"); `tools/devms/fetch-debs.sh` runs inside the throwaway OS containers.
+* Tests: `bash deploy/devms/tests/run.sh` (config/rendering, offline plan with network shims, no Docker), shellcheck on `devms.sh`, Pester on `devms.ps1`
   (`Invoke-Pester deploy\devms\tests`), `node --test tools/devms`.

@@ -35,6 +35,30 @@ obtenus automatiquement.
 **Mode test** : `DEVMS_DOMAIN=test` utilise des noms `acme.192-168-1-20.nip.io` sans DNS, avec une autorité de certification
 locale générée par le script (à faire approuver par les navigateurs : le script affiche les commandes).
 
+## Installation entièrement hors ligne et mode LAN
+
+Pour un serveur **sans Internet** (ni Docker, ni apt, ni Let's Encrypt, ni DNS public) : sur une machine connectée,
+`node tools/devms/save-images.mjs --offline --version 1.0.0 [--with-clamav-db]` produit **un seul fichier**
+`devms-offline-1.0.0.tar` (images, scripts, paquets `.deb` de Docker Engine pour Ubuntu 24.04 et Debian 12, système de base
+Ubuntu pour WSL, `MANIFEST.txt` avec les SHA256 ; `--with-clamav-db` ajoute une copie de la base de signatures ClamAV).
+
+* Linux : `tar xf devms-offline-1.0.0.tar && cd devms-offline-1.0.0/devms`, copier `devms.conf.example` en `devms.conf`, puis
+  `sudo bash devms.sh install --offline ..` (le dossier du bundle est aussi détecté tout seul ; `--dry-run` montre le plan :
+  aucune action réseau). Mise à jour : `devms upgrade --offline <nouveau bundle>`.
+* Windows : `.\devms.ps1 install -Offline <dossier du bundle>` (aucun téléchargement, pas de `wsl --update` ; le système de base
+  est vérifié par SHA256). Les lignes `hosts` ne sont ajoutées à cette machine qu'avec `-AddHostsEntries`, et l'autorité de
+  certification n'est importée qu'avec `-TrustCA`.
+
+Le mode hors ligne impose le **mode LAN** (`DEVMS_NETWORK=lan`) : `DEVMS_DOMAIN` est un nom privé comme `dms.internal`
+(jamais `.local`, réservé à mDNS), les certificats viennent de l'autorité propre au script. Résolution des noms
+(`DEVMS_LAN_DNS`) : `hosts` (défaut ; le script affiche et écrit dans `/opt/devms/client/hosts.txt` la ligne à ajouter au
+fichier `hosts` de chaque poste : `IP acme.dms.internal auth.dms.internal platform.dms.internal s3.dms.internal`) ou `dnsmasq`
+(petit conteneur DNS sur le port 53 de l'adresse LAN, Linux seulement ; pointez les postes ou le routeur vers lui).
+`DEVMS_LAN_IP` force l'adresse du serveur. Le dossier `/opt/devms/client/` contient `ca.crt`, `trust-ca-windows.ps1`
+(administrateur ; `-AddHosts` ajoute aussi la ligne hosts), `trust-ca-linux.sh` et `README-clients.txt` : à copier sur chaque
+poste. Avec `DEVMS_CLAMAV=on`, la base ClamAV du bundle est utilisée sans mise à jour réseau ; sans elle, l'installation est
+refusée (utiliser `--with-clamav-db` ou `DEVMS_CLAMAV=off`).
+
 ## Commandes
 
 `install`, `status`, `logs [service]`, `start`, `stop`, `upgrade [version]`, `backup`, `restore <fichier>`,
