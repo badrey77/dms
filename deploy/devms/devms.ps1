@@ -486,12 +486,24 @@ function Get-HostLanIp {
     } catch { return '127.0.0.1' }
 }
 
+# Language-independent: Get-WindowsOptionalFeature returns the State enum whatever the display language. dism.exe output is
+# localized ("Etat : Active" on French Windows), so the fallback asks dism for English output (/English).
+function Test-WslFeatureEnabled([string] $Name) {
+    if (Get-Command Get-WindowsOptionalFeature -ErrorAction SilentlyContinue) {
+        try {
+            $feat = Get-WindowsOptionalFeature -Online -FeatureName $Name -ErrorAction Stop
+            if ($null -ne $feat) { return ("$($feat.State)" -eq 'Enabled') }
+        } catch { }
+    }
+    $out = @(& dism.exe /online /get-featureinfo /featurename:$Name /English 2>$null)
+    foreach ($l in $out) { if ($l -match '^\s*State\s*:\s*(\w+)') { return ($Matches[1] -eq 'Enabled') } }
+    return $false
+}
+
 function Install-WslFeatures {
     $changed = $false
     foreach ($f in 'Microsoft-Windows-Subsystem-Linux', 'VirtualMachinePlatform') {
-        $state = (& dism.exe /online /get-featureinfo /featurename:$f 2>$null | Select-String 'State : (\w+)').Matches
-        $enabled = ($state.Count -gt 0 -and $state[0].Groups[1].Value -eq 'Enabled')
-        if ($enabled) { Write-Ok "$f is enabled"; continue }
+        if (Test-WslFeatureEnabled $f) { Write-Ok "$f is enabled"; continue }
         Do-Step "enable Windows feature $f" { & dism.exe /online /enable-feature /featurename:$f /all /norestart | Out-Null }
         $changed = $true
     }
