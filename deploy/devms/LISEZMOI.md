@@ -19,10 +19,50 @@ sudo ./devms.sh install    # --dry-run pour voir le plan sans rien modifier ; --
 seule fois, non conservé). Il faudra le changer à la première connexion. Tous les autres secrets sont générés au hasard dans
 `/opt/devms/secrets.env` (lisible par root seulement) ; il n'existe aucun mot de passe par défaut.
 
-Windows (PowerShell **en administrateur**) : `.\devms.ps1 install -DryRun` puis `.\devms.ps1 install`. Un redémarrage peut être
-demandé une fois (activation de WSL) : relancer ensuite la même commande. Le script crée sa propre distribution WSL2 « devms »,
+Windows (PowerShell **en administrateur**) : `.\devms.ps1 install -DryRun` puis `.\devms.ps1 install`. WSL est installé s'il
+manque ; un redémarrage peut être demandé une fois, puis l'installation reprend toute seule. Le script crée sa propre distribution WSL2 « devms »,
 n'arrête jamais vos autres distributions ni Docker Desktop (jamais de `wsl --shutdown`) et ne modifie `.wslconfig` que si vous
 ajoutez `-ConfigureWslNetworking`.
+
+## Windows : installation de WSL, diagnostic, reprise après redémarrage
+
+**Installation de WSL.** Si `wsl --version` fonctionne, WSL n'est pas touché. Sinon (pas de `wsl.exe`, ou seulement celui
+intégré à Windows), le script active les deux fonctionnalités Windows puis installe WSL : en ligne par
+`wsl --install --no-distribution` (à défaut `wsl --update --web-download`) ; hors ligne avec le fichier
+`wsl.<version>.msi` du bundle, vérifié par SHA256. L'installation de WSL redémarre WSL : les distributions en cours et Docker
+Desktop sont alors arrêtés par Windows.
+
+**Diagnostic.** `.\devms.ps1 doctor` ne modifie rien (administrateur non obligatoire, mais le rapport est plus complet) :
+virtualisation dans le BIOS/UEFI, hyperviseur actif, réglage de démarrage `hypervisorlaunchtype`, service `vmcompute`,
+fonctionnalités Windows, machine virtuelle (virtualisation imbriquée à activer sur Hyper-V, VMware, VirtualBox, Proxmox).
+Verdicts : `ok`, `needs-reboot` (redémarrer), `fixable` (réparable), `blocking` (à corriger à la main, en général dans le
+BIOS). Les réparations ne sont faites qu'avec votre accord : `.\devms.ps1 install -FixVirtualization`, généralement suivi
+d'un redémarrage. Si `wsl --import` échoue, le message de WSL est affiché avec la marche à suivre.
+
+**Reprise après redémarrage.** Le script crée une tâche à usage unique « devMS (devms) resume » et demande
+`Reboot now? [y/N]` (`-Reboot` : oui sans demander). À la prochaine ouverture de session **avec le même compte**, une fenêtre
+relance la même commande ; la tâche se supprime d'abord. Laissez le dossier (ou la clé USB) du script et du bundle en place.
+`-NoResume` : comportement d'avant (arrêt, code 3, relancer à la main).
+
+## Accès et utilisateurs
+
+À la fin de l'installation, et avec `devms info` (`.\devms.ps1 info`), le script donne les adresses (application, connexion,
+console d'administration, plateforme, `s3`), l'e-mail de l'administrateur, ce qu'il faut faire sur les autres postes et les
+commandes utiles. Ce résumé est dans `/opt/devms/ACCESS.txt` ; sous Windows aussi sur le Bureau (`devMS access.txt`). Il ne
+contient **aucun mot de passe**.
+
+On invite les personnes dans l'application (Administration, Utilisateurs). Sans e-mail (`DEVMS_SMTP_URL` vide, le cas hors
+ligne par défaut), elles ne reçoivent aucun message :
+
+```bash
+devms user list                            # actif, a un mot de passe, actions en attente
+devms user set-password jeanne@acme.fr     # mot de passe temporaire affiché une fois, à changer à la première connexion
+devms user reset-admin                     # nouveau mot de passe à usage unique pour DEVMS_ADMIN_EMAIL
+```
+
+Sous Windows : `.\devms.ps1 user ...`. Options : `--permanent` (pas de changement imposé), `--password-stdin` (choisir le mot
+de passe). Chaque changement est noté, sans le mot de passe, dans `/opt/devms/logs/user.log`. Sur une installation antérieure
+à la version 1.2.0, relancez `install` pour obtenir ces commandes.
 
 ## Noms d'hôtes (DNS)
 
@@ -40,7 +80,7 @@ locale générée par le script (à faire approuver par les navigateurs : le scr
 Pour un serveur **sans Internet** (ni Docker, ni apt, ni Let's Encrypt, ni DNS public) : sur une machine connectée,
 `node tools/devms/save-images.mjs --offline --version 1.0.0 [--with-clamav-db]` produit **un seul fichier**
 `devms-offline-1.0.0.tar` (images, scripts, paquets `.deb` de Docker Engine pour Ubuntu 24.04 et Debian 12, système de base
-Ubuntu pour WSL, `MANIFEST.txt` avec les SHA256 ; `--with-clamav-db` ajoute une copie de la base de signatures ClamAV).
+Ubuntu et installateur `.msi` de WSL, `MANIFEST.txt` avec les SHA256 ; `--with-clamav-db` ajoute une copie de la base de signatures ClamAV).
 
 * Linux : `tar xf devms-offline-1.0.0.tar && cd devms-offline-1.0.0/devms`, copier `devms.conf.example` en `devms.conf`, puis
   `sudo bash devms.sh install --offline ..` (le dossier du bundle est aussi détecté tout seul ; `--dry-run` montre le plan :
@@ -68,7 +108,7 @@ version plus ancienne d'Ubuntu 24.04 ou de Debian 12 reçoit les bibliothèques 
 ## Commandes
 
 `install`, `status`, `logs [service]`, `start`, `stop`, `upgrade [version]`, `backup`, `restore <fichier>`,
-`platform on|off`, `uninstall [--purge]`, `version`, `help`. Options : `--yes`, `--dry-run`, `--config`, `--images`.
+`platform on|off`, `info`, `user list|set-password|reset-admin`, `doctor` (Windows), `uninstall [--purge]`, `version`, `help`. Options : `--yes`, `--dry-run`, `--config`, `--images`.
 
 * **Sauvegarde** : `devms backup` (bases de données, documents, configuration **et secrets**) dans `<données>/backups`,
   automatique chaque nuit vers 02h30, les 7 dernières sont conservées. Gardez-en une copie hors du serveur.

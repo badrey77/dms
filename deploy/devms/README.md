@@ -44,7 +44,8 @@ From an **elevated** PowerShell, in the folder with `devms.ps1` and `devms.conf`
 
 ```powershell
 .\devms.ps1 install -DryRun        # the plan and the read-only checks
-.\devms.ps1 install                # may enable WSL features and ask for ONE reboot: re-run it afterwards
+.\devms.ps1 doctor                 # read-only: virtualization and WSL (no administrator needed)
+.\devms.ps1 install                # installs WSL if needed; may ask for ONE reboot, then continues by itself
 ```
 
 It creates a dedicated WSL2 distro `devms` (Ubuntu 24.04 official root filesystem, SHA256-checked, `-DistroName` to change the
@@ -60,6 +61,37 @@ port 80/443 the install stops and tells you which process it is. The scheduled t
 in `.wslconfig`.
 
 All other commands take the same names: `.\devms.ps1 status`, `logs`, `backup`, ... (they run `devms` inside the distro).
+
+### WSL installer
+
+The install looks at `wsl --version`. If it works, WSL is left as it is. If there is no `wsl.exe`, or only the one built into
+Windows (no `--version`), the script enables the two Windows features and installs the WSL package:
+
+* online: `wsl --install --no-distribution`, then `wsl --update --web-download` if that fails;
+* offline: `msiexec /i wsl.<version>.<x64|arm64>.msi /qn /norestart` with the installer of the bundle, after checking its
+  SHA256 (exit codes 3010 and 1641 mean "reboot needed").
+
+Installing WSL restarts it: running distros and Docker Desktop are stopped by Windows at that moment (the script warns).
+
+### Virtualization doctor
+
+`.\devms.ps1 doctor` changes nothing and reports: virtualization in the BIOS/UEFI, whether a hypervisor runs, the boot setting
+`hypervisorlaunchtype`, the Host Compute Service (`vmcompute`), the two Windows features, and whether Windows is itself a
+virtual machine (with the nested virtualization setting to change on Hyper-V, VMware, VirtualBox or Proxmox). Some values need
+an administrator PowerShell. Verdicts: `ok`, `needs-reboot`, `fixable`, `blocking` (exit code 0 only for `ok`).
+
+The install runs the same checks. What is `fixable` beyond enabling features is repaired only with your consent:
+`.\devms.ps1 install -FixVirtualization` (`bcdedit /set hypervisorlaunchtype auto`, start `vmcompute`), usually followed by
+a reboot. When `wsl --import` fails, the message of WSL is shown with what to do about its error code, and a half-created
+distro is removed.
+
+### Resume after a reboot
+
+When Windows needs a reboot, the script registers a one-shot task `devMS (devms) resume` and asks `Reboot now? [y/N]`
+(`-Reboot`: yes without asking). At your next sign-in a window opens and runs the same command again (same options, absolute
+paths); the task removes itself first. Sign in with the same account; keep the folder (or USB drive) with the script and the
+bundle where it is. `-NoResume` keeps the old behaviour: stop with exit code 3 and re-run by hand. `DEVMS_*` environment
+variables set only in your console are not carried over (use `devms.conf`).
 
 ## DNS and hostnames
 
@@ -105,6 +137,7 @@ node tools/devms/save-images.mjs --offline --version 1.0.0 [--arch amd64] [--wit
 | `devms/` | `devms.sh`, `devms.ps1`, `compose.yml`, templates, the Keycloak theme and MinIO bootstrap files |
 | `debs/ubuntu-24.04-<arch>/`, `debs/debian-12-<arch>/` | Docker Engine, compose plugin, containerd, buildx, openssl, curl, ca-certificates **and their complete dependency closure** (libc6 included), with a `Packages` index: a local apt repository (fetched in throwaway `ubuntu:24.04` / `debian:12` containers with an empty dpkg status, so nothing the container already has is left out: `tools/devms/fetch-debs.sh`) |
 | `windows/ubuntu-24.04.N-wsl-<arch>.wsl` + `.sha256` | the WSL root filesystem for `devms.ps1` (downloaded once into `<out>/cache/` and reused by later builds while its SHA256 matches) |
+| `windows/wsl.<version>.<x64\|arm64>.msi` + `.sha256` | the latest WSL installer from github.com/microsoft/WSL, used only on a machine without WSL (about 350 MB) |
 | `clamav-db/` | optional (`--with-clamav-db`): a ClamAV signature snapshot |
 
 Linux (copy the `.tar` to the server, any medium):
@@ -127,8 +160,8 @@ With `DEVMS_VERSION=latest` the bundle's own version is installed.
 
 Windows: extract the `.tar` (`tar -xf`), then from an elevated PowerShell `.\devms\devms.ps1 install -Offline <bundle folder>` (also
 detected when the bundle root is the parent of `devms\`). The root filesystem is taken from the bundle and verified by SHA256,
-`wsl --update` is not run, nothing is downloaded (`-DryRun` shows it). WSL itself must already be installed (a missing WSL cannot
-be downloaded offline). `upgrade -Offline <extracted newer bundle>` works the same way.
+`wsl --update` is not run, nothing is downloaded (`-DryRun` shows it). When WSL is not installed, it comes from the bundle's
+`.msi` (see "WSL installer"). `upgrade -Offline <extracted newer bundle>` works the same way.
 
 **ClamAV offline**: with `DEVMS_CLAMAV=on` the bundled snapshot is copied to `<data>/clamav` and freshclam updates are switched off
 (`CLAMAV_NO_FRESHCLAMD`). Without a snapshot an explicit `DEVMS_CLAMAV=on` is refused with the way out (`--with-clamav-db`, or
@@ -169,10 +202,34 @@ devms status | logs [service] | start | stop
 devms upgrade [version]    backup, pull (or --images), migrate, restart
 devms backup | restore <file>
 devms platform on|off
+devms info                 addresses, admin e-mail, client setup (also /opt/devms/ACCESS.txt)
+devms user list | user set-password <email> [--temporary|--permanent] [--password-stdin] | user reset-admin
 devms uninstall [--purge]  keeps your data unless --purge
 devms version | help
 Options: --yes  --dry-run  --skip-checks  --no-backup  --config FILE  --images FILE  --offline [BUNDLE]
 ```
+
+### Access summary
+
+At the end of `install`, and with `devms info` (`.\devms.ps1 info`), you get the addresses (application, sign-in, admin
+console, platform, `s3`), the administrator's e-mail, what each computer needs in LAN/test mode, how to add users and the
+everyday commands. It is kept in `/opt/devms/ACCESS.txt`; on Windows also on the Desktop (`devMS access.txt`) and in
+`%ProgramData%\devms\devms-access.txt`. It contains **no password**.
+
+### Users and passwords
+
+Invite people in the application (Administration, Users). With e-mail off (`DEVMS_SMTP_URL` empty, the default offline) they
+get no "set your password" message:
+
+```bash
+devms user list                            # enabled, has a password, pending actions
+devms user set-password jane@acme.com      # prints a temporary password once; she changes it at first sign-in
+devms user reset-admin                     # new one-time password for DEVMS_ADMIN_EMAIL
+echo 'Long-Passw0rd' | devms user set-password jane@acme.com --permanent --password-stdin
+```
+
+On Windows: `.\devms.ps1 user ...` (with `--password-stdin` it asks for the password without showing it). The commands use
+Keycloak's `kcadm.sh` inside its container; each password change is recorded (without the password) in `/opt/devms/logs/user.log`.
 
 `install` is idempotent: re-running it repairs, applies a changed `devms.conf`, and upgrades if `DEVMS_VERSION` changed.
 With `--images` and `DEVMS_VERSION` left at `latest`, install uses the version the archive carries (for example 1.0.0).
@@ -230,10 +287,18 @@ database) and leaves room for OCR bursts. Disk grows with documents, plus 7 back
 | Sign-in redirects fail / "invalid redirect" | the URL must be exactly the printed one (same host and port) |
 | An upload fails in the browser | `s3.<domain>` must resolve and be reachable like the company host |
 | A service restarts | `devms status`, `devms logs <service>` (api, worker, keycloak, imaging...) |
-| Forgot the admin password | Keycloak admin (`auth.<domain>/admin`, user `admin`, password in `secrets.env`), realm `t-<slug>`, reset the user |
+| Forgot the admin password | `devms user reset-admin` (Windows: `.\devms.ps1 user reset-admin`) |
+| An invited user never got an e-mail | `devms user set-password <email>` |
+| `wsl --import` fails, `HCS_E_SERVICE_NOT_AVAILABLE`, `0x80370102` | `.\devms.ps1 doctor`, then `install -FixVirtualization` |
+| `devms: unknown command: user` on an install made before 1.2.0 | run `install` again from the new folder (it copies the new scripts) |
 | Install interrupted | just re-run `install`: it resumes and keeps secrets |
 
 ## Tested on
+
+**1.2.0** (WSL installer, doctor, resume after reboot, user commands, access summary): unit tests only (Pester, `tests/run.sh`
+with a fake docker, the bundle builder), plus `doctor` and `install -DryRun` non-elevated on Windows 11. Not yet run for real:
+installing WSL (online and from the `.msi`), `-FixVirtualization`, the resume task and reboot, `user ...` against a real
+Keycloak.
 
 **2026-12-24, devMS 1.1.0 → 1.1.1, fully offline** on Windows 11 Home build 26300 (WSL 2.1.5, NAT networking, Docker Desktop
 quit during the tests). Bundle: `save-images.mjs --offline --version 1.1.0 --with-clamav-db` (2.7 GB: images 1.8 GB, debs 94 MB
