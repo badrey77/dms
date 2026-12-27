@@ -1570,7 +1570,7 @@ user_list() {
   rows="$(kc_users_tsv <<<"$json")"
   [[ -n "$rows" ]] || { info "no user in this company"; return 0; }
   while IFS=$'\t' read -r id _; do [[ "$id" =~ ^[A-Za-z0-9-]+$ ]] && ids+=" $id"; done <<<"$rows"
-  creds="$(kc_run <<<"for id in$ids; do echo \"@@\$id\"; kc get \"users/\$id/credentials\" -r '$(kc_realm)' --fields type </dev/null; done")" ||
+  creds="$(kc_run <<<"for id in$ids; do echo \"@@\$id\"; kc get \"users/\$id/credentials\" -r '$(kc_realm)' --fields type </dev/null; echo; done")" ||
     die "cannot read the users' credentials from Keycloak. Details: $USER_LOG"
   printf '%-40s %-8s %-9s %s\n' EMAIL ENABLED PASSWORD 'REQUIRED AT NEXT SIGN-IN'
   while IFS=$'\t' read -r id email enabled actions; do
