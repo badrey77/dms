@@ -366,5 +366,97 @@ plan="$(DEVMS_HOME="$D/home3" bash "$HERE/../devms.sh" --dry-run --skip-checks -
 has "internet plan still pulls" "$plan" "[dry-run] compose pull"
 hasnt "internet plan is not lan" "$plan" "LAN mode"
 
+# ---- access summary ---------------------------------------------------------------------------------------------
+conf_defaults
+CONF[DEVMS_COMPANY]="Acme"; CONF[DEVMS_COMPANY_SLUG]=acme; CONF[DEVMS_ADMIN_EMAIL]=boss@acme.co; CONF[DEVMS_LAN_IP]=192.168.1.20
+acc="$(render_access_info dms.internal lan off)"
+has "access: app url" "$acc" "https://acme.dms.internal"
+has "access: admin console" "$acc" "https://auth.dms.internal/admin/"
+has "access: s3" "$acc" "https://s3.dms.internal"
+has "access: admin email" "$acc" "boss@acme.co"
+has "access: reset command" "$acc" "sudo devms user reset-admin"
+has "access: email off" "$acc" "E-mail is OFF"
+has "access: set-password" "$acc" "sudo devms user set-password <email>"
+has "access: hosts line" "$acc" "192.168.1.20 acme.dms.internal auth.dms.internal platform.dms.internal s3.dms.internal"
+has "access: platform off" "$acc" "Platform       : off"
+CONF[DEVMS_SMTP_URL]="smtp://u:secretpw@mail.example.com:587"; CONF[DEVMS_HTTPS_PORT]=8443
+acc="$(render_access_info dms.example.com domain on devms)"
+has "access: port suffix" "$acc" "https://platform.dms.example.com:8443"
+has "access: windows commands" "$acc" '.\devms.ps1 user reset-admin'
+hasnt "access: smtp on" "$acc" "E-mail is OFF"
+hasnt "access: no smtp password" "$acc" "secretpw"
+hasnt "access: no hosts line in domain mode" "$acc" "hosts file"
+acc="$(render_access_info dms.internal lan off devms)"
+has "access: windows client folder" "$acc" '%ProgramData%\devms\devms-client'
+
+# ---- users ------------------------------------------------------------------------------------------------------
+pw="$(gen_password)"
+eq "password length" "${#pw}" 16
+t "password classes" bash -c '[[ $1 =~ [A-Z] && $1 =~ [a-z] && $1 =~ [0-9] && $1 != *[0O1lI]* ]]' _ "$pw"
+no "passwords differ" test "$pw" = "$(gen_password)"
+eq "json escape" "$(json_escape 'a"b\c')" 'a\"b\\c'
+users='[ {
+  "id" : "11-aa",
+  "username" : "boss@acme.co",
+  "enabled" : true,
+  "email" : "boss@acme.co",
+  "access" : { "manage" : true, "email" : "nested@x.co" },
+  "requiredActions" : [ "UPDATE_PASSWORD", "CONFIGURE_TOTP" ]
+}, {
+  "id" : "22-bb",
+  "username" : "odd \"name\" {x}",
+  "enabled" : false,
+  "requiredActions" : [ ]
+} ]'
+tsv="$(kc_users_tsv <<<"$users")"
+eq "users tsv 1" "$(sed -n 1p <<<"$tsv")" "$(printf '11-aa\tboss@acme.co\ttrue\tUPDATE_PASSWORD,CONFIGURE_TOTP')"
+eq "users tsv 2" "$(sed -n 2p <<<"$tsv")" "$(printf '22-bb\todd "name" {x}\tfalse\t')"
+eq "users tsv empty" "$(kc_users_tsv <<<'[ ]')" ""
+
+# user commands against a fake docker: it records its arguments and the script it receives on stdin
+UH="$D/uhome"; mkdir -p "$UH/bin"
+cat >"$UH/bin/docker" <<'EOF'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >>"$FAKE/args"
+in="$(cat)"; printf '%s\n----\n' "$in" >>"$FAKE/stdin"
+case "$in" in
+  *credentials\"*) printf '@@11-aa\n[ { "type" : "password" } ]\n@@22-bb\n[ ]\n' ;;
+  *"get users "*) printf '%s\n' "$USERS" ;;
+esac
+EOF
+chmod +x "$UH/bin/docker"
+printf '%s\n' 'DEVMS_DOMAIN=dms.internal' 'DEVMS_ADMIN_EMAIL=boss@acme.co' 'DEVMS_COMPANY=Acme' 'DEVMS_COMPANY_SLUG=acme' 'DEVMS_NETWORK=lan' >"$UH/devms.conf"
+printf 'DEVMS_BASE_DOMAIN=dms.internal\nDEVMS_MODE=lan\n' >"$UH/state.env"
+# need_root is bypassed by sourcing the script and replacing the function
+devms_user() { FAKE="$UH" USERS="$users" PATH="$UH/bin:$PATH" DEVMS_HOME="$UH" bash -c 'source "$1"; need_root() { :; }; shift; main "$@"' _ "$HERE/../devms.sh" user "$@" 2>&1; }
+out="$(devms_user list)"; rc=$?
+eq "user list succeeds" "$rc" 0
+has "user list: has password" "$out" "boss@acme.co                             yes      yes       UPDATE_PASSWORD,CONFIGURE_TOTP"
+has "user list: no password" "$out" "no       no        -"
+: >"$UH/stdin"; : >"$UH/args"
+out="$(devms_user reset-admin)"; rc=$?
+eq "reset-admin succeeds" "$rc" 0
+new="$(sed -n 's/^  password : \([A-Za-z0-9]*\).*/\1/p' <<<"$out")"
+eq "reset-admin prints a password" "${#new}" 16
+sent="$(cat "$UH/stdin")"
+has "reset-admin: temporary" "$sent" '"temporary":true'
+has "reset-admin: password sent on stdin" "$sent" "$new"
+hasnt "no password in the docker arguments" "$(cat "$UH/args")" "$new"
+hasnt "audit log has no password" "$(cat "$UH/logs/user.log")" "$new"
+has "audit log records the action" "$(cat "$UH/logs/user.log")" "set-password boss@acme.co temporary"
+: >"$UH/stdin"
+out="$(printf 'My-Own-Passw0rd\r\n' | devms_user set-password BOSS@acme.co --permanent --password-stdin)"; rc=$?
+eq "set-password --permanent succeeds" "$rc" 0
+sent="$(cat "$UH/stdin")"
+has "permanent" "$sent" '"value":"My-Own-Passw0rd","temporary":false'
+has "permanent drops only UPDATE_PASSWORD" "$sent" "requiredActions=[\"CONFIGURE_TOTP\"]"
+hasnt "a given password is not echoed" "$out" "My-Own-Passw0rd"
+out="$(devms_user set-password nobody@acme.co)"; rc=$?
+eq "unknown user fails" "$rc" 1
+has "unknown user explained" "$out" "no user nobody@acme.co"
+hasnt "unknown user: no generic failure" "$out" "a step failed"
+out="$(devms_user set-password 'x;rm -rf /@a.co')"; eq "bad e-mail rejected" "$?" 1
+out="$(devms_user add a@b.co)"; has "unknown subcommand shows usage" "$out" "usage: devms user"
+
 echo "devms.sh tests: $PASS passed, $FAIL failed"
 ((FAIL == 0))

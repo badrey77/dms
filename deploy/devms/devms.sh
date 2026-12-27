@@ -6,6 +6,7 @@
 #   sudo ./devms.sh install --offline BUNDLE    # fully offline: Docker debs + images from an offline bundle, LAN mode
 #   devms status | logs [service] | start | stop | upgrade [version] | backup | restore <file>
 #   devms platform on|off | uninstall [--purge] | version | help
+#   devms info | user list | user set-password <email> | user reset-admin
 #
 # Ubuntu 24.04 / Debian 12, run as root. Everything lives under /opt/devms (override: DEVMS_HOME).
 # Pure functions (config parsing/validation, rendering) are unit-tested without Docker: deploy/devms/tests/run.sh.
@@ -13,7 +14,7 @@
 
 set -Eeuo pipefail
 
-DEVMS_SCRIPT_VERSION="1.0.0"
+DEVMS_SCRIPT_VERSION="1.2.0"
 # Resolve the /usr/local/bin/devms symlink: later commands (upgrade) look for their files next to the real script.
 SRC_DIR="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
 HOME_DIR="${DEVMS_HOME:-/opt/devms}"
@@ -40,6 +41,8 @@ OPT_DRY=0
 OPT_PURGE=0
 OPT_SKIP_CHECKS=0
 OPT_NO_BACKUP=0
+OPT_TEMPORARY=""        # user set-password: "" (= temporary) | 1 | 0
+OPT_PASSWORD_STDIN=0
 OPT_IMAGES=""
 OPT_OFFLINE=""          # --offline BUNDLE (dir or .tar); "auto" = look next to the script
 OFFLINE_ACTIVE=0        # 1 once an offline bundle is in use: no network call of any kind
@@ -1378,28 +1381,265 @@ EOF
   if [[ "${CONF[DEVMS_BACKUP]}" == on ]]; then run systemctl enable --now devms-backup.timer; else run systemctl disable --now devms-backup.timer || true; fi
 }
 
+# render_access_info BASE MODE PLATFORM [WSL_DISTRO]: how to reach and run this install. Never contains a password:
+# the text is written to a world-readable ACCESS.txt (and copied to the Windows desktop).
+render_access_info() {
+  local base="$1" mode="$2" platform="$3" distro="${4:-}" slug="${CONF[DEVMS_COMPANY_SLUG]}" sfx cmd ip
+  sfx="$(port_suffix)"
+  cmd="sudo devms"; [[ -z "$distro" ]] || cmd=".\\devms.ps1"
+  printf 'devMS access: %s\n\n' "${CONF[DEVMS_COMPANY]:-$slug}"
+  printf 'Addresses\n'
+  printf '  Application    : https://%s.%s%s\n' "$slug" "$base" "$sfx"
+  printf '  Sign-in        : https://auth.%s%s\n' "$base" "$sfx"
+  printf '  Admin console  : https://auth.%s%s/admin/  (Keycloak, user "admin", password KEYCLOAK_ADMIN_PASSWORD in %s)\n' "$base" "$sfx" "$(f_secrets)"
+  if [[ "$platform" == on ]]; then printf '  Platform       : https://platform.%s%s (operator console)\n' "$base" "$sfx"; else printf '  Platform       : off (%s platform on)\n' "$cmd"; fi
+  printf '  File storage   : https://s3.%s%s (used by the browser for uploads and downloads)\n' "$base" "$sfx"
+  printf '\nAdministrator\n'
+  printf '  Email          : %s\n' "${CONF[DEVMS_ADMIN_EMAIL]}"
+  printf '  Password       : the one-time password was shown once at the end of the install and is stored nowhere.\n'
+  printf '                   Lost or forgotten: %s user reset-admin\n' "$cmd"
+  printf '\nAdding users\n'
+  printf '  Invite them in the application (Administration, Users).\n'
+  if [[ -z "${CONF[DEVMS_SMTP_URL]:-}" ]]; then
+    printf '  E-mail is OFF: no "set your password" message is sent. After inviting, run:\n'
+    printf '    %s user set-password <email>\n' "$cmd"
+    printf '  and give the printed temporary password to the person.\n'
+  else
+    printf '  They receive an e-mail with a link to choose their password.\n'
+    printf '  If it does not arrive: %s user set-password <email>\n' "$cmd"
+  fi
+  if [[ "$mode" == lan || "$mode" == test ]]; then
+    printf '\nEach computer that uses devMS (%s mode)\n' "$mode"
+    if [[ "$mode" == lan ]]; then
+      ip="${CONF[DEVMS_LAN_IP]:-<server address>}"
+      if [[ "${CONF[DEVMS_LAN_DNS]:-hosts}" == hosts ]]; then
+        printf '  1. Names: add this line to the hosts file:\n     %s' "$(render_hosts_lines "$ip" "$base" "$slug")"; printf '\n'
+      else
+        printf '  1. Names: set the DNS server of the computer (or of the router) to %s\n' "$ip"
+      fi
+      if [[ -n "$distro" ]]; then
+        printf '  2. Certificate: copy %%ProgramData%%\\devms\\%s-client to the computer and run trust-ca-windows.ps1 as administrator\n' "$distro"
+        printf '     (Linux, macOS: trust-ca-linux.sh).\n'
+      else
+        printf '  2. Certificate: copy %s/client to the computer and run trust-ca-windows.ps1 as administrator\n' "$HOME_DIR"
+        printf '     (Linux, macOS: trust-ca-linux.sh).\n'
+      fi
+    else
+      if [[ -n "$distro" ]]; then
+        printf '  Trust the certificate authority %%ProgramData%%\\devms\\%s-ca.crt (administrator): certutil -addstore -f Root <file>\n' "$distro"
+      else
+        printf '  Trust the certificate authority %s/certs/ca.crt\n' "$HOME_DIR"
+      fi
+    fi
+  fi
+  printf '\nCommands%s\n' "$([[ -z "$distro" ]] || printf ' (PowerShell, as administrator, in the devMS folder)')"
+  printf '  %s status        %s logs [service]\n' "$cmd" "$cmd"
+  printf '  %s backup        %s info\n' "$cmd" "$cmd"
+  printf '  %s user list\n' "$cmd"
+}
+
+# write_access_info BASE MODE PLATFORM: prints the summary and keeps a copy in ACCESS.txt (when the folder is writable).
+write_access_info() {
+  local distro text
+  distro="${DEVMS_WSL_DISTRO:-$(state_get DEVMS_WSL_DISTRO)}"
+  text="$(render_access_info "$1" "$2" "$3" "$distro")"
+  printf '%s\n' "$text"
+  if ((!OPT_DRY)) && [[ -w "$HOME_DIR" ]]; then
+    printf '%s\n' "$text" | write_file "$HOME_DIR/ACCESS.txt" 644
+    printf '\n    (saved to %s)\n' "$HOME_DIR/ACCESS.txt"
+  fi
+}
+
 print_summary() {
-  local base slug suffix mode platform
-  base="${INSTALL_BASE:-$(state_get DEVMS_BASE_DOMAIN)}"; slug="${CONF[DEVMS_COMPANY_SLUG]}"; suffix="$(port_suffix)"; mode="${INSTALL_MODE:-$(state_get DEVMS_MODE)}"
+  local base mode platform
+  base="${INSTALL_BASE:-$(state_get DEVMS_BASE_DOMAIN)}"; mode="${INSTALL_MODE:-$(state_get DEVMS_MODE)}"
   platform="$(state_get DEVMS_PLATFORM)"
   printf '\n%s============================================================%s\n' "$C_GRN" "$C_OFF"
   printf ' %sdevMS is installed%s  (version %s, %s mode)\n' "$C_BLD" "$C_OFF" "${CONF[DEVMS_VERSION]}" "${mode:-?}"
   printf '%s============================================================%s\n' "$C_GRN" "$C_OFF"
-  printf '  Company  : https://%s.%s%s\n' "$slug" "$base" "$suffix"
-  printf '  Sign-in  : https://auth.%s%s (identity service)\n' "$base" "$suffix"
-  if [[ "$platform" == on ]]; then printf '  Platform : https://platform.%s%s (operator console)\n' "$base" "$suffix"; else printf '  Platform : off (enable with: devms platform on)\n'; fi
-  printf '  Secrets  : %s (root only; includes the Keycloak admin and platform operator passwords)\n' "$(f_secrets)"
-  printf '  Log      : %s\n' "${LOG_FILE:-n/a}"
+  write_access_info "$base" "${mode:-domain}" "${platform:-off}"
+  printf '  Log            : %s\n' "${LOG_FILE:-n/a}"
+  if [[ "$mode" == test ]]; then print_trust_instructions; fi
+  if [[ "$mode" == lan ]]; then print_lan_instructions; fi
   if grep -q '^DEVMS_ADMIN_PASSWORD=' <<<"$BOOT_OUT"; then
     local pw user
     pw="$(sed -n 's/^DEVMS_ADMIN_PASSWORD=//p' <<<"$BOOT_OUT")"; user="$(sed -n 's/^DEVMS_ADMIN_USER=//p' <<<"$BOOT_OUT")"
     printf '\n  %sFirst sign-in%s\n    user     : %s\n    password : %s%s%s   <- shown once, not stored anywhere\n    You will be asked to choose a new password right away.\n' "$C_BLD" "$C_OFF" "$user" "$C_YEL" "$pw" "$C_OFF"
   elif [[ -n "$BOOT_OUT" ]]; then
-    printf '\n  The admin %s already exists: its password is unchanged.\n' "${CONF[DEVMS_ADMIN_EMAIL]}"
+    printf '\n  The admin %s already exists: its password is unchanged (lost: devms user reset-admin).\n' "${CONF[DEVMS_ADMIN_EMAIL]}"
   fi
-  if [[ "$mode" == test ]]; then print_trust_instructions; fi
-  if [[ "$mode" == lan ]]; then print_lan_instructions; fi
-  printf '\n  Commands: devms status | logs | stop | start | backup | upgrade | uninstall\n\n'
+  printf '\n'
+}
+
+# ----------------------------------------------------------------------------------------------------------------------
+# users (Keycloak realm of the company, through kcadm.sh inside the keycloak container)
+# ----------------------------------------------------------------------------------------------------------------------
+# 16 characters without look-alikes (0 O 1 l I), at least one upper case letter, one lower case letter and one digit.
+gen_password() {
+  local a='ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789' p n
+  while :; do
+    p=''
+    for n in $(od -An -N48 -tu1 /dev/urandom); do
+      ((n < 224 && ${#p} < 16)) && p+="${a:n%${#a}:1}" # 224 = 4 * 56: no modulo bias
+    done
+    [[ ${#p} == 16 && "$p" =~ [A-Z] && "$p" =~ [a-z] && "$p" =~ [0-9] ]] && break
+  done
+  printf '%s' "$p"
+}
+
+json_escape() { local s="${1//\\/\\\\}"; printf '%s' "${s//\"/\\\"}"; }
+
+# kc_users_tsv: kcadm's JSON array of users on stdin -> one "id<TAB>email<TAB>enabled<TAB>ACTION,ACTION" line each.
+# No jq/python on a minimal server: a small scanner that only knows strings, braces and brackets.
+kc_users_tsv() {
+  awk '
+    { all = all $0 " " }
+    END {
+      n = length(all); depth = 0; arr = 0; key = ""; want = 0
+      for (i = 1; i <= n; i++) {
+        c = substr(all, i, 1)
+        if (c == "\"") {
+          s = ""
+          for (i++; i <= n; i++) {
+            c = substr(all, i, 1)
+            if (c == "\\") { i++; s = s substr(all, i, 1); continue }
+            if (c == "\"") break
+            s = s c
+          }
+          if (depth != 1) continue
+          if (arr) { if (key == "requiredActions") acts = acts (acts == "" ? "" : ",") s; continue }
+          if (want) { v[key] = s; want = 0 } else key = s
+          continue
+        }
+        if (c == "{") { depth++; want = 0; if (depth == 1) { split("", v); acts = "" } }
+        else if (c == "}") {
+          if (depth == 1) printf "%s\t%s\t%s\t%s\n", v["id"], (v["email"] != "" ? v["email"] : v["username"]), v["enabled"], acts
+          depth--
+        }
+        else if (c == "[") { if (depth == 1) { arr = 1; want = 0 } }
+        else if (c == "]") arr = 0
+        else if (c == ":" && depth == 1 && !arr) want = 1
+        else if (want && depth == 1 && !arr && c ~ /[a-z0-9]/) {
+          s = c
+          while (substr(all, i + 1, 1) ~ /[a-z0-9.]/) s = s substr(all, ++i, 1)
+          v[key] = s; want = 0
+        }
+      }
+    }'
+}
+
+# The first lines of every script sent to the keycloak container: log in as the master admin with the password the
+# container already has in its environment (it never appears on a command line), in a throwaway kcadm config file.
+kc_prelude() {
+  cat <<'EOF'
+set -e
+CFG="/tmp/devms-kcadm-$$.config"
+trap 'rm -f "$CFG"' EXIT
+export KC_OPTS="-Xmx128m"
+kc() { /opt/keycloak/bin/kcadm.sh "$@" --config "$CFG"; }
+login() { kc config credentials --server http://localhost:8080 --realm master --user admin >/dev/null; }
+KC_CLI_PASSWORD="$KC_BOOTSTRAP_ADMIN_PASSWORD" login </dev/null || printf '%s\n' "$KC_BOOTSTRAP_ADMIN_PASSWORD" | login
+EOF
+}
+
+# kc_run: the script on stdin runs in the keycloak container after the login; kcadm's messages go to the user log.
+kc_run() { { kc_prelude; cat; } | compose exec -T keycloak bash -s 2>>"${USER_LOG:-/dev/null}"; }
+
+kc_realm() { printf 't-%s' "${CONF[DEVMS_COMPANY_SLUG]}"; }
+
+USER_LOG=""
+user_log() { # user_log TEXT: audit line (never a password)
+  [[ -n "$USER_LOG" ]] || return 0
+  printf '%s %s (by %s)\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$1" "${SUDO_USER:-$(id -un)}" >>"$USER_LOG"
+}
+
+# kc_find_user EMAIL: the TSV line of that user; fails (with a message) when there is none.
+kc_find_user() {
+  local email="$1" json line
+  json="$(kc_run <<<"kc get users -r '$(kc_realm)' -q 'email=$email' -q exact=true --fields id,username,email,enabled,requiredActions </dev/null")" ||
+    die "cannot read the users from Keycloak: is devMS running (devms status)? Details: $USER_LOG"
+  line="$(kc_users_tsv <<<"$json" | awk -F'\t' -v e="${email,,}" 'tolower($2) == e { print; exit }')"
+  [[ -n "$line" ]] || die "no user $email in this company. Invite them in the application first (Administration, Users); 'devms user list' shows who exists."
+  printf '%s\n' "$line"
+}
+
+user_list() {
+  local json rows ids="" id email enabled actions creds="" has
+  json="$(kc_run <<<"kc get users -r '$(kc_realm)' -q max=1000 --fields id,username,email,enabled,requiredActions </dev/null")" ||
+    die "cannot read the users from Keycloak: is devMS running (devms status)? Details: $USER_LOG"
+  rows="$(kc_users_tsv <<<"$json")"
+  [[ -n "$rows" ]] || { info "no user in this company"; return 0; }
+  while IFS=$'\t' read -r id _; do [[ "$id" =~ ^[A-Za-z0-9-]+$ ]] && ids+=" $id"; done <<<"$rows"
+  creds="$(kc_run <<<"for id in$ids; do echo \"@@\$id\"; kc get \"users/\$id/credentials\" -r '$(kc_realm)' --fields type </dev/null; done")" ||
+    die "cannot read the users' credentials from Keycloak. Details: $USER_LOG"
+  printf '%-40s %-8s %-9s %s\n' EMAIL ENABLED PASSWORD 'REQUIRED AT NEXT SIGN-IN'
+  while IFS=$'\t' read -r id email enabled actions; do
+    has=no
+    awk -v id="@@$id" '/^@@/ { on = ($0 == id); next } on' <<<"$creds" | grep -Eq '"type"[[:space:]]*:[[:space:]]*"password"' && has=yes
+    # "read" merges empty fields between tabs: enabled is always true/false, so only the last column can be empty.
+    printf '%-40s %-8s %-9s %s\n' "$email" "$([[ "$enabled" == true ]] && echo yes || echo no)" "$has" "${actions:--}"
+  done <<<"$rows"
+}
+
+# user_set_password EMAIL TEMPORARY(1|0)
+user_set_password() {
+  local email="$1" temporary="$2" line id enabled actions pw given=0 body a rest=""
+  if ((OPT_PASSWORD_STDIN)); then
+    IFS= read -r pw || true
+    pw="${pw%$'\r'}"
+    ((${#pw} >= 8)) || die "--password-stdin: the password must have at least 8 characters"
+    [[ "$pw" != *[[:cntrl:]]* ]] || die "--password-stdin: the password must not contain control characters"
+    given=1
+  else
+    pw="$(gen_password)"
+  fi
+  if ((OPT_DRY)); then info "[dry-run] set a $( ((temporary)) && echo temporary || echo permanent) password for $email in realm $(kc_realm)"; return 0; fi
+  line="$(kc_find_user "$email")" || { DIED=1; exit 1; } # already explained
+  IFS=$'\t' read -r id _ enabled actions <<<"$line"
+  [[ "$id" =~ ^[A-Za-z0-9-]+$ ]] || die "unexpected user id from Keycloak"
+  body="{\"type\":\"password\",\"value\":\"$(json_escape "$pw")\",\"temporary\":$( ((temporary)) && echo true || echo false)}"
+  kc_run >/dev/null <<EOF || die "Keycloak refused the new password. Details: $USER_LOG"
+kc update "users/$id/reset-password" -r '$(kc_realm)' -n -f - <<'DEVMS_BODY'
+$body
+DEVMS_BODY
+EOF
+  # A permanent password: also drop a pending "change your password" (invited users have one), keep the other actions.
+  if ((!temporary)) && [[ ",$actions," == *,UPDATE_PASSWORD,* ]]; then
+    for a in ${actions//,/ }; do [[ "$a" == UPDATE_PASSWORD || ! "$a" =~ ^[A-Za-z0-9_-]+$ ]] || rest+="${rest:+,}\"$a\""; done
+    kc_run >/dev/null <<<"kc update 'users/$id' -r '$(kc_realm)' -s 'requiredActions=[$rest]' </dev/null" ||
+      die "the password was set but Keycloak still asks for a change: see $USER_LOG"
+  fi
+  user_log "set-password $email $( ((temporary)) && echo temporary || echo permanent)"
+  ok "password set for $email"
+  printf '\n  user     : %s\n' "$email"
+  if ((given)); then printf '  password : (the one you gave)\n'; else printf '  password : %s%s%s   <- shown once, not stored anywhere\n' "$C_YEL" "$pw" "$C_OFF"; fi
+  if ((temporary)); then printf '  They must choose a new password at the first sign-in.\n'; fi
+  printf '  Sign in  : %s\n\n' "$(url_of "${CONF[DEVMS_COMPANY_SLUG]}" "$(state_get DEVMS_BASE_DOMAIN)")"
+  [[ "$enabled" == true ]] || warn "this user is disabled: enable it in the application before they can sign in"
+}
+
+cmd_user() {
+  local sub="${1:-}" email="${2:-}" temporary=1
+  local usage="usage: devms user list | user set-password <email> [--temporary|--permanent] [--password-stdin] | user reset-admin"
+  case "$sub" in
+    list | reset-admin) [[ $# == 1 ]] || die "$usage" ;;
+    set-password)
+      [[ $# == 2 ]] || die "$usage"
+      valid_email "$email" || die "'$email' is not an e-mail address" ;;
+    *) die "$usage" ;;
+  esac
+  [[ "$OPT_TEMPORARY" != 0 ]] || temporary=0
+  [[ "$sub" != reset-admin || "$temporary" == 1 ]] || die "reset-admin always gives a one-time password (no --permanent)"
+  load_installed_conf; need_root
+  if ((!OPT_DRY)); then
+    mkdir -p "$HOME_DIR/logs"; USER_LOG="$HOME_DIR/logs/user.log"
+    : >>"$USER_LOG"; chmod 600 "$USER_LOG"
+  fi
+  case "$sub" in
+    list) if ((OPT_DRY)); then info "[dry-run] list the users of realm $(kc_realm)"; else user_list; fi ;;
+    set-password) user_set_password "$email" "$temporary" ;;
+    reset-admin) user_set_password "${CONF[DEVMS_ADMIN_EMAIL]}" 1 ;;
+  esac
 }
 
 # ----------------------------------------------------------------------------------------------------------------------
@@ -1472,6 +1712,8 @@ cmd_install() {
   sync_sources
   clamav_install_snapshot
   step "Secrets"
+  # Set by devms.ps1: the access summary then shows the Windows commands.
+  [[ -z "${DEVMS_WSL_DISTRO:-}" ]] || ((OPT_DRY)) || state_set DEVMS_WSL_DISTRO "$DEVMS_WSL_DISTRO"
   secrets_ensure "$(f_secrets)"
   if ((SECRETS_ADDED > 0)); then ok "generated $SECRETS_ADDED secret(s) in $(f_secrets)"; else ok "existing secrets kept"; fi
   [[ "$mode" == test || "$mode" == lan ]] && ca_ensure "$base"
@@ -1498,6 +1740,13 @@ cmd_status() {
   printf '\nCompany: %s\n' "$(url_of "${CONF[DEVMS_COMPANY_SLUG]}" "$base")"
   printf 'Version: %s   Platform console: %s\n' "${CONF[DEVMS_VERSION]}" "$(state_get DEVMS_PLATFORM)"
 }
+cmd_info() {
+  load_installed_conf
+  local base mode platform
+  base="$(state_get DEVMS_BASE_DOMAIN)"; mode="$(state_get DEVMS_MODE)"; platform="$(state_get DEVMS_PLATFORM)"
+  write_access_info "$base" "${mode:-domain}" "${platform:-off}"
+}
+
 cmd_logs() { load_installed_conf; compose logs -f --tail 200 "$@"; }
 cmd_start() { load_installed_conf; need_root; compose up -d --remove-orphans; }
 cmd_stop() { load_installed_conf; need_root; compose stop; }
@@ -1683,6 +1932,10 @@ Commands:
   backup                   database + documents + config to <data>/backups/devms-<ts>.tar.gz (keeps 7)
   restore <file>           restore a backup (asks first)
   platform on|off          enable / disable the platform console (platform.<domain>)
+  info                     addresses, admin e-mail, what to do on other computers (also in ACCESS.txt)
+  user list                users of the company: enabled, has a password, pending actions
+  user set-password EMAIL  new password, printed once (--temporary default, --permanent; --password-stdin)
+  user reset-admin         new one-time password for the administrator of devms.conf
   uninstall [--purge]      remove containers and services (keep data unless --purge)
   version | help
 
@@ -1701,6 +1954,9 @@ main() {
       --purge) OPT_PURGE=1 ;;
       --skip-checks) OPT_SKIP_CHECKS=1 ;;
       --no-backup) OPT_NO_BACKUP=1 ;;
+      --temporary) OPT_TEMPORARY=1 ;;
+      --permanent) OPT_TEMPORARY=0 ;;
+      --password-stdin) OPT_PASSWORD_STDIN=1 ;;
       --images) shift; OPT_IMAGES="${1:-}"; [[ -n "$OPT_IMAGES" ]] || die "--images needs a file" ;;
       --images=*) OPT_IMAGES="${1#--images=}" ;;
       --offline) if [[ -n "${2:-}" && "${2:0:1}" != "-" && "$2" != install && "$2" != upgrade ]]; then shift; OPT_OFFLINE="$1"; else OPT_OFFLINE=auto; fi ;;
@@ -1723,6 +1979,8 @@ main() {
     backup) cmd_backup ;;
     restore) cmd_restore "${args[@]}" ;;
     platform) cmd_platform "${args[@]}" ;;
+    info) cmd_info ;;
+    user) cmd_user "${args[@]}" ;;
     uninstall) cmd_uninstall ;;
     version) echo "devMS $DEVMS_SCRIPT_VERSION" ;;
     help) usage ;;
