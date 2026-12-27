@@ -258,3 +258,121 @@ Describe 'LAN mode and offline install' {
         } finally { Remove-Item -Recurse -Force $tmp }
     }
 }
+
+Describe 'WSL package' {
+    It 'tells modern, built-in and missing apart, whatever the display language' {
+        $m = Get-WslPackageState $true 0 "Version WSL : 2.1.5.0`nVersion du noyau : 5.15.146.1-2"
+        Assert-Equal $m.State 'modern'; Assert-Equal $m.Version '2.1.5.0'
+        Assert-Equal (Get-WslPackageState $true -1 'Invalid command line option: --version').State 'inbox'
+        Assert-Equal (Get-WslPackageState $true 1 '').State 'inbox'
+        Assert-Equal (Get-WslPackageState $false 1 '').State 'missing'
+    }
+    It 'strips the NUL characters of UTF-16 output' {
+        Assert-Equal (ConvertFrom-WslOutput @("E`0r`0r`0o`0r`0", "`0", 'x')) "Error`nx"
+    }
+    It 'picks the newest WSL installer of the architecture and reads msiexec codes' {
+        $n = @('wsl.2.9.1.0.x64.msi', 'wsl.2.10.0.0.x64.msi', 'wsl.3.0.5.0.arm64.msi', 'other.msi')
+        Assert-Equal (Select-BundleWslMsi $n 'AMD64') 'wsl.2.10.0.0.x64.msi'
+        Assert-Equal (Select-BundleWslMsi $n 'ARM64') 'wsl.3.0.5.0.arm64.msi'
+        Assert-Equal (Select-BundleWslMsi @() 'AMD64') ''
+        Assert-Equal (Get-MsiExitResult 0) 'ok'; Assert-Equal (Get-MsiExitResult 3010) 'reboot'; Assert-Equal (Get-MsiExitResult 1641) 'reboot'; Assert-Equal (Get-MsiExitResult 1603) 'failed'
+    }
+    It 'asks the offline bundle for the WSL installer only when WSL is missing' {
+        $d = Join-Path ([IO.Path]::GetTempPath()) ('devms-msi-' + [guid]::NewGuid().ToString('N'))
+        New-Item -ItemType Directory -Path "$d\images", "$d\windows" | Out-Null
+        try {
+            Set-Content "$d\MANIFEST.txt" 'devms-offline-bundle: 1'
+            Set-Content "$d\images\devms-images.tar" 'x'
+            Assert-Equal @(Get-OfflineBundleProblems $d 'AMD64' $false).Count 0
+            Assert-Match ((Get-OfflineBundleProblems $d 'AMD64' $false $true) -join ' ') 'wsl.<version>.x64.msi'
+            Set-Content "$d\windows\wsl.3.0.5.0.x64.msi" 'x'
+            Assert-Match ((Get-OfflineBundleProblems $d 'AMD64' $false $true) -join ' ') 'wsl.3.0.5.0.x64.msi.sha256'
+            Set-Content "$d\windows\wsl.3.0.5.0.x64.msi.sha256" 'abc  x'
+            Assert-Equal @(Get-OfflineBundleProblems $d 'AMD64' $false $true).Count 0
+        } finally { Remove-Item -Recurse -Force $d }
+    }
+}
+
+Describe 'Virtualization doctor' {
+    function New-Report([hashtable] $Change = @{}) {
+        $r = @{ FirmwareEnabled = $false; HypervisorPresent = $true; LaunchType = 'auto'; VmcomputeExists = $true; VmcomputeStatus = 'Running'
+            VmcomputeStartType = 'Manual'; Model = 'OptiPlex 7090'; Manufacturer = 'Dell Inc.'; WslFeature = 'enabled'; VmpFeature = 'enabled' }
+        foreach ($k in $Change.Keys) { $r[$k] = $Change[$k] }
+        return [pscustomobject]$r
+    }
+    function Get-Text($v) { return (($v.Lines | ForEach-Object { $_.Text }) -join ' | ') }
+
+    It 'reads hypervisorlaunchtype from localized bcdedit output' {
+        Assert-Equal (Get-BcdLaunchType @('Chargeur de demarrage Windows', 'identificateur          {current}', 'hypervisorlaunchtype    Auto')) 'auto'
+        Assert-Equal (Get-BcdLaunchType @('hypervisorlaunchtype    Off')) 'off'
+        Assert-Equal (Get-BcdLaunchType @('device  partition=C:')) 'unset'
+        Assert-Equal (Get-BcdLaunchType @('Acces refuse.') 1) 'unknown'
+    }
+    It 'is ok on a healthy machine (the firmware flag reads False while the hypervisor runs)' {
+        Assert-Equal (Get-VirtualizationVerdict (New-Report)).Verdict 'ok'
+        Assert-Equal (Get-VirtualizationVerdict (New-Report @{ VmcomputeStatus = 'Stopped' })).Verdict 'ok'
+        Assert-Equal (Get-VirtualizationVerdict (New-Report @{ LaunchType = 'unknown' })).Verdict 'ok'
+    }
+    It 'blocks when the firmware has virtualization off' {
+        $v = Get-VirtualizationVerdict (New-Report @{ HypervisorPresent = $false })
+        Assert-Equal $v.Verdict 'blocking'; Assert-Match (Get-Text $v) 'BIOS'
+    }
+    It 'sees firmware enabled but hypervisor not started' {
+        $off = Get-VirtualizationVerdict (New-Report @{ HypervisorPresent = $false; FirmwareEnabled = $true; LaunchType = 'off' })
+        Assert-Equal $off.Verdict 'fixable'; Assert-Equal ($off.Fixes -join ',') 'bcdedit'
+        $auto = Get-VirtualizationVerdict (New-Report @{ HypervisorPresent = $false; FirmwareEnabled = $true; VmcomputeStatus = 'Stopped' })
+        Assert-Equal $auto.Verdict 'needs-reboot'
+    }
+    It 'marks disabled features and a disabled vmcompute as fixable, pending ones as needing a reboot' {
+        $v = Get-VirtualizationVerdict (New-Report @{ HypervisorPresent = $false; FirmwareEnabled = $true; WslFeature = 'disabled'; VmpFeature = 'disabled'; VmcomputeExists = $false; VmcomputeStatus = ''; LaunchType = 'unset' })
+        Assert-Equal $v.Verdict 'fixable'; Assert-Equal ($v.Fixes -join ',') 'enable-features'
+        Assert-Equal ((Get-VirtualizationVerdict (New-Report @{ VmcomputeStartType = 'Disabled'; VmcomputeStatus = 'Stopped' })).Fixes -join ',') 'vmcompute'
+        Assert-Equal (Get-VirtualizationVerdict (New-Report @{ VmpFeature = 'pending' })).Verdict 'needs-reboot'
+    }
+    It 'advises nested virtualization in a virtual machine' {
+        $hv = @{ Model = 'Virtual Machine'; Manufacturer = 'Microsoft Corporation' }
+        Assert-Equal (Get-VirtualMachineKind $hv.Model $hv.Manufacturer) 'Hyper-V'
+        Assert-Equal (Get-VirtualMachineKind 'Surface Laptop' 'Microsoft Corporation') ''
+        Assert-Equal (Get-VirtualMachineKind 'VMware7,1' 'VMware, Inc.') 'VMware'
+        Assert-Equal (Get-VirtualMachineKind 'VirtualBox' 'innotek GmbH') 'VirtualBox'
+        Assert-Equal (Get-VirtualMachineKind 'Standard PC (i440FX + PIIX, 1996)' 'QEMU') 'KVM'
+        $v = Get-VirtualizationVerdict (New-Report ($hv + @{ VmcomputeStatus = 'Stopped' }))
+        Assert-Equal $v.Verdict 'ok'; Assert-Match (Get-Text $v) 'ExposeVirtualizationExtensions'
+        $b = Get-VirtualizationVerdict (New-Report @{ HypervisorPresent = $false; Model = 'Standard PC (Q35 + ICH9, 2009)'; Manufacturer = 'QEMU' })
+        Assert-Equal $b.Verdict 'blocking'; Assert-Match (Get-Text $b) 'host'
+    }
+}
+
+Describe 'WSL errors' {
+    It 'maps known codes to a remedy' {
+        Assert-Match ((Get-WslErrorAdvice 'Error code: Wsl/Service/RegisterDistro/CreateVm/HCS/HCS_E_SERVICE_NOT_AVAILABLE') -join ' ') 'doctor'
+        Assert-Match ((Get-WslErrorAdvice 'Error: 0x80370102') -join ' ') 'BIOS'
+        Assert-Match ((Get-WslErrorAdvice 'HCS_E_HYPERV_NOT_INSTALLED') -join ' ') 'Virtual Machine Platform'
+        Assert-Match ((Get-WslErrorAdvice '0x80370114') -join ' ') 'restart'
+        Assert-Match ((Get-WslErrorAdvice 'WSL_E_VM_MODE_INVALID_STATE') -join ' ') 'restart'
+        Assert-Match ((Get-WslErrorAdvice '0x8004032d') -join ' ') 'Subsystem for Linux'
+        Assert-Match ((Get-WslErrorAdvice '0x80070422') -join ' ') 'disabled'
+        Assert-Match ((Get-WslErrorAdvice 'Wsl/Service/RegisterDistro/ERROR_ALREADY_EXISTS') -join ' ') 'nothing existing was removed'
+        Assert-Match ((Get-WslErrorAdvice 'Wsl/Service/RegisterDistro/E_FAIL') -join ' ') 'WSL service'
+        Assert-Equal @(Get-WslErrorAdvice 'something else').Count 0
+    }
+}
+
+Describe 'Resume after reboot' {
+    It 'rebuilds the command line with absolute paths and the -Resumed marker' {
+        $bound = @{ Command = 'install'; Config = '.\devms.conf'; Yes = [switch]$true; DryRun = [switch]$false; DistroName = 'devms2'; Reboot = [switch]$true }
+        $a = @(Get-ResumeArguments 'C:\dev ms\devms.ps1' 'install' $bound @{ Config = 'C:\dev ms\devms.conf'; Offline = 'D:\bundle\' })
+        $line = $a -join ' '
+        Assert-Equal $line '-NoProfile -ExecutionPolicy Bypass -File "C:\dev ms\devms.ps1" install -Config "C:\dev ms\devms.conf" -DistroName devms2 -Offline D:\bundle\ -Yes -Resumed'
+    }
+    It 'quotes a trailing backslash safely and refuses quotes' {
+        Assert-Equal (ConvertTo-CommandLineArgument 'D:\my files\') '"D:\my files\\"'
+        $threw = $false; try { ConvertTo-CommandLineArgument 'a"b' | Out-Null } catch { $threw = $true }
+        Assert-True $threw
+    }
+    It 'names the task and the desktop file after the distro' {
+        Assert-Equal (Get-ResumeTaskName 'devms') 'devMS (devms) resume'
+        Assert-Equal (Get-AccessFileName 'devms') 'devMS access.txt'
+        Assert-Equal (Get-AccessFileName 'qa') 'devMS access (qa).txt'
+    }
+}

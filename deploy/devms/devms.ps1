@@ -10,6 +10,11 @@
     .\devms.ps1 install -Offline D:\devms-offline-1.0.0      # fully offline: no download of any kind (LAN mode)
     .\devms.ps1 status | logs [service] | start | stop | upgrade [version] | backup | restore <file>
     .\devms.ps1 platform on|off | uninstall [-Purge] | version | help
+    .\devms.ps1 doctor                                  # read-only virtualization / WSL diagnosis
+    .\devms.ps1 info | user list | user set-password <email> | user reset-admin
+
+  WSL itself is installed when it is missing (or only the Windows built-in one is there): online with "wsl --install", offline
+  with the .msi of the bundle. When Windows needs a reboot, the script can continue by itself at your next sign-in.
 
   A WSL2 distro named "devms" is imported from the official Ubuntu 24.04 WSL root filesystem, Docker Engine runs inside it
   (not Docker Desktop), systemd is enabled, and devms.sh does the real work. Windows side: port forwarding
@@ -29,6 +34,13 @@
   filesystem (SHA256-checked), the images, Docker Engine and ClamAV signatures all come from it: no download, no wsl --update.
   Without a value this is also detected: a MANIFEST.txt next to the script's folder (the bundle root) or an offline\ folder.
   Offline implies DEVMS_NETWORK=lan unless set.
+.PARAMETER FixVirtualization
+  Consent to repair what "doctor" reports as fixable: bcdedit hypervisorlaunchtype auto, start the Host Compute Service
+  (vmcompute), enable the Windows features. A reboot usually follows.
+.PARAMETER Reboot
+  Reboot without asking when a reboot is required (the install resumes at the next sign-in).
+.PARAMETER NoResume
+  When a reboot is required, only stop (exit code 3): no scheduled task, no question.
 .PARAMETER AddHostsEntries
   LAN mode: add the devMS names to THIS Windows machine's hosts file (a marked block, replaced on re-run).
 .PARAMETER TrustCA
@@ -51,12 +63,17 @@ param(
     [switch] $NoBackup,
     [switch] $ConfigureWslNetworking,
     [switch] $AddHostsEntries,
-    [switch] $TrustCA
+    [switch] $TrustCA,
+    [switch] $FixVirtualization,
+    [switch] $Reboot,
+    [switch] $NoResume,
+    [switch] $Resumed            # set by the resume task only
 )
 
 Set-StrictMode -Version 2
 $ErrorActionPreference = 'Stop'
-$script:DevmsPsVersion = '1.0.0'
+$script:DevmsPsVersion = '1.2.0'
+$script:BoundParams = $PSBoundParameters
 $script:ReservedSlugs = @('www', 'api', 'app', 'auth', 'platform', 'admin', 'console', 'static', 'mail', 'status', 's3')
 $script:ConfKeys = @('DEVMS_DOMAIN', 'DEVMS_ADMIN_EMAIL', 'DEVMS_COMPANY', 'DEVMS_COMPANY_SLUG', 'DEVMS_VERSION', 'DEVMS_DATA_DIR',
     'DEVMS_LANG', 'DEVMS_SMTP_URL', 'DEVMS_OCR_ARABIC', 'DEVMS_BACKUP', 'DEVMS_CLAMAV', 'DEVMS_IMAP', 'DEVMS_HTTP_PORT',
@@ -294,7 +311,9 @@ function Get-DevmsPlan([hashtable] $Conf, [string] $Distro, [bool] $DistroExists
     $http = [int]$Conf['DEVMS_HTTP_PORT']; $https = [int]$Conf['DEVMS_HTTPS_PORT']
     $plan = New-Object System.Collections.Generic.List[string]
     $plan.Add('Check administrator rights, Windows build, virtualization, WSL features, free RAM and disk, Windows ports')
-    $plan.Add('Enable the WSL and Virtual Machine Platform features if missing (a reboot is then required: the script stops and asks you to re-run it)')
+    $plan.Add('Enable the WSL and Virtual Machine Platform features if missing (a reboot is then required: the install can resume by itself at your next sign-in)')
+    if ($FullOffline) { $plan.Add('Install WSL from the .msi of the offline bundle (SHA256-checked) if it is missing or only built into Windows') }
+    else { $plan.Add('Install WSL (wsl --install --no-distribution) if it is missing or only built into Windows') }
     if ($DistroExists) { $plan.Add("Distro '$Distro' already exists: keep it (idempotent re-run)") }
     elseif ($FullOffline) {
         $plan.Add('Use the Ubuntu 24.04 WSL root filesystem from the offline bundle (no download) and verify its SHA256')
@@ -329,7 +348,7 @@ function Get-DevmsPlan([hashtable] $Conf, [string] $Distro, [bool] $DistroExists
 # offline bundle and LAN mode (pure helpers)
 # ---------------------------------------------------------------------------------------------------------------------
 # Missing pieces of an offline bundle folder for Windows (the debs are checked by devms.sh inside the distro).
-function Get-OfflineBundleProblems([string] $Dir, [string] $Arch = 'amd64', [bool] $NeedRootfs = $true) {
+function Get-OfflineBundleProblems([string] $Dir, [string] $Arch = 'amd64', [bool] $NeedRootfs = $true, [bool] $NeedWslMsi = $false) {
     $p = @()
     if (-not (Test-Path (Join-Path $Dir 'MANIFEST.txt'))) { $p += 'MANIFEST.txt (this does not look like a devMS offline bundle: build one with node tools/devms/save-images.mjs --offline)' }
     if (-not (Test-Path (Join-Path $Dir 'images\devms-images.tar'))) { $p += 'images\devms-images.tar (the container images)' }
@@ -338,6 +357,13 @@ function Get-OfflineBundleProblems([string] $Dir, [string] $Arch = 'amd64', [boo
         $wsl = @(Get-ChildItem -Path (Join-Path $Dir 'windows') -Filter "ubuntu-24.04*-wsl-$a.wsl" -ErrorAction SilentlyContinue)
         if ($wsl.Count -eq 0) { $p += "windows\ubuntu-24.04*-wsl-$a.wsl (Ubuntu 24.04 WSL root filesystem for ${a}: rebuild the bundle with --arch $a)" }
         elseif (-not (Test-Path "$($wsl[0].FullName).sha256")) { $p += "windows\$($wsl[0].Name).sha256 (checksum of the root filesystem)" }
+    }
+    if ($NeedWslMsi) {
+        $m = if ($Arch -match 'ARM') { 'arm64' } else { 'x64' }
+        $names = @(Get-ChildItem -Path (Join-Path $Dir 'windows') -Filter "wsl.*.$m.msi" -ErrorAction SilentlyContinue | ForEach-Object { $_.Name })
+        $msi = Select-BundleWslMsi $names $Arch
+        if (-not $msi) { $p += "windows\wsl.<version>.$m.msi (the WSL installer, needed because WSL is not installed here: rebuild the bundle with a current save-images.mjs, or install WSL yourself)" }
+        elseif (-not (Test-Path (Join-Path $Dir "windows\$msi.sha256"))) { $p += "windows\$msi.sha256 (checksum of the WSL installer)" }
     }
     return @($p)
 }
@@ -401,6 +427,174 @@ while ($true) {
 }
 
 # ---------------------------------------------------------------------------------------------------------------------
+# WSL package, virtualization, errors, resume (pure helpers)
+# ---------------------------------------------------------------------------------------------------------------------
+# wsl.exe writes UTF-16: whatever was not decoded leaves NUL characters behind.
+function ConvertFrom-WslOutput([object[]] $Lines) {
+    return ((@($Lines) | ForEach-Object { ("$_" -replace "`0", '').Trim() } | Where-Object { $_ }) -join "`n")
+}
+
+# modern: the Store/MSI package ("wsl --version" works; its labels are localized, so only the first version number counts).
+# inbox: a wsl.exe without --version (Windows 10 built-in, or the stub that only offers to install WSL). missing: no wsl.exe.
+function Get-WslPackageState([bool] $HasExe, [int] $VersionExit, [string] $VersionText) {
+    if (-not $HasExe) { return @{ State = 'missing'; Version = '' } }
+    $first = @("$VersionText" -split "`n")[0]
+    if ($VersionExit -eq 0 -and $first -match '(\d+\.\d+\.\d+(\.\d+)?)') { return @{ State = 'modern'; Version = $Matches[1] } }
+    return @{ State = 'inbox'; Version = '' }
+}
+
+# The newest wsl.<version>.<x64|arm64>.msi among file names, or ''.
+function Select-BundleWslMsi([string[]] $Names, [string] $Arch) {
+    $a = if ($Arch -match 'ARM') { 'arm64' } else { 'x64' }
+    $best = ''; $bestV = $null
+    foreach ($n in @($Names)) {
+        if ($n -match "^wsl\.(\d+(\.\d+){1,3})\.$a\.msi$") {
+            $v = [version]$Matches[1]
+            if ($null -eq $bestV -or $v -gt $bestV) { $best = $n; $bestV = $v }
+        }
+    }
+    return $best
+}
+
+# msiexec exit codes: 0 done; 3010 / 1641 done, reboot needed (or started); anything else failed.
+function Get-MsiExitResult([int] $Code) {
+    if ($Code -eq 0) { return 'ok' }
+    if ($Code -eq 3010 -or $Code -eq 1641) { return 'reboot' }
+    return 'failed'
+}
+
+# hypervisorlaunchtype from "bcdedit /enum {current}": the element name and its values are not localized.
+function Get-BcdLaunchType([string[]] $Lines, [int] $ExitCode = 0) {
+    if ($ExitCode -ne 0 -or @($Lines).Count -eq 0) { return 'unknown' }
+    foreach ($l in $Lines) { if ($l -match '^\s*hypervisorlaunchtype\s+(\S+)') { if ($Matches[1] -eq 'Off') { return 'off' } else { return 'auto' } } }
+    return 'unset'
+}
+
+# Which hypervisor this Windows runs under, from Win32_ComputerSystem; '' on real hardware.
+function Get-VirtualMachineKind([string] $Model, [string] $Manufacturer) {
+    $t = "$Manufacturer $Model"
+    if ($t -match 'VMware') { return 'VMware' }
+    if ($t -match 'VirtualBox|innotek') { return 'VirtualBox' }
+    if ($t -match 'QEMU|KVM|Proxmox|Standard PC \(') { return 'KVM' }
+    if ($t -match '\bXen\b|HVM domU') { return 'Xen' }
+    if ($Model -eq 'Virtual Machine') { return 'Hyper-V' }
+    return ''
+}
+
+function Get-NestedVirtualizationAdvice([string] $Kind) {
+    switch ($Kind) {
+        'Hyper-V' { return 'on the Hyper-V host, with the VM off: Set-VMProcessor -VMName <vm> -ExposeVirtualizationExtensions $true' }
+        'VMware' { return 'in the VM settings (VM off): Processors, tick "Virtualize Intel VT-x/EPT or AMD-V/RVI"' }
+        'VirtualBox' { return 'in the VM settings (VM off): System, Processor, tick "Enable Nested VT-x/AMD-V"' }
+        'KVM' { return 'on the host (Proxmox: VM, Hardware, Processors): set the CPU type to "host" and enable nested virtualization in the kvm module' }
+        default { return 'enable nested virtualization for this virtual machine on its host' }
+    }
+}
+
+# Report (see Get-VirtualizationReport) -> @{ Verdict = ok|needs-reboot|fixable|blocking; Lines = @{Level; Text; Fix}; Fixes }.
+# Levels: ok, info, warn, fix (repairable: enable-features | bcdedit | vmcompute), fail (only a person can solve it).
+function Get-VirtualizationVerdict($Report) {
+    $lines = New-Object System.Collections.Generic.List[object]
+    $add = { param($Level, $Text, $Fix = '') $lines.Add([pscustomobject]@{ Level = $Level; Text = $Text; Fix = $Fix }) }
+    $needReboot = $false
+    $kind = Get-VirtualMachineKind $Report.Model $Report.Manufacturer
+    $vmcomputeRuns = ($Report.VmcomputeExists -and $Report.VmcomputeStatus -eq 'Running')
+
+    if (-not $Report.HypervisorPresent -and -not $Report.FirmwareEnabled) {
+        if ($kind) { & $add 'fail' "this Windows runs in a virtual machine ($kind) without nested virtualization: $(Get-NestedVirtualizationAdvice $kind)" }
+        else { & $add 'fail' 'virtualization is off in the firmware: enable Intel VT-x / AMD-V (SVM) in the BIOS/UEFI setup, then restart' }
+    } elseif ($kind -and -not $Report.FirmwareEnabled -and -not $vmcomputeRuns) {
+        # In a VM "a hypervisor is present" is the host's one: it says nothing about nested virtualization.
+        & $add 'warn' "this Windows runs in a virtual machine ($kind): if WSL fails to start, $(Get-NestedVirtualizationAdvice $kind)"
+    } else { & $add 'ok' 'CPU virtualization is enabled' }
+
+    $allEnabled = $true
+    foreach ($f in @(@('Windows Subsystem for Linux', $Report.WslFeature), @('Virtual Machine Platform', $Report.VmpFeature))) {
+        $name = $f[0]
+        switch ($f[1]) {
+            'enabled' { & $add 'ok' "Windows feature '$name' is enabled" }
+            'disabled' { $allEnabled = $false; & $add 'fix' "Windows feature '$name' is not enabled" 'enable-features' }
+            'pending' { $allEnabled = $false; $needReboot = $true; & $add 'warn' "Windows feature '$name' is enabled but waits for a restart" }
+            default { $allEnabled = $false; & $add 'info' "Windows feature '$name': unknown (run from an administrator PowerShell)" }
+        }
+    }
+
+    switch ($Report.LaunchType) {
+        'auto' { & $add 'ok' 'boot setting hypervisorlaunchtype is Auto' }
+        'off' { & $add 'fix' 'boot setting hypervisorlaunchtype is Off: the Windows hypervisor is not started (bcdedit /set hypervisorlaunchtype auto)' 'bcdedit' }
+        'unset' {
+            if (-not $Report.HypervisorPresent -and $allEnabled) { & $add 'fix' 'boot setting hypervisorlaunchtype is not set and the hypervisor is not running (bcdedit /set hypervisorlaunchtype auto)' 'bcdedit' }
+            else { & $add 'info' 'boot setting hypervisorlaunchtype is not set' }
+        }
+        default { & $add 'info' 'boot setting hypervisorlaunchtype: unknown (run from an administrator PowerShell)' }
+    }
+
+    if (-not $Report.VmcomputeExists) {
+        if ($Report.VmpFeature -eq 'enabled') { $needReboot = $true; & $add 'warn' 'the Host Compute Service (vmcompute) does not exist yet: restart Windows' }
+        else { & $add 'info' 'the Host Compute Service (vmcompute) comes with Virtual Machine Platform' }
+    } elseif ($Report.VmcomputeStartType -eq 'Disabled') {
+        & $add 'fix' 'the Host Compute Service (vmcompute) is disabled' 'vmcompute'
+    } elseif ($Report.VmcomputeStatus -eq 'Running') { & $add 'ok' 'the Host Compute Service (vmcompute) is running' }
+    else { & $add 'info' "the Host Compute Service (vmcompute) is $("$($Report.VmcomputeStatus)".ToLower()) (Windows starts it on demand)" }
+
+    $fixes = @($lines | Where-Object { $_.Level -eq 'fix' } | ForEach-Object { $_.Fix } | Select-Object -Unique)
+    if ($Report.HypervisorPresent) { & $add 'ok' 'a hypervisor is running' }
+    elseif ($Report.FirmwareEnabled -and $fixes.Count -eq 0 -and $allEnabled) {
+        $needReboot = $true
+        & $add 'warn' 'the Windows hypervisor is not running: restart Windows (Restart, not Shut down). If it persists, check that no BIOS option blocks it (VT-d, Secure Virtual Machine) and that no other virtualization product disabled it'
+    } else { & $add 'info' 'the Windows hypervisor is not running yet' }
+
+    $verdict = 'ok'
+    if (@($lines | Where-Object { $_.Level -eq 'fail' }).Count -gt 0) { $verdict = 'blocking' }
+    elseif ($fixes.Count -gt 0) { $verdict = 'fixable' }
+    elseif ($needReboot) { $verdict = 'needs-reboot' }
+    return @{ Verdict = $verdict; Lines = $lines.ToArray(); Fixes = $fixes }
+}
+
+# What to do about an error printed by wsl.exe (codes are the same in every display language).
+function Get-WslErrorAdvice([string] $Text) {
+    $t = "$Text"
+    $a = New-Object System.Collections.Generic.List[string]
+    if ($t -match 'HCS_E_SERVICE_NOT_AVAILABLE') { $a.Add('The Windows hypervisor or the Host Compute Service is not running. Run .\devms.ps1 doctor, then install -FixVirtualization, and restart Windows.') }
+    if ($t -match 'HCS_E_HYPERV_NOT_INSTALLED|0x80370102') { $a.Add('WSL2 cannot start a virtual machine: enable VT-x / AMD-V in the BIOS (in a VM: nested virtualization) and the "Virtual Machine Platform" feature, then restart. .\devms.ps1 doctor says which.') }
+    if ($t -match '0x80370114') { $a.Add('A required Windows component is missing or not started: enable "Virtual Machine Platform", restart Windows, then run .\devms.ps1 doctor.') }
+    if ($t -match 'WSL_E_VM_MODE_INVALID_STATE') { $a.Add('The WSL virtual machine is in a bad state: restart Windows and run the install again.') }
+    if ($t -match '0x8004032d|WSL_E_WSL_OPTIONAL_COMPONENT_REQUIRED') { $a.Add('The "Windows Subsystem for Linux" feature is not active: enable it (the install does), restart Windows and run again.') }
+    if ($t -match '0x80070422') { $a.Add('A service WSL needs is disabled: set "WSL Service" / "LxssManager" and "Hyper-V Host Compute Service" (vmcompute) to Manual, or run install -FixVirtualization.') }
+    if ($t -match 'ERROR_ALREADY_EXISTS|0x800700b7') { $a.Add('A distro or disk file with this name already exists: use -DistroName or -InstallDir (nothing existing was removed).') }
+    if ($t -match 'ERROR_DISK_FULL|0x80070070') { $a.Add('The disk is full: free space or use -InstallDir on another drive.') }
+    if ($a.Count -eq 0 -and $t -match 'Wsl/Service/') { $a.Add('The WSL service refused the operation: restart Windows, then run .\devms.ps1 doctor.') }
+    return @($a)
+}
+
+function Get-ResumeTaskName([string] $Distro) { return "devMS ($Distro) resume" }
+function Get-AccessFileName([string] $Distro) { if ($Distro -eq 'devms') { return 'devMS access.txt' }; return "devMS access ($Distro).txt" }
+
+# One argument of a Windows command line.
+function ConvertTo-CommandLineArgument([string] $Value) {
+    if ($Value -match '"') { throw "cannot pass an argument containing a double quote: $Value" }
+    if ($Value -and $Value -notmatch '[\s&|<>()^;,'']') { return $Value }
+    return '"' + ($Value -replace '(\\+)$', '$1$1') + '"'   # a trailing backslash would escape the closing quote
+}
+
+# The powershell.exe arguments that run the same command again after the reboot. $Bound = the bound parameters of this run,
+# $Overrides = values to use instead (absolute paths: the task does not start in the current folder), $Rest = extra words.
+function Get-ResumeArguments([string] $ScriptPath, [string] $CommandName, [System.Collections.IDictionary] $Bound, [System.Collections.IDictionary] $Overrides = @{}, [string[]] $Rest = @()) {
+    $all = @{}
+    foreach ($k in $Bound.Keys) { $all[$k] = $Bound[$k] }
+    foreach ($k in $Overrides.Keys) { if ($Overrides[$k]) { $all[$k] = $Overrides[$k] } }
+    $out = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (ConvertTo-CommandLineArgument $ScriptPath), (ConvertTo-CommandLineArgument $CommandName))
+    foreach ($w in @($Rest)) { if ($w) { $out += ConvertTo-CommandLineArgument $w } }
+    foreach ($k in ($all.Keys | Sort-Object)) {
+        if ($k -in 'Command', 'Rest', 'Resumed', 'Reboot') { continue }
+        $v = $all[$k]
+        if ($v -is [switch] -or $v -is [bool]) { if ([bool]$v) { $out += "-$k" }; continue }
+        if ("$v") { $out += "-$k"; $out += ConvertTo-CommandLineArgument "$v" }
+    }
+    return @($out + '-Resumed')
+}
+
+# ---------------------------------------------------------------------------------------------------------------------
 # Windows / WSL probes (impure)
 # ---------------------------------------------------------------------------------------------------------------------
 function Test-IsAdmin {
@@ -411,24 +605,118 @@ function Test-IsAdmin {
 function Get-WindowsFacts {
     $os = Get-CimInstance Win32_OperatingSystem
     $cs = Get-CimInstance Win32_ComputerSystem
-    $cpu = Get-CimInstance Win32_Processor | Select-Object -First 1
     [pscustomobject]@{
         Build = [int]$os.BuildNumber; Caption = $os.Caption; IsServer = ($os.ProductType -ne 1)
         RamGb = [math]::Round($cs.TotalPhysicalMemory / 1GB, 1); FreeRamGb = [math]::Round($os.FreePhysicalMemory / 1MB, 1)
-        Virtualization = ([bool]$cs.HypervisorPresent -or [bool]$cpu.VirtualizationFirmwareEnabled)
         Arch = $env:PROCESSOR_ARCHITECTURE; Cores = [int]$cs.NumberOfLogicalProcessors
     }
 }
 
 # wsl.exe writes list output as UTF-16.
 function Get-WslDistros {
-    $old = [Console]::OutputEncoding
+    if (-not (Get-Command wsl.exe -ErrorAction SilentlyContinue)) { return @() }
+    # Exit code first: without WSL, "wsl --list" prints an explanation that must not be read as distro names.
+    $r = Invoke-WslCaptured @('--list', '--quiet') -NoStderr
+    if ($r.ExitCode -ne 0 -or -not $r.Output) { return @() }
+    return @($r.Output -split "`n")
+}
+
+# Run wsl.exe and return @{ ExitCode; Output } with its UTF-16 messages readable.
+function Invoke-WslCaptured([string[]] $WslArgs, [switch] $NoStderr) {
+    $oldEap = $ErrorActionPreference; $oldUtf8 = $env:WSL_UTF8; $oldEnc = $null
     try {
-        [Console]::OutputEncoding = [Text.Encoding]::Unicode
-        $out = & wsl.exe --list --quiet 2>$null
-    } finally { [Console]::OutputEncoding = $old }
-    if (-not $out) { return @() }
-    return @($out | ForEach-Object { ($_ -replace "`0", '').Trim() } | Where-Object { $_ })
+        $env:WSL_UTF8 = $null
+        try { $oldEnc = [Console]::OutputEncoding; [Console]::OutputEncoding = [Text.Encoding]::Unicode } catch { }
+        $ErrorActionPreference = 'Continue'   # stderr of a native command must not be fatal
+        if ($NoStderr) { $out = @($null | & wsl.exe @WslArgs 2>$null) }
+        else { $out = @($null | & wsl.exe @WslArgs 2>&1 | ForEach-Object { if ($_ -is [Management.Automation.ErrorRecord]) { $_.Exception.Message } else { "$_" } }) }
+        $rc = $LASTEXITCODE
+    } finally {
+        $ErrorActionPreference = $oldEap; $env:WSL_UTF8 = $oldUtf8
+        if ($oldEnc) { try { [Console]::OutputEncoding = $oldEnc } catch { } }
+    }
+    return @{ ExitCode = $rc; Output = (ConvertFrom-WslOutput $out) }
+}
+
+function Get-WslPackageInfo {
+    if (-not (Get-Command wsl.exe -ErrorAction SilentlyContinue)) { return (Get-WslPackageState $false 1 '') }
+    $r = Invoke-WslCaptured @('--version') -NoStderr
+    return (Get-WslPackageState $true $r.ExitCode $r.Output)
+}
+
+# Does the wsl.exe that is there work at all (a built-in WSL with its kernel does)?
+function Test-WslUsable {
+    if (-not (Get-Command wsl.exe -ErrorAction SilentlyContinue)) { return $false }
+    return ((Invoke-WslCaptured @('--status') -NoStderr).ExitCode -eq 0)
+}
+
+# enabled | disabled | pending | unknown. Win32_OptionalFeature answers without administrator rights.
+function Get-WslFeatureState([string] $Name) {
+    if (Get-Command Get-WindowsOptionalFeature -ErrorAction SilentlyContinue) {
+        try {
+            $state = "$((Get-WindowsOptionalFeature -Online -FeatureName $Name -ErrorAction Stop).State)"
+            if ($state -eq 'Enabled') { return 'enabled' }
+            if ($state -eq 'EnablePending') { return 'pending' }
+            if ($state) { return 'disabled' }
+        } catch { }
+    }
+    try {
+        $c = Get-CimInstance Win32_OptionalFeature -Filter "Name='$Name'" -ErrorAction Stop
+        if ($c) { if ($c.InstallState -eq 1) { return 'enabled' } else { return 'disabled' } }
+    } catch { }
+    return 'unknown'
+}
+
+# Read-only probes for Get-VirtualizationVerdict.
+function Get-VirtualizationReport {
+    $cs = Get-CimInstance Win32_ComputerSystem
+    $cpu = Get-CimInstance Win32_Processor | Select-Object -First 1
+    $bcd = @(); $rc = 1
+    $old = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+    try { $bcd = @(& bcdedit.exe /enum '{current}' 2>$null); $rc = $LASTEXITCODE } catch { } finally { $ErrorActionPreference = $old }
+    $svc = Get-Service -Name vmcompute -ErrorAction SilentlyContinue
+    $start = ''
+    if ($svc) { $w = Get-CimInstance Win32_Service -Filter "Name='vmcompute'" -ErrorAction SilentlyContinue; if ($w) { $start = "$($w.StartMode)" } }
+    [pscustomobject]@{
+        FirmwareEnabled = [bool]$cpu.VirtualizationFirmwareEnabled; HypervisorPresent = [bool]$cs.HypervisorPresent
+        LaunchType = (Get-BcdLaunchType $bcd $rc)
+        VmcomputeExists = [bool]$svc; VmcomputeStatus = $(if ($svc) { "$($svc.Status)" } else { '' }); VmcomputeStartType = $start
+        Model = "$($cs.Model)"; Manufacturer = "$($cs.Manufacturer)"
+        WslFeature = (Get-WslFeatureState 'Microsoft-Windows-Subsystem-Linux'); VmpFeature = (Get-WslFeatureState 'VirtualMachinePlatform')
+    }
+}
+
+function Write-VerdictLines($Verdict) {
+    foreach ($l in $Verdict.Lines) {
+        switch ($l.Level) {
+            'ok' { Write-Ok $l.Text }
+            'info' { Write-Info $l.Text }
+            'warn' { Write-Warn $l.Text }
+            'fix' { Write-Warn "$($l.Text) [fixable]" }
+            'fail' { Write-Fail $l.Text }
+        }
+    }
+}
+
+# -FixVirtualization: repair what the verdict marked fixable (the features are enabled by Install-WslFeatures). Returns
+# $true when a reboot is needed.
+function Repair-Virtualization($Verdict) {
+    $reboot = $false; $script:VmcomputeFailed = $false
+    if ($Verdict.Fixes -contains 'bcdedit') {
+        Do-Step 'bcdedit /set hypervisorlaunchtype auto' {
+            & bcdedit.exe /set hypervisorlaunchtype auto | Out-Null
+            if ($LASTEXITCODE -ne 0) { throw 'bcdedit /set hypervisorlaunchtype auto failed (administrator PowerShell needed)' }
+        }
+        $reboot = $true
+    }
+    if ($Verdict.Fixes -contains 'vmcompute') {
+        Do-Step 'set the Host Compute Service (vmcompute) to Manual and start it' {
+            try { Set-Service -Name vmcompute -StartupType Manual; Start-Service -Name vmcompute }
+            catch { Write-Warn "vmcompute did not start ($($_.Exception.Message)): a reboot may solve it"; $script:VmcomputeFailed = $true }
+        }
+        if ($script:VmcomputeFailed) { $reboot = $true }
+    }
+    return $reboot
 }
 
 function Invoke-WslRoot([string[]] $WslArgs, [switch] $Quiet) {
@@ -545,18 +833,64 @@ function New-StagingDir([string] $Source, [string] $ConfPath) {
     return $stage
 }
 
-# The bundled Ubuntu 24.04 rootfs, verified against its .sha256 file (and the SHA256 in MANIFEST.txt when listed there).
+# A file of the offline bundle, checked against its .sha256 file (and the SHA256 listed in MANIFEST.txt).
+function Confirm-BundleFile([string] $Path, [string] $Bundle, [string] $Label) {
+    $name = Split-Path $Path -Leaf
+    $want = ((Get-Content "$Path.sha256" -TotalCount 1) -split '\s+')[0].ToLower()
+    $got = (Get-FileHash -Algorithm SHA256 -Path $Path).Hash.ToLower()
+    if ($got -ne $want) { throw "checksum mismatch for $name (got $got, expected $want): the bundle is damaged" }
+    $manifest = @(Get-Content (Join-Path $Bundle 'MANIFEST.txt') | Where-Object { $_ -match ('^' + $got + '\s+') })
+    if ($manifest.Count -eq 0) { Write-Warn "$name is not listed in MANIFEST.txt with this checksum" }
+    Write-Ok "$Label verified (SHA256)"
+}
+
+# The bundled Ubuntu 24.04 rootfs, verified.
 function Get-BundleRootfs([string] $Bundle, [string] $Arch) {
     $a = if ($Arch -match 'ARM') { 'arm64' } else { 'amd64' }
     $f = @(Get-ChildItem (Join-Path $Bundle 'windows') -Filter "ubuntu-24.04*-wsl-$a.wsl" | Select-Object -First 1)
     if ($f.Count -eq 0) { throw "no ubuntu-24.04 WSL root filesystem for $a in $Bundle\windows" }
-    $want = ((Get-Content "$($f[0].FullName).sha256" -TotalCount 1) -split '\s+')[0].ToLower()
-    $got = (Get-FileHash -Algorithm SHA256 -Path $f[0].FullName).Hash.ToLower()
-    if ($got -ne $want) { throw "checksum mismatch for $($f[0].Name) (got $got, expected $want): the bundle is damaged" }
-    $manifest = @(Get-Content (Join-Path $Bundle 'MANIFEST.txt') | Where-Object { $_ -match ('^' + $got + '\s+') })
-    if ($manifest.Count -eq 0) { Write-Warn "$($f[0].Name) is not listed in MANIFEST.txt with this checksum" }
-    Write-Ok 'bundled root filesystem verified (SHA256)'
+    Confirm-BundleFile $f[0].FullName $Bundle 'bundled root filesystem'
     return $f[0].FullName
+}
+
+# Install the WSL package when "wsl --version" does not work. Returns $true when a reboot is needed.
+function Install-WslPackage([string] $Bundle, [string] $Arch) {
+    $info = Get-WslPackageInfo
+    if ($info.State -eq 'modern') { Write-Ok "WSL $($info.Version) is installed"; return $false }
+    Write-Info $(if ($info.State -eq 'missing') { 'WSL is not installed' } else { 'only the Windows built-in wsl.exe is present (no WSL package)' })
+    if (@(Get-WslDistros).Count -gt 0) { Write-Warn 'installing WSL restarts it: the distros that are running (Docker Desktop too) will be stopped by Windows' }
+    if ($Bundle) {
+        $names = @(Get-ChildItem (Join-Path $Bundle 'windows') -Filter 'wsl.*.msi' -ErrorAction SilentlyContinue | ForEach-Object { $_.Name })
+        $name = Select-BundleWslMsi $names $Arch
+        if (-not $name) {
+            if (Test-WslUsable) { Write-Warn 'the bundle has no WSL installer: keeping the built-in WSL'; return $false }
+            throw 'WSL is not installed and the offline bundle has no wsl.<version>.msi: rebuild it with node tools/devms/save-images.mjs --offline, or copy the .msi from github.com/microsoft/WSL/releases to this machine and install it'
+        }
+        $msi = (Resolve-Path (Join-Path $Bundle "windows\$name")).Path
+        Confirm-BundleFile $msi $Bundle 'bundled WSL installer'
+        $log = Join-Path ([IO.Path]::GetTempPath()) 'devms-wsl-msi.log'
+        Write-Info "msiexec /i $name /qn /norestart (log: $log)"
+        $p = Start-Process -FilePath msiexec.exe -ArgumentList "/i `"$msi`" /qn /norestart /l*v `"$log`"" -Wait -PassThru
+        $result = Get-MsiExitResult $p.ExitCode
+        if ($result -eq 'failed') { throw "the WSL installer failed (msiexec exit code $($p.ExitCode)). Log: $log" }
+        if ($result -eq 'reboot') { return $true }
+    } else {
+        Write-Info 'wsl --install --no-distribution (downloads WSL, this can take several minutes)'
+        $r = Invoke-WslCaptured @('--install', '--no-distribution')
+        if ($r.ExitCode -ne 0) {
+            Write-Warn "that failed ($($r.ExitCode)): trying wsl --update --web-download"
+            $first = $r.Output
+            $r = Invoke-WslCaptured @('--update', '--web-download')
+            if ($r.ExitCode -ne 0) {
+                if (Test-WslUsable) { Write-Warn "WSL could not be updated, keeping the built-in one: $($r.Output)"; return $false }
+                $advice = @(Get-WslErrorAdvice "$first`n$($r.Output)") -join "`n"
+                throw "WSL could not be installed.`n$first`n$($r.Output)`n$advice`nYou can install it by hand from github.com/microsoft/WSL/releases (wsl.<version>.msi), then run this again."
+            }
+        }
+    }
+    $after = Get-WslPackageInfo
+    if ($after.State -eq 'modern') { Write-Ok "WSL $($after.Version) installed"; return $false }
+    return $true
 }
 
 function Import-DevmsDistro([string] $Dir, [string] $Rootfs, [string] $Arch) {
@@ -578,11 +912,22 @@ function Import-DevmsDistro([string] $Dir, [string] $Rootfs, [string] $Arch) {
         if ($got -ne $want) { Remove-Item -Force $Rootfs; throw "checksum mismatch for $name (got $got, expected $want)" }
         Write-Ok 'root filesystem verified (SHA256)'
     }
-    & wsl.exe --import $script:Distro $Dir $Rootfs --version 2
-    $rc = $LASTEXITCODE
+    # Only a distro that this call creates may be removed after a failure.
+    $mine = ((Get-WslDistros) -notcontains $script:Distro) -and (-not (Get-DistroBasePath)) -and (-not (Test-Path (Join-Path $Dir 'ext4.vhdx')))
+    $r = Invoke-WslCaptured @('--import', $script:Distro, $Dir, $Rootfs, '--version', '2')
+    $rc = $r.ExitCode
     # The download (about 370 MB in %TEMP%) is not needed once imported; a -RootfsPath file given by the user is kept.
     if ($downloaded) { Remove-Item -Force $Rootfs -ErrorAction SilentlyContinue }
-    if ($rc -ne 0) { throw "wsl --import failed ($rc)" }
+    if ($rc -ne 0) {
+        $base = Get-DistroBasePath
+        if ($mine -and $base -and $base.TrimEnd('\') -eq $Dir.TrimEnd('\')) {
+            Write-Info "removing the half-created distro '$($script:Distro)'"
+            $null = Invoke-WslCaptured @('--unregister', $script:Distro)
+        }
+        $advice = @(Get-WslErrorAdvice $r.Output)
+        if ($advice.Count -eq 0) { $advice = @('Run .\devms.ps1 doctor for a diagnosis.') }
+        throw "wsl --import failed ($rc). WSL says:`n$($r.Output)`nWhat to do: $($advice -join ' ')"
+    }
 }
 
 function Set-DistroConfig {
@@ -650,7 +995,15 @@ function Invoke-WindowsPreflight([hashtable] $Conf, [int[]] $Ports, [string] $Ne
     if (Test-IsAdmin) { Write-Ok 'running as administrator' } elseif ($script:IsDry) { Write-Warn 'not elevated (a real run needs an administrator PowerShell)' } else { Fail 'run this script from an elevated (administrator) PowerShell' }
     $f = Get-WindowsFacts
     if (Test-SupportedWindowsBuild $f.Build $f.IsServer) { Write-Ok "$($f.Caption) (build $($f.Build))" } else { Fail "$($f.Caption) build $($f.Build) is not supported (Windows 10 21H2+, Windows 11, Server 2022/2025)" }
-    if ($f.Virtualization) { Write-Ok 'virtualization is available' } else { Fail 'virtualization is off: enable VT-x/AMD-V in the BIOS (in a VM: enable nested virtualization)' }
+    $script:Virt = Get-VirtualizationVerdict (Get-VirtualizationReport)
+    foreach ($l in $script:Virt.Lines) {
+        if ($l.Level -eq 'fail') { Fail $l.Text }
+        elseif ($l.Level -eq 'fix' -and $l.Fix -eq 'enable-features') { Write-Info "$($l.Text) (the install enables it)" }
+        elseif ($l.Level -eq 'fix' -and -not $FixVirtualization) { Fail "$($l.Text): re-run with -FixVirtualization to let devMS repair it" }
+        elseif ($l.Level -eq 'fix') { Write-Warn "$($l.Text): will be repaired (-FixVirtualization)" }
+        elseif ($l.Level -eq 'warn') { Write-Warn $l.Text }
+        elseif ($l.Level -eq 'ok') { Write-Ok $l.Text }
+    }
     if ($f.Arch -match 'ARM') { Write-Warn 'ARM64 Windows: the arm64 images must exist in your registry' }
     if ($f.RamGb -ge 16) { Write-Ok "RAM: $($f.RamGb) GB" }
     elseif ($f.RamGb -ge 12) { Write-Warn "RAM: $($f.RamGb) GB. WSL2 gives a distro 50% of the host RAM by default (devMS needs 8 GB): set memory=8GB in .wslconfig or add RAM" }
@@ -682,6 +1035,88 @@ function Test-WindowsDns([hashtable] $Conf) {
         if ($pub -and ($ips -contains $pub)) { Write-Ok "DNS: $h -> $($ips -join ', ')" }
         else { Write-Warn "DNS: $h resolves to $($ips -join ', ') but this machine's public address is $pub (Let's Encrypt needs ports 80/443 of this machine reachable under that name)" }
     }
+}
+
+function Unregister-ResumeTask {
+    $name = Get-ResumeTaskName $script:Distro
+    if (Get-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue) {
+        try { Unregister-ScheduledTask -TaskName $name -Confirm:$false; Write-Info "removed the scheduled task '$name'" }
+        catch { Write-Warn "could not remove the scheduled task '$name': $($_.Exception.Message)" }
+    }
+}
+
+# A reboot is needed: register the one-shot task that continues at the next sign-in, ask, and stop (exit 3).
+function Request-DevmsReboot([System.Collections.IDictionary] $Paths) {
+    if ($Resumed) { throw 'Windows still asks for a change after the restart. Run .\devms.ps1 doctor to see what is missing (BIOS virtualization, hypervisor), fix it, then run install again (-SkipChecks ignores the diagnosis).' }
+    Write-Warn 'a REBOOT of Windows is required to finish setting up WSL'
+    if ($NoResume) { Write-Info 'restart the machine, then run this command again'; exit 3 }
+    $who = "$env:USERDOMAIN\$env:USERNAME"
+    $name = Get-ResumeTaskName $script:Distro
+    $arguments = @(Get-ResumeArguments $PSCommandPath 'install' $script:BoundParams $Paths) -join ' '
+    try {
+        $action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument $arguments -WorkingDirectory $PSScriptRoot
+        $trigger = New-ScheduledTaskTrigger -AtLogOn -User $who
+        # Interactive: the window is visible, and it shows the one-time password at the end.
+        $principal = New-ScheduledTaskPrincipal -UserId $who -LogonType Interactive -RunLevel Highest
+        $settings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
+        Register-ScheduledTask -TaskName $name -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Force | Out-Null
+    } catch {
+        Write-Warn "cannot register the resume task ($($_.Exception.Message)): after the restart, run this command again"
+        exit 3
+    }
+    Write-Ok "after the restart, sign in as $who : the install continues by itself in a new window (task '$name')"
+    $go = [bool]$Reboot
+    if (-not $go -and -not $Yes) { try { $go = ((Read-Host '    Reboot now? [y/N]') -match '^[Yy]') } catch { $go = $false } }
+    if ($go) {
+        try { Restart-Computer } catch { Write-Warn "Windows did not restart ($($_.Exception.Message)): restart it yourself" }
+    } else { Write-Info 'restart Windows when convenient (save your work first)' }
+    exit 3
+}
+
+# The access summary written by devms.sh, copied to the Desktop and %ProgramData%\devms (it holds no password).
+function Save-AccessCopy {
+    $source = "\\wsl.localhost\$($script:Distro)\opt\devms\ACCESS.txt"
+    if (-not (Test-Path $source)) { Write-Warn "no access summary yet ($source)"; return }
+    $text = [IO.File]::ReadAllText($source) -replace "`r?`n", "`r`n"
+    $dataDir = Join-Path $env:ProgramData 'devms'
+    $targets = @((Join-Path $dataDir "$($script:Distro)-access.txt"))
+    $desktop = [Environment]::GetFolderPath('Desktop')
+    if ($desktop) { $targets += Join-Path $desktop (Get-AccessFileName $script:Distro) }
+    foreach ($t in $targets) {
+        try { New-Item -ItemType Directory -Force -Path (Split-Path $t) | Out-Null; [IO.File]::WriteAllText($t, $text, [Text.Encoding]::UTF8); Write-Ok "access summary: $t" }
+        catch { Write-Warn "cannot write ${t}: $($_.Exception.Message)" }
+    }
+}
+
+function Invoke-Doctor {
+    Write-Step "devMS doctor $script:DevmsPsVersion (read-only)"
+    if (-not (Test-IsAdmin)) { Write-Info 'not elevated: some settings cannot be read (run from an administrator PowerShell for the full report)' }
+    $f = Get-WindowsFacts
+    if (Test-SupportedWindowsBuild $f.Build $f.IsServer) { Write-Ok "$($f.Caption) (build $($f.Build))" } else { Write-Warn "$($f.Caption) build $($f.Build) is not supported" }
+    Write-Info "RAM $($f.RamGb) GB, $($f.Cores) logical processors, $($f.Arch)"
+    Write-Step 'Virtualization'
+    $v = Get-VirtualizationVerdict (Get-VirtualizationReport)
+    Write-VerdictLines $v
+    Write-Step 'WSL'
+    $pkg = Get-WslPackageInfo
+    switch ($pkg.State) {
+        'modern' { Write-Ok "WSL package $($pkg.Version)" }
+        'inbox' { Write-Warn 'no WSL package (only the Windows built-in wsl.exe): install adds it' }
+        default { Write-Warn 'WSL is not installed: install adds it' }
+    }
+    if ((Get-WslDistros) -contains $script:Distro) { Write-Ok "distro '$($script:Distro)' exists" } else { Write-Info "distro '$($script:Distro)' is not installed" }
+    if (Get-ScheduledTask -TaskName (Get-ResumeTaskName $script:Distro) -ErrorAction SilentlyContinue) { Write-Warn 'an install is waiting to resume at the next sign-in' }
+    Write-Step "Verdict: $($v.Verdict)"
+    switch ($v.Verdict) {
+        'ok' { Write-Ok 'virtualization is ready for WSL2' }
+        'needs-reboot' { Write-Info 'restart Windows, then run doctor again' }
+        'fixable' {
+            if (@($v.Fixes | Where-Object { $_ -ne 'enable-features' }).Count -gt 0) { Write-Info 'repair with: .\devms.ps1 install -FixVirtualization   (administrator)' }
+            else { Write-Info 'the install enables the missing features: .\devms.ps1 install   (administrator)' }
+        }
+        'blocking' { Write-Info 'fix the [error] line(s) above first' }
+    }
+    if ($v.Verdict -ne 'ok') { exit 1 }
 }
 
 # The offline bundle folder: -Offline <folder|.tar>, or detected next to this script (the bundle root holding MANIFEST.txt,
@@ -772,7 +1207,8 @@ function Invoke-Install {
     foreach ($p in (Get-DevmsPlan $conf $script:Distro $exists $mode $mirrored ([bool]$Images) ([bool]$ConfigureWslNetworking) $isOffline ([bool]$AddHostsEntries) ([bool]$TrustCA))) { Write-Info "- $p" }
     if ($isOffline) {
         Write-Step 'Offline bundle'
-        $problems = @(Get-OfflineBundleProblems $bundle $f.Arch (-not $exists -and -not $RootfsPath))
+        $needWsl = ((Get-WslPackageInfo).State -ne 'modern') -and -not (Test-WslUsable)
+        $problems = @(Get-OfflineBundleProblems $bundle $f.Arch (-not $exists -and -not $RootfsPath) $needWsl)
         foreach ($pr in $problems) { Write-Fail "the offline bundle lacks $pr" }
         if ($problems.Count -gt 0) { if ($script:IsDry) { Write-Warn 'a real run would stop here' } else { throw 'the offline bundle is incomplete' } }
         else { Write-Ok "bundle: $bundle (no network access will be used)" }
@@ -781,18 +1217,20 @@ function Invoke-Install {
     if ($script:IsDry) { Write-Info ''; Write-Info 'dry run finished: nothing was changed'; return }
 
     Write-Step 'WSL2'
-    if (Install-WslFeatures) {
-        Write-Warn 'Windows features were enabled: a REBOOT is required. Restart the machine, then run this command again.'
-        exit 3
-    }
-    & wsl.exe --status 2>&1 | Out-Null
-    if ($LASTEXITCODE -ne 0 -and $isOffline) {
-        throw 'WSL is not installed or not ready and offline mode cannot download it. Install the WSL package first (wsl --install --no-distribution while online, or the WSL .msi from github.com/microsoft/WSL/releases copied here), then re-run.'
-    }
-    if ($LASTEXITCODE -ne 0) {
-        Write-Info 'installing/updating the WSL package'
-        & wsl.exe --update 2>&1 | Out-Null
-        if ($LASTEXITCODE -ne 0) { & wsl.exe --update --web-download 2>&1 | Out-Null }
+    $needReboot = $false
+    if ($FixVirtualization -and (Repair-Virtualization $script:Virt)) { $needReboot = $true }
+    if (Install-WslFeatures) { Write-Info 'Windows features were enabled'; $needReboot = $true }
+    if (Install-WslPackage $bundle $f.Arch) { $needReboot = $true }
+    if ($script:Virt.Verdict -eq 'needs-reboot' -and -not $SkipChecks) { $needReboot = $true }
+    if ($needReboot) {
+        # Absolute paths: after the reboot the command starts from another folder.
+        $paths = @{ Config = (Resolve-Path $confPath).Path }
+        if ($isOffline) { $paths['Offline'] = if ($Offline -and $Offline -ne 'auto') { (Resolve-Path $Offline).Path } else { (Resolve-Path $bundle).Path } }
+        if ($Images) { $paths['Images'] = (Resolve-Path $Images).Path }
+        if ($RootfsPath) { $paths['RootfsPath'] = (Resolve-Path $RootfsPath).Path }
+        if ($InstallDir) { $paths['InstallDir'] = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($InstallDir) }
+        if ($script:OfflineTmp) { Remove-Item -Recurse -Force $script:OfflineTmp -ErrorAction SilentlyContinue }
+        Request-DevmsReboot $paths
     }
     if (-not $exists) {
         $rootfs = $RootfsPath
@@ -816,7 +1254,7 @@ function Invoke-Install {
     Write-Ok 'files copied to /root/devms-src'
 
     Write-Step 'Running devms.sh inside the distro'
-    $envs = 'DEVMS_ASSUME_DNS=1'
+    $envs = "DEVMS_ASSUME_DNS=1 DEVMS_WSL_DISTRO=$($script:Distro)"
     if ($conf['DEVMS_DOMAIN'] -eq 'test' -and -not $conf['DEVMS_TEST_IP']) { $envs += " DEVMS_TEST_IP=$(Get-HostLanIp)" }
     # LAN mode: the clients reach the Windows machine, not the distro (whose address is private to WSL and changes).
     if ($network -eq 'lan' -and -not $conf['DEVMS_LAN_IP']) { $envs += " DEVMS_LAN_IP=$(Get-HostLanIp)" }
@@ -850,8 +1288,10 @@ function Invoke-Install {
         Write-Host '    Other computers: copy that file and import it as a trusted root authority.'
     }
     Write-Host ''
+    Save-AccessCopy
+    Unregister-ResumeTask
     if ($script:OfflineTmp) { Remove-Item -Recurse -Force $script:OfflineTmp -ErrorAction SilentlyContinue }
-    Write-Ok 'devMS is installed. Manage it with:  .\devms.ps1 status | logs | stop | start | backup | upgrade | uninstall'
+    Write-Ok 'devMS is installed. Manage it with:  .\devms.ps1 info | status | user | logs | stop | start | backup | upgrade | uninstall'
 }
 
 function Invoke-Uninstall {
@@ -887,6 +1327,12 @@ function Invoke-Uninstall {
     foreach ($p in @($ports) + @($legacy)) {
         Do-Step "netsh interface portproxy delete v4tov4 listenport=$p" { & netsh.exe interface portproxy delete v4tov4 listenport=$p listenaddress=0.0.0.0 2>&1 | Out-Null }
     }
+    Do-Step "remove the resume task and the access summary files" {
+        Unregister-ResumeTask
+        $desktop = [Environment]::GetFolderPath('Desktop')
+        if ($desktop) { Remove-Item -Force (Join-Path $desktop (Get-AccessFileName $script:Distro)) -ErrorAction SilentlyContinue }
+        Remove-Item -Force (Join-Path $dataDir "$($script:Distro)-access.txt") -ErrorAction SilentlyContinue
+    }
     $rule = Get-FirewallRuleName $script:Distro
     Do-Step "remove firewall rule '$rule'" { Get-NetFirewallRule -DisplayName $rule -ErrorAction SilentlyContinue | Remove-NetFirewallRule }
     $hostsFile = Join-Path $env:SystemRoot 'System32\drivers\etc\hosts'
@@ -915,7 +1361,7 @@ function Invoke-Uninstall {
 }
 
 # Commands that run inside the distro as they are.
-function Invoke-Passthrough([string] $Cmd) {
+function Invoke-Passthrough([string] $Cmd, [switch] $NoExit) {
     if ((Get-WslDistros) -notcontains $script:Distro) { throw "distro '$($script:Distro)' not found: run '.\devms.ps1 install' first" }
     $parts = @($Cmd) + @($Rest)
     if ($Yes) { $parts += '--yes' }
@@ -931,15 +1377,26 @@ function Invoke-Passthrough([string] $Cmd) {
         $parts[1] = (& wsl.exe -d $script:Distro -u root --exec wslpath -a (Resolve-Path $Rest[0]).Path)
     }
     $line = ($parts | ForEach-Object { "'" + ($_ -replace "'", "'\''") + "'" }) -join ' '
-    $rc = Invoke-WslRoot @('--exec', '/bin/bash', '-c', "/usr/local/bin/devms $line")
-    exit $rc
+    $run = @('--exec', '/bin/bash', '-c', "env DEVMS_WSL_DISTRO=$($script:Distro) /usr/local/bin/devms $line")
+    if ($Cmd -eq 'user' -and $Rest -contains '--password-stdin') {
+        # From a pipe, or asked without echo. Sent to devms.sh on stdin, never on a command line.
+        if ([Console]::IsInputRedirected) { $password = [Console]::In.ReadLine() }
+        else {
+            $secure = Read-Host 'New password' -AsSecureString
+            $password = (New-Object Net.NetworkCredential('', $secure)).Password
+        }
+        $OutputEncoding = New-Object Text.UTF8Encoding($false)
+        $password | & wsl.exe -d $script:Distro -u root @run
+        $rc = $LASTEXITCODE
+    } else { $rc = Invoke-WslRoot $run }
+    if ($rc -ne 0 -or -not $NoExit) { exit $rc }
 }
 
 function Show-Usage {
     @"
 devMS $script:DevmsPsVersion for Windows (WSL2)
 
-Usage: .\devms.ps1 <command> [options]      (elevated PowerShell)
+Usage: .\devms.ps1 <command> [options]      (elevated PowerShell; doctor and help also work without)
 
 Commands:
   install [-Images FILE]   install or repair (idempotent); reads .\devms.conf (-Config FILE)
@@ -948,11 +1405,17 @@ Commands:
   upgrade [version]        backup, pull (or load -Images), migrate, restart
   backup | restore <file>  backups live inside the distro under <data>/backups
   platform on|off          platform console (platform.<domain>)
+  doctor                   read-only diagnosis of virtualization and WSL, with what to do
+  info                     addresses, admin e-mail, client setup (also saved on the Desktop)
+  user list                users of the company
+  user set-password EMAIL  new password, printed once (--temporary default, --permanent, --password-stdin)
+  user reset-admin         new one-time password for the administrator of devms.conf
   uninstall [-Purge]       remove task, port forwarding, firewall rules (and the distro with -Purge)
   version | help
 
 Options: -DistroName devms  -Yes  -DryRun  -SkipChecks  -NoBackup  -Purge  -ConfigureWslNetworking  -RootfsPath FILE  -InstallDir DIR
          -Offline BUNDLE  -AddHostsEntries  -TrustCA     (LAN/offline: only these two switches touch this machine's hosts file / certificate store)
+         -FixVirtualization (repair what doctor marks fixable)  -Reboot (reboot without asking)  -NoResume
 "@
 }
 
@@ -963,13 +1426,26 @@ function Main {
     if (-not (Test-DistroName $script:Distro)) { Write-Fail "invalid -DistroName '$DistroName'"; exit 2 }
     $script:InstallPath = $InstallDir
     if (-not $script:InstallPath) { $script:InstallPath = Join-Path $env:ProgramData "devms\$($script:Distro)" }
-    switch ($Command.ToLower()) {
-        'install' { Invoke-Install }
-        'uninstall' { Invoke-Uninstall }
-        { $_ -in 'status', 'logs', 'start', 'stop', 'upgrade', 'backup', 'restore', 'platform' } { Invoke-Passthrough $Command.ToLower() }
-        'version' { Write-Host "devMS $script:DevmsPsVersion (Windows wrapper)" }
-        'help' { Show-Usage }
-        default { Write-Fail "unknown command: $Command"; Show-Usage; exit 2 }
+    # The one-shot resume task goes first: it must never run twice.
+    if ($Resumed) { Unregister-ResumeTask }
+    try {
+        switch ($Command.ToLower()) {
+            'install' { Invoke-Install }
+            'uninstall' { Invoke-Uninstall }
+            'doctor' { Invoke-Doctor }
+            'info' { Invoke-Passthrough 'info' -NoExit; if (-not $script:IsDry) { Save-AccessCopy } }
+            { $_ -in 'status', 'logs', 'start', 'stop', 'upgrade', 'backup', 'restore', 'platform', 'user' } { Invoke-Passthrough $Command.ToLower() }
+            'version' { Write-Host "devMS $script:DevmsPsVersion (Windows wrapper)" }
+            'help' { Show-Usage }
+            default { Write-Fail "unknown command: $Command"; Show-Usage; exit 2 }
+        }
+    } catch {
+        Write-Host ''
+        Write-Fail $_.Exception.Message
+        exit 1
+    } finally {
+        # The window opened by the resume task closes with the script: keep the result readable.
+        if ($Resumed) { $null = Read-Host 'Press Enter to close this window' }
     }
 }
 
