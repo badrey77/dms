@@ -15,7 +15,8 @@
  *   node tools/devms/save-images.mjs --offline [--version 1.0.0] [--arch amd64] [--with-clamav-db] [--keep-dir] [--no-build]
  * writes <out>/devms-offline-<version>.tar: the images tar, the deploy/devms bundle, Docker Engine + compose plugin +
  * containerd + buildx .deb files WITH their dependencies for Ubuntu 24.04 and Debian 12 (fetched inside throwaway
- * ubuntu:24.04 / debian:12 containers, see fetch-debs.sh), the Ubuntu 24.04 WSL root filesystem + SHA256 (Windows), an
+ * ubuntu:24.04 / debian:12 containers, see fetch-debs.sh), the Ubuntu 24.04 WSL root filesystem + SHA256 (Windows), the
+ * latest WSL installer (wsl.<version>.<x64|arm64>.msi from github.com/microsoft/WSL, for machines without WSL), an
  * optional ClamAV signature snapshot, and MANIFEST.txt (versions and SHA256 of every file). See deploy/devms/README.md.
  */
 import { spawnSync } from 'node:child_process';
@@ -85,6 +86,21 @@ export function rootfsBase(arch) {
   return arch === 'arm64' ? 'https://cdimage.ubuntu.com/releases/noble/release' : 'https://releases.ubuntu.com/noble';
 }
 
+export const WSL_RELEASE_API = 'https://api.github.com/repos/microsoft/WSL/releases/latest';
+
+/**
+ * The WSL installer of one architecture among the assets of a GitHub release (API JSON):
+ * { name, url, sha256 } (sha256 '' when GitHub gives no digest) or null.
+ */
+export function selectWslMsi(release, arch) {
+  const a = arch === 'arm64' ? 'arm64' : 'x64';
+  const re = new RegExp(`^wsl\\.\\d+(\\.\\d+)+\\.${a}\\.msi$`, 'i');
+  const asset = (release?.assets ?? []).find((x) => re.test(x.name ?? ''));
+  if (!asset?.browser_download_url) return null;
+  const digest = /^sha256:([0-9a-f]{64})$/i.exec(asset.digest ?? '');
+  return { name: asset.name, url: asset.browser_download_url, sha256: digest ? digest[1].toLowerCase() : '' };
+}
+
 /** Version of the Docker Engine .deb among a list of file names (docker-ce_5%3a29.0.1-1~ubuntu.24.04~noble_amd64.deb), or ''. */
 export function debVersion(files, pkg) {
   const f = files.find((n) => n.startsWith(`${pkg}_`));
@@ -123,6 +139,27 @@ async function download(url, dest) {
   const res = await fetch(url);
   if (!res.ok || !res.body) throw new Error(`download of ${url} failed (${res.status})`);
   await pipeline(Readable.fromWeb(res.body), createWriteStream(dest));
+}
+
+/** Put the latest WSL MSI and its .sha256 into <windowsDir> (cached in <out>/cache); returns the file name. */
+async function addWslMsi(arch, out, windowsDir) {
+  console.log(`\n== WSL installer (${WSL_RELEASE_API})`);
+  const res = await fetch(WSL_RELEASE_API, { headers: { accept: 'application/vnd.github+json', 'user-agent': 'devms-bundle-builder' } });
+  if (!res.ok) throw new Error(`cannot list the WSL releases (${res.status}): GitHub limits anonymous requests, try again later`);
+  const msi = selectWslMsi(await res.json(), arch);
+  if (!msi) throw new Error(`no wsl.<version>.${arch === 'arm64' ? 'arm64' : 'x64'}.msi in the latest WSL release`);
+  const cached = join(out, 'cache', msi.name);
+  mkdirSync(dirname(cached), { recursive: true });
+  // A release file never changes under one name: without a published digest a cached copy is reused as is.
+  if (!existsSync(cached) || (msi.sha256 && (await sha256File(cached)) !== msi.sha256)) {
+    await download(msi.url, `${cached}.part`);
+    renameSync(`${cached}.part`, cached);
+  } else console.log(`   reusing ${cached}`);
+  const got = await sha256File(cached);
+  if (msi.sha256 && got !== msi.sha256) throw new Error(`checksum mismatch for ${msi.name}: got ${got}, expected ${msi.sha256}`);
+  cpSync(cached, join(windowsDir, msi.name));
+  writeFileSync(join(windowsDir, `${msi.name}.sha256`), `${got}  ${msi.name}\n`);
+  return msi.name;
 }
 
 /** Copy deploy/devms (without tests) and the assets devms.sh looks for next to itself into <dest>. */
@@ -200,6 +237,7 @@ async function buildOffline(values) {
   if (got !== rootfs.sha256) throw new Error(`checksum mismatch for ${rootfs.name}: got ${got}, expected ${rootfs.sha256}`);
   writeFileSync(`${rootfsPath}.sha256`, `${got}  ${rootfs.name}\n`);
   header['windows-rootfs'] = rootfs.name;
+  header['windows-wsl-msi'] = await addWslMsi(arch, out, join(dir, 'windows'));
 
   if (values['with-clamav-db']) {
     const clam = third.find((i) => i.includes('clamav'));

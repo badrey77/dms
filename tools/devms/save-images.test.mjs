@@ -32,3 +32,22 @@ test('offline: deb versions and manifest layout', async () => {
   assert.match(m, new RegExp(`\\n${'f'.repeat(64)}  images/devms-images.tar\\n$`));
   assert.deepEqual(DEB_TARGETS.map((t) => t.key), ['ubuntu-24.04', 'debian-12']);
 });
+
+test('offline: the WSL installer of the right architecture is picked from a release', async () => {
+  const { selectWslMsi } = await import('./save-images.mjs');
+  const asset = (name, digest) => ({ name, digest, browser_download_url: `https://example.invalid/${name}` });
+  const release = {
+    tag_name: '3.0.5',
+    assets: [
+      asset('Microsoft.WSL_3.0.5.0_x64_ARM64.msixbundle'),
+      asset('wsl.3.0.5.0.arm64.msi', `sha256:${'B'.repeat(64)}`),
+      asset('wsl.3.0.5.0.x64.msi', `sha256:${'a'.repeat(64)}`),
+    ],
+  };
+  assert.deepEqual(selectWslMsi(release, 'amd64'), { name: 'wsl.3.0.5.0.x64.msi', url: 'https://example.invalid/wsl.3.0.5.0.x64.msi', sha256: 'a'.repeat(64) });
+  assert.equal(selectWslMsi(release, 'arm64').name, 'wsl.3.0.5.0.arm64.msi');
+  assert.equal(selectWslMsi(release, 'arm64').sha256, 'b'.repeat(64));
+  assert.equal(selectWslMsi({ assets: [asset('wsl.2.6.1.0.x64.msi')] }, 'amd64').sha256, '');
+  assert.equal(selectWslMsi({ assets: [asset('Microsoft.WSL.Containers.3.0.5.nupkg')] }, 'amd64'), null);
+  assert.equal(selectWslMsi({}, 'amd64'), null);
+});
