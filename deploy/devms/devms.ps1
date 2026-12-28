@@ -76,7 +76,7 @@ $script:DevmsPsVersion = '1.2.0'
 $script:BoundParams = $PSBoundParameters
 $script:ReservedSlugs = @('www', 'api', 'app', 'auth', 'platform', 'admin', 'console', 'static', 'mail', 'status', 's3')
 $script:ConfKeys = @('DEVMS_DOMAIN', 'DEVMS_ADMIN_EMAIL', 'DEVMS_COMPANY', 'DEVMS_COMPANY_SLUG', 'DEVMS_VERSION', 'DEVMS_DATA_DIR',
-    'DEVMS_LANG', 'DEVMS_SMTP_URL', 'DEVMS_OCR_ARABIC', 'DEVMS_BACKUP', 'DEVMS_CLAMAV', 'DEVMS_IMAP', 'DEVMS_HTTP_PORT',
+    'DEVMS_LANG', 'DEVMS_SMTP_URL', 'DEVMS_OCR_ARABIC', 'DEVMS_OCR_MODELS', 'DEVMS_BACKUP', 'DEVMS_CLAMAV', 'DEVMS_IMAP', 'DEVMS_HTTP_PORT',
     'DEVMS_HTTPS_PORT', 'DEVMS_REGISTRY', 'DEVMS_REGISTRY_TOKEN', 'DEVMS_TEST_IP', 'DEVMS_NETWORK', 'DEVMS_LAN_DNS', 'DEVMS_LAN_IP')
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -101,7 +101,7 @@ function Do-Step([string] $Description, [scriptblock] $Action) {
 function Get-DevmsDefaults {
     @{
         DEVMS_VERSION = 'latest'; DEVMS_DATA_DIR = '/opt/devms/data'; DEVMS_LANG = 'en'; DEVMS_SMTP_URL = ''
-        DEVMS_OCR_ARABIC = 'on'; DEVMS_BACKUP = 'on'; DEVMS_CLAMAV = 'auto'; DEVMS_IMAP = 'off'
+        DEVMS_OCR_ARABIC = 'on'; DEVMS_OCR_MODELS = 'fast'; DEVMS_BACKUP = 'on'; DEVMS_CLAMAV = 'auto'; DEVMS_IMAP = 'off'
         DEVMS_HTTP_PORT = '80'; DEVMS_HTTPS_PORT = '443'; DEVMS_REGISTRY = 'ghcr.io/badrey77'
         DEVMS_REGISTRY_TOKEN = ''; DEVMS_TEST_IP = ''; DEVMS_NETWORK = ''; DEVMS_LAN_DNS = 'hosts'; DEVMS_LAN_IP = ''
     }
@@ -181,6 +181,7 @@ function Test-DevmsConf([hashtable] $v, [bool] $Offline = $false) {
     foreach ($k in 'DEVMS_OCR_ARABIC', 'DEVMS_BACKUP', 'DEVMS_IMAP') {
         if ($v[$k] -notin 'on', 'off') { $e.Add("$k='$($v[$k])' must be on or off") }
     }
+    if ($v['DEVMS_OCR_MODELS'] -cnotin 'fast', 'best') { $e.Add("DEVMS_OCR_MODELS='$($v['DEVMS_OCR_MODELS'])' must be fast or best") }
     if ($v['DEVMS_CLAMAV'] -notin 'on', 'off', 'auto') { $e.Add("DEVMS_CLAMAV='$($v['DEVMS_CLAMAV'])' must be on, off or auto") }
     foreach ($k in 'DEVMS_HTTP_PORT', 'DEVMS_HTTPS_PORT') {
         if (-not (Test-DevmsPort $v[$k])) { $e.Add("$k='$($v[$k])' must be a port number (1-65535)") }
@@ -329,6 +330,10 @@ function Get-DevmsPlan([hashtable] $Conf, [string] $Distro, [bool] $DistroExists
     if ($FullOffline) { $installCmd += ' with --offline (Docker Engine from the bundled .deb files, images and ClamAV signatures from the bundle; no network)' }
     elseif ($Offline) { $installCmd += ' with --images' }
     $plan.Add($installCmd + ' (Docker Engine, secrets, images, migrations, company bootstrap)')
+    if ($Conf['DEVMS_OCR_MODELS'] -eq 'best') {
+        $from = if ($FullOffline) { 'from the offline bundle' } else { 'downloaded from github.com/tesseract-ocr' }
+        $plan.Add("OCR models: best (tessdata_best $from, mounted into the imaging service)")
+    } else { $plan.Add('OCR models: fast (in the imaging image)') }
     if ($Mirrored) { $plan.Add('Mirrored networking is active: no port forwarding needed') }
     else {
         $plan.Add("netsh interface portproxy: Windows ports $http and $https -> the distro's IP (refreshed at boot)")
@@ -348,7 +353,7 @@ function Get-DevmsPlan([hashtable] $Conf, [string] $Distro, [bool] $DistroExists
 # offline bundle and LAN mode (pure helpers)
 # ---------------------------------------------------------------------------------------------------------------------
 # Missing pieces of an offline bundle folder for Windows (the debs are checked by devms.sh inside the distro).
-function Get-OfflineBundleProblems([string] $Dir, [string] $Arch = 'amd64', [bool] $NeedRootfs = $true, [bool] $NeedWslMsi = $false) {
+function Get-OfflineBundleProblems([string] $Dir, [string] $Arch = 'amd64', [bool] $NeedRootfs = $true, [bool] $NeedWslMsi = $false, [bool] $NeedOcrBest = $false) {
     $p = @()
     if (-not (Test-Path (Join-Path $Dir 'MANIFEST.txt'))) { $p += 'MANIFEST.txt (this does not look like a devMS offline bundle: build one with node tools/devms/save-images.mjs --offline)' }
     if (-not (Test-Path (Join-Path $Dir 'images\devms-images.tar'))) { $p += 'images\devms-images.tar (the container images)' }
@@ -357,6 +362,11 @@ function Get-OfflineBundleProblems([string] $Dir, [string] $Arch = 'amd64', [boo
         $wsl = @(Get-ChildItem -Path (Join-Path $Dir 'windows') -Filter "ubuntu-24.04*-wsl-$a.wsl" -ErrorAction SilentlyContinue)
         if ($wsl.Count -eq 0) { $p += "windows\ubuntu-24.04*-wsl-$a.wsl (Ubuntu 24.04 WSL root filesystem for ${a}: rebuild the bundle with --arch $a)" }
         elseif (-not (Test-Path "$($wsl[0].FullName).sha256")) { $p += "windows\$($wsl[0].Name).sha256 (checksum of the root filesystem)" }
+    }
+    if ($NeedOcrBest) {
+        foreach ($l in 'eng', 'ara', 'fas', 'urd', 'fra', 'osd') {
+            if (-not (Test-Path (Join-Path $Dir "ocr\tessdata_best\$l.traineddata"))) { $p += "ocr\tessdata_best\$l.traineddata (OCR best models: rebuild the bundle with a current save-images.mjs, or set DEVMS_OCR_MODELS=fast)" }
+        }
     }
     if ($NeedWslMsi) {
         $m = if ($Arch -match 'ARM') { 'arm64' } else { 'x64' }
@@ -1208,7 +1218,7 @@ function Invoke-Install {
     if ($isOffline) {
         Write-Step 'Offline bundle'
         $needWsl = ((Get-WslPackageInfo).State -ne 'modern') -and -not (Test-WslUsable)
-        $problems = @(Get-OfflineBundleProblems $bundle $f.Arch (-not $exists -and -not $RootfsPath) $needWsl)
+        $problems = @(Get-OfflineBundleProblems $bundle $f.Arch (-not $exists -and -not $RootfsPath) $needWsl (-not $exists -and $conf['DEVMS_OCR_MODELS'] -eq 'best'))
         foreach ($pr in $problems) { Write-Fail "the offline bundle lacks $pr" }
         if ($problems.Count -gt 0) { if ($script:IsDry) { Write-Warn 'a real run would stop here' } else { throw 'the offline bundle is incomplete' } }
         else { Write-Ok "bundle: $bundle (no network access will be used)" }
@@ -1367,9 +1377,9 @@ function Invoke-Passthrough([string] $Cmd, [switch] $NoExit) {
     if ($Yes) { $parts += '--yes' }
     if ($NoBackup) { $parts += '--no-backup' }
     if ($DryRun) { $parts += '--dry-run' }
-    if ($Cmd -eq 'upgrade' -and $Offline) {
-        # upgrade -Offline <newer bundle>: the bundle must be a folder (extract a .tar first with tar.exe)
-        if (-not (Test-Path $Offline -PathType Container)) { throw "-Offline for upgrade must be an extracted bundle folder: $Offline" }
+    if ($Cmd -in 'upgrade', 'ocr-models' -and $Offline) {
+        # upgrade / ocr-models -Offline <bundle>: the bundle must be a folder (extract a .tar first with tar.exe)
+        if (-not (Test-Path $Offline -PathType Container)) { throw "-Offline for $Cmd must be an extracted bundle folder: $Offline" }
         $parts += '--offline'
         $parts += (& wsl.exe -d $script:Distro -u root --exec wslpath -a (Resolve-Path $Offline).Path)
     }
@@ -1407,6 +1417,7 @@ Commands:
   platform on|off          platform console (platform.<domain>)
   doctor                   read-only diagnosis of virtualization and WSL, with what to do
   info                     addresses, admin e-mail, client setup (also saved on the Desktop)
+  ocr-models fast|best     OCR quality: fast (default) or best (more accurate, slower)
   user list                users of the company
   user set-password EMAIL  new password, printed once (--temporary default, --permanent, --password-stdin)
   user reset-admin         new one-time password for the administrator of devms.conf
@@ -1434,7 +1445,7 @@ function Main {
             'uninstall' { Invoke-Uninstall }
             'doctor' { Invoke-Doctor }
             'info' { Invoke-Passthrough 'info' -NoExit; if (-not $script:IsDry) { Save-AccessCopy } }
-            { $_ -in 'status', 'logs', 'start', 'stop', 'upgrade', 'backup', 'restore', 'platform', 'user' } { Invoke-Passthrough $Command.ToLower() }
+            { $_ -in 'status', 'logs', 'start', 'stop', 'upgrade', 'backup', 'restore', 'platform', 'user', 'ocr-models' } { Invoke-Passthrough $Command.ToLower() }
             'version' { Write-Host "devMS $script:DevmsPsVersion (Windows wrapper)" }
             'help' { Show-Usage }
             default { Write-Fail "unknown command: $Command"; Show-Usage; exit 2 }

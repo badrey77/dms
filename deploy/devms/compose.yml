@@ -220,6 +220,12 @@ services:
 
   imaging:
     image: ${DEVMS_REGISTRY}/dms-imaging:${DEVMS_VERSION}
+    # DEVMS_OCR_MODELS=best: ocr/imaging.env sets TESSDATA_PREFIX to the mounted tessdata_best folder (empty for fast).
+    env_file:
+      - path: ./ocr/imaging.env
+        required: false
+    volumes:
+      - ./ocr/tessdata-best:/opt/tessdata-best:ro
     environment:
       WEB_CONCURRENCY: '2'
       IMAGING_MAX_PAGES_PER_REQUEST: '50'

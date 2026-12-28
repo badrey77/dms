@@ -51,3 +51,15 @@ test('offline: the WSL installer of the right architecture is picked from a rele
   assert.equal(selectWslMsi({ assets: [asset('Microsoft.WSL.Containers.3.0.5.nupkg')] }, 'amd64'), null);
   assert.equal(selectWslMsi({}, 'amd64'), null);
 });
+
+test('offline: the tessdata_best files cover every language of the imaging image and devms.sh', async () => {
+  const { OCR_LANGS, tessdataBestFiles } = await import('./save-images.mjs');
+  const { readFileSync } = await import('node:fs');
+  const read = (p) => readFileSync(new URL(`../../${p}`, import.meta.url), 'utf8');
+  const image = [...read('services/imaging/Dockerfile').matchAll(/tesseract-ocr-([a-z]{3})\b/g)].map((m) => m[1]);
+  assert.deepEqual([...OCR_LANGS].sort(), [...new Set(image)].sort());
+  assert.equal(read('deploy/devms/devms.sh').match(/^OCR_LANGS=\((.*)\)$/m)[1], OCR_LANGS.join(' '));
+  const files = tessdataBestFiles();
+  assert.equal(files.length, 6);
+  assert.deepEqual(files[1], { lang: 'ara', name: 'ara.traineddata', url: 'https://github.com/tesseract-ocr/tessdata_best/raw/main/ara.traineddata' });
+});

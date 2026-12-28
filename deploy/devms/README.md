@@ -138,6 +138,7 @@ node tools/devms/save-images.mjs --offline --version 1.0.0 [--arch amd64] [--wit
 | `debs/ubuntu-24.04-<arch>/`, `debs/debian-12-<arch>/` | Docker Engine, compose plugin, containerd, buildx, openssl, curl, ca-certificates **and their complete dependency closure** (libc6 included), with a `Packages` index: a local apt repository (fetched in throwaway `ubuntu:24.04` / `debian:12` containers with an empty dpkg status, so nothing the container already has is left out: `tools/devms/fetch-debs.sh`) |
 | `windows/ubuntu-24.04.N-wsl-<arch>.wsl` + `.sha256` | the WSL root filesystem for `devms.ps1` (downloaded once into `<out>/cache/` and reused by later builds while its SHA256 matches) |
 | `windows/wsl.<version>.<x64\|arm64>.msi` + `.sha256` | the latest WSL installer from github.com/microsoft/WSL, used only on a machine without WSL (about 350 MB) |
+| `ocr/tessdata_best/` | the tessdata_best OCR models (about 55 MB), used with `DEVMS_OCR_MODELS=best` |
 | `clamav-db/` | optional (`--with-clamav-db`): a ClamAV signature snapshot |
 
 Linux (copy the `.tar` to the server, any medium):
@@ -204,6 +205,7 @@ devms backup | restore <file>
 devms platform on|off
 devms info                 addresses, admin e-mail, client setup (also /opt/devms/ACCESS.txt)
 devms user list | user set-password <email> [--temporary|--permanent] [--password-stdin] | user reset-admin
+devms ocr-models fast|best [--offline BUNDLE]   OCR quality (see "OCR models")
 devms uninstall [--purge]  keeps your data unless --purge
 devms version | help
 Options: --yes  --dry-run  --skip-checks  --no-backup  --config FILE  --images FILE  --offline [BUNDLE]
@@ -239,7 +241,7 @@ The install log is `/opt/devms/logs/install-<timestamp>.log`.
 
 Required: `DEVMS_DOMAIN`, `DEVMS_ADMIN_EMAIL`, `DEVMS_COMPANY`, `DEVMS_COMPANY_SLUG`. Optional (defaults):
 `DEVMS_VERSION=latest`, `DEVMS_DATA_DIR=/opt/devms/data`, `DEVMS_LANG=en` (en|fr|ar), `DEVMS_SMTP_URL=` (empty: e-mail off),
-`DEVMS_OCR_ARABIC=on`, `DEVMS_BACKUP=on`, `DEVMS_CLAMAV=auto` (on from 16 GB RAM), `DEVMS_IMAP=off`, `DEVMS_HTTP_PORT=80`,
+`DEVMS_OCR_ARABIC=on`, `DEVMS_OCR_MODELS=fast` (fast|best), `DEVMS_BACKUP=on`, `DEVMS_CLAMAV=auto` (on from 16 GB RAM), `DEVMS_IMAP=off`, `DEVMS_HTTP_PORT=80`,
 `DEVMS_HTTPS_PORT=443`, `DEVMS_REGISTRY=ghcr.io/badrey77`, `DEVMS_REGISTRY_TOKEN=`, `DEVMS_TEST_IP=`, `DEVMS_NETWORK=internet` (internet|lan), `DEVMS_LAN_DNS=hosts`
 (hosts|dnsmasq), `DEVMS_LAN_IP=`. Every key is validated and
 errors name the key and the rule. The file is parsed, never executed; environment variables of the same names override it.
@@ -293,7 +295,30 @@ database) and leaves room for OCR bursts. Disk grows with documents, plus 7 back
 | `devms: unknown command: user` on an install made before 1.2.0 | run `install` again from the new folder (it copies the new scripts) |
 | Install interrupted | just re-run `install`: it resumes and keeps secrets |
 
+## OCR models
+
+`DEVMS_OCR_MODELS=fast` (default) uses the Tesseract models of the imaging image (tessdata_fast). `best` uses
+[tessdata_best](https://github.com/tesseract-ocr/tessdata_best) for `eng ara fas urd fra osd`: more accurate, mostly on Arabic
+script and on difficult scans, but OCR is about 2-3 times slower and it takes about 55 MB more disk. Switch at any time:
+
+```bash
+devms ocr-models best        # Windows: .\devms.ps1 ocr-models best
+devms ocr-models fast
+```
+
+Only the imaging container is re-created; the command then checks that all six languages load and says which set is active
+(`devms status` and `devms info` show it too). If the switch fails, the previous set is restored. Also write the value into
+your `devms.conf`, which the next `install` reads again. Documents already processed keep their text: reprocess them to OCR
+them again. The files live in `/opt/devms/ocr/tessdata-best/` with their `SHA256SUMS`; they are downloaded from GitHub, or on
+an offline server copied from the bundle and checked against `MANIFEST.txt`
+(`devms ocr-models best --offline <bundle>`; on Windows `-Offline <extracted bundle folder>`).
+
 ## Tested on
+
+**1.2.0, OCR model switch** (2026-12-28, Docker Desktop, the 1.2.0 imaging image through `compose.yml`): `best` and `fast` switched
+for real, the six languages load. On the synthetic Arabic page of the test corpus, `best` was about 2x slower and slightly more
+confident (ara+eng 91.3 vs 90.1); it read one word `fast` got wrong and dropped one that `fast` read. One clean page does not
+measure accuracy: compare on your own scans.
 
 **1.2.0** (WSL installer, doctor, resume after reboot, user commands, access summary): unit tests only (Pester, `tests/run.sh`
 with a fake docker, the bundle builder), plus `doctor` and `install -DryRun` non-elevated on Windows 11. Not yet run for real:

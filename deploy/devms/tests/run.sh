@@ -458,5 +458,53 @@ hasnt "unknown user: no generic failure" "$out" "a step failed"
 out="$(devms_user set-password 'x;rm -rf /@a.co')"; eq "bad e-mail rejected" "$?" 1
 out="$(devms_user add a@b.co)"; has "unknown subcommand shows usage" "$out" "usage: devms user"
 
+# ---- OCR models -------------------------------------------------------------------------------------------------
+conf_defaults
+eq "ocr default" "${CONF[DEVMS_OCR_MODELS]}" fast
+hasnt "fast: no TESSDATA_PREFIX" "$(render_ocr_env fast)" "TESSDATA_PREFIX="
+has "best: TESSDATA_PREFIX" "$(render_ocr_env best)" "TESSDATA_PREFIX=/opt/tessdata-best"
+write_conf 'DEVMS_DOMAIN=dms.example.com' 'DEVMS_ADMIN_EMAIL=a@b.co' 'DEVMS_COMPANY=Acme' 'DEVMS_COMPANY_SLUG=acme' 'DEVMS_OCR_MODELS=good'
+out="$(DEVMS_HOME="$D/ocrhome" bash "$HERE/../devms.sh" --dry-run --skip-checks --config "$D/c.conf" install 2>&1)"; eq "ocr: bad value exits 2" "$?" 2
+has "ocr: bad value explained" "$out" "must be fast or best"
+write_conf 'DEVMS_DOMAIN=dms.example.com' 'DEVMS_ADMIN_EMAIL=a@b.co' 'DEVMS_COMPANY=Acme' 'DEVMS_COMPANY_SLUG=acme' 'DEVMS_OCR_MODELS=best'
+out="$(DEVMS_HOME="$D/ocrhome" bash "$HERE/../devms.sh" --dry-run --skip-checks --config "$D/c.conf" install 2>&1)"
+has "ocr: online plan downloads" "$out" "download eng ara fas urd fra osd"
+t "ocr: dry run wrote nothing" test ! -e "$D/ocrhome/ocr"
+
+OFFLINE_FILES="$(printf 'MANIFEST.txt\nimages/devms-images.tar\n')"
+has "bundle without best models" "$(offline_problems ubuntu-24.04-amd64 0 1 0 "" 1)" "ocr/tessdata_best/urd.traineddata"
+hasnt "fast needs no models" "$(offline_problems ubuntu-24.04-amd64 0 1 0 "" 0)" "tessdata"
+
+# fetch from a bundle, verified against MANIFEST.txt
+OB="$D/ocrbundle"; mkdir -p "$OB/ocr/tessdata_best"; echo "devms-offline-bundle: 1" >"$OB/MANIFEST.txt"
+for l in eng ara fas urd fra osd; do echo "model $l" >"$OB/ocr/tessdata_best/$l.traineddata"; (cd "$OB" && sha256sum "ocr/tessdata_best/$l.traineddata" | tr -d '*') >>"$OB/MANIFEST.txt"; done
+sed -i 's/ \{1,2\}ocr/  ocr/' "$OB/MANIFEST.txt"
+ocr_fetch() { (HOME_DIR="$D/ocrinst" OFFLINE_ACTIVE=1 OFFLINE_DIR="$OB" OPT_DRY=0; tessdata_fetch) 2>&1; }
+out="$(ocr_fetch)"; eq "ocr fetch from bundle" "$?" 0
+t "ocr files verified" bash -c 'cd "$1" && sha256sum -c SHA256SUMS' _ "$D/ocrinst/ocr/tessdata-best"
+has "ocr second fetch reuses" "$(ocr_fetch)" "already present"
+echo tampered >"$D/ocrinst/ocr/tessdata-best/ara.traineddata"; echo tampered >"$OB/ocr/tessdata_best/ara.traineddata"
+out="$(ocr_fetch)"; eq "damaged model refused" "$?" 1
+has "damaged model explained" "$out" "does not match MANIFEST.txt"
+
+# the switch command, against a fake docker
+OH="$D/ocrcmd"; mkdir -p "$OH/bin" "$OH/ocr"
+cp "$UH/devms.conf" "$OH/"; cp "$UH/state.env" "$OH/"; cp "$HERE/../compose.yml" "$OH/"
+cat >"$OH/bin/docker" <<'EOF'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >>"$FAKE/args"
+case "$*" in
+  *"ps -a -q imaging"* | *"ps -q imaging"*) echo abc123 ;;
+  inspect*) echo "running healthy" ;;
+  *"--list-langs"*) printf 'List of available languages in "/usr/share/tessdata/" (6):\nara\neng\nfas\nfra\nosd\nurd\n' ;;
+esac
+EOF
+chmod +x "$OH/bin/docker"
+ocr_cmd() { FAKE="$OH" PATH="$OH/bin:$PATH" DEVMS_HOME="$OH" bash -c 'source "$1"; need_root() { :; }; wait_service() { :; }; shift; main "$@"' _ "$HERE/../devms.sh" ocr-models "$@" 2>&1; }
+out="$(ocr_cmd fast)"; eq "ocr-models fast" "$?" 0
+has "ocr-models re-creates imaging only" "$(cat "$OH/args")" "up -d --no-deps --force-recreate imaging"
+has "ocr-models reports the set" "$out" "OCR models: fast (eng ara fas urd fra osd)"
+out="$(ocr_cmd turbo)"; eq "ocr-models bad argument" "$?" 1
+
 echo "devms.sh tests: $PASS passed, $FAIL failed"
 ((FAIL == 0))

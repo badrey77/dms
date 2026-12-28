@@ -343,6 +343,21 @@ Describe 'Virtualization doctor' {
     }
 }
 
+Describe 'OCR models' {
+    It 'validates DEVMS_OCR_MODELS, plans it and asks the bundle only for best' {
+        $r = Read-DevmsConf @('DEVMS_DOMAIN=dms.example.com', 'DEVMS_ADMIN_EMAIL=a@b.co', 'DEVMS_COMPANY=X', 'DEVMS_COMPANY_SLUG=xx')
+        Assert-Equal $r.Values['DEVMS_OCR_MODELS'] 'fast'
+        Assert-Match ((Get-DevmsPlan $r.Values 'devms' $false 'nat' $false $false) -join ' ') 'OCR models: fast'
+        $r.Values['DEVMS_OCR_MODELS'] = 'best'
+        Assert-Equal @(Test-DevmsConf $r.Values).Count 0
+        Assert-Match ((Get-DevmsPlan $r.Values 'devms' $false 'nat' $false $false) -join ' ') 'tessdata_best downloaded'
+        $r.Values['DEVMS_OCR_MODELS'] = 'good'
+        Assert-Match ((Test-DevmsConf $r.Values) -join ' ') 'must be fast or best'
+        $none = Join-Path ([IO.Path]::GetTempPath()) ('devms-none-' + [guid]::NewGuid().ToString('N'))
+        Assert-Equal (@(Get-OfflineBundleProblems $none 'AMD64' $false $false $true).Count - @(Get-OfflineBundleProblems $none 'AMD64' $false).Count) 6
+    }
+}
+
 Describe 'WSL errors' {
     It 'maps known codes to a remedy' {
         Assert-Match ((Get-WslErrorAdvice 'Error code: Wsl/Service/RegisterDistro/CreateVm/HCS/HCS_E_SERVICE_NOT_AVAILABLE') -join ' ') 'doctor'

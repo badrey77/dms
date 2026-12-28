@@ -16,7 +16,8 @@
  * writes <out>/devms-offline-<version>.tar: the images tar, the deploy/devms bundle, Docker Engine + compose plugin +
  * containerd + buildx .deb files WITH their dependencies for Ubuntu 24.04 and Debian 12 (fetched inside throwaway
  * ubuntu:24.04 / debian:12 containers, see fetch-debs.sh), the Ubuntu 24.04 WSL root filesystem + SHA256 (Windows), the
- * latest WSL installer (wsl.<version>.<x64|arm64>.msi from github.com/microsoft/WSL, for machines without WSL), an
+ * latest WSL installer (wsl.<version>.<x64|arm64>.msi from github.com/microsoft/WSL, for machines without WSL), the
+ * tessdata_best OCR models (ocr/tessdata_best/, used with DEVMS_OCR_MODELS=best), an
  * optional ClamAV signature snapshot, and MANIFEST.txt (versions and SHA256 of every file). See deploy/devms/README.md.
  */
 import { spawnSync } from 'node:child_process';
@@ -84,6 +85,13 @@ export function selectRootfs(sumsText, arch) {
 
 export function rootfsBase(arch) {
   return arch === 'arm64' ? 'https://cdimage.ubuntu.com/releases/noble/release' : 'https://releases.ubuntu.com/noble';
+}
+
+/** The tessdata_best OCR models a bundle carries: the languages of the imaging image (see OCR_LANGS in devms.sh). */
+export const OCR_LANGS = ['eng', 'ara', 'fas', 'urd', 'fra', 'osd'];
+
+export function tessdataBestFiles() {
+  return OCR_LANGS.map((lang) => ({ lang, name: `${lang}.traineddata`, url: `https://github.com/tesseract-ocr/tessdata_best/raw/main/${lang}.traineddata` }));
 }
 
 export const WSL_RELEASE_API = 'https://api.github.com/repos/microsoft/WSL/releases/latest';
@@ -162,6 +170,27 @@ async function addWslMsi(arch, out, windowsDir) {
   return msi.name;
 }
 
+/** Put the tessdata_best models into <dest> (cached in <out>/cache/tessdata_best); returns the language list. */
+async function addTessdataBest(out, dest) {
+  console.log('\n== tessdata_best OCR models');
+  const cache = join(out, 'cache', 'tessdata_best');
+  mkdirSync(cache, { recursive: true });
+  for (const f of tessdataBestFiles()) {
+    const cached = join(cache, f.name);
+    for (let n = 1; !existsSync(cached); n++) {
+      try {
+        await download(f.url, `${cached}.part`);
+        renameSync(`${cached}.part`, cached);
+      } catch (e) {
+        if (n >= 3) throw e;
+        console.log(`   ${f.name}: ${e.message}, retrying (${n}/3)`);
+      }
+    }
+    cpSync(cached, join(dest, f.name));
+  }
+  return OCR_LANGS.join(' ');
+}
+
 /** Copy deploy/devms (without tests) and the assets devms.sh looks for next to itself into <dest>. */
 function stageDeploy(dest) {
   rmSync(dest, { recursive: true, force: true });
@@ -191,7 +220,7 @@ async function buildOffline(values) {
   const name = `devms-offline-${values.version}`;
   const dir = join(out, name);
   rmSync(dir, { recursive: true, force: true });
-  for (const d of ['images', 'debs', 'windows', 'clamav-db']) mkdirSync(join(dir, d), { recursive: true });
+  for (const d of ['images', 'debs', 'windows', 'clamav-db', 'ocr/tessdata_best']) mkdirSync(join(dir, d), { recursive: true });
   const apps = APP_IMAGES.map((i) => appImageRef(values.registry, i.name, values.version));
   const third = thirdPartyImages();
   const header = { 'devms-version': values.version, arch, built: new Date().toISOString(), registry: values.registry };
@@ -238,6 +267,7 @@ async function buildOffline(values) {
   writeFileSync(`${rootfsPath}.sha256`, `${got}  ${rootfs.name}\n`);
   header['windows-rootfs'] = rootfs.name;
   header['windows-wsl-msi'] = await addWslMsi(arch, out, join(dir, 'windows'));
+  header['ocr-tessdata-best'] = await addTessdataBest(out, join(dir, 'ocr/tessdata_best'));
 
   if (values['with-clamav-db']) {
     const clam = third.find((i) => i.includes('clamav'));

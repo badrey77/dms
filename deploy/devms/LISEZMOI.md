@@ -64,6 +64,23 @@ Sous Windows : `.\devms.ps1 user ...`. Options : `--permanent` (pas de changemen
 de passe). Chaque changement est noté, sans le mot de passe, dans `/opt/devms/logs/user.log`. Sur une installation antérieure
 à la version 1.2.0, relancez `install` pour obtenir ces commandes.
 
+## Qualité de l'OCR
+
+`DEVMS_OCR_MODELS=fast` (défaut) utilise les modèles Tesseract de l'image (tessdata_fast). `best` utilise les modèles
+`tessdata_best` (`eng ara fas urd fra osd`) : reconnaissance plus précise, surtout pour l'arabe et les scans difficiles, mais
+OCR environ 2 à 3 fois plus lent et environ 55 Mo de disque en plus. Pour changer à tout moment :
+
+```bash
+devms ocr-models best        # Windows : .\devms.ps1 ocr-models best
+devms ocr-models fast
+```
+
+Seul le conteneur d'imagerie est recréé ; la commande vérifie ensuite que les six langues se chargent et indique le jeu actif
+(`devms status` et `devms info` l'affichent aussi). En cas d'échec, l'ancien jeu est rétabli. Reportez la valeur dans votre
+`devms.conf`, relu à la prochaine installation. Les documents déjà traités gardent leur texte : relancez leur traitement pour
+refaire l'OCR. Hors ligne, les fichiers viennent du bundle (`devms ocr-models best --offline <bundle>`, sous Windows
+`-Offline <dossier du bundle>`).
+
 ## Noms d'hôtes (DNS)
 
 Pour `DEVMS_DOMAIN=dms.exemple.fr` et le slug `acme` : `acme.dms.exemple.fr` (la société), `auth.dms.exemple.fr`
@@ -108,7 +125,7 @@ version plus ancienne d'Ubuntu 24.04 ou de Debian 12 reçoit les bibliothèques 
 ## Commandes
 
 `install`, `status`, `logs [service]`, `start`, `stop`, `upgrade [version]`, `backup`, `restore <fichier>`,
-`platform on|off`, `info`, `user list|set-password|reset-admin`, `doctor` (Windows), `uninstall [--purge]`, `version`, `help`. Options : `--yes`, `--dry-run`, `--config`, `--images`.
+`platform on|off`, `ocr-models fast|best`, `info`, `user list|set-password|reset-admin`, `doctor` (Windows), `uninstall [--purge]`, `version`, `help`. Options : `--yes`, `--dry-run`, `--config`, `--images`.
 
 * **Sauvegarde** : `devms backup` (bases de données, documents, configuration **et secrets**) dans `<données>/backups`,
   automatique chaque nuit vers 02h30, les 7 dernières sont conservées. Gardez-en une copie hors du serveur.

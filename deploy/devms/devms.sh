@@ -6,7 +6,7 @@
 #   sudo ./devms.sh install --offline BUNDLE    # fully offline: Docker debs + images from an offline bundle, LAN mode
 #   devms status | logs [service] | start | stop | upgrade [version] | backup | restore <file>
 #   devms platform on|off | uninstall [--purge] | version | help
-#   devms info | user list | user set-password <email> | user reset-admin
+#   devms info | user list | user set-password <email> | user reset-admin | ocr-models fast|best
 #
 # Ubuntu 24.04 / Debian 12, run as root. Everything lives under /opt/devms (override: DEVMS_HOME).
 # Pure functions (config parsing/validation, rendering) are unit-tested without Docker: deploy/devms/tests/run.sh.
@@ -19,7 +19,7 @@ DEVMS_SCRIPT_VERSION="1.2.0"
 SRC_DIR="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
 HOME_DIR="${DEVMS_HOME:-/opt/devms}"
 CONF_KEYS=(DEVMS_DOMAIN DEVMS_ADMIN_EMAIL DEVMS_COMPANY DEVMS_COMPANY_SLUG DEVMS_VERSION DEVMS_DATA_DIR DEVMS_LANG
-  DEVMS_SMTP_URL DEVMS_OCR_ARABIC DEVMS_BACKUP DEVMS_CLAMAV DEVMS_IMAP DEVMS_HTTP_PORT DEVMS_HTTPS_PORT
+  DEVMS_SMTP_URL DEVMS_OCR_ARABIC DEVMS_OCR_MODELS DEVMS_BACKUP DEVMS_CLAMAV DEVMS_IMAP DEVMS_HTTP_PORT DEVMS_HTTPS_PORT
   DEVMS_REGISTRY DEVMS_REGISTRY_TOKEN DEVMS_TEST_IP DEVMS_NETWORK DEVMS_LAN_DNS DEVMS_LAN_IP)
 RESERVED_SLUGS=(www api app auth platform admin console static mail status s3)
 
@@ -32,6 +32,9 @@ IMG_CADDY="caddy:2-alpine"
 IMG_POSTGRES="postgres:16-alpine"
 IMG_DNSMASQ="dockurr/dnsmasq:2.93"
 APP_IMAGES=(api worker web console imaging)
+# OCR: the image carries tessdata_fast; "best" mounts these tessdata_best files and replaces the whole tessdata folder.
+OCR_LANGS=(eng ara fas urd fra osd)
+TESSDATA_BEST_URL="https://github.com/tesseract-ocr/tessdata_best/raw/main"
 
 # ----------------------------------------------------------------------------------------------------------------------
 # options and output
@@ -116,6 +119,7 @@ conf_defaults() {
   CONF[DEVMS_LANG]=en
   CONF[DEVMS_SMTP_URL]=""
   CONF[DEVMS_OCR_ARABIC]=on
+  CONF[DEVMS_OCR_MODELS]=fast   # fast (in the image) | best (more accurate, slower)
   CONF[DEVMS_BACKUP]=on
   CONF[DEVMS_CLAMAV]=auto
   CONF[DEVMS_IMAP]=off
@@ -217,6 +221,8 @@ conf_validate() {
   for k in DEVMS_OCR_ARABIC DEVMS_BACKUP DEVMS_IMAP; do
     valid_onoff "${CONF[$k]}" || CONF_ERRORS+=("$k='${CONF[$k]}' must be on or off")
   done
+  v="${CONF[DEVMS_OCR_MODELS]}"
+  [[ "$v" == fast || "$v" == best ]] || CONF_ERRORS+=("DEVMS_OCR_MODELS='$v' must be fast or best")
   v="${CONF[DEVMS_CLAMAV]}"
   [[ "$v" == on || "$v" == off || "$v" == auto ]] || CONF_ERRORS+=("DEVMS_CLAMAV='$v' must be on, off or auto")
   for k in DEVMS_HTTP_PORT DEVMS_HTTPS_PORT; do
@@ -558,6 +564,11 @@ offline_problems() {
     case "$t" in openssl) p=openssl ;; curl) p=curl ;; *) p="$t" ;; esac
     offline_has "^debs/${key}/${p}_[^/]*\\.deb\$" || echo "debs/$key/${p}_*.deb (needed because '$t' is not installed on this server)"
   done
+  if ((${6:-0})); then
+    for t in "${OCR_LANGS[@]}"; do
+      offline_has "^ocr/tessdata_best/$t\\.traineddata\$" || echo "ocr/tessdata_best/$t.traineddata (OCR best models: rebuild the bundle with a current save-images.mjs, or set DEVMS_OCR_MODELS=fast)"
+    done
+  fi
   if ((need_clam)); then
     offline_has '^clamav-db/[^/]+\.c[lv]d$' || echo "clamav-db/*.cvd (ClamAV signature snapshot: rebuild the bundle with --with-clamav-db, or set DEVMS_CLAMAV=off)"
   fi
@@ -621,7 +632,7 @@ offline_prepare() { # offline_prepare NEED_DOCKER NEED_TOOLS NEED_CLAM
   elif [[ -f "$OFFLINE_DIR" ]]; then
     info "[dry-run] a .tar bundle would be extracted to /var/tmp first"
   fi
-  pb="$(offline_problems "$(offline_key)" "$need_docker" "$([[ -n "$OPT_IMAGES" ]] && echo 0 || echo 1)" "$need_clam" "$tools")"
+  pb="$(offline_problems "$(offline_key)" "$need_docker" "$([[ -n "$OPT_IMAGES" ]] && echo 0 || echo 1)" "$need_clam" "$tools" "$(ocr_bundle_needed && echo 1 || echo 0)")"
   if [[ -n "$pb" ]]; then
     local l
     while IFS= read -r l; do pf_fail "the offline bundle lacks $l"; done <<<"$pb"
@@ -1176,6 +1187,146 @@ print_trust_instructions() {
 EOF
 }
 
+# The installed configuration (kept for upgrade / restore / platform on|off). Values are re-validated on every load.
+write_installed_conf() {
+  ((OPT_DRY)) && return 0
+  local k
+  {
+    printf '# devMS configuration in use (copied by install; edit and re-run install to change it)\n'
+    for k in "${CONF_KEYS[@]}"; do printf '%s="%s"\n' "$k" "${CONF[$k]:-}"; done
+  } | write_file "$(f_conf)" 600
+}
+
+# ----------------------------------------------------------------------------------------------------------------------
+# OCR models: tessdata_fast (in the imaging image) or tessdata_best (downloaded or from the offline bundle, mounted)
+# ----------------------------------------------------------------------------------------------------------------------
+ocr_dir() { printf '%s/ocr/tessdata-best' "$HOME_DIR"; }
+
+# The imaging service reads ocr/imaging.env: TESSDATA_PREFIX is set only for "best", so "fast" is the image as it is.
+render_ocr_env() { # render_ocr_env fast|best
+  printf '# Generated by devms.sh (DEVMS_OCR_MODELS=%s)\n' "$1"
+  [[ "$1" != best ]] || printf 'TESSDATA_PREFIX=/opt/tessdata-best\n'
+}
+
+write_ocr_env() {
+  ((OPT_DRY)) || install -d -m 755 "$HOME_DIR/ocr" "$(ocr_dir)"
+  render_ocr_env "${CONF[DEVMS_OCR_MODELS]}" | write_file "$HOME_DIR/ocr/imaging.env" 644
+}
+
+# All the files are there and match the checksums recorded when they were fetched.
+tessdata_ok() {
+  local d l; d="$(ocr_dir)"
+  [[ -r "$d/SHA256SUMS" ]] || return 1
+  for l in "${OCR_LANGS[@]}"; do [[ -s "$d/$l.traineddata" ]] && grep -q "[ *]$l\.traineddata$" "$d/SHA256SUMS" || return 1; done
+  (cd "$d" && sha256sum -c SHA256SUMS >/dev/null 2>&1)
+}
+
+ocr_bundle_needed() { [[ "${CONF[DEVMS_OCR_MODELS]:-fast}" == best ]] && ! tessdata_ok; }
+
+# Fetch the tessdata_best files: from the offline bundle (checked against MANIFEST.txt) or from GitHub.
+tessdata_fetch() {
+  local d l f src want try; d="$(ocr_dir)"
+  if tessdata_ok; then ok "tessdata_best files already present and verified"; return 0; fi
+  if ((OPT_DRY)); then info "[dry-run] $( ((OFFLINE_ACTIVE)) && echo "copy them from the offline bundle (ocr/tessdata_best, checked against MANIFEST.txt)" || echo "download ${OCR_LANGS[*]} from $TESSDATA_BEST_URL") into $d"; return 0; fi
+  if ((!OFFLINE_ACTIVE)) && [[ "$(state_get DEVMS_OFFLINE)" == 1 ]]; then
+    die "this is an offline install: give the bundle that carries the models (devms ocr-models best --offline <bundle folder or .tar>)"
+  fi
+  install -d -m 755 "$HOME_DIR/ocr" "$d"
+  for l in "${OCR_LANGS[@]}"; do
+    f="$d/$l.traineddata"
+    if ((OFFLINE_ACTIVE)); then
+      src="$OFFLINE_DIR/ocr/tessdata_best/$l.traineddata"
+      [[ -f "$src" ]] || die "the offline bundle lacks ocr/tessdata_best/$l.traineddata"
+      want="$(sed -n "s|^\([0-9a-f]\{64\}\)  ocr/tessdata_best/$l\.traineddata\r\{0,1\}\$|\1|p" "$OFFLINE_DIR/MANIFEST.txt" | head -n1)"
+      cp -f "$src" "$f.part"
+      [[ -n "$want" && "$(sha256sum "$f.part" | cut -d' ' -f1)" == "$want" ]] || { rm -f "$f.part"; die "ocr/tessdata_best/$l.traineddata does not match MANIFEST.txt: the bundle is damaged"; }
+    else
+      info "downloading $l.traineddata"
+      for try in 1 2 3; do
+        curl -fsSL --retry 2 --connect-timeout 20 -o "$f.part" "$TESSDATA_BEST_URL/$l.traineddata" && break
+        ((try < 3)) || { rm -f "$f.part"; die "cannot download $TESSDATA_BEST_URL/$l.traineddata"; }
+        sleep 5
+      done
+    fi
+    chmod 644 "$f.part"; mv -f "$f.part" "$f"
+  done
+  (cd "$d" && for l in "${OCR_LANGS[@]}"; do sha256sum "$l.traineddata"; done >SHA256SUMS)
+  ok "tessdata_best files in $d (checksums in SHA256SUMS)"
+}
+
+# TESSDATA_PREFIX replaces the whole folder: tesseract's output configs and PDF font come from the imaging image.
+tessdata_support() {
+  local d img; d="$(ocr_dir)"; img="$(app_image_ref imaging)"
+  if ((OPT_DRY)); then info "[dry-run] copy tesseract's configs and pdf.ttf from $img into $d"; return 0; fi
+  docker run --rm --network none --entrypoint sh "$img" -c 'cd /usr/share/tesseract-ocr/*/tessdata && tar -cf - configs tessconfigs pdf.ttf' 2>>"${LOG_FILE:-/dev/null}" |
+    tar -xf - -C "$d" --no-same-owner || die "cannot copy tesseract's configuration files from $img"
+  chmod -R a+rX "$d"
+}
+
+# Called once the imaging image is present.
+ocr_models_apply() {
+  [[ "${CONF[DEVMS_OCR_MODELS]}" == best ]] || return 0
+  step "OCR models: tessdata_best"
+  tessdata_fetch
+  tessdata_support
+}
+
+# Inside the running imaging container: every language listed, and which folder they come from.
+ocr_verify() { # ocr_verify fast|best
+  local out l
+  out="$(compose exec -T imaging tesseract --list-langs 2>&1 | tr -d '\r')" || { err "tesseract did not run in the imaging container: $out"; return 1; }
+  for l in "${OCR_LANGS[@]}"; do
+    grep -qx "$l" <<<"$out" || { err "language '$l' is missing in the imaging container: $out"; return 1; }
+  done
+  if [[ "$1" == best ]] && ! grep -q '/opt/tessdata-best' <<<"$out"; then err "the imaging container does not use /opt/tessdata-best: $out"; return 1; fi
+  ok "OCR models: $1 (${OCR_LANGS[*]})"
+}
+
+# ocr_switch fast|best: write the setting and re-create only the imaging container.
+ocr_switch() {
+  write_ocr_env
+  run compose up -d --no-deps --force-recreate imaging || return 1
+  ((OPT_DRY)) && return 0
+  (wait_service imaging 180) && ocr_verify "$1"
+}
+
+cmd_ocr_models() {
+  local want="${1:-}" previous
+  [[ "$want" == fast || "$want" == best ]] && [[ $# == 1 ]] || die "usage: devms ocr-models fast|best [--offline BUNDLE]"
+  load_installed_conf; need_root; start_log ocr-models
+  previous="${CONF[DEVMS_OCR_MODELS]}"
+  step "OCR models: $previous -> $want"
+  grep -q 'ocr/imaging.env' "$HOME_DIR/compose.yml" 2>/dev/null || ((OPT_DRY)) || die "this install predates OCR model selection: run 'install' (or 'upgrade') from the new version first"
+  CONF[DEVMS_OCR_MODELS]="$want"
+  if [[ "$want" == best ]]; then
+    if ! tessdata_ok && [[ -n "$OPT_OFFLINE" ]]; then ocr_offline_open; fi
+    tessdata_fetch
+    tessdata_support
+  fi
+  if ! ocr_switch "$want"; then
+    CONF[DEVMS_OCR_MODELS]="$previous"
+    warn "switching failed: going back to '$previous'"
+    ocr_switch "$previous" || true
+    die "the OCR models were not changed (devms logs imaging)"
+  fi
+  write_installed_conf
+  info "a later 'install' reads your devms.conf again: set DEVMS_OCR_MODELS=$want there too"
+  info "documents already processed keep their text; reprocess them to OCR them again"
+}
+
+# ocr-models best --offline BUNDLE: a folder is used as is, from a .tar only the manifest and the models are extracted.
+ocr_offline_open() {
+  offline_detect
+  ((OFFLINE_ACTIVE)) || die "--offline: no offline bundle found (give its folder or .tar)"
+  [[ -f "$OFFLINE_DIR" ]] || return 0
+  local list prefix n
+  list="$(tar -tf "$OFFLINE_DIR")"; prefix="$(offline_find_prefix <<<"$list")"; n="${prefix//[^\/]/}"
+  grep -q "^${prefix}ocr/tessdata_best/" <<<"$list" || die "this bundle has no ocr/tessdata_best/ folder: rebuild it with a current save-images.mjs"
+  OFFLINE_TMP="$(mktemp -d /var/tmp/devms-offline.XXXXXX)"
+  tar -xf "$OFFLINE_DIR" -C "$OFFLINE_TMP" --strip-components="${#n}" "${prefix}MANIFEST.txt" "${prefix}ocr"
+  OFFLINE_DIR="$OFFLINE_TMP"
+}
+
 write_config_files() { # write_config_files BASE MODE PLATFORM CLAMAV
   local base="$1" mode="$2" platform="$3" clam="$4"
   step "Rendering configuration"
@@ -1187,14 +1338,8 @@ write_config_files() { # write_config_files BASE MODE PLATFORM CLAMAV
   if is_lan_mode && [[ "${CONF[DEVMS_LAN_DNS]}" == dnsmasq ]]; then
     render_dnsmasq_conf "${CONF[DEVMS_LAN_IP]}" "$base" | write_file "$HOME_DIR/dnsmasq/devms.conf" 644
   fi
-  # The installed configuration (kept for upgrade / restore / platform on|off). Values are re-validated on every load.
-  if ((!OPT_DRY)); then
-    local k
-    {
-      printf '# devMS configuration in use (copied by install; edit and re-run install to change it)\n'
-      for k in "${CONF_KEYS[@]}"; do printf '%s="%s"\n' "$k" "${CONF[$k]:-}"; done
-    } | write_file "$(f_conf)" 600
-  fi
+  write_ocr_env
+  write_installed_conf
   state_set DEVMS_BASE_DOMAIN "$base"
   state_set DEVMS_MODE "$mode"
   state_set DEVMS_OFFLINE "$OFFLINE_ACTIVE"
@@ -1394,6 +1539,7 @@ render_access_info() {
   printf '  Admin console  : https://auth.%s%s/admin/  (Keycloak, user "admin", password KEYCLOAK_ADMIN_PASSWORD in %s)\n' "$base" "$sfx" "$(f_secrets)"
   if [[ "$platform" == on ]]; then printf '  Platform       : https://platform.%s%s (operator console)\n' "$base" "$sfx"; else printf '  Platform       : off (%s platform on)\n' "$cmd"; fi
   printf '  File storage   : https://s3.%s%s (used by the browser for uploads and downloads)\n' "$base" "$sfx"
+  printf '  OCR models     : %s (change: %s ocr-models fast|best)\n' "${CONF[DEVMS_OCR_MODELS]:-fast}" "$cmd"
   printf '\nAdministrator\n'
   printf '  Email          : %s\n' "${CONF[DEVMS_ADMIN_EMAIL]}"
   printf '  Password       : the one-time password was shown once at the end of the install and is stored nowhere.\n'
@@ -1704,7 +1850,7 @@ cmd_install() {
     clamav_offline_decide "$clam"; clam="$CLAM_EFFECTIVE"
     info "offline mode: no network access will be used"
   fi
-  info "ClamAV: $clam, platform console: $platform, Arabic OCR: ${CONF[DEVMS_OCR_ARABIC]}"
+  info "ClamAV: $clam, platform console: $platform, Arabic OCR: ${CONF[DEVMS_OCR_ARABIC]}, OCR models: ${CONF[DEVMS_OCR_MODELS]}"
 
   preflight
   docker_ensure
@@ -1721,6 +1867,7 @@ cmd_install() {
   [[ "$mode" == lan ]] && lan_client_files "$base" "${CONF[DEVMS_COMPANY_SLUG]}"
   images_prepare
   ((VERSION_ADOPTED)) && write_config_files "$base" "$mode" "$platform" "$clam"
+  ocr_models_apply
   stack_up
   wait_service keycloak 600
   migrate_db
@@ -1738,7 +1885,7 @@ cmd_status() {
   compose ps
   local base; base="$(state_get DEVMS_BASE_DOMAIN)"
   printf '\nCompany: %s\n' "$(url_of "${CONF[DEVMS_COMPANY_SLUG]}" "$base")"
-  printf 'Version: %s   Platform console: %s\n' "${CONF[DEVMS_VERSION]}" "$(state_get DEVMS_PLATFORM)"
+  printf 'Version: %s   Platform console: %s   OCR models: %s\n' "${CONF[DEVMS_VERSION]}" "$(state_get DEVMS_PLATFORM)" "${CONF[DEVMS_OCR_MODELS]}"
 }
 cmd_info() {
   load_installed_conf
@@ -1886,6 +2033,7 @@ cmd_upgrade() {
   clamav_install_snapshot
   images_prepare
   ((VERSION_ADOPTED)) && write_config_files "$base" "$mode" "${platform:-off}" "$clam"
+  ocr_models_apply
   run compose up -d postgres
   wait_service postgres 300
   run compose run --rm --no-deps migrate
@@ -1933,6 +2081,7 @@ Commands:
   restore <file>           restore a backup (asks first)
   platform on|off          enable / disable the platform console (platform.<domain>)
   info                     addresses, admin e-mail, what to do on other computers (also in ACCESS.txt)
+  ocr-models fast|best     OCR quality: fast (default) or best (more accurate, slower); re-creates imaging only
   user list                users of the company: enabled, has a password, pending actions
   user set-password EMAIL  new password, printed once (--temporary default, --permanent; --password-stdin)
   user reset-admin         new one-time password for the administrator of devms.conf
@@ -1981,6 +2130,7 @@ main() {
     platform) cmd_platform "${args[@]}" ;;
     info) cmd_info ;;
     user) cmd_user "${args[@]}" ;;
+    ocr-models) cmd_ocr_models "${args[@]}" ;;
     uninstall) cmd_uninstall ;;
     version) echo "devMS $DEVMS_SCRIPT_VERSION" ;;
     help) usage ;;
