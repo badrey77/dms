@@ -300,11 +300,28 @@ describe('right-to-left text layers (born-digital: words carry no direction)', (
     const p = indexPage(layer([[['المورد:', 0.8], ['شركة', 0.71], ['النور', 0.62]]]));
     expect(phraseAt(p, { x: 0.64, y: 0.11 }).map((w) => w.t)).toEqual(['شركة', 'النور']);
   });
-  it('classifies on whole Arabic words: an attached article is part of the word', () => {
-    const pages = [indexPage(layer([[['رقم', 0.8], ['الفاتورة:', 0.7]]]))];
-    const score = (pattern: string) => scoreTemplate({ keywords: [{ pattern }] }, { pages, folderId: null, origin: null, barcodes: [] }).confidence;
-    expect(score('الفاتورة')).toBe(1);
-    expect(score('رقم الفاتورة')).toBe(1);
-    expect(score('فاتورة')).toBe(0);
+  const score = (text: string[], pattern: string) => {
+    const pages = [indexPage(layer([text.map((t, i): [string, number] => [t, 0.8 - i * 0.1])]))];
+    return scoreTemplate({ keywords: [{ pattern }] }, { pages, folderId: null, origin: null, barcodes: [] }).confidence;
+  };
+  it.each(['فاتورة', 'الفاتورة', 'والفاتورة', 'بالفاتورة', 'للفاتورة', 'وللفاتورة', 'فبالفاتورة', 'كفاتورة', 'وفاتورة', 'لفاتورة'])(
+    'a keyword without the article matches %s',
+    (word) => expect(score([word], 'فاتورة')).toBe(1),
+  );
+  it('a keyword with the article needs it, attached particles allowed', () => {
+    for (const word of ['الفاتورة', 'والفاتورة', 'بالفاتورة', 'للفاتورة', 'وللفاتورة']) expect(score([word], 'الفاتورة')).toBe(1);
+    for (const word of ['فاتورة', 'بفاتورة', 'لفاتورة']) expect(score([word], 'الفاتورة')).toBe(0);
+  });
+  it('still matches whole words only', () => {
+    for (const word of ['فاتورتان', 'الفاتورةx', 'مفاتورة']) expect(score([word], 'فاتورة')).toBe(0);
+    expect(score(['ورقم', 'الفاتورة:'], 'رقم الفاتورة')).toBe(1);
+    expect(score(['xinvoice'], 'invoice')).toBe(0);
+  });
+  it('matches labels and keywords against stored presentation forms', () => {
+    // "فاتورة" and the ligature "لا" as a legacy text layer may hold them.
+    const legacy = '\uFED3\uFE8E\uFE97\uFEEE\uFEAD\uFE93';
+    expect(score([legacy], 'فاتورة')).toBe(1);
+    expect(score(['\uFEFB'], 'لا')).toBe(1);
+    expect(extractField({ anchor: { text: 'فاتورة' } }, ev([layer([[[legacy, 0.8], ['77', 0.6]]])]))?.raw).toBe('77');
   });
 });

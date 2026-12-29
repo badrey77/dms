@@ -46,7 +46,14 @@ export function safeRegex(pattern: string, flags = 'iu'): RegExp | null {
   }
 }
 
-export const fold = foldSearchText;
+/** Arabic presentation forms (U+FB50-FDFF, U+FE70-FEFF, lam-alef ligatures included). */
+const PRESENTATION_FORMS_RE = /[\uFB50-\uFDFF\uFE70-\uFEFC]/g;
+
+/**
+ * The search folding, plus presentation forms as base letters: text layers stored before the imaging service did
+ * this keep them. Not part of `foldSearchText`, which the search index was built with.
+ */
+export const fold = (s: string): string => foldSearchText(s.replace(PRESENTATION_FORMS_RE, (c) => c.normalize('NFKC').trim()));
 
 const round4 = (n: number): number => Math.round(n * 10000) / 10000;
 const clamp01 = (n: number): number => Math.min(1, Math.max(0, n));
@@ -253,11 +260,29 @@ export function scoreTemplate(rules: ClassificationRulesDef, ev: ClassifyEvidenc
   return { confidence: round4(confidence), threshold, matches };
 }
 
-/** A keyword or phrase: folded, case insensitive, not inside a longer word (Latin) and whitespace tolerant. */
+const ARABIC_ARTICLE = '\u0627\u0644';
+
+/**
+ * The start of a keyword with the particles Arabic writes attached to a word: wa or fa, then bi, li or ka, then the
+ * article ("li" + "al" is written as two lams). A keyword typed with the article needs it in the text too.
+ */
+function arabicPrefixed(word: string): string {
+  if (!/^\p{Script=Arabic}/u.test(word)) return word;
+  if (word.startsWith(ARABIC_ARTICLE) && word.length > 2) return `[وف]?(?:[بك]?ال|لل)${word.slice(2)}`;
+  return `[وف]?(?:لل|[بلك]?(?:ال)?)${word}`;
+}
+
+/**
+ * A keyword or phrase: folded, case insensitive, not inside a longer word and whitespace tolerant. An Arabic keyword
+ * also matches with attached particles at its start.
+ */
 function keywordRegex(keyword: string): RegExp | null {
   const words = fold(keyword).trim().split(/\s+/).filter(Boolean);
   if (!words.length) return null;
-  const body = words.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s+');
+  const body = words
+    .map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+    .map((w, i) => (i === 0 ? arabicPrefixed(w) : w))
+    .join('\\s+');
   return new RegExp(`(?<![\\p{L}\\p{N}])${body}(?![\\p{L}\\p{N}])`, 'iu');
 }
 
