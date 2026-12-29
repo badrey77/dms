@@ -32,12 +32,14 @@ export interface RulesDraft {
   minConfidence: string;
   duplicateKey: string[];
 }
+export const ANCHOR_POSITIONS = ['rightOrBelow', 'right', 'below', 'leftOf', 'rightOf'] as const;
+
 export interface FieldHintsDraft {
   manifestKey: string;
   anchorText: string;
   anchorRegex: boolean;
   anchorPage: string;
-  anchorPosition: 'right' | 'below' | 'rightOrBelow';
+  anchorPosition: (typeof ANCHOR_POSITIONS)[number];
   anchorMaxWords: string;
   zoneOn: boolean;
   zonePage: string;
@@ -117,7 +119,7 @@ export function hintsFromField(h: TemplateFieldExtractionHints | undefined): Fie
     anchorText: str(anchor.text),
     anchorRegex: anchor.regex === true,
     anchorPage: str(anchor.page),
-    anchorPosition: (['right', 'below', 'rightOrBelow'].includes(str(anchor.position)) ? str(anchor.position) : 'rightOrBelow') as FieldHintsDraft['anchorPosition'],
+    anchorPosition: ((ANCHOR_POSITIONS as readonly string[]).includes(str(anchor.position)) ? str(anchor.position) : 'rightOrBelow') as FieldHintsDraft['anchorPosition'],
     anchorMaxWords: str(anchor.maxWords ?? 6),
     zoneOn: Object.keys(zone).length > 0,
     zonePage: str(zone.page ?? 1),

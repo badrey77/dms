@@ -1741,9 +1741,11 @@
     "anchorRegex": "The label is a regular expression",
     "positionLabel": "Value is",
     "position": {
-      "rightOrBelow": "Right of it, else below",
-      "right": "Right of it",
-      "below": "Below it"
+      "rightOrBelow": "After the label, else below",
+      "right": "After the label (left of it in Arabic)",
+      "below": "Below it",
+      "leftOf": "Left of it (always)",
+      "rightOf": "Right of it (always)"
     },
     "maxWords": "Max words",
     "page": "Page",

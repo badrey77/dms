@@ -1741,9 +1741,11 @@
     "anchorRegex": "Le libellé est une expression régulière",
     "positionLabel": "La valeur est",
     "position": {
-      "rightOrBelow": "À droite, sinon dessous",
-      "right": "À droite",
-      "below": "Dessous"
+      "rightOrBelow": "Après le libellé, sinon dessous",
+      "right": "Après le libellé (à sa gauche en arabe)",
+      "below": "Dessous",
+      "leftOf": "À gauche (toujours)",
+      "rightOf": "À droite (toujours)"
     },
     "maxWords": "Mots max",
     "page": "Page",
