@@ -22,6 +22,22 @@
     "TextLayerPage": {
       "additionalProperties": false,
       "properties": {
+        "dir": {
+          "anyOf": [
+            {
+              "enum": [
+                "rtl",
+                "ltr"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Dir"
+        },
         "hasTextLayer": {
           "title": "Hastextlayer",
           "type": "boolean"
@@ -61,6 +77,22 @@
       "additionalProperties": false,
       "description": "A word; `x`/`y` is its top-left corner and `w`/`h` its size, as fractions of the displayed page\n(origin top-left, page rotation applied).",
       "properties": {
+        "d": {
+          "anyOf": [
+            {
+              "enum": [
+                "rtl",
+                "ltr"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "D"
+        },
         "h": {
           "maximum": 1,
           "minimum": 0,

@@ -107,6 +107,7 @@ class TextLayerRequest(_Model):
 
 
 Unit = Annotated[float, Field(ge=0, le=1)]
+Direction = Literal["rtl", "ltr"]
 
 
 class TextWord(_Model):
@@ -118,6 +119,8 @@ class TextWord(_Model):
     y: Unit
     w: Unit
     h: Unit
+    #: Direction of its script; only sent for pages with right-to-left text.
+    d: Direction | None = None
 
 
 class TextLayerPage(_Model):
@@ -129,6 +132,8 @@ class TextLayerPage(_Model):
     words: list[TextWord]
     #: True when the page hit the word or character cap.
     truncated: bool
+    #: Dominant direction; only sent for pages with right-to-left text.
+    dir: Direction | None = None
 
 
 class TextLayerResponse(_Model):
@@ -146,7 +151,6 @@ class StoredPdf(_Model):
 
 #: `auto`, or a tesseract language spec (`eng`, `ara`, `ara+eng`, `fas+eng`): 3-letter codes joined with `+`.
 LanguageSpec = Annotated[str, Field(min_length=3, max_length=40, pattern=r"^(auto|[a-z]{3}(_[a-z]+)?(\+[a-z]{3}(_[a-z]+)?)*)$")]
-Direction = Literal["rtl", "ltr"]
 
 
 class CleanupRequest(_Model):
