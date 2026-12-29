@@ -16,6 +16,7 @@ from typing import Iterator, Literal
 import pypdfium2 as pdfium
 import pyvips
 
+from .bidi import Direction, Glyph, base_forms, is_rtl, logical_order, ltr_count, rtl_count, word_direction, word_text
 from .settings import Settings
 
 Format = Literal["pdf", "tiff", "jpeg", "png"]
@@ -338,6 +339,8 @@ class Word:
     y: float
     w: float
     h: float
+    #: Direction by the first strong character; only set on pages with right-to-left text.
+    d: Direction | None = None
 
 
 @dataclass(frozen=True)
@@ -349,6 +352,8 @@ class PageTextLayer:
     text: str
     #: True when the page hit the word or character cap and the rest was dropped.
     truncated: bool
+    #: Dominant direction; only set on pages with right-to-left text.
+    dir: Direction | None = None
 
 
 #: Device size for FPDF_PageToDevice: page coordinates -> displayed page (rotation, crop box), 1e-6 precision.
@@ -369,67 +374,107 @@ def _extract_words(page: "pdfium.PdfPage", textpage: "pdfium.PdfTextPage", max_w
         return dx.value / _DEVICE, dy.value / _DEVICE
 
     n = textpage.count_chars()
-    words: list[Word] = []
-    parts: list[str] = []
-    chars_used = 0
-    truncated = False
-    cur: list[str] = []
-    box: list[float] | None = None  # l, b, r, t in page space
-    new_line = False
+    # Lines of words, as pdfium splits them; a word is its characters and their union box (l, b, r, t in page space).
+    lines: list[list[tuple[list[tuple[str, tuple[float, float, float, float] | None]], list[float]]]] = [[]]
+    cur: list[tuple[str, tuple[float, float, float, float] | None]] = []
+    box: list[float] | None = None
+    seen_words = 0
+    seen_chars = 0
 
     def flush() -> None:
-        nonlocal cur, box, new_line, chars_used, truncated
+        nonlocal cur, box, seen_words, seen_chars
         if not cur:
             return
-        word = "".join(cur)
-        cur = []
-        if truncated:
-            return
-        if len(words) >= max_words or chars_used + len(word) + 1 > max_chars:
-            truncated = True
-            return
         assert box is not None
-        x0, y0 = to_unit(box[0], box[1])
-        x1, y1 = to_unit(box[2], box[3])
-        left, right = _clamp(min(x0, x1)), _clamp(max(x0, x1))
-        top, bottom = _clamp(min(y0, y1)), _clamp(max(y0, y1))
-        if words:
-            parts.append("\n" if new_line else " ")
-        parts.append(word)
-        chars_used += len(word) + 1
-        words.append(
-            Word(
-                t=word,
-                x=round(left, _BOX_DECIMALS),
-                y=round(top, _BOX_DECIMALS),
-                w=round(right - left, _BOX_DECIMALS),
-                h=round(bottom - top, _BOX_DECIMALS),
-            )
-        )
-        box = None
-        new_line = False
+        lines[-1].append((cur, box))
+        seen_words += 1
+        seen_chars += len(cur) + 1
+        cur, box = [], None
 
     for i in range(n):
         code = raw.FPDFText_GetUnicode(textpage, i)
         ch = chr(code) if 0 < code < 0x110000 else ""
         if ch in ("\r", "\n"):
             flush()
-            new_line = bool(words)
+            if lines[-1]:
+                lines.append([])
             continue
         # Whitespace and pdfium's markers (0xFFFE soft hyphen at line ends, 0xFFFF / NUL) end a word.
         if not ch or ch.isspace() or code in (0xFFFE, 0xFFFF) or not ch.isprintable():
             flush()
+            # Past a cap: enough is read to fill the page and to know that it was cut.
+            if seen_words > max_words or seen_chars > max_chars:
+                break
             continue
         left, bottom, right, top = textpage.get_charbox(i, loose=True)
-        if right > left and top > bottom:
-            box = [left, bottom, right, top] if box is None else [min(box[0], left), min(box[1], bottom), max(box[2], right), max(box[3], top)]
+        glyph_box = (left, bottom, right, top) if right > left and top > bottom else None
+        if glyph_box:
+            box = list(glyph_box) if box is None else [min(box[0], left), min(box[1], bottom), max(box[2], right), max(box[3], top)]
         elif box is None:
             continue  # a printable glyph without a box (rare, generated): nothing to show or highlight
-        cur.append(ch)
+        cur.append((ch, glyph_box))
+    flush()
+
+    def displayed(b: tuple[float, float, float, float] | list[float]) -> tuple[float, float, float, float]:
+        """left, top, right, bottom on the displayed page."""
+        x0, y0 = to_unit(b[0], b[1])
+        x1, y1 = to_unit(b[2], b[3])
+        return min(x0, x1), min(y0, y1), max(x0, x1), max(y0, y1)
+
+    def glyph(ch: str, b: tuple[float, float, float, float] | None) -> Glyph:
+        if b is None:
+            return Glyph(ch, None, None)
+        left, _, right, _ = displayed(b)
+        return Glyph(ch, left, right)
+
+    plain = "".join(ch for line in lines for chars, _ in line for ch, _ in chars)
+    rtl_page = is_rtl(plain) and rtl_count(plain) > ltr_count(plain)
+    has_rtl = is_rtl(plain)
+
+    words: list[Word] = []
+    parts: list[str] = []
+    chars_used = 0
+    truncated = False
+    for line in lines:
+        texts = ["".join(ch for ch, _ in chars) for chars, _ in line]
+        boxes = [displayed(b) for _, b in line]
+        joined = "".join(texts)
+        if is_rtl(joined):
+            # A line of a right-to-left page reads right to left even when most of its letters are a Latin name.
+            base: Direction = "rtl" if rtl_page or rtl_count(joined) > ltr_count(joined) else "ltr"
+            texts = [word_text([glyph(ch, b) for ch, b in chars], base) for chars, _ in line]
+            order = logical_order(range(len(line)), base, lambda i: (boxes[i][0] + boxes[i][2]) / 2, lambda i: texts[i])
+        else:
+            texts = [base_forms(t) for t in texts]
+            order = list(range(len(line)))
+        for position, i in enumerate(order):
+            word = texts[i]
+            if len(words) >= max_words or chars_used + len(word) + 1 > max_chars:
+                truncated = True
+                break
+            left, top, right, bottom = (_clamp(v) for v in boxes[i])
+            if words:
+                parts.append("\n" if position == 0 else " ")
+            parts.append(word)
+            chars_used += len(word) + 1
+            words.append(
+                Word(
+                    t=word,
+                    x=round(left, _BOX_DECIMALS),
+                    y=round(top, _BOX_DECIMALS),
+                    w=round(right - left, _BOX_DECIMALS),
+                    h=round(bottom - top, _BOX_DECIMALS),
+                    d=word_direction(word) if has_rtl else None,
+                )
+            )
         if truncated:
             break
-    flush()
-    return PageTextLayer(has_text_layer=n > 0, words=tuple(words), text="".join(parts), truncated=truncated)
+
+    page_dir: Direction | None = None
+    if has_rtl:
+        rtl = sum(len(w.t) for w in words if w.d == "rtl")
+        page_dir = "rtl" if rtl * 2 > sum(len(w.t) for w in words) else "ltr"
+    return PageTextLayer(has_text_layer=n > 0, words=tuple(words), text="".join(parts), truncated=truncated, dir=page_dir)
 
 
 def _clamp(v: float) -> float:

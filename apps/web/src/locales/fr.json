@@ -1738,12 +1738,15 @@
     "anchor": "À côté d'un libellé",
     "anchorText": "Texte du libellé",
     "anchorTextHelp": "Les mots imprimés à côté de la valeur",
+    "arabicHelp": "Arabe : un mot-clé est aussi reconnu avec و, ف, ب, ل, ك et ال attachés à son premier mot (فاتورة trouve والفاتورة et للفاتورة). Les expressions régulières sont testées sur un texte simplifié : voyelles et tatweel supprimés, أ إ آ ٱ deviennent ا, ى devient ي, ة devient ه et les chiffres arabes deviennent 0-9. Écrivez-les sous cette forme.",
     "anchorRegex": "Le libellé est une expression régulière",
     "positionLabel": "La valeur est",
     "position": {
-      "rightOrBelow": "À droite, sinon dessous",
-      "right": "À droite",
-      "below": "Dessous"
+      "rightOrBelow": "Après le libellé, sinon dessous",
+      "right": "Après le libellé (à sa gauche en arabe)",
+      "below": "Dessous",
+      "leftOf": "À gauche (toujours)",
+      "rightOf": "À droite (toujours)"
     },
     "maxWords": "Mots max",
     "page": "Page",

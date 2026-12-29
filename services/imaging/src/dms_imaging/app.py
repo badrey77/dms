@@ -315,7 +315,7 @@ def create_app(settings: Settings | None = None, store: ObjectStore | None = Non
 
         return await run(work)
 
-    @app.post("/text-layer", response_model=TextLayerResponse)
+    @app.post("/text-layer", response_model=TextLayerResponse, response_model_exclude_none=True)
     async def text_layer(req: TextLayerRequest) -> TextLayerResponse:
         cap = settings.max_text_pages_per_request
         if req.pages is not None and len(req.pages) > cap:
@@ -337,8 +337,9 @@ def create_app(settings: Settings | None = None, store: ObjectStore | None = Non
                             pageNo=page_no,
                             hasTextLayer=t.has_text_layer,
                             text=t.text,
-                            words=[TextWord(t=w.t, x=w.x, y=w.y, w=w.w, h=w.h) for w in t.words],
+                            words=[TextWord(t=w.t, x=w.x, y=w.y, w=w.w, h=w.h, d=w.d) for w in t.words],
                             truncated=t.truncated,
+                            dir=t.dir,
                         )
                     )
                 return TextLayerResponse(format=doc.format, pageCount=doc.page_count, pages=out, engine=_engine())

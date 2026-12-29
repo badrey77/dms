@@ -401,7 +401,8 @@ export function wordsJson(p: TextLayerPage): string {
     source: 'text_layer',
     confidence: null,
     truncated: p.truncated,
-    words: p.words.map((w) => ({ t: w.t, x: w.x, y: w.y, w: w.w, h: w.h })),
+    ...(p.dir && { dir: p.dir }),
+    words: p.words.map((w) => ({ t: w.t, x: w.x, y: w.y, w: w.w, h: w.h, ...(w.d && { d: w.d }) })),
   };
   return JSON.stringify(stored);
 }
