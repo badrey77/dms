@@ -247,3 +247,64 @@ describe('phraseAt (click-to-capture on a point)', () => {
     expect(text(phraseAt(r, { x: 0.74, y: 0.11 }))).toBe('شركة أكمي');
   });
 });
+
+describe('right-to-left text layers (born-digital: words carry no direction)', () => {
+  /** A text layer page: words listed in logical order with their left edge; no `d`, and no `dir` unless given. */
+  const layer = (rows: [string, number][][], dir?: 'rtl' | 'ltr'): PageWords => ({
+    pageNo: 1,
+    text: rows.map((r) => r.map(([t]) => t).join(' ')).join('\n'),
+    words: rows.flatMap((r, i) => r.map(([t, x]) => ({ t, x, y: 0.1 + i * 0.05, w: 0.08, h: 0.03, c: 1 }))),
+    ...(dir ? { dir } : {}),
+  });
+  const read = (p: PageWords, text: string, position?: 'right' | 'below' | 'rightOrBelow' | 'leftOf' | 'rightOf') =>
+    extractField({ anchor: { text, ...(position ? { position } : {}) } }, ev([p]))?.raw ?? null;
+
+  it.each([undefined, 'rtl', 'ltr'] as const)('reads the value left of a multi-word Arabic label (page dir %s)', (dir) => {
+    const p = layer([[['رقم', 0.85], ['الفاتورة:', 0.75], ['INV-2024-0042', 0.6]]], dir);
+    for (const label of ['رقم الفاتورة:', 'رقم الفاتورة', ': رقم الفاتورة :']) {
+      expect(read(p, label)).toBe('INV-2024-0042');
+      expect(read(p, label, 'right')).toBe('INV-2024-0042');
+    }
+  });
+  it('ignores a colon printed first or on its own', () => {
+    expect(read(layer([[['رقم', 0.85], [':الفاتورة', 0.75], ['77', 0.6]]]), 'رقم الفاتورة:')).toBe('77');
+    expect(read(layer([[['المورد', 0.85], [':', 0.82], ['النور', 0.7]]]), 'المورد')).toBe('النور');
+    expect(read(layer([[['Vendor', 0.05], [':', 0.15], ['Acme', 0.2]]]), 'Vendor:')).toBe('Acme');
+  });
+  it('keeps the order of a Latin value on an Arabic line, however long', () => {
+    const p = layer([[['اسم', 0.85], ['المورد:', 0.75], ['Acme', 0.45], ['Trading', 0.55], ['Company', 0.65]]]);
+    expect(read(p, 'اسم المورد')).toBe('Acme Trading Company');
+    expect(wordsInBox(indexPage(layer([[['المورد', 0.8], ['شركة', 0.7], ['Acme', 0.5], ['SA', 0.6]]], 'rtl')), { x: 0, y: 0, w: 1, h: 1 }).map((w) => w.t)).toEqual(['المورد', 'شركة', 'Acme', 'SA']);
+  });
+  it('reads below an Arabic label, towards the left', () => {
+    const p = layer([[['المورد', 0.8]], [['شركة', 0.8], ['النور', 0.7], ['للتجارة', 0.6]]]);
+    expect(read(p, 'المورد', 'below')).toBe('شركة النور للتجارة');
+    expect(read(p, 'المورد')).toBe('شركة النور للتجارة');
+  });
+  it('leftOf and rightOf are physical sides whatever the direction', () => {
+    const ar = layer([[['A1', 0.8], ['الرمز', 0.65], ['B2', 0.5]]], 'rtl');
+    expect([read(ar, 'الرمز', 'leftOf'), read(ar, 'الرمز', 'rightOf'), read(ar, 'الرمز', 'right')]).toEqual(['B2', 'A1', 'B2']);
+    const fr = layer([[['Jean', 0.05], ['Dupont', 0.15], ['Nom', 0.3], ['X9', 0.45]]]);
+    expect([read(fr, 'Nom', 'leftOf'), read(fr, 'Nom', 'rightOf'), read(fr, 'Nom', 'right')]).toEqual(['Jean Dupont', 'X9', 'X9']);
+    expect(read(layer([[['Nom', 0.3]], [['X9', 0.3]]]), 'Nom', 'leftOf')).toBeNull();
+  });
+  it('works on a mixed page: Arabic and French labels each read their own way', () => {
+    const p = layer([
+      [['Facture', 0.05], ['N°:', 0.15], ['F-12', 0.25]],
+      [['المجموع:', 0.8], ['1250,00', 0.65], ['درهم', 0.55]],
+    ]);
+    expect(read(p, 'Facture N°')).toBe('F-12');
+    expect(read(p, 'المجموع')).toBe('1250,00 درهم');
+  });
+  it('takes a phrase in reading order without OCR directions', () => {
+    const p = indexPage(layer([[['المورد:', 0.8], ['شركة', 0.71], ['النور', 0.62]]]));
+    expect(phraseAt(p, { x: 0.64, y: 0.11 }).map((w) => w.t)).toEqual(['شركة', 'النور']);
+  });
+  it('classifies on whole Arabic words: an attached article is part of the word', () => {
+    const pages = [indexPage(layer([[['رقم', 0.8], ['الفاتورة:', 0.7]]]))];
+    const score = (pattern: string) => scoreTemplate({ keywords: [{ pattern }] }, { pages, folderId: null, origin: null, barcodes: [] }).confidence;
+    expect(score('الفاتورة')).toBe(1);
+    expect(score('رقم الفاتورة')).toBe(1);
+    expect(score('فاتورة')).toBe(0);
+  });
+});

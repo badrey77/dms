@@ -77,6 +77,58 @@ export interface IndexedPage {
   dir?: 'rtl' | 'ltr' | undefined;
 }
 
+type Dir = 'rtl' | 'ltr';
+
+const LETTER_RE = /\p{L}/u;
+/** Letters of the right-to-left scripts (presentation forms included). */
+const RTL_SCRIPT_RE = /[\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Syriac}\p{Script=Thaana}\p{Script=Nko}]/u;
+
+/**
+ * The direction of a text by its first strong character, as `word_direction` of the OCR service; digits and punctuation
+ * are neutral. Needed because born-digital text layers carry no direction.
+ */
+function strongDir(text: string): Dir | undefined {
+  for (const ch of text) if (LETTER_RE.test(ch)) return RTL_SCRIPT_RE.test(ch) ? 'rtl' : 'ltr';
+  return undefined;
+}
+
+/** The OCR direction of a word, else derived from its text. Neutral words have none (OCR labels them "ltr"). */
+function wordDir(w: Word): Dir | undefined {
+  const strong = strongDir(w.t);
+  return strong && (w.d ?? strong);
+}
+
+/** The direction holding most of the letters, or `fallback` on a tie (or with neutral words only). */
+function majorityDir(words: readonly Word[], fallback: Dir | undefined): Dir | undefined {
+  let balance = 0;
+  for (const w of words) {
+    const d = wordDir(w);
+    if (d) balance += [...w.t].filter((c) => LETTER_RE.test(c)).length * (d === 'rtl' ? 1 : -1);
+  }
+  return balance > 0 ? 'rtl' : balance < 0 ? 'ltr' : fallback;
+}
+
+/**
+ * The words of one line in reading order for a base direction. A run of the opposite direction (a Latin company name on
+ * an Arabic line) keeps its own order; neutral words follow the base unless they sit inside such a run.
+ */
+function readingOrder(words: readonly Word[], base: Dir): Word[] {
+  const out = [...words].sort((a, b) => (base === 'rtl' ? b.x - a.x : a.x - b.x));
+  const opposite = (d: Dir | undefined) => d !== undefined && d !== base;
+  for (let i = 0; i < out.length; i++) {
+    if (!opposite(wordDir(out[i]!))) continue;
+    let end = i;
+    for (let j = i + 1; j < out.length; j++) {
+      const d = wordDir(out[j]!);
+      if (d === base) break;
+      if (opposite(d)) end = j;
+    }
+    out.splice(i, end - i + 1, ...out.slice(i, end + 1).reverse());
+    i = end;
+  }
+  return out;
+}
+
 export function indexPage(p: PageWords): IndexedPage {
   let pos = 0;
   let out = '';
@@ -89,7 +141,7 @@ export function indexPage(p: PageWords): IndexedPage {
     starts.push(out.length);
     out += fold(w.t);
   }
-  return { pageNo: p.pageNo, words: p.words, text: out, starts, dir: p.dir };
+  return { pageNo: p.pageNo, words: p.words, text: out, starts, dir: p.dir ?? majorityDir(p.words, undefined) };
 }
 
 /** The words whose text overlaps [start, end) of the indexed text. */
@@ -310,11 +362,16 @@ export function parseDate(raw: string, order: 'dmy' | 'mdy' | 'ymd' = 'dmy'): st
 // Extraction
 // ---------------------------------------------------------------------------------------------------------------
 
+/**
+ * `right` and `rightOrBelow` mean "after the label in reading order" (left of an Arabic label); `leftOf` and `rightOf`
+ * are physical sides whatever the direction.
+ */
+export type AnchorPosition = 'right' | 'below' | 'rightOrBelow' | 'leftOf' | 'rightOf';
 export interface AnchorHintDef {
   text: string;
   regex?: boolean | undefined;
   page?: number | undefined;
-  position?: 'right' | 'below' | 'rightOrBelow' | undefined;
+  position?: AnchorPosition | undefined;
   maxWords?: number | undefined;
 }
 export interface FieldHintsDef {
@@ -339,7 +396,7 @@ export interface ExtractEvidence {
   barcodes: string[];
 }
 
-/** Words of the page in reading order: top to bottom by line, then along the page direction. */
+/** Words of the page grouped by line, top to bottom (the words of a line are in no particular order). */
 function lines(p: IndexedPage): Word[][] {
   const ws = [...p.words].sort((a, b) => a.y + a.h / 2 - (b.y + b.h / 2));
   const out: Word[][] = [];
@@ -355,7 +412,11 @@ function lines(p: IndexedPage): Word[][] {
   return out;
 }
 
-const isRtl = (w: Word, p: IndexedPage): boolean => (w.d ?? p.dir) === 'rtl';
+const lineDir = (line: readonly Word[], p: IndexedPage): Dir => majorityDir(line, p.dir) ?? 'ltr';
+
+/** A word for label matching: folded, without the colons around it (in visual order the colon can come first). */
+const labelWord = (t: string): string => fold(t).toLowerCase().replace(/^[:：]+|[:：]+$/gu, '');
+const isColon = (w: Word): boolean => /^[:：]+$/u.test(w.t);
 
 /** The first anchor: the label's words in sequence on one line. Returns the label words. */
 function findAnchor(p: IndexedPage, hint: AnchorHintDef): Word[] | null {
@@ -367,52 +428,58 @@ function findAnchor(p: IndexedPage, hint: AnchorHintDef): Word[] | null {
     const ws = wordsInRange(p, m.index, m.index + Math.max(1, m[0].length));
     return ws.length ? ws : null;
   }
-  const label = fold(hint.text).trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const label = hint.text.trim().split(/\s+/).map(labelWord).filter(Boolean);
   if (!label.length) return null;
-  const norm = (t: string) => fold(t).toLowerCase().replace(/[:：]+$/u, '');
+  const dir = strongDir(hint.text);
   for (const line of lines(p)) {
-    const ordered = [...line].sort((a, b) => (isRtl(a, p) ? b.x - a.x : a.x - b.x));
+    // The label's own direction decides: a line with a long value of the other script must not reverse it.
+    const ordered = readingOrder(line.filter((w) => !isColon(w)), dir ?? lineDir(line, p));
     for (let i = 0; i + label.length <= ordered.length; i++) {
-      if (label.every((l, j) => norm(ordered[i + j]!.t) === l)) return ordered.slice(i, i + label.length);
+      if (label.every((l, j) => labelWord(ordered[i + j]!.t) === l)) return ordered.slice(i, i + label.length);
     }
   }
   return null;
 }
 
 /** Words that make up the value next to an anchor. */
-function wordsNextTo(p: IndexedPage, anchor: Word[], position: 'right' | 'below' | 'rightOrBelow', maxWords: number): Word[] {
-  const rtl = isRtl(anchor[0]!, p);
+function wordsNextTo(p: IndexedPage, anchor: Word[], position: AnchorPosition, maxWords: number): Word[] {
+  const dir = majorityDir(anchor, p.dir) ?? 'ltr';
+  const after = dir === 'rtl' ? 'left' : 'right';
   const a = unionBox(p.pageNo, anchor)!;
   const h = mean(anchor.map((w) => w.h));
   const cy = a.y + a.h / 2;
-  const take = (cands: Word[]): Word[] => {
+  /** Words going towards `side` until `maxWords` or a wide gap (the next column), then put in reading order. */
+  const take = (cands: Word[], side: 'left' | 'right'): Word[] => {
     const out: Word[] = [];
     let prev: Word | undefined;
-    for (const w of cands) {
+    for (const w of [...cands].sort((m, n) => (side === 'left' ? n.x - m.x : m.x - n.x))) {
       if (out.length >= maxWords) break;
       if (prev) {
-        const gap = rtl ? prev.x - (w.x + w.w) : w.x - (prev.x + prev.w);
-        if (gap > h * 3) break; // a wide gap: the next column
+        const gap = side === 'left' ? prev.x - (w.x + w.w) : w.x - (prev.x + prev.w);
+        if (gap > h * 3) break;
       }
       out.push(w);
       prev = w;
     }
-    return out;
+    return readingOrder(out, dir);
   };
-  const sameLine = (w: Word) => Math.abs(w.y + w.h / 2 - cy) <= Math.max(h, w.h) * 0.6 && !anchor.includes(w);
+  const usable = (w: Word) => !anchor.includes(w) && !isColon(w);
+  const sameLine = (w: Word) => Math.abs(w.y + w.h / 2 - cy) <= Math.max(h, w.h) * 0.6 && usable(w);
   if (position !== 'below') {
-    const right = p.words
-      .filter(sameLine)
-      .filter((w) => (rtl ? w.x + w.w <= a.x + 0.005 : w.x >= a.x + a.w - 0.005))
-      .sort((m, n) => (rtl ? n.x - m.x : m.x - n.x));
-    const got = take(right);
-    if (got.length || position === 'right') return got;
+    const side = position === 'leftOf' ? 'left' : position === 'rightOf' ? 'right' : after;
+    const beside = p.words.filter(sameLine).filter((w) => (side === 'left' ? w.x + w.w <= a.x + 0.005 : w.x >= a.x + a.w - 0.005));
+    const got = take(beside, side);
+    if (got.length || position !== 'rightOrBelow') return got;
   }
-  const below = p.words.filter((w) => w.y + w.h / 2 > a.y + a.h && w.y + w.h / 2 < a.y + a.h + h * 3.2 && w.x + w.w >= a.x - 0.02 && w.x <= a.x + a.w + 0.35);
+  // The window under the label extends the way the text reads.
+  const [from, to] = after === 'left' ? [a.x - 0.35, a.x + a.w + 0.02] : [a.x - 0.02, a.x + a.w + 0.35];
+  const below = p.words.filter((w) => usable(w) && w.y + w.h / 2 > a.y + a.h && w.y + w.h / 2 < a.y + a.h + h * 3.2 && w.x + w.w >= from && w.x <= to);
   if (!below.length) return [];
   const firstY = Math.min(...below.map((w) => w.y + w.h / 2));
-  const nearest = below.filter((w) => Math.abs(w.y + w.h / 2 - firstY) <= Math.max(h, w.h) * 0.6).sort((m, n) => (rtl ? n.x - m.x : m.x - n.x));
-  return take(nearest);
+  return take(
+    below.filter((w) => Math.abs(w.y + w.h / 2 - firstY) <= Math.max(h, w.h) * 0.6),
+    after,
+  );
 }
 
 function inZone(w: Word, z: Box): boolean {
@@ -425,7 +492,7 @@ function inZone(w: Word, z: Box): boolean {
 export function wordsInBox(p: IndexedPage, z: Box): Word[] {
   const ws = p.words.filter((w) => inZone(w, z));
   const out: Word[] = [];
-  for (const line of lines({ ...p, words: ws })) out.push(...line.sort((a, b) => (isRtl(a, p) ? b.x - a.x : a.x - b.x)));
+  for (const line of lines({ ...p, words: ws })) out.push(...readingOrder(line, lineDir(line, p)));
   return out;
 }
 
@@ -442,8 +509,8 @@ export function phraseAt(p: IndexedPage, at: { x: number; y: number }, labels: r
     .filter((w) => at.x >= w.x - tol && at.x <= w.x + w.w + tol && at.y >= w.y - tol && at.y <= w.y + w.h + tol)
     .sort((a, b) => a.w * a.h - b.w * b.h)[0];
   if (!hit) return [];
-  const stop = new Set(labels.map((l) => fold(l).toLowerCase().replace(/[:：]$/, '')).filter(Boolean));
-  const isLabel = (w: Word) => /[:：]$/.test(w.t) || stop.has(fold(w.t).toLowerCase().replace(/[:：]$/, ''));
+  const stop = new Set(labels.map(labelWord).filter(Boolean));
+  const isLabel = (w: Word) => /[:：]$/u.test(w.t) || (wordDir(w) === 'rtl' && /^[:：]/u.test(w.t)) || stop.has(labelWord(w.t));
   if (isLabel(hit)) return [hit];
   const line = (lines(p).find((l) => l.includes(hit)) ?? [hit]).sort((a, b) => a.x - b.x);
   const charW = (w: Word) => w.w / Math.max(1, [...w.t].length);
@@ -452,8 +519,7 @@ export function phraseAt(p: IndexedPage, at: { x: number; y: number }, labels: r
   let j = i;
   while (i > 0 && !isLabel(line[i - 1]!) && near(line[i - 1]!, line[i]!)) i -= 1;
   while (j < line.length - 1 && !isLabel(line[j + 1]!) && near(line[j]!, line[j + 1]!)) j += 1;
-  const words = line.slice(i, j + 1);
-  return isRtl(hit, p) ? words.reverse() : words;
+  return readingOrder(line.slice(i, j + 1), lineDir(line, p));
 }
 
 /** Text and confidence of the regex group in a set of words (the text of the words, folded). */
