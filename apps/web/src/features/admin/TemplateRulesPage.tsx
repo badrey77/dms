@@ -121,6 +121,7 @@ function RulesEditor({ template, etag }: { template: Template; etag: string | nu
         }
       />
       <p className="m-0 text-sm text-fg max-w-3xl">{t('rules.intro')}</p>
+      <p className="m-0 text-sm text-muted max-w-3xl">{t('rules.arabicHelp')}</p>
       {general && (
         <Banner tone="danger" role="alert">
           {general}

@@ -1738,6 +1738,7 @@
     "anchor": "Next to a label",
     "anchorText": "Label text",
     "anchorTextHelp": "The words printed next to the value",
+    "arabicHelp": "Arabic: a keyword also matches with و, ف, ب, ل, ك and ال attached to its first word (فاتورة finds والفاتورة and للفاتورة). Regular expressions are tested against simplified text: vowel marks and tatweel are removed, أ إ آ ٱ become ا, ى becomes ي, ة becomes ه and Arabic digits become 0-9. Write them that way.",
     "anchorRegex": "The label is a regular expression",
     "positionLabel": "Value is",
     "position": {
