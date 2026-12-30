@@ -239,14 +239,18 @@ The install log is `/opt/devms/logs/install-<timestamp>.log`.
 
 ### Deleting a document permanently
 
-Move it to the Trash first. Then use the web page (administrators), or on the server (as root):
+Move it to the Trash first. Then use the Trash page (administrators: "Delete permanently", "Empty trash"), or on the server:
 
 ```
-docker compose -p devms --env-file /opt/devms/.env -f /opt/devms/compose.yml run --rm --no-deps -T api node dist/cli/devms-purge.js --tenant <slug> --document <id> --gc-now
-docker compose -p devms --env-file /opt/devms/.env -f /opt/devms/compose.yml run --rm --no-deps -T api node dist/cli/devms-purge.js --tenant <slug> --empty-trash --older-than-days 30 --gc-now
+sudo devms document purge <document-id> [--confirm-name "<exact name>"] [--gc-now]     # Windows: .\devms.ps1 document purge <id> ...
+sudo devms document empty-trash [--older-than-days 30] [--gc-now]
 ```
 
-This cannot be undone. `--gc-now` frees the disk space at once. Older backups still contain the document.
+The document id is in its address (`.../documents/<id>`). `purge` asks for the exact name when `--confirm-name` is missing, and
+both ask for confirmation unless `--yes`. Records and documents on legal hold are refused (they go through disposition). The files
+leave storage at the next regular clean-up once they are 24 h old; `--gc-now` frees the disk at once (files younger than 15 minutes,
+such as an upload in progress, are kept). This cannot be undone; backups made before still contain the document. Each call is
+logged in `/opt/devms/logs/document.log`.
 
 ## Configuration
 

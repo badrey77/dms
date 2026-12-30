@@ -506,5 +506,31 @@ has "ocr-models re-creates imaging only" "$(cat "$OH/args")" "up -d --no-deps --
 has "ocr-models reports the set" "$out" "OCR models: fast (eng ara fas urd fra osd)"
 out="$(ocr_cmd turbo)"; eq "ocr-models bad argument" "$?" 1
 
+
+# document purge / empty-trash against the same fake docker
+devms_doc() { FAKE="$UH" USERS="$users" PATH="$UH/bin:$PATH" DEVMS_HOME="$UH" bash -c 'source "$1"; need_root() { :; }; shift; main "$@"' _ "$HERE/../devms.sh" document "$@" </dev/null 2>&1; }
+DID=0b6f3c1e-2a4d-4c8e-9f10-123456789abc
+: >"$UH/args"
+out="$(devms_doc purge "$DID" --confirm-name 'Contrat 2024.pdf' --gc-now --yes)"; rc=$?
+eq "document purge succeeds" "$rc" 0
+args="$(cat "$UH/args")"
+has "purge runs the CLI in the api image" "$args" "run --rm --no-deps -T api node dist/cli/devms-purge.js --tenant acme --document $DID --confirm-name Contrat 2024.pdf --gc-now"
+has "purge is logged" "$(cat "$UH/logs/document.log")" "document purge $DID"
+: >"$UH/args"
+out="$(devms_doc empty-trash --older-than-days 30 --yes)"; rc=$?
+eq "empty-trash succeeds" "$rc" 0
+has "empty-trash passes the age" "$(cat "$UH/args")" "devms-purge.js --tenant acme --empty-trash --older-than-days 30"
+hasnt "no --gc-now unless asked" "$(cat "$UH/args")" "--gc-now"
+has "empty-trash says when files leave storage" "$out" "add --gc-now to free the disk at once"
+: >"$UH/args"
+out="$(devms_doc purge not-an-id --yes)"; eq "purge rejects a bad id" "$?" 1
+out="$(devms_doc empty-trash --older-than-days 3x --yes)"; eq "empty-trash rejects a bad age" "$?" 1
+out="$(devms_doc purge "$DID")"; eq "purge without a name and without a terminal is cancelled" "$?" 1
+has "cancelled message" "$out" "nothing was deleted"
+out="$(devms_doc wipe)"; eq "unknown document subcommand" "$?" 1
+eq "nothing ran for refused commands" "$(cat "$UH/args")" ""
+out="$(devms_doc purge "$DID" --dry-run)"; eq "purge --dry-run" "$?" 0
+has "dry-run shows the CLI call" "$out" "[dry-run] node dist/cli/devms-purge.js --tenant acme --document $DID"
+
 echo "devms.sh tests: $PASS passed, $FAIL failed"
 ((FAIL == 0))

@@ -46,6 +46,9 @@ OPT_SKIP_CHECKS=0
 OPT_NO_BACKUP=0
 OPT_TEMPORARY=""        # user set-password: "" (= temporary) | 1 | 0
 OPT_PASSWORD_STDIN=0
+OPT_GC_NOW=0            # document purge/empty-trash: free the disk now (15-minute grace instead of 24 h)
+OPT_CONFIRM_NAME=""     # document purge: the exact document name (asked when missing)
+OPT_OLDER_DAYS=""       # document empty-trash: only documents trashed more than N days ago
 OPT_IMAGES=""
 OPT_OFFLINE=""          # --offline BUNDLE (dir or .tar); "auto" = look next to the script
 OFFLINE_ACTIVE=0        # 1 once an offline bundle is in use: no network call of any kind
@@ -1789,6 +1792,46 @@ cmd_user() {
 }
 
 # ----------------------------------------------------------------------------------------------------------------------
+# documents: permanent deletion (devms-purge CLI of the API image; same rules as the web Trash page)
+# ----------------------------------------------------------------------------------------------------------------------
+cmd_document() {
+  local sub="${1:-}" id="${2:-}" a=()
+  local usage="usage: devms document purge <document-id> [--confirm-name NAME] [--gc-now] | document empty-trash [--older-than-days N] [--gc-now]"
+  case "$sub" in
+    purge)
+      [[ $# == 2 ]] || die "$usage"
+      [[ "$id" =~ ^[0-9a-fA-F-]{36}$ ]] || die "'$id' is not a document id (the id is in the document's address: .../documents/<id>)" ;;
+    empty-trash)
+      [[ $# == 1 ]] || die "$usage"
+      [[ -z "$OPT_OLDER_DAYS" || "$OPT_OLDER_DAYS" =~ ^[0-9]{1,5}$ ]] || die "--older-than-days needs a whole number of days" ;;
+    *) die "$usage" ;;
+  esac
+  load_installed_conf; need_root
+  a=(--tenant "${CONF[DEVMS_COMPANY_SLUG]}")
+  if [[ "$sub" == purge ]]; then
+    a+=(--document "$id")
+    if [[ -z "$OPT_CONFIRM_NAME" ]] && ((!OPT_YES && !OPT_DRY)); then
+      read -r -p "    Type the document's exact name to confirm: " OPT_CONFIRM_NAME || OPT_CONFIRM_NAME=""
+      [[ -n "$OPT_CONFIRM_NAME" ]] || die "cancelled: nothing was deleted"
+    fi
+    [[ -z "$OPT_CONFIRM_NAME" ]] || a+=(--confirm-name "$OPT_CONFIRM_NAME")
+    confirm "Delete document $id permanently? This cannot be undone." || die "cancelled: nothing was deleted"
+  else
+    a+=(--empty-trash)
+    [[ -z "$OPT_OLDER_DAYS" ]] || a+=(--older-than-days "$OPT_OLDER_DAYS")
+    confirm "Delete EVERY document in the trash${OPT_OLDER_DAYS:+ trashed more than $OPT_OLDER_DAYS days ago} permanently (records and documents on legal hold are kept)? This cannot be undone." ||
+      die "cancelled: nothing was deleted"
+  fi
+  ((!OPT_GC_NOW)) || a+=(--gc-now)
+  if ((OPT_DRY)); then info "[dry-run] node dist/cli/devms-purge.js ${a[*]}"; return 0; fi
+  mkdir -p "$HOME_DIR/logs"
+  printf '%s document %s %s%s (by %s)\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$sub" "${id:-trash}" "${OPT_OLDER_DAYS:+ older-than-days=$OPT_OLDER_DAYS}" "${SUDO_USER:-$(id -un)}" >>"$HOME_DIR/logs/document.log"
+  compose run --rm --no-deps -T api node dist/cli/devms-purge.js "${a[@]}" || die "the deletion was refused or failed (see the message above)"
+  ((OPT_GC_NOW)) || info "the files leave storage at the next regular clean-up, once they are 24 h old; add --gc-now to free the disk at once"
+  info "backups made before today still contain the document(s)"
+}
+
+# ----------------------------------------------------------------------------------------------------------------------
 # commands
 # ----------------------------------------------------------------------------------------------------------------------
 load_installed_conf() {
@@ -2085,6 +2128,8 @@ Commands:
   user list                users of the company: enabled, has a password, pending actions
   user set-password EMAIL  new password, printed once (--temporary default, --permanent; --password-stdin)
   user reset-admin         new one-time password for the administrator of devms.conf
+  document purge ID        delete a trashed document permanently (--confirm-name NAME, --gc-now; asks unless --yes)
+  document empty-trash     delete every trashed document permanently (--older-than-days N, --gc-now; asks unless --yes)
   uninstall [--purge]      remove containers and services (keep data unless --purge)
   version | help
 
@@ -2106,6 +2151,11 @@ main() {
       --temporary) OPT_TEMPORARY=1 ;;
       --permanent) OPT_TEMPORARY=0 ;;
       --password-stdin) OPT_PASSWORD_STDIN=1 ;;
+      --gc-now) OPT_GC_NOW=1 ;;
+      --confirm-name) shift; OPT_CONFIRM_NAME="${1:-}"; [[ -n "$OPT_CONFIRM_NAME" ]] || die "--confirm-name needs the document name" ;;
+      --confirm-name=*) OPT_CONFIRM_NAME="${1#--confirm-name=}" ;;
+      --older-than-days) shift; OPT_OLDER_DAYS="${1:-}" ;;
+      --older-than-days=*) OPT_OLDER_DAYS="${1#--older-than-days=}" ;;
       --images) shift; OPT_IMAGES="${1:-}"; [[ -n "$OPT_IMAGES" ]] || die "--images needs a file" ;;
       --images=*) OPT_IMAGES="${1#--images=}" ;;
       --offline) if [[ -n "${2:-}" && "${2:0:1}" != "-" && "$2" != install && "$2" != upgrade ]]; then shift; OPT_OFFLINE="$1"; else OPT_OFFLINE=auto; fi ;;
@@ -2130,6 +2180,7 @@ main() {
     platform) cmd_platform "${args[@]}" ;;
     info) cmd_info ;;
     user) cmd_user "${args[@]}" ;;
+    document) cmd_document "${args[@]}" ;;
     ocr-models) cmd_ocr_models "${args[@]}" ;;
     uninstall) cmd_uninstall ;;
     version) echo "devMS $DEVMS_SCRIPT_VERSION" ;;

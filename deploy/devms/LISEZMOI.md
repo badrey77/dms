@@ -125,11 +125,15 @@ version plus ancienne d'Ubuntu 24.04 ou de Debian 12 reçoit les bibliothèques 
 ## Commandes
 
 `install`, `status`, `logs [service]`, `start`, `stop`, `upgrade [version]`, `backup`, `restore <fichier>`,
-`platform on|off`, `ocr-models fast|best`, `info`, `user list|set-password|reset-admin`, `doctor` (Windows), `uninstall [--purge]`, `version`, `help`. Options : `--yes`, `--dry-run`, `--config`, `--images`.
+`platform on|off`, `ocr-models fast|best`, `info`, `user list|set-password|reset-admin`, `document purge|empty-trash`, `doctor` (Windows), `uninstall [--purge]`, `version`, `help`. Options : `--yes`, `--dry-run`, `--config`, `--images`.
 
 * **Sauvegarde** : `devms backup` (bases de données, documents, configuration **et secrets**) dans `<données>/backups`,
   automatique chaque nuit vers 02h30, les 7 dernières sont conservées. Gardez-en une copie hors du serveur.
 * **Restauration** : installer devMS (même `devms.conf`), puis `devms restore <fichier>`.
+* **Suppression définitive** : mettre le document à la corbeille, puis page Corbeille (« Supprimer définitivement », « Vider la corbeille »,
+  administrateurs) ou `sudo devms document purge <id-du-document> [--confirm-name "<nom exact>"] [--gc-now]` /
+  `sudo devms document empty-trash [--older-than-days 30] [--gc-now]`. Irréversible ; les documents archivés (records) et sous
+  gel juridique sont refusés. `--gc-now` libère le disque tout de suite. Les sauvegardes antérieures contiennent encore le document.
 * **Mise à jour** : `devms upgrade` (sauvegarde, nouvelles images, migrations, redémarrage).
 * **Hors ligne** : `node tools/devms/save-images.mjs` produit `devms-images.tar` ; `devms.sh install --images devms-images.tar`.
 

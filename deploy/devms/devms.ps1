@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
   devMS for Windows: installs the devMS stack (see devms.sh) inside a dedicated WSL2 distro.
 
@@ -1421,6 +1421,8 @@ Commands:
   user list                users of the company
   user set-password EMAIL  new password, printed once (--temporary default, --permanent, --password-stdin)
   user reset-admin         new one-time password for the administrator of devms.conf
+  document purge ID        delete a trashed document permanently (--confirm-name NAME, --gc-now; -Yes skips the question)
+  document empty-trash     delete every trashed document permanently (--older-than-days N, --gc-now)
   uninstall [-Purge]       remove task, port forwarding, firewall rules (and the distro with -Purge)
   version | help
 
@@ -1445,7 +1447,7 @@ function Main {
             'uninstall' { Invoke-Uninstall }
             'doctor' { Invoke-Doctor }
             'info' { Invoke-Passthrough 'info' -NoExit; if (-not $script:IsDry) { Save-AccessCopy } }
-            { $_ -in 'status', 'logs', 'start', 'stop', 'upgrade', 'backup', 'restore', 'platform', 'user', 'ocr-models' } { Invoke-Passthrough $Command.ToLower() }
+            { $_ -in 'status', 'logs', 'start', 'stop', 'upgrade', 'backup', 'restore', 'platform', 'user', 'document', 'ocr-models' } { Invoke-Passthrough $Command.ToLower() }
             'version' { Write-Host "devMS $script:DevmsPsVersion (Windows wrapper)" }
             'help' { Show-Usage }
             default { Write-Fail "unknown command: $Command"; Show-Usage; exit 2 }
