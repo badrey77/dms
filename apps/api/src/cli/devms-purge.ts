@@ -4,7 +4,8 @@
  *   node dist/cli/devms-purge.js --tenant <slug> --empty-trash [--older-than-days <n>] [--gc-now]
  *
  * Same core service as the API, so the same refusals (not in the trash, record, legal hold); audited as `system:devms-cli`.
- * `--gc-now` then runs the blob garbage collector of the tenant with no grace period, which frees the disk at once.
+ * `--gc-now` then runs the blob garbage collector of the tenant with a 15-minute grace period instead of the usual 24 h:
+ * the disk is freed at once, while a file being uploaded right now (blob stored, not yet referenced) is never collected.
  * `--gc-now` alone (with a tenant) only collects. Exit code: 0 done, 1 something refused or failed, 2 bad arguments.
  */
 import 'reflect-metadata';
@@ -27,6 +28,7 @@ import {
   type ResolvedTenant,
 } from '@dms/core';
 
+const GC_NOW_GRACE_HOURS = 0.25;
 export const USAGE =
   'usage: devms-purge --tenant <slug> (--document <id> [--confirm-name <name>] | --empty-trash [--older-than-days <n>]) [--gc-now]';
 
@@ -154,7 +156,7 @@ async function main(): Promise<void> {
         inTenant: async (slug, fn) => ctx.runForTenant((await directory.bySlug(slug))!, fn),
         purge: (id, confirmName) => purges.purgeFromCli(id, confirmName),
         trashedIds: (days) => db.tx((trx) => purges.trashedIds(trx, days)),
-        gc: (tenantId) => app.get(BlobMaintenanceService).runGc(tenantId, { graceHours: 0 }),
+        gc: (tenantId) => app.get(BlobMaintenanceService).runGc(tenantId, { graceHours: GC_NOW_GRACE_HOURS }),
       },
       args,
     );

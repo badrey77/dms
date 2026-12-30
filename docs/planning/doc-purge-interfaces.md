@@ -43,7 +43,7 @@ node dist/cli/devms-purge.js --tenant <slug> --empty-trash [--older-than-days <n
 node dist/cli/devms-purge.js --tenant <slug> --gc-now
 ```
 
-`--gc-now` collects the tenant's unreferenced blobs with no grace period (all of them, not only those of this purge).
+`--gc-now` collects the tenant's unreferenced blobs older than 15 minutes (all of them, not only those of this purge); the 15 minutes protect files being uploaded at that moment (blob stored, not yet referenced).
 
 Note: migration 0037 also fixes disposition (0036), whose capture rows kept referencing the original file so that the
 garbage collector never freed it. Documents disposed before 0037 are not cleaned retroactively.
