@@ -1,5 +1,5 @@
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
-import { newId, type CreateOperation, type Operation, type OperationAccepted, type OperationStatus } from '@dms/contracts';
+import { EMPTY_TRASH_CONFIRMATION, newId, type CreateOperation, type EmptyTrash, type Operation, type OperationAccepted, type OperationStatus } from '@dms/contracts';
 import { Rights } from '@dms/domain/rights';
 import { sql, type Tx } from '@dms/db';
 import { defineQueue, type JobQueue } from '@dms/queue';
@@ -12,6 +12,7 @@ import { UsersService } from '../iam/users.service.js';
 import { AppError } from '../platform/errors.js';
 import { DatabaseService, TenantDb } from '../platform/database.js';
 import { FolderAccess } from '../repository/folder-access.js';
+import { PurgeService } from '../records/purge.service.js';
 import { DocumentsService } from '../repository/documents.service.js';
 import { TenantDirectory } from '../tenancy/tenant-directory.service.js';
 
@@ -50,6 +51,7 @@ export class OperationsService {
     private readonly users: UsersService,
     private readonly directory: PrincipalDirectory,
     private readonly tenants: TenantDirectory,
+    private readonly purges: PurgeService,
     @Optional() @Inject(PIPE_JOB_QUEUE) private readonly queue: JobQueue | undefined,
   ) {}
 
@@ -78,6 +80,34 @@ export class OperationsService {
         resourceId: id,
         details: { type: input.type, total: ids.length, ...(input.targetFolderId ? { targetFolderId: input.targetFolderId } : {}) },
       });
+      await queue.send(OPERATION_RUN, { operationId: id }, { tenantId, userId: me, tx: trx });
+      return { id, status: 'queued' as const };
+    });
+  }
+
+  /**
+   * `POST /trash/purge`: a `purge` operation over the whole trash of the tenant (permission `documents.purge`). Records and held
+   * documents fail item by item and stay. An empty trash gives an operation without items.
+   */
+  async createPurge(input: EmptyTrash): Promise<OperationAccepted> {
+    await this.purges.assertAllowed();
+    if (input.confirm !== EMPTY_TRASH_CONFIRMATION) throw new AppError('CONFIRMATION_MISMATCH', `Type "${EMPTY_TRASH_CONFIRMATION}" to confirm`);
+    const me = this.ctx.requirePrincipal().userId;
+    const tenantId = this.ctx.requireTenant().id;
+    if (!this.queue) throw new AppError('SERVICE_UNAVAILABLE', 'The job queue is not available');
+    const queue = this.queue;
+    await queue.createQueue(OPERATION_RUN);
+    return this.db.tx(async (trx) => {
+      const ids = await this.purges.trashedIds(trx, input.olderThanDays);
+      const id = newId();
+      await trx.insertInto('operation').values({ tenant_id: sql<string>`app_current_tenant()`, id, requester_id: me, type: 'purge', target_folder_id: null, total: ids.length }).execute();
+      for (let from = 0; from < ids.length; from += 1000) {
+        await trx
+          .insertInto('operation_item')
+          .values(ids.slice(from, from + 1000).map((documentId, i) => ({ tenant_id: sql<string>`app_current_tenant()`, id: newId(), operation_id: id, ordinal: from + i, document_id: documentId })))
+          .execute();
+      }
+      await this.audit.record(trx, { action: 'operation.created', resourceType: 'operation', resourceId: id, details: { type: 'purge', total: ids.length, olderThanDays: input.olderThanDays } });
       await queue.send(OPERATION_RUN, { operationId: id }, { tenantId, userId: me, tx: trx });
       return { id, status: 'queued' as const };
     });
@@ -118,6 +148,7 @@ export class OperationsService {
           for (const item of pending) {
             try {
               if (op.type === 'move') await this.documents.move(item.document_id, '*', op.target_folder_id!);
+              else if (op.type === 'purge') await this.purges.purgeItem(item.document_id);
               else await this.documents.trash(item.document_id, '*');
               await this.finishItem(tenantId, operationId, item.id, 'done');
             } catch (e) {

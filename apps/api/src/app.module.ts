@@ -15,6 +15,7 @@ import { PipelineAdminController } from './admin/pipeline-admin.controller.js';
 import { CaptureSourcesController, MaintenanceController } from './admin/capture-admin.controller.js';
 import { UploadsController } from './content/uploads.controller.js';
 import { DocumentsController } from './documents/documents.controller.js';
+import { TrashController } from './documents/trash.controller.js';
 import { FoldersController } from './folders/folders.controller.js';
 import { TlsAskController } from './internal/tls-ask.controller.js';
 import { HealthController } from './health/health.controller.js';
@@ -80,6 +81,7 @@ export const API_CONTROLLERS = [
   PlatformController,
   AuditController,
   DocumentsController,
+  TrashController,
   DocumentMetadataController,
   TemplatesController,
   TagsController,
