@@ -32,9 +32,11 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { PageHeader } from '../../app/PageHeader';
 import { problemMessage } from '../../lib/problems';
+import { useAccess } from '../auth/access';
 import { useSession } from '../auth/session';
 import { RenameDialog } from '../browse/ItemDialogs';
 import { invalidateDocument, invalidateFolder, useDocument } from '../documents/queries';
+import { useReextractText } from '../documents/reextract';
 import { DocumentStatusBadges, LifecycleBadge, isProcessing } from '../documents/status';
 import { StartWorkflowDialog } from '../workflow/StartWorkflowDialog';
 import { WorkflowTab, canStartWorkflow, useDocumentWorkflows } from '../workflow/WorkflowTab';
@@ -117,6 +119,8 @@ export function DocumentPage() {
   const navigate = useNavigate();
   const ops = useItemOperations();
   const guard = useGuard();
+  const access = useAccess();
+  const reextract = useReextractText();
 
   const doc = query.data?.data;
   const etag = query.data?.etag ?? null;
@@ -274,7 +278,7 @@ export function DocumentPage() {
             {doc.rights.includes('download') && viewingNo && <DownloadMenu documentId={doc.id} viewingVersionNo={viewingNo} currentVersionNo={currentNo} />}
             <Menu
               aria-label={t('viewer.moreActions')}
-              onAction={(key) => setDialog(key as 'permissions' | 'move' | 'trash' | 'workflow')}
+              onAction={(key) => (key === 'reextract' ? reextract.mutate(doc.id) : setDialog(key as 'permissions' | 'move' | 'trash' | 'workflow'))}
               trigger={
                 <Button aria-label={t('viewer.moreActions')}>
                   <Icon name="more" />
@@ -289,6 +293,12 @@ export function DocumentPage() {
                 <MenuItem id="workflow" textValue={t('workflow.start')}>
                   <Icon name="activity" />
                   {t('workflow.start')}
+                </MenuItem>
+              )}
+              {access.can('admin.pipeline') && !disposed && doc.status !== 'trashed' && (
+                <MenuItem id="reextract" textValue={t('textReextract.action')}>
+                  <Icon name="restore" />
+                  {t('textReextract.action')}
                 </MenuItem>
               )}
               {(canEditMeta || metaReason) && (
