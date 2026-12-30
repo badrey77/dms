@@ -1019,6 +1019,8 @@ export * from './testIdpConfigConfigOneOfTwo';
 export * from './textMatch';
 export * from './textMatchBoxesItem';
 export * from './textMatchList';
+export * from './textReextractAcceptedOutput';
+export * from './textReextractRequest';
 export * from './updateAnnotation';
 export * from './updateAnnotationColor';
 export * from './updateAnnotationPayload';

@@ -131,6 +131,14 @@ export const phase8Handlers: HttpHandler[] = [
     return HttpResponse.json(stats);
   }),
 
+  http.post('*/api/v1/admin/text/reextract', async ({ request }) => {
+    const c = operatorCtx(request);
+    if (c instanceof Response) return c;
+    const body = (await request.json()) as { documentId?: string };
+    if (body.documentId && !c.world.documents.has(body.documentId)) return problem(404, 'NOT_FOUND', 'Document not found');
+    return HttpResponse.json({ jobId: crypto.randomUUID() }, { status: 202 });
+  }),
+
   // Realtime (T8.01): `ready`, then silence. Tests that need an event fulfil this route themselves.
   http.get('*/api/v1/me/stream', ({ request }) => {
     const c = ctx(request);

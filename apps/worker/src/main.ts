@@ -8,6 +8,7 @@ import { AuditJobs } from './jobs/audit.job.js';
 import { CaptureJobs } from './jobs/capture.job.js';
 import { OperationJobs } from './jobs/operations.job.js';
 import { RedactionJobs } from './jobs/redaction.job.js';
+import { TextReextractJobs } from './jobs/text-reextract.job.js';
 import { OutboxJobs } from './jobs/outbox.job.js';
 import { WorkflowJobs } from './jobs/workflow.job.js';
 import { RecordsJobs } from './jobs/records.job.js';
@@ -35,7 +36,7 @@ async function bootstrap(): Promise<void> {
       metrics,
       queue,
       imports: [CoreModule.forRoot({ env, mode: 'standalone' }), PipeModule.forRoot({ env, queue })],
-      providers: [PipelineJobs, CaptureJobs, AuditJobs, OutboxJobs, WorkflowJobs, RecordsJobs, OperationJobs, RedactionJobs, PlatformJobs],
+      providers: [PipelineJobs, CaptureJobs, AuditJobs, OutboxJobs, WorkflowJobs, RecordsJobs, OperationJobs, RedactionJobs, TextReextractJobs, PlatformJobs],
       runnerProvider: { useFactory: (database: DatabaseService) => database.db, inject: [DatabaseService] },
       tenantsProvider: { useExisting: TenantDirectory },
     }),

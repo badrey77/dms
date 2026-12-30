@@ -655,6 +655,18 @@ export const getPipelineStatsResponse = zod.object({
 })
 
 /**
+ * @summary Extract the text of existing documents again (text layer and OCR) and reindex them, in the background: the whole workspace, a folder or one document (admin.pipeline). Filing is not changed; redacted versions are skipped
+ */
+export const reextractTextBodyDocumentIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+export const reextractTextBodyFolderIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+
+
+export const reextractTextBody = zod.object({
+  "documentId": zod.string().uuid().regex(reextractTextBodyDocumentIdRegExp).optional().describe('Only this document'),
+  "folderId": zod.string().uuid().regex(reextractTextBodyFolderIdRegExp).optional().describe('Only the documents in this folder and its subfolders')
+})
+
+/**
  * @summary Capture sources with last poll time, status, error and counts
  */
 export const listCaptureSourcesResponseItemsItemConfigPathMax = 300;

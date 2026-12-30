@@ -10,7 +10,7 @@ import type {
 } from '../generated/model';
 import type { Right } from '../phase2/types';
 import { permissionsOf } from './identity';
-import { problem } from './common';
+import { problem, storage } from './common';
 import { ctx, docCtx, folderRights, notFoundFolder, type Ctx, type DocCtx } from './phase1';
 import { metadataBody } from './phase4';
 import { addActivity, bumpDoc, etagOf, newId, rightsFor, type MockOperation, type MockWorld } from './world';
@@ -345,6 +345,12 @@ export const phase6Handlers: HttpHandler[] = [
     const id = String(params.id);
     const md = c.world.documents.get(id);
     const { confirmName } = (await request.json()) as { confirmName?: string };
+    // Tests: the next purge is refused with this code (a hold placed, or a rename made, since the page was loaded).
+    const refused = storage().getItem('dms.mock.purgeRefusal');
+    if (refused) {
+      storage().removeItem('dms.mock.purgeRefusal');
+      return problem(refused === 'CONFIRMATION_MISMATCH' ? 422 : 409, refused as 'LEGAL_HOLD_ACTIVE', 'Refused');
+    }
     if (md?.doc.status === 'trashed' && !md.doc.legalHold && !md.doc.isRecord && confirmName !== md.doc.name) {
       return problem(422, 'CONFIRMATION_MISMATCH', 'The confirmation does not match', 'Type the name of the document exactly.');
     }

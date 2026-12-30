@@ -110,6 +110,8 @@ function bodyFor(opId, ids) {
     // Permanent deletion: gina holds documents.purge. A wrong confirmation for "empty trash" on purpose (422): the right one would empty globex's trash.
     purgeDocument: { confirmName: 'probe.pdf' },
     emptyTrash: { confirm: 'tenant isolation probe' },
+    // Re-extraction of text (admin.pipeline): another tenant's document does not exist here (404).
+    reextractText: { documentId: ids.documents[0] },
     createNamedAcl: { name: `probe-${randomUUID().slice(0, 8)}`, entries: [{ principalType: 'user', principalId: user, rights: ['readMeta'] }] },
   };
   return b[opId];

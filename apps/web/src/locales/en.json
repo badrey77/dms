@@ -2604,5 +2604,13 @@
     "loaded": "{{count}} events loaded",
     "loadMore": "Load more",
     "openHint": "Press Enter on a row to see the whole event."
+  },
+  "textReextract": {
+    "action": "Re-extract text",
+    "all": "Re-extract all text",
+    "queued": "The text of this document is being extracted again",
+    "queuedAll": "The text of all documents is being extracted again",
+    "failed": "Could not start the text extraction",
+    "busy": "A text extraction is already queued or running."
   }
 }
