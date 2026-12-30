@@ -275,6 +275,7 @@ export { grantMask, grantForTask, revokeForTask, WORKFLOW_GRANT_RIGHTS } from '.
 export { DocumentFiledHooks } from './repository/filed-hooks.js';
 // records management (Phase 14)
 export { RecordsModule } from './records/records.module.js';
+export { PurgeService, PURGE_PERMISSION, PURGE_CLI_ACTOR, type PurgeResult } from './records/purge.service.js';
 export { RetentionService, RETENTION_RECOMPUTE, RECORDS_ADMIN_PERMISSION, type RecomputeScope } from './records/retention.service.js';
 export { HoldsService, LEGAL_HOLD_PERMISSION } from './records/holds.service.js';
 export { RecordsService, RECORDS_EVENT_TYPES } from './records/records.service.js';

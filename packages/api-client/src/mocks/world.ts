@@ -186,7 +186,7 @@ export interface MockBatch {
 /** Phase 6: a bulk operation as stored; the wire shape is derived on each poll. */
 export interface MockOperation {
   id: string;
-  type: 'move' | 'trash';
+  type: 'move' | 'trash' | 'purge';
   status: 'queued' | 'running' | 'done' | 'partial' | 'failed';
   targetFolderId: string | null;
   requesterId: string;

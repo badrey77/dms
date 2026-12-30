@@ -1,4 +1,4 @@
-import { createOperation, getOperation, type Operation, type OperationType } from '@dms/api-client';
+import { createOperation, getOperation, type CreateOperationType, type Operation } from '@dms/api-client';
 import { Button, Dialog, StatusPill, useToast } from '@dms/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
@@ -89,7 +89,7 @@ export function useBulkOperations() {
   }, []);
 
   const run = useCallback(
-    async (type: OperationType, items: OpItem[], fromFolderId: string, target?: { id: string; name: string }) => {
+    async (type: CreateOperationType, items: OpItem[], fromFolderId: string, target?: { id: string; name: string }) => {
       const names = new Map(items.map((i) => [i.id, i.name]));
       const total = items.length;
       const title = type === 'move' ? t('bulk.moving', { count: total, target: target?.name }) : t('bulk.trashing', { count: total });

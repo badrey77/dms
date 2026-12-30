@@ -53,6 +53,13 @@ python -m venv .venv
 ```
 
 
+## Right-to-left text layers
+
+A PDF places glyphs, not a reading order, and pdfium's order for Arabic is unreliable (letters of a word reversed, Latin
+runs inside an Arabic line scrambled). On lines with right-to-left characters, `bidi.py` rebuilds characters and words
+from their boxes; presentation forms (lam-alef ligatures included) become base letters. Such pages carry `dir`, and their
+words `d`. Other lines are as pdfium returns them.
+
 ## OCR (Phase 8)
 
 - **Engine:** Tesseract 5.3 through its CLI (one `--psm 3` run per page, plus a `--psm 6` pass on right-to-left pages; hOCR out), OSD (`--psm 0`) for page orientation and

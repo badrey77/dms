@@ -21,6 +21,9 @@ describe('auto-filing form model (T9.43)', () => {
     const hints = hintsToWire({ ...hintsFromField(undefined), anchorText: 'Vendor:', anchorPosition: 'right', currency: 'eur' });
     expect(hints).toMatchObject({ anchor: { text: 'Vendor:', position: 'right', regex: false }, currency: 'EUR' });
     expect(hintsToWire(hintsFromField(undefined))).toBeNull();
+    for (const position of ['leftOf', 'rightOf'] as const) {
+      expect(hintsFromField({ anchor: { text: 'x', regex: false, position, maxWords: 6 } } as never).anchorPosition).toBe(position);
+    }
   });
 
   it('keys the 400 errors by path', () => {

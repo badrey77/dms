@@ -72,7 +72,10 @@ export const AnchorHint = z
     text: Pattern.describe('The label printed next to the value (words in order; case and Arabic variants folded)'),
     regex: z.boolean().default(false),
     page: z.number().int().min(1).optional(),
-    position: z.enum(['right', 'below', 'rightOrBelow']).default('rightOrBelow').describe('Where the value is, relative to the label. `right` means after the label in reading order (left of it on right-to-left pages)'),
+    position: z
+      .enum(['right', 'below', 'rightOrBelow', 'leftOf', 'rightOf'])
+      .default('rightOrBelow')
+      .describe('Where the value is, relative to the label. `right` means after the label in reading order (left of a right-to-left label); `leftOf` and `rightOf` are physical sides whatever the direction'),
     maxWords: z.number().int().min(1).max(30).default(6),
   })
   .meta({ id: 'AnchorHint' });

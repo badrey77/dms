@@ -247,6 +247,8 @@ export interface Document {
   name: string;
   previous_status: DocStatus | null;
   processing_stage: string | null;
+  purged_at: Timestamp | null;
+  purged_by: string | null;
   retention_computed_at: Timestamp | null;
   retention_schedule_id: string | null;
   retention_source: string | null;

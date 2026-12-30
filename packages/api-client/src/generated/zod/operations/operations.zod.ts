@@ -72,6 +72,6 @@ export const getOperationResponse = zod.object({
   "startedAt": zod.union([zod.string().datetime({}).regex(getOperationResponseStartedAtRegExpOne),zod.null()]),
   "status": zod.enum(['queued', 'running', 'done', 'partial', 'failed']),
   "targetFolderId": zod.union([zod.string().uuid().regex(getOperationResponseTargetFolderIdRegExpOne),zod.null()]),
-  "type": zod.enum(['move', 'trash'])
+  "type": zod.enum(['move', 'trash', 'purge'])
 })
 

@@ -153,6 +153,64 @@ describe('move and trash (T2.41)', () => {
   });
 });
 
+describe('permanent deletion from the Trash', () => {
+  const trashBudget = async (user: User) => {
+    const { router } = renderApp('/browse');
+    await openRow(user, 'Acme Corp', 'Finance');
+    const grid = await screen.findByRole('grid', { name: 'Contents of Finance' });
+    await user.click(await within(grid).findByRole('rowheader', { name: 'Budget-2027.pdf' }));
+    await user.keyboard('{Delete}');
+    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Move to trash' }));
+    await waitFor(() => expect(within(grid).queryByRole('rowheader', { name: 'Budget-2027.pdf' })).not.toBeInTheDocument());
+    await router.navigate('/trash');
+    return screen.findByRole('grid', { name: 'Trash' });
+  };
+
+  it('is not offered without documents.purge', async () => {
+    as('alice');
+    const user = userEvent.setup();
+    const trash = await trashBudget(user);
+    expect(within(trash).getByRole('button', { name: 'Restore Budget-2027.pdf' })).toBeInTheDocument();
+    expect(within(trash).queryByRole('button', { name: /permanently/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Empty trash' })).not.toBeInTheDocument();
+  });
+
+  it('asks an administrator to type the name, explains a refusal, then deletes', async () => {
+    as('admin');
+    const user = userEvent.setup();
+    const trash = await trashBudget(user);
+    await user.click(within(trash).getByRole('button', { name: 'Delete Budget-2027.pdf permanently' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Delete “Budget-2027.pdf” permanently?' });
+    expect(dialog).toHaveTextContent('This cannot be undone.');
+    const confirm = within(dialog).getByRole('button', { name: 'Delete permanently' });
+    await user.type(within(dialog).getByRole('textbox'), 'budget-2027.pdf');
+    expect(confirm).toBeDisabled();
+    await user.clear(within(dialog).getByRole('textbox'));
+    await user.type(within(dialog).getByRole('textbox'), 'Budget-2027.pdf');
+
+    server.use(http.post('*/api/v1/documents/:id/purge', () => problem(409, 'LEGAL_HOLD_ACTIVE', 'On hold'), { once: true }));
+    await user.click(confirm);
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('A document under legal hold cannot be deleted.');
+    await user.click(confirm);
+    expect(await screen.findByText('“Budget-2027.pdf” permanently deleted')).toBeInTheDocument();
+    expect(await screen.findByText('The trash is empty')).toBeInTheDocument();
+  });
+
+  it('empties the trash once EMPTY TRASH is typed', async () => {
+    as('admin');
+    const user = userEvent.setup();
+    await trashBudget(user);
+    await user.click(screen.getByRole('button', { name: 'Empty trash' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Empty the trash?' });
+    const confirm = within(dialog).getByRole('button', { name: 'Empty trash' });
+    expect(confirm).toBeDisabled();
+    await user.type(within(dialog).getByRole('textbox'), 'EMPTY TRASH');
+    await user.click(confirm);
+    expect(await screen.findByText(/Trash emptied: \d+ documents? permanently deleted/, undefined, { timeout: 5000 })).toBeInTheDocument();
+    expect(await screen.findByText('The trash is empty')).toBeInTheDocument();
+  });
+});
+
 describe('admin (T2.42)', () => {
   it('deactivates bob; bob\'s next call shows "Your account is disabled"', async () => {
     as('admin');

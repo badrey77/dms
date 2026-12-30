@@ -13,4 +13,5 @@ export type OperationType = typeof OperationType[keyof typeof OperationType];
 export const OperationType = {
   move: 'move',
   trash: 'trash',
+  purge: 'purge',
 } as const;

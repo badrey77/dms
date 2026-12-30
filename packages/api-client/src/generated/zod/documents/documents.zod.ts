@@ -1619,6 +1619,24 @@ export const moveDocumentResponse = zod.object({
 })
 
 /**
+ * @summary Permanently delete a document that is in the trash (documents.purge); cannot be undone. confirmName must be its name (422 CONFIRMATION_MISMATCH). 409 INVALID_TRANSITION when not in the trash, LEGAL_HOLD_ACTIVE, RECORD_FROZEN
+ */
+export const purgeDocumentPathIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
+
+
+export const purgeDocumentParams = zod.object({
+  "id": zod.string().uuid().regex(purgeDocumentPathIdRegExp)
+})
+
+export const purgeDocumentBodyConfirmNameMax = 500;
+
+
+
+export const purgeDocumentBody = zod.object({
+  "confirmName": zod.string().max(purgeDocumentBodyConfirmNameMax).describe('The document\'s current name, exactly')
+})
+
+/**
  * @summary Restore a document from the trash to its previous status (DELETE)
  */
 export const restoreDocumentPathIdRegExp = new RegExp('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$');
@@ -2129,5 +2147,21 @@ export const restoreDocumentVersionBodyCommentMax = 2000;
 
 export const restoreDocumentVersionBody = zod.object({
   "comment": zod.string().max(restoreDocumentVersionBodyCommentMax).optional()
+})
+
+/**
+ * @summary Permanently delete the trash of the whole tenant (documents.purge); cannot be undone. confirm must be "EMPTY TRASH". 202 with an operation id (GET /operations/{id}); records and documents under legal hold fail item by item and stay
+ */
+export const emptyTrashBodyConfirmMax = 100;
+
+export const emptyTrashBodyOlderThanDaysDefault = 0;
+export const emptyTrashBodyOlderThanDaysMin = 0;
+export const emptyTrashBodyOlderThanDaysMax = 36500;
+
+
+
+export const emptyTrashBody = zod.object({
+  "confirm": zod.string().max(emptyTrashBodyConfirmMax).describe('Must be \"EMPTY TRASH\"'),
+  "olderThanDays": zod.number().min(emptyTrashBodyOlderThanDaysMin).max(emptyTrashBodyOlderThanDaysMax).optional().describe('Only documents trashed at least this many days ago (0 = all)')
 })
 

@@ -573,6 +573,33 @@
       "NOT_FOUND": "This document is no longer in the trash.",
       "NAME_CONFLICT": "Its folder already has an item with this name.",
       "CONFLICT": "Its original folder is in the trash or no longer exists. Restore the folder first."
+    },
+    "purge": "Delete permanently",
+    "purgeItem": "Delete {{name}} permanently",
+    "purgeTitle": "Delete “{{name}}” permanently?",
+    "purgeWarning": "This cannot be undone. The file, all its versions, its text and its metadata are destroyed.",
+    "purgeRefused": "Records and documents under legal hold are refused and stay in the trash.",
+    "typeName": "Type the document name to confirm: {{name}}",
+    "cancel": "Cancel",
+    "purged": "“{{name}}” permanently deleted",
+    "emptyAction": "Empty trash",
+    "emptyConfirmTitle": "Empty the trash?",
+    "emptyWarning": "This cannot be undone. Every document in the workspace trash is destroyed, including documents deleted by other people.",
+    "typeWords": "Type {{words}} to confirm",
+    "emptying": "Emptying the trash",
+    "emptied_one": "Trash emptied: {{count}} document permanently deleted",
+    "emptied_other": "Trash emptied: {{count}} documents permanently deleted",
+    "emptiedPartly": "{{done}} permanently deleted, {{failed}} kept",
+    "emptyFailed": "Could not empty the trash",
+    "purgeErrors": {
+      "CONFIRMATION_MISMATCH": "What you typed does not match. The document may have been renamed: reload the page.",
+      "INVALID_TRANSITION": "This document is no longer in the trash.",
+      "NOT_FOUND": "This document no longer exists.",
+      "FORBIDDEN": "You do not have permission to delete documents permanently.",
+      "PERMISSION_REQUIRED": "You do not have permission to delete documents permanently.",
+      "LEGAL_HOLD_ACTIVE": "A document under legal hold cannot be deleted.",
+      "RECORD_FROZEN": "A record cannot be deleted from the trash.",
+      "SERVICE_UNAVAILABLE": "The server cannot run this now. Try again later."
     }
   },
   "uploads": {
@@ -621,7 +648,8 @@
     "acl_break_glass": "Emergency access (break-glass)",
     "admin_acls": "Manage shared permissions",
     "ingest_read": "See everyone’s uploads",
-    "ingest_admin": "Retry or cancel anyone’s uploads"
+    "ingest_admin": "Retry or cancel anyone’s uploads",
+    "documents_purge": "Delete documents permanently"
   },
   "admin": {
     "save": "Save",
@@ -1288,7 +1316,8 @@
     "failed": "The operation could not be run",
     "resultTitle": {
       "move": "Move results",
-      "trash": "Trash results"
+      "trash": "Trash results",
+      "purge": "Deletion results"
     },
     "resultSummary": "{{done}} done, {{failed}} failed, {{total}} in total.",
     "close": "Close",
@@ -1738,12 +1767,15 @@
     "anchor": "Next to a label",
     "anchorText": "Label text",
     "anchorTextHelp": "The words printed next to the value",
+    "arabicHelp": "Arabic: a keyword also matches with و, ف, ب, ل, ك and ال attached to its first word (فاتورة finds والفاتورة and للفاتورة). Regular expressions are tested against simplified text: vowel marks and tatweel are removed, أ إ آ ٱ become ا, ى becomes ي, ة becomes ه and Arabic digits become 0-9. Write them that way.",
     "anchorRegex": "The label is a regular expression",
     "positionLabel": "Value is",
     "position": {
-      "rightOrBelow": "Right of it, else below",
-      "right": "Right of it",
-      "below": "Below it"
+      "rightOrBelow": "After the label, else below",
+      "right": "After the label (left of it in Arabic)",
+      "below": "Below it",
+      "leftOf": "Left of it (always)",
+      "rightOf": "Right of it (always)"
     },
     "maxWords": "Max words",
     "page": "Page",

@@ -25,6 +25,8 @@ from typing import Literal
 import numpy as np
 from PIL import Image, ImageFilter
 
+from .bidi import word_direction
+
 #: Script reported by OSD -> tesseract languages used for `languages=auto`.
 SCRIPT_LANGUAGES = {"Arabic": "ara+eng"}
 #: An RTL page is read again as one block (psm 6); that reading wins with more words and at most this much lower confidence.
@@ -200,17 +202,6 @@ class OcrPageResult:
     rotation: int = 0
     lines: int = 0
     truncated: bool = False
-
-
-def word_direction(text: str) -> Literal["rtl", "ltr"]:
-    """The direction of a word by its first strong character (Unicode bidi class R/AL = rtl)."""
-    for ch in text:
-        bidi = unicodedata.bidirectional(ch)
-        if bidi in ("R", "AL"):
-            return "rtl"
-        if bidi == "L":
-            return "ltr"
-    return "ltr"
 
 
 def _count_rtl(text: str) -> int:

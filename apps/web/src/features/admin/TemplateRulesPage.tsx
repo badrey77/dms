@@ -20,6 +20,7 @@ import { useAccess } from '../auth/access';
 import { ForbiddenPage, NotFoundPage } from '../errors/ErrorPages';
 import { FolderPicker } from '../files/FolderPicker';
 import {
+  ANCHOR_POSITIONS,
   ORIGINS,
   emptyBarcode,
   emptyKeyword,
@@ -101,7 +102,7 @@ function RulesEditor({ template, etag }: { template: Template; etag: string | nu
   });
 
   const pctItems = [{ id: '', label: t('rules.dateOrderAuto') }, ...(['dmy', 'mdy', 'ymd'] as const).map((id) => ({ id: id as string, label: t(`rules.dateOrder.${id}`) }))];
-  const positionItems = (['rightOrBelow', 'right', 'below'] as const).map((id) => ({ id: id as string, label: t(`rules.position.${id}`) }));
+  const positionItems = ANCHOR_POSITIONS.map((id) => ({ id: id as string, label: t(`rules.position.${id}`) }));
   const kindItems = (['keyword', 'regex'] as const).map((id) => ({ id: id as string, label: t(`rules.kind.${id}`) }));
 
   return (
@@ -120,6 +121,7 @@ function RulesEditor({ template, etag }: { template: Template; etag: string | nu
         }
       />
       <p className="m-0 text-sm text-fg max-w-3xl">{t('rules.intro')}</p>
+      <p className="m-0 text-sm text-muted max-w-3xl">{t('rules.arabicHelp')}</p>
       {general && (
         <Banner tone="danger" role="alert">
           {general}

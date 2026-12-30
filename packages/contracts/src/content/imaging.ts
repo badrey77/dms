@@ -100,7 +100,15 @@ export type TextLayerRequest = z.infer<typeof TextLayerRequest>;
 const Unit = z.number().min(0).max(1);
 
 /** A word: top-left corner `x`,`y` and size `w`,`h` as fractions of the displayed page (origin top-left, rotation applied). */
-export const TextLayerWord = z.object({ t: z.string().min(1), x: Unit, y: Unit, w: Unit, h: Unit });
+export const TextLayerWord = z.object({
+  t: z.string().min(1),
+  x: Unit,
+  y: Unit,
+  w: Unit,
+  h: Unit,
+  /** Only for pages with right-to-left text. */
+  d: z.enum(['rtl', 'ltr']).optional(),
+});
 export type TextLayerWord = z.infer<typeof TextLayerWord>;
 
 export const TextLayerPage = z.object({
@@ -110,6 +118,8 @@ export const TextLayerPage = z.object({
   text: z.string(),
   words: z.array(TextLayerWord),
   truncated: z.boolean(),
+  /** Dominant direction; only for pages with right-to-left text. */
+  dir: z.enum(['rtl', 'ltr']).optional(),
 });
 export type TextLayerPage = z.infer<typeof TextLayerPage>;
 
