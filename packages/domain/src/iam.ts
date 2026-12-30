@@ -25,6 +25,7 @@ export const PERMISSIONS = {
   'ingest.admin': "Retry and cancel every user's ingest jobs (PIPE)",
   'admin.stamps': 'Manage the annotation stamp catalogue (Phase 6)',
   'admin.tenant': 'Workspace settings and branding, identity providers, usage against quota and support-access approvals (Phase 7)',
+  'documents.purge': 'Permanently delete documents from the trash; cannot be undone',
 } as const;
 
 export type Permission = keyof typeof PERMISSIONS;
@@ -59,6 +60,7 @@ export const SYSTEM_ROLES: readonly SystemRoleSpec[] = [
       'admin.tenant',
       'capture.review',
       'review.process',
+      'documents.purge',
       'audit.read',
       'acl.break_glass',
       'ingest.read',

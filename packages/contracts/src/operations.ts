@@ -3,7 +3,7 @@ import { z } from 'zod';
 
 export const MAX_OPERATION_ITEMS = 500;
 
-export const OperationTypeSchema = z.enum(['move', 'trash']).meta({ id: 'OperationType' });
+export const OperationTypeSchema = z.enum(['move', 'trash', 'purge']).meta({ id: 'OperationType' });
 export type OperationType = z.infer<typeof OperationTypeSchema>;
 
 /** `queued` -> `running` -> `done` (all items done), `partial` (some failed) or `failed` (all failed). */
@@ -12,7 +12,8 @@ export type OperationStatus = z.infer<typeof OperationStatusSchema>;
 
 export const CreateOperationSchema = z
   .object({
-    type: OperationTypeSchema,
+    /** `purge` operations are only made by `POST /trash/purge`. */
+    type: z.enum(['move', 'trash']),
     documentIds: z.array(z.uuid()).min(1).max(MAX_OPERATION_ITEMS),
     /** Required for `move`, forbidden for `trash`. */
     targetFolderId: z.uuid().optional(),

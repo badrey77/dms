@@ -6,10 +6,11 @@ import { SearchModule } from '../search/search.module.js';
 import { WorkflowModule } from '../workflow/workflow.module.js';
 import { DispositionService } from './disposition.service.js';
 import { HoldsService } from './holds.service.js';
+import { PurgeService } from './purge.service.js';
 import { RecordsService } from './records.service.js';
 import { RetentionService } from './retention.service.js';
 
-const PROVIDERS = [RetentionService, HoldsService, RecordsService, DispositionService];
+const PROVIDERS = [RetentionService, HoldsService, RecordsService, DispositionService, PurgeService];
 
 /** Records management (Phase 14, D-25): retention schedules and clock, declared records, legal holds. */
 @Module({ imports: [IamModule, AuditModule, RepositoryModule, SearchModule, WorkflowModule], providers: PROVIDERS, exports: PROVIDERS })

@@ -107,6 +107,9 @@ function bodyFor(opId, ids) {
     // Phase 15 (T15.01-T15.03)
     approveDisposition: { confirm: 'tenant isolation probe' },
     rejectDisposition: { reason: 'tenant isolation probe' },
+    // Permanent deletion: gina holds documents.purge. A wrong confirmation for "empty trash" on purpose (422): the right one would empty globex's trash.
+    purgeDocument: { confirmName: 'probe.pdf' },
+    emptyTrash: { confirm: 'tenant isolation probe' },
     createNamedAcl: { name: `probe-${randomUUID().slice(0, 8)}`, entries: [{ principalType: 'user', principalId: user, rights: ['readMeta'] }] },
   };
   return b[opId];

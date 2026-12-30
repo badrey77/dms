@@ -9,6 +9,7 @@ import type {
   VersionMetadata,
 } from '../generated/model';
 import type { Right } from '../phase2/types';
+import { permissionsOf } from './identity';
 import { problem } from './common';
 import { ctx, docCtx, folderRights, notFoundFolder, type Ctx, type DocCtx } from './phase1';
 import { metadataBody } from './phase4';
@@ -104,8 +105,27 @@ const aclDenied = () => problem(403, 'ACL_DENIED', 'Permission denied', 'You do 
 
 /* ------------------------------------------------------------------ operations */
 
+/** `documents.purge` (tenant administrators): permanent deletion of trashed documents. */
+const mayPurge = (c: Ctx) => permissionsOf(c.world.dir, c.me).includes('documents.purge');
+const forbiddenPurge = () => problem(403, 'PERMISSION_REQUIRED', 'Permission required', 'Needs documents.purge.', { permission: 'documents.purge' });
+
+/** Destroys a trashed document: not a record, not held. Returns the failure or null. */
+function purgeMock(c: Ctx, documentId: string): { status: number; code: string; message: string } | null {
+  const md = c.world.documents.get(documentId);
+  if (!md) return { status: 404, code: 'NOT_FOUND', message: 'Document not found' };
+  if (md.doc.status !== 'trashed') return { status: 409, code: 'INVALID_TRANSITION', message: 'Only a document in the trash can be deleted permanently' };
+  if (md.doc.legalHold) return { status: 409, code: 'LEGAL_HOLD_ACTIVE', message: 'A legal hold is active on this document' };
+  if (md.doc.isRecord) return { status: 409, code: 'RECORD_FROZEN', message: 'Record: content frozen' };
+  c.world.documents.delete(documentId);
+  return null;
+}
+
 /** Applies the item as the requester would (the single route's rules); returns the failure or null. */
 function applyItem(c: Ctx, op: MockOperation, documentId: string): { code: string; message: string } | null {
+  if (op.type === 'purge') {
+    const failed = purgeMock(c, documentId);
+    return failed && { code: failed.code, message: failed.message };
+  }
   const md = c.world.documents.get(documentId);
   const rights = md && md.doc.status !== 'trashed' ? rightsFor(c.world, c.me, 'document', documentId) : [];
   if (!md || !rights.includes('readMeta')) return { code: 'NOT_FOUND', message: 'The document does not exist or you cannot see it.' };
@@ -315,6 +335,36 @@ export const phase6Handlers: HttpHandler[] = [
       ),
     };
     return HttpResponse.json(result);
+  }),
+
+  /* -------------------------------------------------------------- permanent deletion */
+  http.post('*/api/v1/documents/:id/purge', async ({ request, params }) => {
+    const c = ctx(request);
+    if (c instanceof Response) return c;
+    if (!mayPurge(c)) return forbiddenPurge();
+    const id = String(params.id);
+    const md = c.world.documents.get(id);
+    const { confirmName } = (await request.json()) as { confirmName?: string };
+    if (md?.doc.status === 'trashed' && !md.doc.legalHold && !md.doc.isRecord && confirmName !== md.doc.name) {
+      return problem(422, 'CONFIRMATION_MISMATCH', 'The confirmation does not match', 'Type the name of the document exactly.');
+    }
+    const failed = purgeMock(c, id);
+    return failed ? problem(failed.status, failed.code, failed.message) : new HttpResponse(null, { status: 204 });
+  }),
+
+  http.post('*/api/v1/trash/purge', async ({ request }) => {
+    const c = ctx(request);
+    if (c instanceof Response) return c;
+    if (!mayPurge(c)) return forbiddenPurge();
+    const body = (await request.json()) as { confirm?: string; olderThanDays?: number };
+    if (body.confirm !== 'EMPTY TRASH') return problem(422, 'CONFIRMATION_MISMATCH', 'The confirmation does not match');
+    const before = Date.now() - (body.olderThanDays ?? 0) * 86_400_000;
+    const items = [...c.world.documents.values()]
+      .filter((md) => md.doc.status === 'trashed' && Date.parse(md.trash?.at ?? md.doc.updatedAt) <= before)
+      .map((md) => ({ documentId: md.doc.id, status: 'pending' as const, errorCode: null, message: null }));
+    const op: MockOperation = { id: newId(c.world), type: 'purge', status: items.length ? 'queued' : 'done', targetFolderId: null, requesterId: c.user.id, items, polls: 0, createdAt: iso(), startedAt: null, finishedAt: null };
+    (c.world.operations ??= new Map()).set(op.id, op);
+    return HttpResponse.json({ id: op.id, status: 'queued' }, { status: 202, headers: { Location: `/api/v1/operations/${op.id}` } });
   }),
 
   /* -------------------------------------------------------------- bulk operations */

@@ -573,6 +573,33 @@
       "NOT_FOUND": "Ce document n’est plus dans la corbeille.",
       "NAME_CONFLICT": "Son dossier contient déjà un élément de ce nom.",
       "CONFLICT": "Son dossier d’origine est dans la corbeille ou n’existe plus. Restaurez d’abord le dossier."
+    },
+    "purge": "Supprimer définitivement",
+    "purgeItem": "Supprimer définitivement {{name}}",
+    "purgeTitle": "Supprimer définitivement « {{name}} » ?",
+    "purgeWarning": "Cette action est irréversible. Le fichier, toutes ses versions, son texte et ses métadonnées sont détruits.",
+    "purgeRefused": "Les documents d’archive (records) et les documents sous gel juridique sont refusés et restent dans la corbeille.",
+    "typeName": "Saisissez le nom du document pour confirmer : {{name}}",
+    "cancel": "Annuler",
+    "purged": "« {{name}} » supprimé définitivement",
+    "emptyAction": "Vider la corbeille",
+    "emptyConfirmTitle": "Vider la corbeille ?",
+    "emptyWarning": "Cette action est irréversible. Tous les documents de la corbeille de l’espace de travail sont détruits, y compris ceux supprimés par d’autres personnes.",
+    "typeWords": "Saisissez {{words}} pour confirmer",
+    "emptying": "Vidage de la corbeille",
+    "emptied_one": "Corbeille vidée : {{count}} document supprimé définitivement",
+    "emptied_other": "Corbeille vidée : {{count}} documents supprimés définitivement",
+    "emptiedPartly": "{{done}} supprimé(s) définitivement, {{failed}} conservé(s)",
+    "emptyFailed": "Impossible de vider la corbeille",
+    "purgeErrors": {
+      "CONFIRMATION_MISMATCH": "La saisie ne correspond pas. Le document a peut-être été renommé : rechargez la page.",
+      "INVALID_TRANSITION": "Ce document n’est plus dans la corbeille.",
+      "NOT_FOUND": "Ce document n’existe plus.",
+      "FORBIDDEN": "Vous n’avez pas l’autorisation de supprimer définitivement des documents.",
+      "PERMISSION_REQUIRED": "Vous n’avez pas l’autorisation de supprimer définitivement des documents.",
+      "LEGAL_HOLD_ACTIVE": "Un document sous gel juridique ne peut pas être supprimé.",
+      "RECORD_FROZEN": "Un document d’archive (record) ne peut pas être supprimé depuis la corbeille.",
+      "SERVICE_UNAVAILABLE": "Le serveur ne peut pas exécuter cette action pour le moment. Réessayez plus tard."
     }
   },
   "uploads": {
@@ -621,7 +648,8 @@
     "acl_break_glass": "Accès d’urgence (bris de glace)",
     "admin_acls": "Gérer les autorisations partagées",
     "ingest_read": "Voir les envois de tous",
-    "ingest_admin": "Relancer ou annuler les envois de tous"
+    "ingest_admin": "Relancer ou annuler les envois de tous",
+    "documents_purge": "Supprimer définitivement des documents"
   },
   "admin": {
     "save": "Enregistrer",
@@ -1288,7 +1316,8 @@
     "failed": "L’opération n’a pas pu être lancée",
     "resultTitle": {
       "move": "Résultat du déplacement",
-      "trash": "Résultat de la mise à la corbeille"
+      "trash": "Résultat de la mise à la corbeille",
+      "purge": "Résultats de la suppression"
     },
     "resultSummary": "{{done}} réussis, {{failed}} en échec, {{total}} au total.",
     "close": "Fermer",

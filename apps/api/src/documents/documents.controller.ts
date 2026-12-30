@@ -10,6 +10,7 @@ import {
   DocumentListPageSchema,
   DocumentListQuerySchema,
   MoveSchema,
+  PurgeDocumentSchema,
   CancelCheckoutQuerySchema,
   CheckinAcceptedSchema,
   CheckinResultSchema,
@@ -26,7 +27,7 @@ import {
   VersionsQuerySchema,
   toETag,
 } from '@dms/contracts';
-import { DocumentsService } from '@dms/core';
+import { DocumentsService, PurgeService } from '@dms/core';
 import { Audited } from '../http/audited.js';
 import { Idempotent } from '../http/idempotency.js';
 import { API_V1 } from '../http/routes.js';
@@ -48,6 +49,7 @@ class DocumentVersionParamDto extends createZodDto(DocumentVersionParamSchema) {
 class DocumentListPageDto extends createZodDto(DocumentListPageSchema, { codec: true }) {}
 class DocumentListQueryDto extends createZodDto(DocumentListQuerySchema) {}
 class MoveDto extends createZodDto(MoveSchema) {}
+class PurgeDocumentDto extends createZodDto(PurgeDocumentSchema) {}
 /** The body is optional (no body = no comment). */
 class RestoreVersionDto extends createZodDto(RestoreVersionBodySchema) {}
 class BreakGlassDto extends createZodDto(BreakGlassSchema) {}
@@ -57,7 +59,10 @@ class BreakGlassGrantDto extends createZodDto(BreakGlassGrantSchema, { codec: tr
 @ApiTags('documents')
 @Controller(`${API_V1}/documents`)
 export class DocumentsController {
-  constructor(private readonly docs: DocumentsService) {}
+  constructor(
+    private readonly docs: DocumentsService,
+    private readonly purges: PurgeService,
+  ) {}
 
   @Get()
   @ApiOperation({
@@ -239,6 +244,20 @@ export class DocumentsController {
     const r = await this.docs.restore(p.id);
     res.setHeader('ETag', toETag(r.etag));
     return r.document;
+  }
+
+  @Post(':id/purge')
+  @Audited('document.purged')
+  @HttpCode(204)
+  @ApiOperation({
+    operationId: 'purgeDocument',
+    summary:
+      'Permanently delete a document that is in the trash (documents.purge); cannot be undone. confirmName must be its name (422 CONFIRMATION_MISMATCH). 409 INVALID_TRANSITION when not in the trash, LEGAL_HOLD_ACTIVE, RECORD_FROZEN',
+  })
+  @ApiResponse({ status: 204, description: 'Deleted: the document answers 404 from now on' })
+  @ApiProblem(400, 401, 403, 404, 409, 422)
+  async purge(@Param() p: DocumentIdParamDto, @Body() body: PurgeDocumentDto): Promise<void> {
+    await this.purges.purge(p.id, body.confirmName);
   }
 
   @Post(':id/break-glass')
