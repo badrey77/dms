@@ -93,12 +93,12 @@ export class TextReextractService {
     await this.queue.createQueue(TEXT_REEXTRACT);
     return this.db.tx(async (trx) => {
       if (documentId) {
-        const d = await trx.selectFrom('document').select('id').where('id', '=', documentId).where('deleted_at', 'is', null).where('status', 'not in', ['trashed', 'disposed']).executeTakeFirst();
-        if (!d) throw new AppError('NOT_FOUND', 'Document not found');
+        const { rows } = await sql`select 1 from document where id = ${documentId}::uuid and deleted_at is null and status not in ('trashed', 'disposed')`.execute(trx);
+        if (!rows.length) throw new AppError('NOT_FOUND', 'Document not found');
       }
       if (folderId) {
-        const f = await trx.selectFrom('folder').select('id').where('id', '=', folderId).where('deleted_at', 'is', null).executeTakeFirst();
-        if (!f) throw new AppError('NOT_FOUND', 'Folder not found');
+        const { rows } = await sql`select 1 from folder where id = ${folderId}::uuid and deleted_at is null`.execute(trx);
+        if (!rows.length) throw new AppError('NOT_FOUND', 'Folder not found');
       }
       const jobId = await this.queue.send(
         TEXT_REEXTRACT,

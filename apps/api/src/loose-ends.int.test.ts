@@ -23,9 +23,7 @@ import type {
   ToPdfResponse,
 } from '@dms/contracts';
 import {
-  ContentService,
   ConversionError,
-  ImagingError,
   INGEST_DLQ,
   PIPE_QUEUES,
   PipelineOrchestrator,
@@ -47,8 +45,6 @@ import { MemoryBlobStore, type TenantKey } from '@dms/storage';
 import { TestIssuer, createTestDatabase, createTestTenant, stopTestDatabases, type TestDatabase, type TestTenant } from '@dms/testing';
 import { createApp } from './bootstrap.js';
 
-const SSN = '123-45-6789';
-const IBAN = 'FR7630006000011234567890189';
 const SECRETS_KEY = 'integration-test-secrets-key-0123456789abcdef';
 const sha = (b: Uint8Array | string) => createHash('sha256').update(b).digest('hex');
 const OLD = '\uFE8D\uFEDF\uFEE8\uFEBA'; // النص in presentation forms
@@ -120,7 +116,7 @@ class FakeImaging implements ImagingPort {
   async cleanup(req: CleanupRequest): Promise<CleanupResponse> {
     const data = Buffer.concat([await this.source(req), Buffer.from(' CLEANED')]);
     const out = await this.put(req.output.bucket, req.output.keyPrefix, data, 'application/pdf');
-    return { ...out, pageCount: 1, pages: [{ pageNo: 1, deskewDeg: 0 }], engine: { name: 'fake', version: '1' } } as CleanupResponse;
+    return { ...out, pageCount: 1, pages: [{ pageNo: 1, deskewDeg: 0, rotatedDeg: 0, despeckled: false }], engine: { name: 'fake', version: '1' } } as CleanupResponse;
   }
   async barcodes(): Promise<BarcodesResponse> {
     throw new Error('not used');
