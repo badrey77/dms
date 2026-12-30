@@ -42,13 +42,16 @@ import type {
   DocumentTags,
   DocumentVersion,
   DocumentVersionsPage,
+  EmptyTrash,
   GetDocumentMetadataHistoryParams,
   ListDocumentActivityParams,
   ListDocumentVersionsParams,
   ListDocumentsParams,
   MetadataHistoryPage,
   Move,
+  OperationAcceptedOutput,
   Problem,
+  PurgeDocument,
   RestoreVersionDto,
   SetDocumentTags,
   UpdateDocument,
@@ -1274,6 +1277,71 @@ export const useMoveDocument = <TError = ErrorType<Problem>,
       return useMutation(mutationOptions, queryClient);
     }
     /**
+ * @summary Permanently delete a document that is in the trash (documents.purge); cannot be undone. confirmName must be its name (422 CONFIRMATION_MISMATCH). 409 INVALID_TRANSITION when not in the trash, LEGAL_HOLD_ACTIVE, RECORD_FROZEN
+ */
+export const purgeDocument = (
+    id: string,
+    purgeDocument: BodyType<PurgeDocument>,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+      
+      
+      return apiFetch<void>(
+      {url: `/api/v1/documents/${id}/purge`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: purgeDocument, signal
+    },
+      options);
+    }
+  
+
+
+export const getPurgeDocumentMutationOptions = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof purgeDocument>>, TError,{id: string;data: BodyType<PurgeDocument>}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof purgeDocument>>, TError,{id: string;data: BodyType<PurgeDocument>}, TContext> => {
+
+const mutationKey = ['purgeDocument'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof purgeDocument>>, {id: string;data: BodyType<PurgeDocument>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  purgeDocument(id,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PurgeDocumentMutationResult = NonNullable<Awaited<ReturnType<typeof purgeDocument>>>
+    export type PurgeDocumentMutationBody = BodyType<PurgeDocument>
+    export type PurgeDocumentMutationError = ErrorType<Problem>
+
+    /**
+ * @summary Permanently delete a document that is in the trash (documents.purge); cannot be undone. confirmName must be its name (422 CONFIRMATION_MISMATCH). 409 INVALID_TRANSITION when not in the trash, LEGAL_HOLD_ACTIVE, RECORD_FROZEN
+ */
+export const usePurgeDocument = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof purgeDocument>>, TError,{id: string;data: BodyType<PurgeDocument>}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof purgeDocument>>,
+        TError,
+        {id: string;data: BodyType<PurgeDocument>},
+        TContext
+      > => {
+
+      const mutationOptions = getPurgeDocumentMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * @summary Restore a document from the trash to its previous status (DELETE)
  */
 export const restoreDocument = (
@@ -1824,6 +1892,70 @@ export const useRestoreDocumentVersion = <TError = ErrorType<Problem>,
       > => {
 
       const mutationOptions = getRestoreDocumentVersionMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * @summary Permanently delete the trash of the whole tenant (documents.purge); cannot be undone. confirm must be "EMPTY TRASH". 202 with an operation id (GET /operations/{id}); records and documents under legal hold fail item by item and stay
+ */
+export const emptyTrash = (
+    emptyTrash: BodyType<EmptyTrash>,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+      
+      
+      return apiFetch<OperationAcceptedOutput>(
+      {url: `/api/v1/trash/purge`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: emptyTrash, signal
+    },
+      options);
+    }
+  
+
+
+export const getEmptyTrashMutationOptions = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof emptyTrash>>, TError,{data: BodyType<EmptyTrash>}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof emptyTrash>>, TError,{data: BodyType<EmptyTrash>}, TContext> => {
+
+const mutationKey = ['emptyTrash'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof emptyTrash>>, {data: BodyType<EmptyTrash>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  emptyTrash(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type EmptyTrashMutationResult = NonNullable<Awaited<ReturnType<typeof emptyTrash>>>
+    export type EmptyTrashMutationBody = BodyType<EmptyTrash>
+    export type EmptyTrashMutationError = ErrorType<Problem>
+
+    /**
+ * @summary Permanently delete the trash of the whole tenant (documents.purge); cannot be undone. confirm must be "EMPTY TRASH". 202 with an operation id (GET /operations/{id}); records and documents under legal hold fail item by item and stay
+ */
+export const useEmptyTrash = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof emptyTrash>>, TError,{data: BodyType<EmptyTrash>}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof emptyTrash>>,
+        TError,
+        {data: BodyType<EmptyTrash>},
+        TContext
+      > => {
+
+      const mutationOptions = getEmptyTrashMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

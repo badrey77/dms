@@ -102,3 +102,10 @@ in `demo:verify 2`. My uploads (`/uploads`) also offers Retry for retryable fail
 Idempotency-Key) and Cancel for queued or running jobs (`POST /ingest/{id}/cancel`).
 
 Stop: `pnpm demo:down`.
+
+## Deleting permanently (documents.purge)
+
+The Trash only hides a document. An administrator can destroy it: **Delete permanently** on a row (type the document name) or
+**Empty trash** (type `EMPTY TRASH`; this is the whole workspace trash, not only your own). It cannot be undone; records and
+documents under legal hold are refused. From the server: `node dist/cli/devms-purge.js --tenant <slug> --document <id> --gc-now`
+in the api container. Details: `docs/planning/doc-purge-interfaces.md`.

@@ -2828,7 +2828,11 @@
             "type": "string"
           },
           "type": {
-            "$ref": "#/components/schemas/OperationType"
+            "enum": [
+              "move",
+              "trash"
+            ],
+            "type": "string"
           }
         },
         "required": [
@@ -5188,6 +5192,26 @@
           "principal",
           "rights",
           "aclRights"
+        ],
+        "type": "object"
+      },
+      "EmptyTrash": {
+        "properties": {
+          "confirm": {
+            "description": "Must be \"EMPTY TRASH\"",
+            "maxLength": 100,
+            "type": "string"
+          },
+          "olderThanDays": {
+            "default": 0,
+            "description": "Only documents trashed at least this many days ago (0 = all)",
+            "maximum": 36500,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "confirm"
         ],
         "type": "object"
       },
@@ -8405,7 +8429,8 @@
       "OperationType": {
         "enum": [
           "move",
-          "trash"
+          "trash",
+          "purge"
         ],
         "type": "string"
       },
@@ -9398,6 +9423,19 @@
           "attempts",
           "error",
           "steps"
+        ],
+        "type": "object"
+      },
+      "PurgeDocument": {
+        "properties": {
+          "confirmName": {
+            "description": "The document's current name, exactly",
+            "maxLength": 500,
+            "type": "string"
+          }
+        },
+        "required": [
+          "confirmName"
         ],
         "type": "object"
       },
@@ -22436,6 +22474,102 @@
         ]
       }
     },
+    "/api/v1/documents/{id}/purge": {
+      "post": {
+        "operationId": "purgeDocument",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PurgeDocument"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Deleted: the document answers 404 from now on"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid request (VALIDATION_FAILED)"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not authenticated (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden (ACL_DENIED, FORBIDDEN, CSRF_TOKEN_INVALID, TENANT_SUSPENDED)"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not found, or no READ_META right (NOT_FOUND, TENANT_NOT_FOUND)"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict (NAME_CONFLICT, DOCUMENT_LOCKED + `lock`, INVALID_TRANSITION, CONFLICT, LEGAL_HOLD_ACTIVE + `holds`, RECORD_FROZEN)"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable (IDEMPOTENCY_KEY_REUSED; RECORD_RULE_FAILED; METADATA_INVALID with errors[] = {path, field, code, message})"
+          }
+        },
+        "summary": "Permanently delete a document that is in the trash (documents.purge); cannot be undone. confirmName must be its name (422 CONFIRMATION_MISMATCH). 409 INVALID_TRANSITION when not in the trash, LEGAL_HOLD_ACTIVE, RECORD_FROZEN",
+        "tags": [
+          "documents"
+        ]
+      }
+    },
     "/api/v1/documents/{id}/records": {
       "get": {
         "operationId": "getDocumentRecords",
@@ -33766,6 +33900,88 @@
         "summary": "Usage against the plan quota: storage, documents, users, OCR pages, with the 80% warning flags (admin.tenant)",
         "tags": [
           "tenant"
+        ]
+      }
+    },
+    "/api/v1/trash/purge": {
+      "post": {
+        "operationId": "emptyTrash",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmptyTrash"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationAccepted_Output"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid request (VALIDATION_FAILED)"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not authenticated (UNAUTHENTICATED)"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden (ACL_DENIED, FORBIDDEN, CSRF_TOKEN_INVALID, TENANT_SUSPENDED)"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable (IDEMPOTENCY_KEY_REUSED; RECORD_RULE_FAILED; METADATA_INVALID with errors[] = {path, field, code, message})"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Problem"
+          }
+        },
+        "summary": "Permanently delete the trash of the whole tenant (documents.purge); cannot be undone. confirm must be \"EMPTY TRASH\". 202 with an operation id (GET /operations/{id}); records and documents under legal hold fail item by item and stay",
+        "tags": [
+          "documents"
         ]
       }
     },

@@ -105,6 +105,17 @@ Options: --yes  --dry-run  --skip-checks  --no-backup  --config FILE  --images F
 With `--images` and `DEVMS_VERSION` left at `latest`, install uses the version the archive carries (for example 1.0.0).
 The install log is `/opt/devms/logs/install-<timestamp>.log`.
 
+### Deleting a document permanently
+
+Move it to the Trash first. Then use the web page (administrators), or on the server, from the folder of the devMS compose project:
+
+```
+docker compose run --rm --no-deps -T api node dist/cli/devms-purge.js --tenant <slug> --document <id> --gc-now
+docker compose run --rm --no-deps -T api node dist/cli/devms-purge.js --tenant <slug> --empty-trash --older-than-days 30 --gc-now
+```
+
+This cannot be undone. `--gc-now` frees the disk space at once. Older backups still contain the document.
+
 ## Configuration
 
 Required: `DEVMS_DOMAIN`, `DEVMS_ADMIN_EMAIL`, `DEVMS_COMPANY`, `DEVMS_COMPANY_SLUG`. Optional (defaults):

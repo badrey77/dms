@@ -1,9 +1,11 @@
 import { ApiError, listMyTrash, restoreDocument, trashQueryKey, type TrashedDocument, type TrashedDocumentsPage } from '@dms/api-client';
 import { Button, DataTable, EmptyState, Icon, Spinner, useToast, type DataTableColumn } from '@dms/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PageHeader } from '../../app/PageHeader';
+import { useAccess } from '../auth/access';
+import { EmptyTrashDialog, PurgeDocumentDialog } from './PurgeDialogs';
 import { problemMessage } from '../../lib/problems';
 import { invalidateDocument, invalidateFolder } from '../documents/queries';
 import { RecordPills } from '../documents/status';
@@ -12,11 +14,15 @@ import { intlLocale } from '../../app/i18n';
 /**
  * Trash (T2.41): documents I deleted (`GET /documents?status=trashed&trashedBy=me`), newest first, with Restore.
  * Restoring is optimistic: the row leaves the list at once and comes back if the call fails.
+ * With `documents.purge`: "Delete permanently" per row and "Empty trash" (the whole workspace trash), both typed to confirm.
  */
 export function TrashPage() {
   const { t, i18n } = useTranslation();
   const qc = useQueryClient();
   const { toast } = useToast();
+  const mayPurge = useAccess().can('documents.purge');
+  const [purging, setPurging] = useState<TrashedDocument | null>(null);
+  const [emptying, setEmptying] = useState(false);
   const trash = useQuery({ queryKey: trashQueryKey, queryFn: ({ signal }) => listMyTrash({}, signal), staleTime: 0 });
   const date = useMemo(() => new Intl.DateTimeFormat(intlLocale(i18n.language), { dateStyle: 'medium', timeStyle: 'short' }), [i18n.language]);
 
@@ -79,20 +85,38 @@ export function TrashPage() {
         hideHeader: true,
         hideable: false,
         cell: (r) => (
-          <Button onPress={() => restore.mutate(r)} aria-label={t('trash.restoreItem', { name: r.name })} isDisabled={!r.rights.includes('delete')}>
-            <Icon name="restore" />
-            {t('trash.restore')}
-          </Button>
+          <span className="inline-flex flex-wrap justify-end gap-2">
+            <Button onPress={() => restore.mutate(r)} aria-label={t('trash.restoreItem', { name: r.name })} isDisabled={!r.rights.includes('delete')}>
+              <Icon name="restore" />
+              {t('trash.restore')}
+            </Button>
+            {mayPurge && (
+              <Button variant="danger" onPress={() => setPurging(r)} aria-label={t('trash.purgeItem', { name: r.name })}>
+                <Icon name="trash" />
+                {t('trash.purge')}
+              </Button>
+            )}
+          </span>
         ),
       },
     ],
-    [t, date, restore],
+    [t, date, restore, mayPurge],
   );
 
   return (
     <>
       <PageHeader title={t('trash.title')} />
       <p className="mt-0 text-fg">{t('trash.intro')}</p>
+      {mayPurge && (
+        <div className="flex justify-end mb-3">
+          <Button variant="danger" onPress={() => setEmptying(true)}>
+            <Icon name="trash" />
+            {t('trash.emptyAction')}
+          </Button>
+        </div>
+      )}
+      {purging && <PurgeDocumentDialog doc={purging} onClose={() => setPurging(null)} />}
+      {emptying && <EmptyTrashDialog onClose={() => setEmptying(false)} />}
       {trash.isPending ? (
         <Spinner label={t('trash.loading')} />
       ) : trash.error ? (

@@ -35,7 +35,6 @@ const ids: Record<string, string> = {};
 const groups: Record<string, string> = {};
 const folders: Record<string, string> = {};
 let invoiceTemplate = '';
-let appEnv: ReturnType<typeof loadConfig>;
 
 const http = () => request(app.getHttpServer());
 const as = (who: string, t: TestTenant = acme) => {
@@ -71,7 +70,7 @@ beforeAll(async () => {
       .values({ tenant_id: acme.id, sha256: SHA1, volume_id: VOLUME, storage_key: `tenants/${acme.id}/sha256/11/11/${SHA1}`, size_bytes: 1234, mime: 'application/pdf', scan_status: 'clean' as const })
       .execute(),
   );
-  const env = (appEnv = loadConfig({
+  const env = loadConfig({
     NODE_ENV: 'test',
     LOG_LEVEL: 'silent',
     METRICS_ENABLED: 'false',
@@ -83,7 +82,7 @@ beforeAll(async () => {
     KEYCLOAK_ADMIN_URL: issuer.baseUrl,
     DEV_CLOCK: '1',
     SECRETS_KEY,
-  }));
+  });
   // Install pg-boss (the worker does this at start-up) so queued jobs can be sent.
   const boss = PgBossJobQueue.fromConnection({ connectionString: db.url('dms_worker'), createSchema: false, supervise: false });
   await boss.start();
@@ -151,7 +150,6 @@ async function file(name: string, where = folders.invoices!, withTemplate = true
   return reg.documentId;
 }
 
-const doc = async (id: string, who = 'alice') => (await as(who).get(`/api/v1/documents/${id}`).expect(200)).body;
 const SHA2 = '2'.repeat(64);
 const q = <T>(fn: (trx: Parameters<Parameters<typeof acme.withTenant>[0]>[0]) => Promise<T>) => acme.withTenant(fn);
 
