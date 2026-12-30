@@ -13,7 +13,7 @@ DEVMS_COMPANY="Example Company"
 DEVMS_COMPANY_SLUG=example
 
 # ---- optional (defaults shown) ----------------------------------------------------------------------------------
-#DEVMS_VERSION=latest                    # release tag, e.g. 1.2.0
+#DEVMS_VERSION=latest                    # release tag, e.g. 2.2.0
 #DEVMS_DATA_DIR=/opt/devms/data          # database, documents, backups (put it on the big disk)
 #DEVMS_LANG=en                           # default language of the company: en | fr | ar
 #DEVMS_SMTP_URL=                         # empty = e-mail off. smtp://user:pass@host:587 (STARTTLS) or smtps://user:pass@host:465

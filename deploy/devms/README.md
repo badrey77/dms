@@ -278,6 +278,11 @@ means a plain relay (add `?tls=none` to force plain on another port); credential
   of the backup (session key, MinIO KMS key, Keycloak admin, platform operator). Install devMS first (same `devms.conf`) on a new
   server, then restore.
 * `devms upgrade [version]` backs up, pulls the new images (or `--images`), runs migrations, restarts. Roll back with `restore`.
+* **After upgrading to 2.2.0** (from any earlier version): sign in as an administrator of the workspace and click
+  Admin > Pipeline > **Re-extract all text** once. It re-reads the text of the documents already stored (fixing the reading
+  order of Arabic text extracted by older versions) and rebuilds search, so Arabic written in presentation forms is found.
+  Redacted documents are left as they are; filing is not run again. If only search needs rebuilding,
+  `POST /api/v1/admin/search/reindex` is enough.
 * Keep a copy of `secrets.env` and the MinIO KMS key: without them stored documents cannot be decrypted.
 
 ## Sizing
@@ -323,12 +328,17 @@ devms ocr-models fast
 
 Only the imaging container is re-created; the command then checks that all six languages load and says which set is active
 (`devms status` and `devms info` show it too). If the switch fails, the previous set is restored. Also write the value into
-your `devms.conf`, which the next `install` reads again. Documents already processed keep their text: reprocess them to OCR
-them again. The files live in `/opt/devms/ocr/tessdata-best/` with their `SHA256SUMS`; they are downloaded from GitHub, or on
+your `devms.conf`, which the next `install` reads again. Documents already processed keep their text: use Admin > Pipeline > **Re-extract all text** (or
+"Re-extract text" in a document's More actions menu) to OCR them again with the new models. The files live in `/opt/devms/ocr/tessdata-best/` with their `SHA256SUMS`; they are downloaded from GitHub, or on
 an offline server copied from the bundle and checked against `MANIFEST.txt`
 (`devms ocr-models best --offline <bundle>`; on Windows `-Offline <extracted bundle folder>`).
 
 ## Tested on
+
+**2.2.0** (2026-12-30): the application images of main at the loose-ends merge (re-extract text, Arabic presentation forms in
+search, permanent deletion). On the Docker Desktop demo stack: re-extracting an Arabic scan and an English PDF through the real
+imaging service, the 403/409 refusals and the presentation-form search pass; tenant isolation 496 passed, 0 failed. devMS
+scripts: same unit tests as 1.2.0; not yet run on a real devMS install.
 
 **1.2.0, OCR model switch** (2026-12-28, Docker Desktop, the 1.2.0 imaging image through `compose.yml`): `best` and `fast` switched
 for real, the six languages load. On the synthetic Arabic page of the test corpus, `best` was about 2x slower and slightly more

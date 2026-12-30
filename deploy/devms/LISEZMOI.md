@@ -77,9 +77,14 @@ devms ocr-models fast
 
 Seul le conteneur d'imagerie est recréé ; la commande vérifie ensuite que les six langues se chargent et indique le jeu actif
 (`devms status` et `devms info` l'affichent aussi). En cas d'échec, l'ancien jeu est rétabli. Reportez la valeur dans votre
-`devms.conf`, relu à la prochaine installation. Les documents déjà traités gardent leur texte : relancez leur traitement pour
-refaire l'OCR. Hors ligne, les fichiers viennent du bundle (`devms ocr-models best --offline <bundle>`, sous Windows
+`devms.conf`, relu à la prochaine installation. Les documents déjà traités gardent leur texte : Admin > Pipeline > **Extraire de nouveau tout le texte** (ou
+« Extraire de nouveau le texte » dans le menu Autres actions d'un document) refait l'OCR avec les nouveaux modèles. Hors ligne, les fichiers viennent du bundle (`devms ocr-models best --offline <bundle>`, sous Windows
 `-Offline <dossier du bundle>`).
+
+**Après une mise à jour vers la version 2.2.0** : connectez-vous en administrateur de l'espace et cliquez une fois sur
+Admin > Pipeline > **Extraire de nouveau tout le texte**. Le texte des documents déjà stockés est relu (l'ordre de lecture de l'arabe
+extrait par les anciennes versions est corrigé) et la recherche est reconstruite. Les documents caviardés ne sont pas touchés
+et le classement n'est pas relancé.
 
 ## Noms d'hôtes (DNS)
 
