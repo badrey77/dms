@@ -24,6 +24,8 @@ export * from './generated/endpoints/notifications/notifications';
 export * from './generated/endpoints/records/records';
 // Phase 15: audit explorer, export and chain verification (T15.41).
 export * from './generated/endpoints/audit/audit';
+// Re-extraction of document text (the other admin routes are wrapped by the phase adapters).
+export { reextractText } from './generated/endpoints/admin/admin';
 // Hand-written: endpoints not in the contract yet (uploads, ingest, content) + ETag-aware reads.
 export * from './phase1/types';
 export * from './phase1/api';

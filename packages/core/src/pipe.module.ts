@@ -30,6 +30,7 @@ import { CorePipeAccessAdapter, CorePipeAuditAdapter, CorePipeEventsAdapter } fr
 import { RedactionService, REDACTION_RUN } from './content/redaction.service.js';
 import { RenditionService } from './content/rendition.service.js';
 import { TextLayerService } from './content/text-layer.service.js';
+import { TEXT_REEXTRACT, TextReextractService } from './content/text-reextract.service.js';
 import { TenantKeyRefs } from './tenancy/tenant-key-refs.js';
 import { BLOB_STORE, MALWARE_SCANNER, PIPE_JOB_QUEUE } from './content/tokens.js';
 import { UploadExpiry } from './content/upload-expiry.js';
@@ -63,6 +64,7 @@ export const PIPE_QUEUES: readonly QueueDefinition[] = [
   BLOB_GC,
   BLOB_SCRUB,
   REDACTION_RUN,
+  TEXT_REEXTRACT,
 ];
 
 type PortProvider<T> =
@@ -227,6 +229,7 @@ export class PipeModule {
       ContentService,
       RenditionService,
       TextLayerService,
+      TextReextractService,
       RedactionService,
       UploadsService,
       ContentReadService,

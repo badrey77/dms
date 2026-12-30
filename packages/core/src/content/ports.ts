@@ -79,7 +79,7 @@ export interface PipeAuditEntry {
   action: string;
   /** Acting user; null for the system (pipeline without a user). */
   actorId: string | null;
-  resourceType: 'upload' | 'ingest_job' | 'document' | 'review_item' | 'ingest_batch' | 'capture_source' | 'maintenance_run' | 'redaction_run';
+  resourceType: 'upload' | 'ingest_job' | 'document' | 'review_item' | 'ingest_batch' | 'capture_source' | 'maintenance_run' | 'redaction_run' | 'text_reextract';
   resourceId: string;
   documentId?: string;
   versionNo?: number;

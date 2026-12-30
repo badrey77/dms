@@ -248,6 +248,7 @@ export { AnnotationsService, type AnnotationResult } from './annotations/annotat
 export { StampsService } from './annotations/stamps.service.js';
 export { OperationsService, OPERATION_RUN } from './annotations/operations.service.js';
 export { SearchService } from './search/search.service.js';
+export { TextReextractService, TEXT_REEXTRACT, type TextReextractStats } from './content/text-reextract.service.js';
 export { SavedSearchesService } from './search/saved-searches.service.js';
 export { SearchIndexer, SEARCH_REINDEX, SEARCH_EVENT_TYPES, projectFields } from './search/search-indexer.js';
 export { SearchCompiler, type SearchCatalog, type CompiledSearch } from './search/search-compiler.js';
