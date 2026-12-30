@@ -343,11 +343,14 @@ export function positiveLeaves(ast: SearchNode | null): Exclude<SearchNode, { ty
 }
 
 // --- Arabic-aware folding (T8.02) -------------------------------------------------------------------------------
-// Mirrors the SQL function `dms_fold` (migration 0027): applied to every text that enters a tsvector and every query.
+// Mirrors the SQL function `dms_fold` (migrations 0027, 0038): applied to every text that enters a tsvector and every query.
 
 const ARABIC_DIACRITICS = /[\u064B-\u065F\u0670\u0640]/g;
 const FOLD_FROM = '\u0622\u0623\u0625\u0671\u0649\u0629\u0660\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668\u0669\u06F0\u06F1\u06F2\u06F3\u06F4\u06F5\u06F6\u06F7\u06F8\u06F9';
 const FOLD_TO = '\u0627\u0627\u0627\u0627\u064A\u06470123456789' + '0123456789';
+/** Arabic presentation forms (U+FB50-FDFF, U+FE70-FEFC, lam-alef ligatures included): old PDF text layers keep them. */
+const PRESENTATION_FORMS = /[\uFB50-\uFDFF\uFE70-\uFEFC]/g;
+const baseLetters = (s: string): string => s.replace(PRESENTATION_FORMS, (c) => c.normalize('NFKC').trim());
 const FOLD_MAP = new Map<string, string>([...FOLD_FROM].map((c, i) => [c, FOLD_TO[i] as string]));
 
 /** True when the text has Arabic-script characters (Arabic, Persian, Urdu share the block). */
@@ -356,21 +359,16 @@ export function hasArabicScript(s: string): boolean {
 }
 
 /**
- * NFC, tashkeel and tatweel removed, alef forms folded to bare alef, alef maqsura to ya, teh marbuta to heh,
+ * Presentation forms as base letters, NFC, tashkeel and tatweel removed, alef forms folded to bare alef, alef maqsura to ya, teh marbuta to heh,
  * Arabic-Indic and Persian digits to ASCII. Latin text is unchanged.
  */
 export function foldSearchText(s: string): string {
-  return [...s.normalize('NFC').replace(ARABIC_DIACRITICS, '')].map((c) => FOLD_MAP.get(c) ?? c).join('');
+  return [...baseLetters(s).normalize('NFC').replace(ARABIC_DIACRITICS, '')].map((c) => FOLD_MAP.get(c) ?? c).join('');
 }
 
-/** Folds one character: '' when removed. Used to align a folded snippet with the original text. */
+/** Folds one character: '' when removed, two for a lam-alef ligature. Used to align a folded snippet with the original text. */
 function foldChar(c: string): string {
-  if (ARABIC_DIACRITICS.test(c)) {
-    ARABIC_DIACRITICS.lastIndex = 0;
-    return '';
-  }
-  ARABIC_DIACRITICS.lastIndex = 0;
-  return FOLD_MAP.get(c) ?? c;
+  return [...baseLetters(c).replace(ARABIC_DIACRITICS, '')].map((x) => FOLD_MAP.get(x) ?? x).join('');
 }
 
 /**
@@ -394,6 +392,7 @@ export function remapHighlight(original: string, foldedSnippet: string, start: s
   const parts = foldedSnippet.split(' … ');
   const out: string[] = [];
   let from = 0;
+  let copied = 0; // original characters already written (a ligature spans two folded positions)
   for (const part of parts) {
     const plain = part.split(start).join('').split(stop).join('');
     const at = folded.indexOf(plain, from);
@@ -410,8 +409,11 @@ export function remapHighlight(original: string, foldedSnippet: string, start: s
       }
       const n = [...piece].length;
       if (n === 0) continue;
-      const a = offsets[fp] as number;
-      const b = fp + n < offsets.length ? (offsets[fp + n] as number) : chars.length;
+      const a = Math.max(offsets[fp] as number, copied);
+      let b = fp + n < offsets.length ? (offsets[fp + n] as number) : chars.length;
+      // A piece ending inside a ligature takes the whole ligature.
+      if (b === offsets[fp + n - 1]) b += 1;
+      copied = b;
       // include trailing removed marks (tashkeel after the last letter) only up to the next kept letter
       o += chars.slice(a, b).join('');
       fp += n;
