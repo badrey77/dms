@@ -11,8 +11,10 @@ import {
   IngestJobPage,
   PipelineStats,
   RetryIngestQuery,
+  TextReextractAcceptedSchema,
+  TextReextractRequestSchema,
 } from '@dms/contracts';
-import { IngestService } from '@dms/core';
+import { IngestService, TextReextractService } from '@dms/core';
 import { Audited } from '../http/audited.js';
 import { Idempotent } from '../http/idempotency.js';
 import { ApiProblem } from '../http/openapi.decorators.js';
@@ -26,6 +28,8 @@ class RetryIngestQueryDto extends createZodDto(RetryIngestQuery) {}
 class BulkRetryRequestDto extends createZodDto(BulkRetryRequest) {}
 class BulkRetryResultDto extends createZodDto(BulkRetryResult) {}
 class PipelineStatsDto extends createZodDto(PipelineStats, { codec: true }) {}
+class TextReextractRequestDto extends createZodDto(TextReextractRequestSchema) {}
+class TextReextractAcceptedDto extends createZodDto(TextReextractAcceptedSchema) {}
 
 /**
  * Pipeline monitor (T8.23): every user's ingest jobs of the workspace, retry from a stage, cancel, and the
@@ -35,7 +39,24 @@ class PipelineStatsDto extends createZodDto(PipelineStats, { codec: true }) {}
 @ApiTags('admin')
 @Controller(`${API_V1}/admin`)
 export class PipelineAdminController {
-  constructor(private readonly ingest: IngestService) {}
+  constructor(
+    private readonly ingest: IngestService,
+    private readonly reextract: TextReextractService,
+  ) {}
+
+  @Post('text/reextract')
+  @HttpCode(202)
+  @Audited('text.reextract_requested')
+  @ApiOperation({
+    operationId: 'reextractText',
+    summary:
+      'Extract the text of existing documents again (text layer and OCR) and reindex them, in the background: the whole workspace, a folder or one document (admin.pipeline). Filing is not changed; redacted versions are skipped',
+  })
+  @ZodResponse({ status: 202, type: TextReextractAcceptedDto })
+  @ApiProblem(400, 401, 403, 404, 409)
+  reextractText(@Body() body: TextReextractRequestDto): Promise<TextReextractAcceptedDto> {
+    return this.reextract.request(body);
+  }
 
   @Get('jobs')
   @ApiOperation({

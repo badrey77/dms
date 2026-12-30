@@ -60,6 +60,8 @@ import type {
   SetGroupMembers,
   SetUserRoles,
   TakeOwnership,
+  TextReextractAcceptedOutput,
+  TextReextractRequest,
   UpdateCaptureSource,
   UpdateGroup,
   UpdateRole,
@@ -921,6 +923,70 @@ export function useGetPipelineStats<TData = Awaited<ReturnType<typeof getPipelin
 
 
 /**
+ * @summary Extract the text of existing documents again (text layer and OCR) and reindex them, in the background: the whole workspace, a folder or one document (admin.pipeline). Filing is not changed; redacted versions are skipped
+ */
+export const reextractText = (
+    textReextractRequest: BodyType<TextReextractRequest>,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+      
+      
+      return apiFetch<TextReextractAcceptedOutput>(
+      {url: `/api/v1/admin/text/reextract`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: textReextractRequest, signal
+    },
+      options);
+    }
+  
+
+
+export const getReextractTextMutationOptions = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reextractText>>, TError,{data: BodyType<TextReextractRequest>}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof reextractText>>, TError,{data: BodyType<TextReextractRequest>}, TContext> => {
+
+const mutationKey = ['reextractText'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof reextractText>>, {data: BodyType<TextReextractRequest>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  reextractText(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReextractTextMutationResult = NonNullable<Awaited<ReturnType<typeof reextractText>>>
+    export type ReextractTextMutationBody = BodyType<TextReextractRequest>
+    export type ReextractTextMutationError = ErrorType<Problem>
+
+    /**
+ * @summary Extract the text of existing documents again (text layer and OCR) and reindex them, in the background: the whole workspace, a folder or one document (admin.pipeline). Filing is not changed; redacted versions are skipped
+ */
+export const useReextractText = <TError = ErrorType<Problem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reextractText>>, TError,{data: BodyType<TextReextractRequest>}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof reextractText>>,
+        TError,
+        {data: BodyType<TextReextractRequest>},
+        TContext
+      > => {
+
+      const mutationOptions = getReextractTextMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * @summary Capture sources with last poll time, status, error and counts
  */
 export const listCaptureSources = (

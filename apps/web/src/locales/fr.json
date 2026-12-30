@@ -2604,5 +2604,13 @@
     "loaded": "{{count}} événements chargés",
     "loadMore": "Charger plus",
     "openHint": "Appuyez sur Entrée sur une ligne pour voir l'événement complet."
+  },
+  "textReextract": {
+    "action": "Extraire de nouveau le texte",
+    "all": "Extraire de nouveau tout le texte",
+    "queued": "Le texte de ce document est en cours d’extraction",
+    "queuedAll": "Le texte de tous les documents est en cours d’extraction",
+    "failed": "Impossible de lancer l’extraction du texte",
+    "busy": "Une extraction du texte est déjà en attente ou en cours."
   }
 }

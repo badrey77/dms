@@ -41,7 +41,8 @@ import type {
   Role,
   RoleList,
   RuleSetPage,
-  RuleTestResult
+  RuleTestResult,
+  TextReextractAcceptedOutput
 } from '../../model';
 
 
@@ -68,6 +69,8 @@ export const getListMaintenanceRunsResponseMock = (overrideResponse: Partial< Ma
       }, status: faker.helpers.arrayElement(['running','ok','error'] as const)})), ...overrideResponse})
 
 export const getGetPipelineStatsResponseMock = (overrideResponse: Partial< PipelineStats > = {}): PipelineStats => ({byStage: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({avgSeconds24h: faker.helpers.arrayElement([faker.number.float({min: 0, max: undefined, fractionDigits: 2}),null,]), failed: faker.number.int({min: 0, max: 9007199254740991}), queued: faker.number.int({min: 0, max: 9007199254740991}), running: faker.number.int({min: 0, max: 9007199254740991}), stage: faker.helpers.arrayElement(['scan','register','normalize','cleanup','ocr','classify','extract','validate','file'] as const)})), byStatus: {cancelled: faker.number.int({min: 0, max: 9007199254740991}), completed: faker.number.int({min: 0, max: 9007199254740991}), failed: faker.number.int({min: 0, max: 9007199254740991}), queued: faker.number.int({min: 0, max: 9007199254740991}), review: faker.number.int({min: 0, max: 9007199254740991}), running: faker.number.int({min: 0, max: 9007199254740991})}, completedLastHour: faker.number.int({min: 0, max: 9007199254740991}), failedByCode: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({code: faker.string.alpha({length: {min: 10, max: 20}}), count: faker.number.int({min: 0, max: 9007199254740991})})), failedLast24h: faker.number.int({min: 0, max: 9007199254740991}), generatedAt: `${faker.date.past().toISOString().split('.')[0]}Z`, ocrPagesThisMonth: faker.number.int({min: 0, max: 9007199254740991}), oldestQueuedAt: faker.helpers.arrayElement([`${faker.date.past().toISOString().split('.')[0]}Z`,null,]), ...overrideResponse})
+
+export const getReextractTextResponseMock = (overrideResponse: Partial< TextReextractAcceptedOutput > = {}): TextReextractAcceptedOutput => ({jobId: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
 
 export const getListCaptureSourcesResponseMock = (overrideResponse: Partial< CaptureSourceList > = {}): CaptureSourceList => ({items: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({config: faker.helpers.arrayElement([{kind: "directory", path: faker.string.alpha({length: {min: 1, max: 300}}), separatorBarcode: faker.helpers.arrayElement([faker.string.alpha({length: {min: 1, max: 100}}), undefined])},{kind: "s3_prefix", prefix: faker.string.alpha({length: {min: 1, max: 300}}), separatorBarcode: faker.helpers.arrayElement([faker.string.alpha({length: {min: 1, max: 100}}), undefined])},{host: faker.string.alpha({length: {min: 1, max: 253}}), kind: "imap", mailbox: faker.helpers.arrayElement([faker.string.alpha({length: {min: 1, max: 200}}), undefined]), port: faker.helpers.arrayElement([faker.number.int({min: 1, max: 65535}), undefined]), secure: faker.helpers.arrayElement([faker.datatype.boolean(), undefined]), username: faker.string.alpha({length: {min: 1, max: 200}})},{azureTenantId: faker.string.alpha({length: {min: 1, max: 100}}), baseUrl: faker.helpers.arrayElement([faker.internet.url(), undefined]), clientId: faker.string.alpha({length: {min: 1, max: 100}}), folder: faker.helpers.arrayElement([faker.string.alpha({length: {min: 1, max: 100}}), undefined]), kind: "graph", mailbox: faker.string.alpha({length: {min: 1, max: 320}}), tokenUrl: faker.helpers.arrayElement([faker.internet.url(), undefined])},]), counts: {failed: faker.number.int({min: 0, max: 9007199254740991}), ingested: faker.number.int({min: 0, max: 9007199254740991}), skipped: faker.number.int({min: 0, max: 9007199254740991})}, createdAt: `${faker.date.past().toISOString().split('.')[0]}Z`, enabled: faker.datatype.boolean(), hasSecret: faker.datatype.boolean(), id: faker.string.uuid(), kind: faker.helpers.arrayElement(Object.values(CaptureSourceKind)), lastError: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), lastPollAt: faker.helpers.arrayElement([`${faker.date.past().toISOString().split('.')[0]}Z`,null,]), lastStatus: faker.helpers.arrayElement([faker.helpers.arrayElement(['ok','error'] as const),null,]), name: faker.string.alpha({length: {min: 10, max: 20}}), pollSeconds: faker.number.int({min: -9007199254740991, max: 9007199254740991}), runAsUserId: faker.string.uuid(), targetFolderId: faker.string.uuid(), updatedAt: `${faker.date.past().toISOString().split('.')[0]}Z`})), ...overrideResponse})
 
@@ -235,6 +238,18 @@ export const getGetPipelineStatsMockHandler = (overrideResponse?: PipelineStats 
     ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
     : getGetPipelineStatsResponseMock()),
       { status: 200,
+        headers: { 'Content-Type': 'application/json' }
+      })
+  }, options)
+}
+
+export const getReextractTextMockHandler = (overrideResponse?: TextReextractAcceptedOutput | ((info: Parameters<Parameters<typeof http.post>[1]>[0]) => Promise<TextReextractAcceptedOutput> | TextReextractAcceptedOutput), options?: RequestHandlerOptions) => {
+  return http.post('*/api/v1/admin/text/reextract', async (info) => {
+  
+    return new HttpResponse(JSON.stringify(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getReextractTextResponseMock()),
+      { status: 202,
         headers: { 'Content-Type': 'application/json' }
       })
   }, options)
@@ -521,6 +536,7 @@ export const getAdminMock = () => [
   getListMaintenanceRunsMockHandler(),
   getRunMaintenanceMockHandler(),
   getGetPipelineStatsMockHandler(),
+  getReextractTextMockHandler(),
   getListCaptureSourcesMockHandler(),
   getCreateCaptureSourceMockHandler(),
   getDeleteCaptureSourceMockHandler(),

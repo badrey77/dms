@@ -19,6 +19,7 @@ import { useTranslation } from 'react-i18next';
 import { PageHeader } from '../../app/PageHeader';
 import { ingestErrorMessage, problemMessage } from '../../lib/problems';
 import { useAccess } from '../auth/access';
+import { useReextractText } from '../documents/reextract';
 import { ForbiddenPage } from '../errors/ErrorPages';
 import { StageTimeline } from '../upload/StageTimeline';
 import { documentHref } from '../viewer/paths';
@@ -47,6 +48,7 @@ export function AdminPipelinePage() {
   const access = useAccess();
   const allowed = access.can('admin.pipeline');
   const qc = useQueryClient();
+  const reextract = useReextractText();
   const { toast } = useToast();
   const [status, setStatus] = useState<(typeof STATUSES)[number]>('failed');
   const [stage, setStage] = useState<string>(ALL);
@@ -193,7 +195,17 @@ export function AdminPipelinePage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader title={t('pipeline.title')} />
+      <PageHeader
+        title={t('pipeline.title')}
+        actions={
+          access.can('admin.pipeline') ? (
+            <Button onPress={() => reextract.mutate(undefined)} isPending={reextract.isPending}>
+              <Icon name="restore" />
+              {t('textReextract.all')}
+            </Button>
+          ) : undefined
+        }
+      />
       <p className="m-0 text-sm text-fg max-w-3xl">{t('pipeline.intro')}</p>
 
       {stats.isPending ? (

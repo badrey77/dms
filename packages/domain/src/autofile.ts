@@ -46,14 +46,8 @@ export function safeRegex(pattern: string, flags = 'iu'): RegExp | null {
   }
 }
 
-/** Arabic presentation forms (U+FB50-FDFF, U+FE70-FEFF, lam-alef ligatures included). */
-const PRESENTATION_FORMS_RE = /[\uFB50-\uFDFF\uFE70-\uFEFC]/g;
-
-/**
- * The search folding, plus presentation forms as base letters: text layers stored before the imaging service did
- * this keep them. Not part of `foldSearchText`, which the search index was built with.
- */
-export const fold = (s: string): string => foldSearchText(s.replace(PRESENTATION_FORMS_RE, (c) => c.normalize('NFKC').trim()));
+/** The search folding (tashkeel, alef forms, digits, presentation forms as base letters). */
+export const fold = foldSearchText;
 
 const round4 = (n: number): number => Math.round(n * 10000) / 10000;
 const clamp01 = (n: number): number => Math.min(1, Math.max(0, n));

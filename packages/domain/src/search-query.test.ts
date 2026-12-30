@@ -183,3 +183,24 @@ describe('Arabic folding (T8.02)', () => {
     expect(remapHighlight(original, 'unrelated', '<b>', '</b>')).toBeNull();
   });
 });
+
+describe('Arabic presentation forms (text layers of older PDFs)', () => {
+  const NASS = '\uFE8D\uFEDF\uFEE8\uFEBA'; // النص
+  const SALAM = '\uFEB3\uFEFC\uFEE1'; // سلام, with the lam-alef ligature
+
+  it('folds them to base letters and leaves Latin ligatures alone', () => {
+    expect(foldSearchText(NASS)).toBe('النص');
+    expect(foldSearchText(SALAM)).toBe('سلام');
+    expect(foldSearchText('\uFEF5')).toBe('لا');
+    expect(foldSearchText('ﬁn x² ①')).toBe('ﬁn x² ①');
+  });
+
+  it('puts highlights around the original characters', () => {
+    expect(remapHighlight(`هذا ${NASS} هنا`, 'هذا <b>النص</b> هنا', '<b>', '</b>')).toBe(`هذا <b>${NASS}</b> هنا`);
+    expect(remapHighlight(`${SALAM} عليكم`, '<b>سلام</b> عليكم', '<b>', '</b>')).toBe(`<b>${SALAM}</b> عليكم`);
+  });
+
+  it('keeps a ligature once when a mark ends inside it', () => {
+    expect(remapHighlight('\uFEFB ب', '<b>ل</b>ا ب', '<b>', '</b>')).toBe('<b>\uFEFB</b> ب');
+  });
+});
