@@ -132,6 +132,11 @@ Describe 'Dry-run plan and boot script' {
     It 'names tasks and rules per distro' {
         Assert-Match (Get-TaskName 'devms') 'devms'; Assert-Match (Get-FirewallRuleName 'x1') 'x1'
     }
+    It 'records the trusted CA per distro under ProgramData (uninstall removes exactly that certificate)' {
+        $r = Get-TrustedCaRecord 'devms-a'
+        Assert-True ($r.StartsWith((Join-Path $env:ProgramData 'devms'))) $r
+        Assert-True ($r.EndsWith('devms-a-trusted-ca.txt')) $r
+    }
 }
 
 Describe 'devms.ps1 dry run (separate process, nothing changes)' {
@@ -154,5 +159,235 @@ Describe 'devms.ps1 dry run (separate process, nothing changes)' {
         Remove-Item -Recurse -Force $tmp
         Assert-Equal $code 2
         Assert-Match $out 'DEVMS_ADMIN_EMAIL is required'
+    }
+}
+
+Describe 'LAN mode and offline install' {
+    function New-LanConf([string[]] $Extra = @()) {
+        (Read-DevmsConf (@('DEVMS_DOMAIN=dms.internal', 'DEVMS_ADMIN_EMAIL=a@b.co', 'DEVMS_COMPANY=X', 'DEVMS_COMPANY_SLUG=xx') + $Extra)).Values
+    }
+    It 'accepts a private name in LAN mode and defaults the new keys' {
+        $c = New-LanConf @('DEVMS_NETWORK=lan')
+        Assert-Equal @(Test-DevmsConf $c).Count 0
+        Assert-Equal $c['DEVMS_LAN_DNS'] 'hosts'
+        Assert-Equal (Get-EffectiveNetwork $c $false) 'lan'
+    }
+    It 'default network is internet, offline implies lan unless set' {
+        $c = New-LanConf
+        Assert-Equal (Get-EffectiveNetwork $c $false) 'internet'
+        Assert-Equal (Get-EffectiveNetwork $c $true) 'lan'
+        $c['DEVMS_NETWORK'] = 'internet'
+        Assert-Equal (Get-EffectiveNetwork $c $true) 'internet'
+    }
+    It 'rejects .local and DEVMS_DOMAIN=test in LAN mode, warns on public suffixes' {
+        $m = (Test-DevmsConf (New-LanConf @('DEVMS_NETWORK=lan', 'DEVMS_DOMAIN=dms.local'))) -join ' | '
+        Assert-Match $m 'mDNS'
+        $m = (Test-DevmsConf (New-LanConf @('DEVMS_DOMAIN=test')) $true) -join ' | '
+        Assert-Match $m 'needs public DNS'
+        $c = New-LanConf @('DEVMS_NETWORK=lan', 'DEVMS_DOMAIN=dms.example.com')
+        Assert-Equal @(Test-DevmsConf $c).Count 0
+        Assert-Match ((Get-DevmsConfWarnings $c) -join ' ') 'public suffix'
+        Assert-Equal @(Get-DevmsConfWarnings (New-LanConf @('DEVMS_NETWORK=lan'))).Count 0
+    }
+    It 'validates the new keys' {
+        $m = (Test-DevmsConf (New-LanConf @('DEVMS_NETWORK=mesh', 'DEVMS_LAN_DNS=bind', 'DEVMS_LAN_IP=300.1.1.1'))) -join ' | '
+        Assert-Match $m "DEVMS_NETWORK='mesh'"; Assert-Match $m "DEVMS_LAN_DNS='bind'"; Assert-Match $m "DEVMS_LAN_IP='300.1.1.1'"
+    }
+    It 'full offline plan: bundled rootfs, --offline, no download, hosts and CA only with the switches' {
+        $c = New-LanConf
+        $p = (Get-DevmsPlan $c 'devms' $false 'nat' $false $false $false $true $false $false) -join "`n"
+        Assert-Match $p 'offline bundle'; Assert-Match $p '--offline'; Assert-Match $p 'no network'
+        Assert-True ($p -notlike '*Download the official*') 'an offline plan must not download anything'
+        Assert-True ($p -notlike '*wsl --update*'); Assert-True ($p -notlike '*wsl --shutdown*')
+        Assert-True ($p -notlike '*hosts file*') 'hosts file untouched without -AddHostsEntries'
+        Assert-True ($p -notlike '*Trusted Root*') 'CA store untouched without -TrustCA'
+        $p = (Get-DevmsPlan $c 'devms' $false 'nat' $false $false $false $true $true $true) -join "`n"
+        Assert-Match $p 'hosts file'; Assert-Match $p 'Trusted Root'
+    }
+    It 'online plan is unchanged and still downloads the rootfs' {
+        $c = (Read-DevmsConf @('DEVMS_DOMAIN=dms.example.com', 'DEVMS_ADMIN_EMAIL=a@b.co', 'DEVMS_COMPANY=X', 'DEVMS_COMPANY_SLUG=xx')).Values
+        Assert-Match ((Get-DevmsPlan $c 'devms' $false 'nat' $false $false) -join "`n") 'Download the official Ubuntu'
+    }
+    It 'hosts block is replaced, not duplicated, and removable' {
+        $orig = "127.0.0.1 localhost`r`n"
+        $a = Set-HostsBlock $orig @('192.168.1.20 acme.dms.internal') 'devms'
+        $b = Set-HostsBlock $a @('192.168.1.21 acme.dms.internal') 'devms'
+        Assert-Equal ([regex]::Matches($b, 'BEGIN devMS').Count) 1
+        Assert-Match $b '192.168.1.21'; Assert-True ($b -notlike '*192.168.1.20*')
+        Assert-Match $b '127.0.0.1 localhost'
+        Assert-Equal (Remove-HostsBlock $b 'devms') $orig
+        Assert-Match (Set-HostsBlock $b @('10.0.0.1 x') 'other') 'BEGIN devMS (other)'
+    }
+    It 'reads the data lines of hosts.txt' {
+        $l = Get-HostsDataLines @('# comment', '', '192.168.1.20 acme.dms.internal auth.dms.internal platform.dms.internal s3.dms.internal')
+        Assert-Equal @($l).Count 1
+    }
+    It 'checks the bundle folder and the manifest' {
+        $d = Join-Path ([IO.Path]::GetTempPath()) ('devms-bundle-' + [guid]::NewGuid().ToString('N'))
+        New-Item -ItemType Directory -Path "$d\images", "$d\windows" | Out-Null
+        try {
+            Assert-Equal @(Get-OfflineBundleProblems $d 'AMD64').Count 3
+            Set-Content "$d\MANIFEST.txt" @('devms-offline-bundle: 1', 'devms-version: 1.2.3', 'arch: amd64')
+            Set-Content "$d\images\devms-images.tar" 'x'
+            Set-Content "$d\windows\ubuntu-24.04.5-wsl-amd64.wsl" 'x'
+            Assert-Match ((Get-OfflineBundleProblems $d 'AMD64') -join ' ') '.sha256'
+            Set-Content "$d\windows\ubuntu-24.04.5-wsl-amd64.wsl.sha256" 'abc  x'
+            Assert-Equal @(Get-OfflineBundleProblems $d 'AMD64').Count 0
+            Assert-Match ((Get-OfflineBundleProblems $d 'ARM64') -join ' ') 'arm64'
+            Assert-Equal (Get-ManifestValue (Get-Content "$d\MANIFEST.txt") 'devms-version') '1.2.3'
+        } finally { Remove-Item -Recurse -Force $d }
+    }
+    It 'refuses DEVMS_LAN_DNS=dnsmasq on Windows and never runs a DNS lookup in LAN mode (separate process dry run)' {
+        $tmp = Join-Path ([IO.Path]::GetTempPath()) ('devms-pester-' + [guid]::NewGuid().ToString('N'))
+        New-Item -ItemType Directory -Path "$tmp\images", "$tmp\windows" | Out-Null
+        Set-Content "$tmp\MANIFEST.txt" @('devms-offline-bundle: 1', 'devms-version: 1.2.3', 'arch: amd64')
+        Set-Content "$tmp\images\devms-images.tar" 'x'
+        Set-Content "$tmp\windows\ubuntu-24.04.5-wsl-amd64.wsl" 'x'
+        Set-Content "$tmp\windows\ubuntu-24.04.5-wsl-amd64.wsl.sha256" 'abc  x'
+        $ps1 = Join-Path $here '..\devms.ps1'
+        try {
+            Set-Content "$tmp\a.conf" @('DEVMS_DOMAIN=dms.internal', 'DEVMS_ADMIN_EMAIL=a@b.co', 'DEVMS_COMPANY=Acme', 'DEVMS_COMPANY_SLUG=acme', 'DEVMS_LAN_DNS=dnsmasq')
+            $out = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $ps1 install -Config "$tmp\a.conf" -Offline $tmp -DryRun -SkipChecks 2>&1 | Out-String
+            Assert-Equal $LASTEXITCODE 2; Assert-Match $out 'not supported on Windows'
+            Set-Content "$tmp\b.conf" @('DEVMS_DOMAIN=dms.internal', 'DEVMS_ADMIN_EMAIL=a@b.co', 'DEVMS_COMPANY=Acme', 'DEVMS_COMPANY_SLUG=acme')
+            $out = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $ps1 install -Config "$tmp\b.conf" -Offline $tmp -DryRun -SkipChecks 2>&1 | Out-String
+            Assert-Equal $LASTEXITCODE 0
+            Assert-Match $out 'offline bundle'; Assert-Match $out 'no network access will be used'; Assert-Match $out 'dry run finished'
+            Assert-True ($out -notlike '*DNS:*') 'no DNS/public-address check in LAN mode'
+            Assert-True ($out -notlike '*downloading*')
+        } finally { Remove-Item -Recurse -Force $tmp }
+    }
+}
+
+Describe 'WSL package' {
+    It 'tells modern, built-in and missing apart, whatever the display language' {
+        $m = Get-WslPackageState $true 0 "Version WSL : 2.1.5.0`nVersion du noyau : 5.15.146.1-2"
+        Assert-Equal $m.State 'modern'; Assert-Equal $m.Version '2.1.5.0'
+        Assert-Equal (Get-WslPackageState $true -1 'Invalid command line option: --version').State 'inbox'
+        Assert-Equal (Get-WslPackageState $true 1 '').State 'inbox'
+        Assert-Equal (Get-WslPackageState $false 1 '').State 'missing'
+    }
+    It 'strips the NUL characters of UTF-16 output' {
+        Assert-Equal (ConvertFrom-WslOutput @("E`0r`0r`0o`0r`0", "`0", 'x')) "Error`nx"
+    }
+    It 'picks the newest WSL installer of the architecture and reads msiexec codes' {
+        $n = @('wsl.2.9.1.0.x64.msi', 'wsl.2.10.0.0.x64.msi', 'wsl.3.0.5.0.arm64.msi', 'other.msi')
+        Assert-Equal (Select-BundleWslMsi $n 'AMD64') 'wsl.2.10.0.0.x64.msi'
+        Assert-Equal (Select-BundleWslMsi $n 'ARM64') 'wsl.3.0.5.0.arm64.msi'
+        Assert-Equal (Select-BundleWslMsi @() 'AMD64') ''
+        Assert-Equal (Get-MsiExitResult 0) 'ok'; Assert-Equal (Get-MsiExitResult 3010) 'reboot'; Assert-Equal (Get-MsiExitResult 1641) 'reboot'; Assert-Equal (Get-MsiExitResult 1603) 'failed'
+    }
+    It 'asks the offline bundle for the WSL installer only when WSL is missing' {
+        $d = Join-Path ([IO.Path]::GetTempPath()) ('devms-msi-' + [guid]::NewGuid().ToString('N'))
+        New-Item -ItemType Directory -Path "$d\images", "$d\windows" | Out-Null
+        try {
+            Set-Content "$d\MANIFEST.txt" 'devms-offline-bundle: 1'
+            Set-Content "$d\images\devms-images.tar" 'x'
+            Assert-Equal @(Get-OfflineBundleProblems $d 'AMD64' $false).Count 0
+            Assert-Match ((Get-OfflineBundleProblems $d 'AMD64' $false $true) -join ' ') 'wsl.<version>.x64.msi'
+            Set-Content "$d\windows\wsl.3.0.5.0.x64.msi" 'x'
+            Assert-Match ((Get-OfflineBundleProblems $d 'AMD64' $false $true) -join ' ') 'wsl.3.0.5.0.x64.msi.sha256'
+            Set-Content "$d\windows\wsl.3.0.5.0.x64.msi.sha256" 'abc  x'
+            Assert-Equal @(Get-OfflineBundleProblems $d 'AMD64' $false $true).Count 0
+        } finally { Remove-Item -Recurse -Force $d }
+    }
+}
+
+Describe 'Virtualization doctor' {
+    function New-Report([hashtable] $Change = @{}) {
+        $r = @{ FirmwareEnabled = $false; HypervisorPresent = $true; LaunchType = 'auto'; VmcomputeExists = $true; VmcomputeStatus = 'Running'
+            VmcomputeStartType = 'Manual'; Model = 'OptiPlex 7090'; Manufacturer = 'Dell Inc.'; WslFeature = 'enabled'; VmpFeature = 'enabled' }
+        foreach ($k in $Change.Keys) { $r[$k] = $Change[$k] }
+        return [pscustomobject]$r
+    }
+    function Get-Text($v) { return (($v.Lines | ForEach-Object { $_.Text }) -join ' | ') }
+
+    It 'reads hypervisorlaunchtype from localized bcdedit output' {
+        Assert-Equal (Get-BcdLaunchType @('Chargeur de demarrage Windows', 'identificateur          {current}', 'hypervisorlaunchtype    Auto')) 'auto'
+        Assert-Equal (Get-BcdLaunchType @('hypervisorlaunchtype    Off')) 'off'
+        Assert-Equal (Get-BcdLaunchType @('device  partition=C:')) 'unset'
+        Assert-Equal (Get-BcdLaunchType @('Acces refuse.') 1) 'unknown'
+    }
+    It 'is ok on a healthy machine (the firmware flag reads False while the hypervisor runs)' {
+        Assert-Equal (Get-VirtualizationVerdict (New-Report)).Verdict 'ok'
+        Assert-Equal (Get-VirtualizationVerdict (New-Report @{ VmcomputeStatus = 'Stopped' })).Verdict 'ok'
+        Assert-Equal (Get-VirtualizationVerdict (New-Report @{ LaunchType = 'unknown' })).Verdict 'ok'
+    }
+    It 'blocks when the firmware has virtualization off' {
+        $v = Get-VirtualizationVerdict (New-Report @{ HypervisorPresent = $false })
+        Assert-Equal $v.Verdict 'blocking'; Assert-Match (Get-Text $v) 'BIOS'
+    }
+    It 'sees firmware enabled but hypervisor not started' {
+        $off = Get-VirtualizationVerdict (New-Report @{ HypervisorPresent = $false; FirmwareEnabled = $true; LaunchType = 'off' })
+        Assert-Equal $off.Verdict 'fixable'; Assert-Equal ($off.Fixes -join ',') 'bcdedit'
+        $auto = Get-VirtualizationVerdict (New-Report @{ HypervisorPresent = $false; FirmwareEnabled = $true; VmcomputeStatus = 'Stopped' })
+        Assert-Equal $auto.Verdict 'needs-reboot'
+    }
+    It 'marks disabled features and a disabled vmcompute as fixable, pending ones as needing a reboot' {
+        $v = Get-VirtualizationVerdict (New-Report @{ HypervisorPresent = $false; FirmwareEnabled = $true; WslFeature = 'disabled'; VmpFeature = 'disabled'; VmcomputeExists = $false; VmcomputeStatus = ''; LaunchType = 'unset' })
+        Assert-Equal $v.Verdict 'fixable'; Assert-Equal ($v.Fixes -join ',') 'enable-features'
+        Assert-Equal ((Get-VirtualizationVerdict (New-Report @{ VmcomputeStartType = 'Disabled'; VmcomputeStatus = 'Stopped' })).Fixes -join ',') 'vmcompute'
+        Assert-Equal (Get-VirtualizationVerdict (New-Report @{ VmpFeature = 'pending' })).Verdict 'needs-reboot'
+    }
+    It 'advises nested virtualization in a virtual machine' {
+        $hv = @{ Model = 'Virtual Machine'; Manufacturer = 'Microsoft Corporation' }
+        Assert-Equal (Get-VirtualMachineKind $hv.Model $hv.Manufacturer) 'Hyper-V'
+        Assert-Equal (Get-VirtualMachineKind 'Surface Laptop' 'Microsoft Corporation') ''
+        Assert-Equal (Get-VirtualMachineKind 'VMware7,1' 'VMware, Inc.') 'VMware'
+        Assert-Equal (Get-VirtualMachineKind 'VirtualBox' 'innotek GmbH') 'VirtualBox'
+        Assert-Equal (Get-VirtualMachineKind 'Standard PC (i440FX + PIIX, 1996)' 'QEMU') 'KVM'
+        $v = Get-VirtualizationVerdict (New-Report ($hv + @{ VmcomputeStatus = 'Stopped' }))
+        Assert-Equal $v.Verdict 'ok'; Assert-Match (Get-Text $v) 'ExposeVirtualizationExtensions'
+        $b = Get-VirtualizationVerdict (New-Report @{ HypervisorPresent = $false; Model = 'Standard PC (Q35 + ICH9, 2009)'; Manufacturer = 'QEMU' })
+        Assert-Equal $b.Verdict 'blocking'; Assert-Match (Get-Text $b) 'host'
+    }
+}
+
+Describe 'OCR models' {
+    It 'validates DEVMS_OCR_MODELS, plans it and asks the bundle only for best' {
+        $r = Read-DevmsConf @('DEVMS_DOMAIN=dms.example.com', 'DEVMS_ADMIN_EMAIL=a@b.co', 'DEVMS_COMPANY=X', 'DEVMS_COMPANY_SLUG=xx')
+        Assert-Equal $r.Values['DEVMS_OCR_MODELS'] 'fast'
+        Assert-Match ((Get-DevmsPlan $r.Values 'devms' $false 'nat' $false $false) -join ' ') 'OCR models: fast'
+        $r.Values['DEVMS_OCR_MODELS'] = 'best'
+        Assert-Equal @(Test-DevmsConf $r.Values).Count 0
+        Assert-Match ((Get-DevmsPlan $r.Values 'devms' $false 'nat' $false $false) -join ' ') 'tessdata_best downloaded'
+        $r.Values['DEVMS_OCR_MODELS'] = 'good'
+        Assert-Match ((Test-DevmsConf $r.Values) -join ' ') 'must be fast or best'
+        $none = Join-Path ([IO.Path]::GetTempPath()) ('devms-none-' + [guid]::NewGuid().ToString('N'))
+        Assert-Equal (@(Get-OfflineBundleProblems $none 'AMD64' $false $false $true).Count - @(Get-OfflineBundleProblems $none 'AMD64' $false).Count) 6
+    }
+}
+
+Describe 'WSL errors' {
+    It 'maps known codes to a remedy' {
+        Assert-Match ((Get-WslErrorAdvice 'Error code: Wsl/Service/RegisterDistro/CreateVm/HCS/HCS_E_SERVICE_NOT_AVAILABLE') -join ' ') 'doctor'
+        Assert-Match ((Get-WslErrorAdvice 'Error: 0x80370102') -join ' ') 'BIOS'
+        Assert-Match ((Get-WslErrorAdvice 'HCS_E_HYPERV_NOT_INSTALLED') -join ' ') 'Virtual Machine Platform'
+        Assert-Match ((Get-WslErrorAdvice '0x80370114') -join ' ') 'restart'
+        Assert-Match ((Get-WslErrorAdvice 'WSL_E_VM_MODE_INVALID_STATE') -join ' ') 'restart'
+        Assert-Match ((Get-WslErrorAdvice '0x8004032d') -join ' ') 'Subsystem for Linux'
+        Assert-Match ((Get-WslErrorAdvice '0x80070422') -join ' ') 'disabled'
+        Assert-Match ((Get-WslErrorAdvice 'Wsl/Service/RegisterDistro/ERROR_ALREADY_EXISTS') -join ' ') 'nothing existing was removed'
+        Assert-Match ((Get-WslErrorAdvice 'Wsl/Service/RegisterDistro/E_FAIL') -join ' ') 'WSL service'
+        Assert-Equal @(Get-WslErrorAdvice 'something else').Count 0
+    }
+}
+
+Describe 'Resume after reboot' {
+    It 'rebuilds the command line with absolute paths and the -Resumed marker' {
+        $bound = @{ Command = 'install'; Config = '.\devms.conf'; Yes = [switch]$true; DryRun = [switch]$false; DistroName = 'devms2'; Reboot = [switch]$true }
+        $a = @(Get-ResumeArguments 'C:\dev ms\devms.ps1' 'install' $bound @{ Config = 'C:\dev ms\devms.conf'; Offline = 'D:\bundle\' })
+        $line = $a -join ' '
+        Assert-Equal $line '-NoProfile -ExecutionPolicy Bypass -File "C:\dev ms\devms.ps1" install -Config "C:\dev ms\devms.conf" -DistroName devms2 -Offline D:\bundle\ -Yes -Resumed'
+    }
+    It 'quotes a trailing backslash safely and refuses quotes' {
+        Assert-Equal (ConvertTo-CommandLineArgument 'D:\my files\') '"D:\my files\\"'
+        $threw = $false; try { ConvertTo-CommandLineArgument 'a"b' | Out-Null } catch { $threw = $true }
+        Assert-True $threw
+    }
+    It 'names the task and the desktop file after the distro' {
+        Assert-Equal (Get-ResumeTaskName 'devms') 'devMS (devms) resume'
+        Assert-Equal (Get-AccessFileName 'devms') 'devMS access.txt'
+        Assert-Equal (Get-AccessFileName 'qa') 'devMS access (qa).txt'
     }
 }

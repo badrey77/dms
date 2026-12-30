@@ -13,12 +13,13 @@ DEVMS_COMPANY="Example Company"
 DEVMS_COMPANY_SLUG=example
 
 # ---- optional (defaults shown) ----------------------------------------------------------------------------------
-#DEVMS_VERSION=latest                    # release tag, e.g. 1.2.0
+#DEVMS_VERSION=latest                    # release tag, e.g. 2.2.0
 #DEVMS_DATA_DIR=/opt/devms/data          # database, documents, backups (put it on the big disk)
 #DEVMS_LANG=en                           # default language of the company: en | fr | ar
 #DEVMS_SMTP_URL=                         # empty = e-mail off. smtp://user:pass@host:587 (STARTTLS) or smtps://user:pass@host:465
 #                                        # optional ?from=dms@example.com ; percent-encode special characters in the password
 #DEVMS_OCR_ARABIC=on                     # on | off (off: English OCR only)
+#DEVMS_OCR_MODELS=fast                   # fast | best (tessdata_best: more accurate, mostly for Arabic; OCR slower, ~55 MB)
 #DEVMS_BACKUP=on                         # nightly backup at ~02:30, keeps the last 7
 #DEVMS_CLAMAV=auto                       # on | off | auto (on when the server has 16 GB RAM or more)
 #DEVMS_IMAP=off                          # on | off (mailbox capture sources; reserved, no extra container)
@@ -27,3 +28,9 @@ DEVMS_COMPANY_SLUG=example
 #DEVMS_REGISTRY=ghcr.io/badrey77         # where the dms-* images are pulled from
 #DEVMS_REGISTRY_TOKEN=                   # access token when the registry is private
 #DEVMS_TEST_IP=                          # test mode only: IP to put in the nip.io names (default: this server's address)
+
+# ---- LAN / fully offline (no internet, no public DNS): see README "Offline install" and "LAN mode" ------------------
+#DEVMS_NETWORK=internet                  # internet | lan. lan = a private DEVMS_DOMAIN (dms.internal, never .local), the script's own CA,
+#                                        # no Let's Encrypt. An offline install (install --offline BUNDLE) implies lan unless set.
+#DEVMS_LAN_DNS=hosts                     # lan: hosts (print hosts-file lines for the clients) | dnsmasq (a small DNS container on port 53)
+#DEVMS_LAN_IP=                           # lan: this server's address for the clients (default: its primary private IPv4)
