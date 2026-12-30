@@ -42,7 +42,7 @@ BEGIN
      AND (NOT EXISTS (SELECT 1 FROM document WHERE id = p_document AND status = 'disposition_pending' AND deleted_at IS NULL)
           OR NOT EXISTS (SELECT 1 FROM disposition_item i JOIN disposition_batch b ON b.id = i.batch_id AND b.tenant_id = i.tenant_id
                           WHERE i.document_id = p_document AND i.open AND i.status = 'pending' AND b.status = 'executing')) THEN
-    RAISE EXCEPTION 'document % is neither in the trash nor part of an executing disposition batch', p_document USING ERRCODE = 'insufficient_privilege';
+    RAISE EXCEPTION 'document % is not part of an executing disposition batch and is not a trashed document', p_document USING ERRCODE = 'insufficient_privilege';
   END IF;
 
   SELECT coalesce(array_agg(id), '{}') INTO v_jobs FROM ingest_job WHERE document_id = p_document OR target_document_id = p_document;

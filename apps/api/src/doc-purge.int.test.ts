@@ -259,14 +259,14 @@ describe('POST /documents/{id}/purge', () => {
     // A record cannot be trashed through the API; force the state to prove the purge checks it itself.
     await q((trx) => sql`update document set is_record = true where id = ${held}::uuid`.execute(trx));
     expect((await purge(held, 'held.pdf').expect(409)).body.code).toBe('RECORD_FROZEN');
-    await expect(q((trx) => sql`select purge_document_content(${held}::uuid)`.execute(trx))).rejects.toThrow(/neither in the trash/);
+    await expect(q((trx) => sql`select purge_document_content(${held}::uuid)`.execute(trx))).rejects.toThrow(/is not a trashed document/);
     await q((trx) => sql`update document set is_record = false where id = ${held}::uuid`.execute(trx));
     await purge(held, 'held.pdf').expect(204);
   });
 
   it('the database function refuses a document that is not in the trash', async () => {
     const id = await file('live.pdf');
-    await expect(q((trx) => sql`select purge_document_content(${id}::uuid)`.execute(trx))).rejects.toThrow(/neither in the trash/);
+    await expect(q((trx) => sql`select purge_document_content(${id}::uuid)`.execute(trx))).rejects.toThrow(/is not a trashed document/);
   });
 });
 
