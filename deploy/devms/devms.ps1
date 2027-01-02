@@ -72,7 +72,7 @@ param(
 
 Set-StrictMode -Version 2
 $ErrorActionPreference = 'Stop'
-$script:DevmsPsVersion = '2.2.1'
+$script:DevmsPsVersion = '2.2.2'
 $script:BoundParams = $PSBoundParameters
 $script:ReservedSlugs = @('www', 'api', 'app', 'auth', 'platform', 'admin', 'console', 'static', 'mail', 'status', 's3')
 $script:ConfKeys = @('DEVMS_DOMAIN', 'DEVMS_ADMIN_EMAIL', 'DEVMS_COMPANY', 'DEVMS_COMPANY_SLUG', 'DEVMS_VERSION', 'DEVMS_DATA_DIR',
@@ -1377,6 +1377,31 @@ function Invoke-Uninstall {
     Write-Ok 'done'
 }
 
+# Takes --offline <path> / --offline=<path> out of the words passed to the distro: @{ Parts = the rest; Offline = path or '' }.
+function Split-OfflineArgs([string[]] $Parts) {
+    $out = @(); $off = ''
+    for ($i = 0; $i -lt $Parts.Count; $i++) {
+        $w = $Parts[$i]
+        if ($w -match '^--offline=(.+)$') { $off = $Matches[1]; continue }
+        if ($w -eq '--offline') {
+            if ($i + 1 -lt $Parts.Count -and $Parts[$i + 1] -notlike '-*') { $off = $Parts[$i + 1]; $i++ } else { $off = 'auto' }
+            continue
+        }
+        $out += $w
+    }
+    return @{ Parts = $out; Offline = $off }
+}
+
+# A folder given as the bundle: itself when it holds MANIFEST.txt, else its only subfolder that does (C:\devms holding
+# devms-offline-X). A .tar is returned as is (devms.sh extracts what it needs).
+function Resolve-BundleRoot([string] $Path) {
+    if (-not (Test-Path $Path -PathType Container)) { return $Path }
+    if (Test-Path (Join-Path $Path 'MANIFEST.txt')) { return $Path }
+    $inner = @(Get-ChildItem $Path -Directory -ErrorAction SilentlyContinue | Where-Object { Test-Path (Join-Path $_.FullName 'MANIFEST.txt') })
+    if ($inner.Count -eq 1) { return $inner[0].FullName }
+    return $Path
+}
+
 # Commands that run inside the distro as they are.
 function Invoke-Passthrough([string] $Cmd, [switch] $NoExit) {
     if ((Get-WslDistros) -notcontains $script:Distro) { throw "distro '$($script:Distro)' not found: run '.\devms.ps1 install' first" }
@@ -1384,11 +1409,19 @@ function Invoke-Passthrough([string] $Cmd, [switch] $NoExit) {
     if ($Yes) { $parts += '--yes' }
     if ($NoBackup) { $parts += '--no-backup' }
     if ($DryRun) { $parts += '--dry-run' }
-    if ($Cmd -in 'upgrade', 'ocr-models' -and $Offline) {
-        # upgrade / ocr-models -Offline <bundle>: the bundle must be a folder (extract a .tar first with tar.exe)
-        if (-not (Test-Path $Offline -PathType Container)) { throw "-Offline for $Cmd must be an extracted bundle folder: $Offline" }
+    # The bundle of upgrade / ocr-models: -Offline <bundle> or the Linux spelling --offline <bundle> / --offline=<bundle>.
+    # Its Windows path is turned into the distro's path (/mnt/c/...), which is what devms.sh can open.
+    $split = Split-OfflineArgs $parts
+    $parts = $split.Parts
+    $bundle = $Offline
+    if (-not $bundle -and $split.Offline) { $bundle = $split.Offline }
+    if ($bundle -and $Cmd -notin 'upgrade', 'ocr-models') { throw "-Offline is not an option of $Cmd" }
+    if ($bundle -eq 'auto') { throw "--offline needs the bundle folder for ${Cmd}, e.g. --offline C:\devms\devms-offline-$($script:DevmsPsVersion)" }
+    if ($bundle) {
+        if (-not (Test-Path $bundle)) { throw "offline bundle not found on this PC: $bundle (give the extracted bundle folder, e.g. C:\devms\devms-offline-$($script:DevmsPsVersion), or its .tar)" }
+        $path = Resolve-BundleRoot (Resolve-Path $bundle).Path
         $parts += '--offline'
-        $parts += (& wsl.exe -d $script:Distro -u root --exec wslpath -a (Resolve-Path $Offline).Path)
+        $parts += (& wsl.exe -d $script:Distro -u root --exec wslpath -a $path)
     }
     if ($Cmd -eq 'restore' -and $Rest.Count -gt 0 -and (Test-Path $Rest[0])) {
         $parts[1] = (& wsl.exe -d $script:Distro -u root --exec wslpath -a (Resolve-Path $Rest[0]).Path)
@@ -1456,7 +1489,14 @@ function Convert-NativeArgs([string] $Cmd, [string[]] $Tokens) {
 
 function Main {
     $script:Distro = $DistroName
-    $native = Convert-NativeArgs $Command $Rest
+    $words = $Rest
+    if ($script:NativeCommands -contains $Command.ToLower()) {
+        # install --offline <bundle> (the Linux spelling of -Offline)
+        $split = Split-OfflineArgs @($Rest)
+        $words = $split.Parts
+        if ($split.Offline -and -not $Offline) { Set-Variable -Scope Script -Name Offline -Value $split.Offline }
+    }
+    $native = Convert-NativeArgs $Command $words
     if ($native.Unknown.Count) { Write-Fail "unknown option(s) for ${Command}: $($native.Unknown -join ' ') (PowerShell switches: -Purge -Yes -DryRun ...; see help)"; exit 2 }
     foreach ($sw in $native.Switches) { Set-Variable -Scope Script -Name $sw -Value ([switch]$true) }
     $script:IsDry = [bool]$DryRun

@@ -408,3 +408,26 @@ Describe 'Linux spellings of the switches' {
         Assert-Equal $r.Switches.Count 0; Assert-Equal $r.Unknown.Count 0
     }
 }
+
+Describe 'Offline bundle of passthrough commands' {
+    It 'takes --offline PATH and --offline=PATH out of the words' {
+        $r = Split-OfflineArgs @('ocr-models', 'best', '--offline', 'C:\devms\b')
+        Assert-Equal ($r.Parts -join ' ') 'ocr-models best'; Assert-Equal $r.Offline 'C:\devms\b'
+        $r = Split-OfflineArgs @('upgrade', '--offline=D:\x y\b.tar', '--yes')
+        Assert-Equal ($r.Parts -join ' ') 'upgrade --yes'; Assert-Equal $r.Offline 'D:\x y\b.tar'
+        $r = Split-OfflineArgs @('install', '--offline', '-Yes')
+        Assert-Equal $r.Offline 'auto'; Assert-Equal ($r.Parts -join ' ') 'install -Yes'
+        $r = Split-OfflineArgs @('ocr-models', 'fast')
+        Assert-Equal $r.Offline ''; Assert-Equal $r.Parts.Count 2
+    }
+    It 'finds the bundle root inside the folder it was extracted to' {
+        $base = Join-Path ([IO.Path]::GetTempPath()) ('devms-t-' + [guid]::NewGuid().ToString('N').Substring(0, 6))
+        $root = Join-Path $base 'devms-offline-9.9.9'
+        New-Item -ItemType Directory -Force -Path $root | Out-Null
+        Set-Content -Path (Join-Path $root 'MANIFEST.txt') -Value 'x'
+        try {
+            Assert-Equal (Resolve-BundleRoot $base) $root
+            Assert-Equal (Resolve-BundleRoot $root) $root
+        } finally { Remove-Item -Recurse -Force $base }
+    }
+}

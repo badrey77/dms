@@ -79,7 +79,7 @@ Seul le conteneur d'imagerie est recréé ; la commande vérifie ensuite que les
 (`devms status` et `devms info` l'affichent aussi). En cas d'échec, l'ancien jeu est rétabli. Reportez la valeur dans votre
 `devms.conf`, relu à la prochaine installation. Les documents déjà traités gardent leur texte : Admin > Pipeline > **Extraire de nouveau tout le texte** (ou
 « Extraire de nouveau le texte » dans le menu Autres actions d'un document) refait l'OCR avec les nouveaux modèles. Hors ligne, les fichiers viennent du bundle (`devms ocr-models best --offline <bundle>`, sous Windows
-`-Offline <dossier du bundle>`).
+`-Offline <dossier du bundle ou .tar>`, `--offline` fonctionne aussi).
 
 **Après une mise à jour vers la version 2.2.0** : connectez-vous en administrateur de l'espace et cliquez une fois sur
 Admin > Pipeline > **Extraire de nouveau tout le texte**. Le texte des documents déjà stockés est relu (l'ordre de lecture de l'arabe
