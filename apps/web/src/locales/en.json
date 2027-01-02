@@ -557,12 +557,21 @@
   "trash": {
     "title": "Trash",
     "intro": "Documents you deleted. Restore puts a document back in its folder.",
+    "introAll": "Every document deleted in this workspace. Restore puts a document back in its folder; Delete permanently removes it for good.",
     "loading": "Loading the trash",
+    "loadMore": "Load more",
     "emptyTitle": "The trash is empty",
     "emptyBody": "Documents you delete appear here until they are purged.",
+    "emptyBodyAll": "Documents deleted by anyone in this workspace appear here until they are purged.",
     "columnName": "Name",
     "columnLocation": "Original location",
     "columnDeleted": "Deleted",
+    "columnDeletedBy": "Deleted by",
+    "scope": {
+      "label": "Show",
+      "all": "Whole workspace",
+      "mine": "Deleted by me"
+    },
     "columnActions": "Actions",
     "restore": "Restore",
     "restoreItem": "Restore {{name}}",
@@ -575,7 +584,7 @@
       "CONFLICT": "Its original folder is in the trash or no longer exists. Restore the folder first."
     },
     "purge": "Delete permanently",
-    "purgeItem": "Delete {{name}} permanently",
+    "purgeItem": "Delete permanently: {{name}}",
     "purgeTitle": "Delete “{{name}}” permanently?",
     "purgeWarning": "This cannot be undone. The file, all its versions, its text and its metadata are destroyed.",
     "purgeRefused": "Records and documents under legal hold are refused and stay in the trash.",

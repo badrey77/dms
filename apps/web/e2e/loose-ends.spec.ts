@@ -36,7 +36,7 @@ async function trashAndOpenTrash(page: Page) {
 test('delete permanently: typed name, refusals, then the row goes', async ({ page }) => {
   await trashAndOpenTrash(page);
   const trash = page.getByRole('grid', { name: 'Trash' });
-  await trash.getByRole('button', { name: `Delete ${DOC} permanently` }).click();
+  await trash.getByRole('button', { name: `Delete permanently: ${DOC}` }).click();
   const dialog = page.getByRole('dialog', { name: `Delete “${DOC}” permanently?` });
   const confirm = dialog.getByRole('button', { name: 'Delete permanently' });
   await dialog.getByRole('textbox').fill('budget');
@@ -81,4 +81,17 @@ test('re-extract text of one document and of all documents', async ({ page }) =>
   await page.getByRole('button', { name: 'Re-extract all text' }).click();
   await expect(page.getByText('The text of all documents is being extracted again').first()).toBeVisible();
   await expectNoAxeViolations(page, 'pipeline page');
+});
+
+test('an administrator sees the whole workspace trash, with who deleted each document', async ({ page }) => {
+  await trashAndOpenTrash(page);
+  const trash = page.getByRole('grid', { name: 'Trash' });
+  const scope = page.getByRole('radiogroup', { name: 'Show' });
+  await expect(scope.getByRole('radio', { name: 'Whole workspace' })).toBeChecked();
+  await expect(trash.getByRole('columnheader', { name: 'Deleted by' })).toBeVisible();
+  await expect(trash.getByRole('row').filter({ hasText: DOC })).toContainText('Ada Admin');
+  await scope.getByRole('radio', { name: 'Deleted by me' }).click();
+  await expect(trash.getByRole('columnheader', { name: 'Deleted by' })).toHaveCount(0);
+  await expect(trash.getByRole('rowheader', { name: DOC })).toBeVisible();
+  await expectNoAxeViolations(page, 'trash scope');
 });
