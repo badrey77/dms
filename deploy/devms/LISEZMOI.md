@@ -130,7 +130,7 @@ version plus ancienne d'Ubuntu 24.04 ou de Debian 12 reçoit les bibliothèques 
 ## Commandes
 
 `install`, `status`, `logs [service]`, `start`, `stop`, `upgrade [version]`, `backup`, `restore <fichier>`,
-`platform on|off`, `ocr-models fast|best`, `info`, `user list|set-password|reset-admin`, `document purge|empty-trash`, `doctor` (Windows), `uninstall [--purge]`, `version`, `help`. Options : `--yes`, `--dry-run`, `--config`, `--images`.
+`platform on|off`, `ocr-models fast|best`, `info`, `user list|set-password|reset-admin`, `document purge|empty-trash`, `doctor` (Windows), `uninstall [--purge]`, `version`, `help`. Sous Windows, `uninstall -Purge` (ou `--purge` depuis la 2.2.1) supprime la distribution et toutes les données, même après un `uninstall` simple ; sous Linux, après un `uninstall` simple, lancez `sudo ./devms.sh uninstall --purge` depuis le dossier du bundle. Options : `--yes`, `--dry-run`, `--config`, `--images`.
 
 * **Sauvegarde** : `devms backup` (bases de données, documents, configuration **et secrets**) dans `<données>/backups`,
   automatique chaque nuit vers 02h30, les 7 dernières sont conservées. Gardez-en une copie hors du serveur.

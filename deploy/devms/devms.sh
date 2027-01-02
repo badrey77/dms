@@ -14,7 +14,7 @@
 
 set -Eeuo pipefail
 
-DEVMS_SCRIPT_VERSION="2.2.0"
+DEVMS_SCRIPT_VERSION="2.2.1"
 # Resolve the /usr/local/bin/devms symlink: later commands (upgrade) look for their files next to the real script.
 SRC_DIR="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
 HOME_DIR="${DEVMS_HOME:-/opt/devms}"
