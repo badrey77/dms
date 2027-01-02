@@ -18,6 +18,7 @@ import {
 import { memo, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { usePageText } from '../text';
+import { useRedaction } from '../redaction/RedactionContext';
 import { useAnnotationsApi, type AnnotationsApi } from './AnnotationsContext';
 import { DEFAULT_SIZE, annotationText, boxOf, isApplied, isPending, type Tool } from './model';
 
@@ -57,6 +58,9 @@ interface ShapeProps {
 
 function Shape({ a, api, width, height, interactive }: ShapeProps) {
   const { t } = useTranslation();
+  // On the original (VIEW_UNREDACTED), an applied mark is only outlined: the page under it must stay readable.
+  const redaction = useRedaction();
+  const onOriginal = !!redaction && redaction.canViewUnredacted && redaction.selected === 'original';
   const selected = api.selectedId === a.id;
   const b = boxOf(a);
   const x = b.x * width;
@@ -172,8 +176,11 @@ function Shape({ a, api, width, height, interactive }: ShapeProps) {
       );
       break;
     }
-    case 'redaction':
-      // A pending mark is a hatched, dashed outline: the text under it stays readable until the redactions are applied; an applied mark is read-only and solid.
+    case 'redaction': {
+      // A pending mark is a hatched, dashed outline: the text under it stays readable until the redactions are applied.
+      // An applied mark is read-only: solid on the redacted copy, a see-through outline labelled "Applied" on the original.
+      const applied = isApplied(a);
+      const solid = applied && !onOriginal;
       body = (
         <>
           <rect
@@ -181,12 +188,19 @@ function Shape({ a, api, width, height, interactive }: ShapeProps) {
             y={y}
             width={w}
             height={h}
-            fill={isApplied(a) ? '#111' : `url(#hatch-${a.page})`}
+            fill={solid ? '#111' : applied ? DANGER : `url(#hatch-${a.page})`}
+            fillOpacity={applied && !solid ? 0.08 : undefined}
             stroke={DANGER}
             strokeWidth={2}
-            strokeDasharray={isApplied(a) ? undefined : '6 3'}
+            strokeDasharray={applied ? undefined : '6 3'}
             data-testid="redaction-box"
+            data-solid={solid ? 'true' : undefined}
           />
+          {applied && !solid && (
+            <text x={x + 4} y={y - 4} fontSize={10} fontWeight={700} fill={DANGER} fontFamily="sans-serif">
+              {t('annotations.applied')}
+            </text>
+          )}
           {isPending(a) && (
             <text
               x={x + 4}
@@ -202,6 +216,7 @@ function Shape({ a, api, width, height, interactive }: ShapeProps) {
         </>
       );
       break;
+    }
   }
 
   return (

@@ -46,8 +46,12 @@ describe('redaction (T11.40)', () => {
     expect(screen.queryByTestId('redaction-progress')).toBeNull();
     await waitFor(() => expect(screen.getByTestId('pending-count')).toHaveTextContent('(0)'));
 
+    // The applied mark covers the redacted copy, but only outlines the original, so its text stays readable there.
+    await waitFor(() => expect(screen.getAllByTestId('redaction-box').some((b) => b.getAttribute('data-solid') === 'true')).toBe(true));
     await user.click(within(switcher).getByRole('radio', { name: 'Original' }));
     await waitFor(() => expect(within(screen.getByRole('radiogroup', { name: 'Copy shown' })).getByRole('radio', { name: 'Original' })).toBeChecked());
+    await waitFor(() => expect(screen.getAllByTestId('redaction-box').every((b) => b.getAttribute('data-solid') !== 'true')).toBe(true));
+    expect(screen.getAllByTestId('redaction-box')[0]).toHaveAttribute('fill-opacity', '0.08');
   }, 30_000);
 
   it('a caller without VIEW_UNREDACTED has no Original option and finds no match in the redacted text', async () => {
