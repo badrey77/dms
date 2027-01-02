@@ -303,6 +303,7 @@ database) and leaves room for OCR bursts. Disk grows with documents, plus 7 back
 
 | Symptom | Check |
 |---|---|
+| `offline bundle not found` with `ocr-models` or `upgrade` (Windows) | before 2.2.2 only `-Offline <folder>` worked; `--offline C:\...` reached the distro as a Windows path. From 2.2.2 both spellings work, with the extracted folder, the folder you extracted it into, or the `.tar` |
 | `uninstall --purge` left the data (Windows) | before 2.2.1 `devms.ps1` only knew `-Purge` and ignored `--purge`: run `.\devms.ps1 uninstall -Purge` (both spellings work from 2.2.1). It also works after a plain `uninstall` |
 | `devms: command not found` when purging after a plain `uninstall` (Linux) | the plain uninstall removed `/usr/local/bin/devms`: run `sudo ./devms.sh uninstall --purge` from the bundle folder |
 | Preflight says "port 80 in use" | stop the other web server, or change `DEVMS_HTTP_PORT`; on Windows Docker Desktop/IIS |
@@ -333,7 +334,7 @@ Only the imaging container is re-created; the command then checks that all six l
 your `devms.conf`, which the next `install` reads again. Documents already processed keep their text: use Admin > Pipeline > **Re-extract all text** (or
 "Re-extract text" in a document's More actions menu) to OCR them again with the new models. The files live in `/opt/devms/ocr/tessdata-best/` with their `SHA256SUMS`; they are downloaded from GitHub, or on
 an offline server copied from the bundle and checked against `MANIFEST.txt`
-(`devms ocr-models best --offline <bundle>`; on Windows `-Offline <extracted bundle folder>`).
+(`devms ocr-models best --offline <bundle>`; on Windows `-Offline <bundle folder or .tar>`, `--offline` works too).
 
 ## Tested on
 
