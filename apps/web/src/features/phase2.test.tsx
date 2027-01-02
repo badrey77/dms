@@ -179,7 +179,7 @@ describe('permanent deletion from the Trash', () => {
     as('admin');
     const user = userEvent.setup();
     const trash = await trashBudget(user);
-    await user.click(within(trash).getByRole('button', { name: 'Delete Budget-2027.pdf permanently' }));
+    await user.click(within(trash).getByRole('button', { name: 'Delete permanently: Budget-2027.pdf' }));
     const dialog = await screen.findByRole('dialog', { name: 'Delete “Budget-2027.pdf” permanently?' });
     expect(dialog).toHaveTextContent('This cannot be undone.');
     const confirm = within(dialog).getByRole('button', { name: 'Delete permanently' });

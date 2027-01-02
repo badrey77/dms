@@ -303,6 +303,8 @@ database) and leaves room for OCR bursts. Disk grows with documents, plus 7 back
 
 | Symptom | Check |
 |---|---|
+| `uninstall --purge` left the data (Windows) | before 2.2.1 `devms.ps1` only knew `-Purge` and ignored `--purge`: run `.\devms.ps1 uninstall -Purge` (both spellings work from 2.2.1). It also works after a plain `uninstall` |
+| `devms: command not found` when purging after a plain `uninstall` (Linux) | the plain uninstall removed `/usr/local/bin/devms`: run `sudo ./devms.sh uninstall --purge` from the bundle folder |
 | Preflight says "port 80 in use" | stop the other web server, or change `DEVMS_HTTP_PORT`; on Windows Docker Desktop/IIS |
 | Browser certificate error (real domain) | `devms logs caddy`: DNS not yet pointing here, or port 80 not reachable |
 | Browser certificate error (test mode) | trust `/opt/devms/certs/ca.crt` |

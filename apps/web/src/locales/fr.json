@@ -557,12 +557,21 @@
   "trash": {
     "title": "Corbeille",
     "intro": "Les documents que vous avez supprimés. « Restaurer » remet un document dans son dossier.",
+    "introAll": "Tous les documents supprimés dans cet espace. Restaurer remet un document dans son dossier ; Supprimer définitivement l’efface pour toujours.",
     "loading": "Chargement de la corbeille",
+    "loadMore": "Charger plus",
     "emptyTitle": "La corbeille est vide",
     "emptyBody": "Les documents supprimés apparaissent ici jusqu’à leur purge.",
+    "emptyBodyAll": "Les documents supprimés par n’importe qui dans cet espace apparaissent ici jusqu’à leur purge.",
     "columnName": "Nom",
     "columnLocation": "Emplacement d’origine",
     "columnDeleted": "Supprimé le",
+    "columnDeletedBy": "Supprimé par",
+    "scope": {
+      "label": "Afficher",
+      "all": "Tout l’espace",
+      "mine": "Supprimés par moi"
+    },
     "columnActions": "Actions",
     "restore": "Restaurer",
     "restoreItem": "Restaurer {{name}}",

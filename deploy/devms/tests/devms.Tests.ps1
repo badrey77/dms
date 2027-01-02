@@ -391,3 +391,20 @@ Describe 'Resume after reboot' {
         Assert-Equal (Get-AccessFileName 'qa') 'devMS access (qa).txt'
     }
 }
+
+Describe 'Linux spellings of the switches' {
+    It 'maps --purge and friends for the commands devms.ps1 runs itself' {
+        $r = Convert-NativeArgs 'uninstall' @('--purge', '--yes')
+        Assert-Equal ($r.Switches -join ',') 'Purge,Yes'; Assert-Equal $r.Unknown.Count 0
+        $r = Convert-NativeArgs 'Uninstall' @('--PURGE', '-y', '--dry-run')
+        Assert-Equal ($r.Switches -join ',') 'Purge,Yes,DryRun'
+    }
+    It 'reports unknown words instead of ignoring them' {
+        $r = Convert-NativeArgs 'uninstall' @('--purge-all')
+        Assert-Equal ($r.Unknown -join ',') '--purge-all'; Assert-Equal $r.Switches.Count 0
+    }
+    It 'leaves the commands passed into the distro alone' {
+        $r = Convert-NativeArgs 'document' @('empty-trash', '--yes', '--gc-now')
+        Assert-Equal $r.Switches.Count 0; Assert-Equal $r.Unknown.Count 0
+    }
+}

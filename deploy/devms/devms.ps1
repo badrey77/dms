@@ -72,7 +72,7 @@ param(
 
 Set-StrictMode -Version 2
 $ErrorActionPreference = 'Stop'
-$script:DevmsPsVersion = '2.2.0'
+$script:DevmsPsVersion = '2.2.1'
 $script:BoundParams = $PSBoundParameters
 $script:ReservedSlugs = @('www', 'api', 'app', 'auth', 'platform', 'admin', 'console', 'static', 'mail', 'status', 's3')
 $script:ConfKeys = @('DEVMS_DOMAIN', 'DEVMS_ADMIN_EMAIL', 'DEVMS_COMPANY', 'DEVMS_COMPANY_SLUG', 'DEVMS_VERSION', 'DEVMS_DATA_DIR',
@@ -1316,7 +1316,14 @@ function Invoke-Uninstall {
     if ($exists) {
         $flags = '--yes'
         if ($Purge) { $flags += ' --purge' }
-        Do-Step "devms uninstall $flags inside the distro" { $null = Invoke-WslRoot @('--exec', '/bin/bash', '-c', "/usr/local/bin/devms uninstall $flags") }
+        # A plain uninstall already removed /usr/local/bin/devms: skip it then. With -Purge the distro is unregistered below
+        # anyway, so a failure inside it must not stop that.
+        $inner = "if [ -x /usr/local/bin/devms ]; then /usr/local/bin/devms uninstall $flags; else echo 'devms is already unregistered inside the distro'; fi"
+        if ($Purge) {
+            try { Do-Step "devms uninstall $flags inside the distro" { $null = Invoke-WslRoot @('--exec', '/bin/bash', '-c', $inner) } }
+            catch { Write-Warn "devms uninstall inside the distro failed ($($_.Exception.Message)); the distro is deleted anyway" }
+        }
+        else { Do-Step "devms uninstall $flags inside the distro" { $null = Invoke-WslRoot @('--exec', '/bin/bash', '-c', $inner) } }
     }
     # Read the forwarded ports before the files that record them are removed.
     $dataDir = Join-Path $env:ProgramData 'devms'
@@ -1423,7 +1430,7 @@ Commands:
   user reset-admin         new one-time password for the administrator of devms.conf
   document purge ID        delete a trashed document permanently (--confirm-name NAME, --gc-now; -Yes skips the question)
   document empty-trash     delete every trashed document permanently (--older-than-days N, --gc-now)
-  uninstall [-Purge]       remove task, port forwarding, firewall rules (and the distro with -Purge)
+  uninstall [-Purge]       remove task, port forwarding, firewall rules (and the distro with -Purge; --purge works too)
   version | help
 
 Options: -DistroName devms  -Yes  -DryRun  -SkipChecks  -NoBackup  -Purge  -ConfigureWslNetworking  -RootfsPath FILE  -InstallDir DIR
@@ -1432,8 +1439,26 @@ Options: -DistroName devms  -Yes  -DryRun  -SkipChecks  -NoBackup  -Purge  -Conf
 "@
 }
 
+# Commands devms.ps1 runs itself (not passed into the distro) take PowerShell switches. People often type the Linux spelling
+# (`uninstall --purge`): map those tokens to the switches, and report anything else instead of ignoring it.
+$script:NativeCommands = @('install', 'uninstall', 'doctor')
+$script:LinuxSpellings = @{ '--purge' = 'Purge'; '--yes' = 'Yes'; '-y' = 'Yes'; '--dry-run' = 'DryRun'; '--no-backup' = 'NoBackup'; '--skip-checks' = 'SkipChecks' }
+function Convert-NativeArgs([string] $Cmd, [string[]] $Tokens) {
+    $r = @{ Switches = @(); Unknown = @() }
+    if ($script:NativeCommands -notcontains $Cmd.ToLower()) { return $r }
+    foreach ($tok in @($Tokens)) {
+        if (-not $tok) { continue }
+        $k = $tok.ToLower()
+        if ($script:LinuxSpellings.ContainsKey($k)) { $r.Switches += $script:LinuxSpellings[$k] } else { $r.Unknown += $tok }
+    }
+    return $r
+}
+
 function Main {
     $script:Distro = $DistroName
+    $native = Convert-NativeArgs $Command $Rest
+    if ($native.Unknown.Count) { Write-Fail "unknown option(s) for ${Command}: $($native.Unknown -join ' ') (PowerShell switches: -Purge -Yes -DryRun ...; see help)"; exit 2 }
+    foreach ($sw in $native.Switches) { Set-Variable -Scope Script -Name $sw -Value ([switch]$true) }
     $script:IsDry = [bool]$DryRun
     $script:OfflineTmp = $null
     if (-not (Test-DistroName $script:Distro)) { Write-Fail "invalid -DistroName '$DistroName'"; exit 2 }

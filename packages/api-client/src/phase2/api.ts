@@ -95,7 +95,21 @@ export function listMyTrash(params: { cursor?: string; limit?: number } = {}, si
     signal,
   });
 }
-export const trashQueryKey = ['/api/v1/documents', { status: 'trashed', trashedBy: 'me' }] as const;
+/** Whose trash a list shows: `mine` (what I deleted) or `all` (every trashed document I can read; for `documents.purge`). */
+export type TrashScope = 'mine' | 'all';
+/** `GET /documents?status=trashed` (`all`) or `…&trashedBy=me` (`mine`). */
+export function listTrash(params: { scope: TrashScope; cursor?: string; limit?: number }, signal?: AbortSignal) {
+  return apiFetch<TrashedDocumentsPage>({
+    url: '/api/v1/documents',
+    method: 'GET',
+    params: { status: 'trashed', ...(params.scope === 'mine' ? { trashedBy: 'me' } : {}), limit: params.limit ?? 100, cursor: params.cursor },
+    signal,
+  });
+}
+/** The cache key of one trash list. */
+export const trashScopeQueryKey = (scope: TrashScope) => ['/api/v1/documents', { status: 'trashed', scope }] as const;
+/** Prefix of every trash list (invalidate with it). */
+export const trashQueryKey = ['/api/v1/documents', { status: 'trashed' }] as const;
 
 /* ------------------------------------------------------------------ identity admin (T2.05) */
 
